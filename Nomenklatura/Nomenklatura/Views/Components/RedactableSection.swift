@@ -47,7 +47,7 @@ struct RedactableSection<Content: View>: View {
                     .font(.system(size: 14, weight: .bold))
                 Text("Subject: Marshal Volkov")
                     .font(.system(size: 12))
-                Text("Date: March 12, 1962")
+                Text("Date: Second Quarter, Year 104")
                     .font(.system(size: 12))
                 Text("Summary: Target observed in repeated clandestine contact with foreign military attaches. Pattern suggests active intelligence sharing rather than routine diplomatic interaction.")
                     .font(.system(size: 13))

@@ -1,0 +1,223 @@
+# country | capital | demonym(s)   (one per line; '#' comments; fields separated by '|')
+Afghanistan|Kabul|Afghan
+Albania|Tirana|Albanian
+Algeria|Algiers|Algerian
+Andorra|Andorra la Vella|Andorran
+Angola|Luanda|Angolan
+Antigua and Barbuda|St. John's|Antiguan
+Argentina|Buenos Aires|Argentine,Argentinian
+Armenia|Yerevan|Armenian
+Australia|Canberra|Australian
+Austria|Vienna|Austrian
+Azerbaijan|Baku|Azerbaijani,Azeri
+Bahamas|Nassau|Bahamian
+Bahrain|Manama|Bahraini
+Bangladesh|Dhaka|Bangladeshi
+Barbados|Bridgetown|Barbadian
+Belarus|Minsk|Belarusian
+Belgium|Brussels|Belgian
+Belize|Belmopan|Belizean
+Benin|Porto-Novo|Beninese
+Bhutan|Thimphu|Bhutanese
+Bolivia|La Paz|Bolivian
+Bosnia and Herzegovina|Sarajevo|Bosnian
+Botswana|Gaborone|Botswanan
+Brazil|Brasília|Brazilian
+Brunei|Bandar Seri Begawan|Bruneian
+Bulgaria|Sofia|Bulgarian
+Burkina Faso|Ouagadougou|Burkinabe
+Burma|Rangoon|Burmese
+Myanmar|Naypyidaw|Burmese
+Burundi|Bujumbura|Burundian
+Cambodia|Phnom Penh|Cambodian
+Cameroon|Yaoundé|Cameroonian
+Canada|Ottawa|Canadian
+Cape Verde|Praia|Cape Verdean
+Central African Republic|Bangui|Central African
+Chad|N'Djamena|Chadian
+Chile|Santiago|Chilean
+China|Beijing|Chinese
+Colombia|Bogotá|Colombian
+Comoros|Moroni|Comoran
+Congo|Brazzaville|Congolese
+Costa Rica|San José|Costa Rican
+Croatia|Zagreb|Croatian,Croat
+Cuba|Havana|Cuban
+Cyprus|Nicosia|Cypriot
+Czech Republic|Prague|Czech
+Czechoslovakia|Prague|Czechoslovak,Czechoslovakian
+Denmark|Copenhagen|Danish,Dane,Danes
+Djibouti|Djibouti|Djiboutian
+Dominica|Roseau|Dominican
+Dominican Republic|Santo Domingo|Dominican
+East Germany|East Berlin|East German
+Ecuador|Quito|Ecuadorian
+Egypt|Cairo|Egyptian
+El Salvador|San Salvador|Salvadoran
+Equatorial Guinea|Malabo|Equatoguinean
+Eritrea|Asmara|Eritrean
+Estonia|Tallinn|Estonian
+Ethiopia|Addis Ababa|Ethiopian
+Fiji|Suva|Fijian
+Finland|Helsinki|Finnish,Finn,Finns
+France|Paris|French,Frenchman
+Gabon|Libreville|Gabonese
+Gambia|Banjul|Gambian
+Georgia|Tbilisi|Georgian
+Germany|Berlin|German,Germans
+Ghana|Accra|Ghanaian
+Greece|Athens|Greek,Greeks
+Grenada|St. George's|Grenadian
+Guatemala|Guatemala City|Guatemalan
+Guinea|Conakry|Guinean
+Guinea-Bissau|Bissau|Bissau-Guinean
+Guyana|Georgetown|Guyanese
+Haiti|Port-au-Prince|Haitian
+Honduras|Tegucigalpa|Honduran
+Hong Kong|Hong Kong|Hongkonger
+Hungary|Budapest|Hungarian,Magyar
+Iceland|Reykjavík|Icelandic,Icelander
+India|New Delhi|Indian,Indians
+Indonesia|Jakarta|Indonesian
+Iran|Tehran|Iranian,Persian
+Iraq|Baghdad|Iraqi
+Ireland|Dublin|Irish,Irishman
+Israel|Jerusalem|Israeli
+Italy|Rome|Italian,Italians
+Ivory Coast|Yamoussoukro|Ivorian
+Jamaica|Kingston|Jamaican
+Japan|Tokyo|Japanese
+Jordan|Amman|Jordanian
+Kazakhstan|Astana|Kazakh
+Kenya|Nairobi|Kenyan
+Kiribati|Tarawa|I-Kiribati
+Korea|Seoul|Korean,Koreans
+North Korea|Pyongyang|North Korean
+South Korea|Seoul|South Korean
+Kosovo|Pristina|Kosovar
+Kuwait|Kuwait City|Kuwaiti
+Kyrgyzstan|Bishkek|Kyrgyz
+Laos|Vientiane|Laotian,Lao
+Latvia|Riga|Latvian
+Lebanon|Beirut|Lebanese
+Lesotho|Maseru|Basotho
+Liberia|Monrovia|Liberian
+Libya|Tripoli|Libyan
+Liechtenstein|Vaduz|Liechtensteiner
+Lithuania|Vilnius|Lithuanian
+Luxembourg|Luxembourg|Luxembourger
+Macau|Macau|Macanese
+Madagascar|Antananarivo|Malagasy
+Malawi|Lilongwe|Malawian
+Malaysia|Kuala Lumpur|Malaysian
+Maldives|Malé|Maldivian
+Mali|Bamako|Malian
+Malta|Valletta|Maltese
+Marshall Islands|Majuro|Marshallese
+Mauritania|Nouakchott|Mauritanian
+Mauritius|Port Louis|Mauritian
+Mexico|Mexico City|Mexican,Mexicans
+Micronesia|Palikir|Micronesian
+Moldova|Chișinău|Moldovan
+Monaco|Monaco|Monegasque
+Mongolia|Ulaanbaatar|Mongolian,Mongol
+Montenegro|Podgorica|Montenegrin
+Morocco|Rabat|Moroccan
+Mozambique|Maputo|Mozambican
+Namibia|Windhoek|Namibian
+Nauru|Yaren|Nauruan
+Nepal|Kathmandu|Nepali,Nepalese
+Netherlands|Amsterdam|Dutch,Dutchman
+New Zealand|Wellington|New Zealander,Kiwi
+Nicaragua|Managua|Nicaraguan
+Niger|Niamey|Nigerien
+Nigeria|Abuja|Nigerian
+North Macedonia|Skopje|Macedonian
+Norway|Oslo|Norwegian
+Oman|Muscat|Omani
+Pakistan|Islamabad|Pakistani
+Palau|Ngerulmud|Palauan
+Palestine|Ramallah|Palestinian
+Panama|Panama City|Panamanian
+Papua New Guinea|Port Moresby|Papuan
+Paraguay|Asunción|Paraguayan
+Peru|Lima|Peruvian
+Philippines|Manila|Filipino,Philippine
+Poland|Warsaw|Polish,Pole,Poles
+Portugal|Lisbon|Portuguese
+Prussia|Berlin|Prussian
+Qatar|Doha|Qatari
+Romania|Bucharest|Romanian
+Russia|Moscow|Russian,Russians
+Rwanda|Kigali|Rwandan
+Saint Lucia|Castries|Saint Lucian
+Samoa|Apia|Samoan
+San Marino|San Marino|Sammarinese
+Saudi Arabia|Riyadh|Saudi
+Senegal|Dakar|Senegalese
+Serbia|Belgrade|Serbian,Serb,Serbs
+Seychelles|Victoria|Seychellois
+Sierra Leone|Freetown|Sierra Leonean
+Singapore|Singapore|Singaporean
+Slovakia|Bratislava|Slovak,Slovakian
+Slovenia|Ljubljana|Slovenian,Slovene
+Solomon Islands|Honiara|Solomon Islander
+Somalia|Mogadishu|Somali
+South Africa|Pretoria|South African
+South Sudan|Juba|South Sudanese
+Soviet Union|Moscow|Soviet,Soviets
+Spain|Madrid|Spanish,Spaniard,Spaniards
+Sri Lanka|Colombo|Sri Lankan,Ceylonese
+Sudan|Khartoum|Sudanese
+Suriname|Paramaribo|Surinamese
+Sweden|Stockholm|Swedish,Swede,Swedes
+Switzerland|Bern|Swiss
+Syria|Damascus|Syrian
+Taiwan|Taipei|Taiwanese
+Tajikistan|Dushanbe|Tajik
+Tanzania|Dodoma|Tanzanian
+Thailand|Bangkok|Thai
+Tibet|Lhasa|Tibetan
+Togo|Lomé|Togolese
+Tonga|Nukuʻalofa|Tongan
+Trinidad and Tobago|Port of Spain|Trinidadian
+Tunisia|Tunis|Tunisian
+Turkey|Ankara|Turkish,Turk,Turks
+Turkmenistan|Ashgabat|Turkmen
+Tuvalu|Funafuti|Tuvaluan
+Uganda|Kampala|Ugandan
+Ukraine|Kyiv|Ukrainian
+United Arab Emirates|Abu Dhabi|Emirati
+United Kingdom|London|British,Briton,Britons,Brits
+Britain|London|British
+England|London|Englishman,Englishmen
+Scotland|Edinburgh|Scottish,Scot,Scots
+Wales|Cardiff|Welsh,Welshman
+United States|Washington|American,Americans
+America|Washington|American
+USSR|Moscow|Soviet
+Uruguay|Montevideo|Uruguayan
+Uzbekistan|Tashkent|Uzbek
+Vanuatu|Port Vila|Ni-Vanuatu
+Vatican|Vatican City|Vatican
+Venezuela|Caracas|Venezuelan
+Vietnam|Hanoi|Vietnamese
+West Germany|Bonn|West German
+Yemen|Sana'a|Yemeni
+Yugoslavia|Belgrade|Yugoslav,Yugoslavian
+Zambia|Lusaka|Zambian
+Zimbabwe|Harare|Zimbabwean
+Rhodesia|Salisbury|Rhodesian
+Persia|Tehran|Persian
+Siam|Bangkok|Siamese
+Manchuria|Harbin|Manchurian
+Korea|Seoul|Korean
+Arabia|Riyadh|Arab,Arabs,Arabian
+Europe|Brussels|European,Europeans
+Asia||Asian,Asians
+Africa||African,Africans
+Latin America||Latin American
+Scandinavia||Scandinavian
+Balkans||Balkan
+Caucasus||Caucasian
+Siberia||Siberian

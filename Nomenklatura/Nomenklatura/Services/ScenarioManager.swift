@@ -772,6 +772,9 @@ class ScenarioManager {
         crisisScenarios + routineScenarios + opportunityScenarios + characterScenarios
     }
 
+    /// Every local fallback scenario, for the content scrub tests.
+    var fallbackScenarios: [Scenario] { allScenarios }
+
     // MARK: - Crisis Scenarios (Urgent problems)
 
     private let crisisScenarios: [Scenario] = [

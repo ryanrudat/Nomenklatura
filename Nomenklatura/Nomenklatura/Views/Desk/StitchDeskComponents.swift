@@ -1077,7 +1077,7 @@ struct EndTurnConfirmationSheet: View {
 
 #Preview("Status Bar") {
     VStack {
-        StitchStatusBar(date: "Oct 1962", turnNumber: 42, hasNotifications: true)
+        StitchStatusBar(date: "Y114·Q2", turnNumber: 42, hasNotifications: true)
         Spacer()
     }
     .background(Color.gray.opacity(0.2))

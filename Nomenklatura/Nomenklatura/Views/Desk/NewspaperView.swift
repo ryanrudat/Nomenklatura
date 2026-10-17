@@ -558,7 +558,7 @@ private enum NewspaperColors {
 #Preview("Full Newspaper - Stitch Style") {
     let edition = NewspaperEdition(
         turnNumber: 42,
-        publicationDate: "12 OCT 1982",
+        publicationDate: "Y104·Q4",
         publicationName: "The People's Weekly",
         headline: HeadlineStory(
             headline: "PREMIER ANNOUNCES FIVE-YEAR PLAN TRIUMPH",
@@ -598,7 +598,7 @@ private enum NewspaperColors {
 #Preview("Minimal Newspaper") {
     let edition = NewspaperEdition(
         turnNumber: 5,
-        publicationDate: "8 SEP 1958",
+        publicationDate: "Y105·Q1",
         publicationName: "The People's Voice",
         headline: HeadlineStory(
             headline: "HARVEST COLLECTION PROCEEDS SUCCESSFULLY",

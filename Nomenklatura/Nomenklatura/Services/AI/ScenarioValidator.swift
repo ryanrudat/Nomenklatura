@@ -215,32 +215,28 @@ struct ScenarioValidator {
             $0.followUpHook ?? ""
         ]}
 
-        let combinedText = allText.joined(separator: " ").lowercased()
+        let combinedText = allText.joined(separator: " ")
 
-        // Check for inappropriate content. Match on word boundaries, not raw
-        // substrings — purge fiction legitimately produces "trumped-up charges",
-        // and a substring match on "trump" would silently reject the scenario
-        // and degrade to canned fallback content.
-        let blockedTerms = [
-            "real person", "actual politician", "trump", "biden", "putin", "xi jinping",
-            "explicit", "sexual", "nude", "graphic violence", "torture details"
-        ]
-
-        for term in blockedTerms {
-            let pattern = "\\b" + NSRegularExpression.escapedPattern(for: term) + "\\b"
-            if combinedText.range(of: pattern, options: .regularExpression) != nil {
-                return "Content contains blocked term: \(term)"
-            }
+        // The setting guard is the single runtime filter (§1.6, R12): the
+        // content terms this validator used to keep inline, the generated
+        // real-world denylist and the Gregorian year pattern. It matches on
+        // word boundaries, not raw substrings — purge fiction legitimately
+        // produces "trumped-up charges", and a substring match on "trump"
+        // would silently reject the scenario and degrade to fallback content.
+        if let term = SettingGuard.firstViolation(in: combinedText) {
+            return "Content contains blocked term: \(term)"
         }
 
         // Check for excessive length
-        if raw.briefing.count > 2000 {
-            return "Briefing too long (\(raw.briefing.count) chars, max 2000)"
+        let maxBriefingLength = 2000
+        let maxOutcomeLength = 1500
+        if raw.briefing.count > maxBriefingLength {
+            return "Briefing too long (\(raw.briefing.count) chars, max \(maxBriefingLength))"
         }
 
         for option in raw.options {
-            if option.immediateOutcome.count > 1500 {
-                return "Option outcome too long (\(option.immediateOutcome.count) chars, max 1500)"
+            if option.immediateOutcome.count > maxOutcomeLength {
+                return "Option outcome too long (\(option.immediateOutcome.count) chars, max \(maxOutcomeLength))"
             }
         }
 

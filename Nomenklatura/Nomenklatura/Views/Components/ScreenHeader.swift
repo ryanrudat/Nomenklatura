@@ -284,7 +284,7 @@ struct SectionDivider: View {
         HStack {
             StampBadge(text: "URGENT")
             Spacer()
-            DateBadge(date: "March 12, 1962")
+            DateBadge(date: "Y104·Q2")
         }
         .padding()
         .background(Color(hex: "FFFEF7"))

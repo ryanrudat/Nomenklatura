@@ -23,6 +23,8 @@
 		B50151A7C4D2E3F5A6B7C8DC /* PlenumGambitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60151A7C4D2E3F5A6B7C8DC /* PlenumGambitTests.swift */; };
 		E5C0A11E7A4D9B3F2C6E8A01 /* WorldEngineSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C0A11E7A4D9B3F2C6E8A02 /* WorldEngineSyncTests.swift */; };
 		E5C0A11E7A4D9B3F2C6E8A03 /* CalendarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C0A11E7A4D9B3F2C6E8A04 /* CalendarTests.swift */; };
+		E5C0A11E7A4D9B3F2C6E8A05 /* SettingScrubTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C0A11E7A4D9B3F2C6E8A06 /* SettingScrubTests.swift */; };
+		E5C0A11E7A4D9B3F2C6E8A07 /* ContentScrubTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C0A11E7A4D9B3F2C6E8A08 /* ContentScrubTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -54,6 +56,8 @@
 		B60151A7C4D2E3F5A6B7C8DC /* PlenumGambitTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlenumGambitTests.swift; sourceTree = "<group>"; };
 		E5C0A11E7A4D9B3F2C6E8A02 /* WorldEngineSyncTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorldEngineSyncTests.swift; sourceTree = "<group>"; };
 		E5C0A11E7A4D9B3F2C6E8A04 /* CalendarTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarTests.swift; sourceTree = "<group>"; };
+		E5C0A11E7A4D9B3F2C6E8A06 /* SettingScrubTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingScrubTests.swift; sourceTree = "<group>"; };
+		E5C0A11E7A4D9B3F2C6E8A08 /* ContentScrubTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ContentScrubTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -136,6 +140,8 @@
 				B60151A7C4D2E3F5A6B7C8DC /* PlenumGambitTests.swift */,
 				E5C0A11E7A4D9B3F2C6E8A02 /* WorldEngineSyncTests.swift */,
 				E5C0A11E7A4D9B3F2C6E8A04 /* CalendarTests.swift */,
+				E5C0A11E7A4D9B3F2C6E8A06 /* SettingScrubTests.swift */,
+				E5C0A11E7A4D9B3F2C6E8A08 /* ContentScrubTests.swift */,
 			);
 			path = NomenklaturaTests;
 			sourceTree = "<group>";
@@ -260,6 +266,8 @@
 				B50151A7C4D2E3F5A6B7C8DC /* PlenumGambitTests.swift in Sources */,
 				E5C0A11E7A4D9B3F2C6E8A01 /* WorldEngineSyncTests.swift in Sources */,
 				E5C0A11E7A4D9B3F2C6E8A03 /* CalendarTests.swift in Sources */,
+				E5C0A11E7A4D9B3F2C6E8A05 /* SettingScrubTests.swift in Sources */,
+				E5C0A11E7A4D9B3F2C6E8A07 /* ContentScrubTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

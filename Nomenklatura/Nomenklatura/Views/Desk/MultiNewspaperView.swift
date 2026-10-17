@@ -210,7 +210,7 @@ struct SamizdatUnlockBanner: View {
 #Preview("State Only") {
     let stateEdition = NewspaperEdition(
         turnNumber: 5,
-        publicationDate: "8 September 1958",
+        publicationDate: "First Quarter, Year 105",
         publicationName: "The People's Voice",
         publicationType: .state,
         headline: HeadlineStory(

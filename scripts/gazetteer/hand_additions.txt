@@ -1,0 +1,115 @@
+# Hand additions: the old setting's props, real acronyms, organizations,
+# and the first edition's cast surnames.
+Comintern
+Cominform
+Gulag
+gulag
+Stakhanov
+Stakhanovite
+Stakhanovites
+kulak
+kulaks
+Stahlgrad
+Internationale
+People's Daily
+Great Hall of the People
+Hall of the People
+the Depression
+Great Depression
+the West
+Western
+Westerners
+Atlantic
+Soviet
+Soviets
+USSR
+Kremlin
+KGB
+NKVD
+Cheka
+Stasi
+Gestapo
+Nazi
+Nazis
+Bolshevik
+Bolsheviks
+Menshevik
+Tsar
+Tsarist
+Czar
+Czarist
+Red Army
+Warsaw Pact
+Eastern Bloc
+Iron Curtain
+Cold War
+NATO
+IMF
+World Bank
+United Nations
+Vatican
+CIA
+FBI
+MI6
+MI5
+Mossad
+Pentagon
+Nobel
+Olympic
+Olympics
+Communist Party of the Soviet Union
+Communist Party of China
+Institutional Revolutionary Party
+PRI
+Red Harbor
+Fitzgerald City
+Upton on Tye
+People's Proletarian Town
+Volkhrad
+Nova Pravda
+Pravda
+# The first edition's cast and founders
+Mitchell
+Fitzgerald
+Patterson
+Henderson
+Hoffman
+Rawlings
+Donovan
+Crawford
+Sullivan
+Collins
+Wallace
+Edwards
+Strickland
+Reynolds
+Graham
+Roberts
+Lawrence
+Sanchez
+Chambers
+Kowalski
+Carpenter
+Thompson
+Erickson
+Fletcher
+Bellows
+Orlando
+Spencer
+Sheridan
+Armstrong
+Bodine
+Peterson
+Walsh
+Sutton
+Kowalczyk
+Blackwood
+Steele
+Briggs
+Novak
+Medvedev
+Zhukov
+Romanov
+Petrenko
+Rousseau
+Hartmann

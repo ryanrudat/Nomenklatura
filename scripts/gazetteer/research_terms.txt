@@ -1,0 +1,102 @@
+# Proper nouns and program names from docs/research/DIGITAL_CONTROL_RESEARCH.md,
+# hand-checked. The likeliest leaks now that authors draft from the brief.
+Xinjiang
+Uyghur
+Uyghurs
+Uighur
+Tibet
+Tibetan
+Hong Kong
+Taiwan
+Skynet
+Sky Net
+Sharp Eyes
+IJOP
+Fengcai
+Tianwang
+Xueliang
+hukou
+Hukou
+wanggehua
+dibao
+xinfang
+liuzhi
+Xuexi
+Xuexi Qiangguo
+WeChat
+Alipay
+Weibo
+e-CNY
+Great Firewall
+Safe City
+City Brain
+Police Cloud
+Credit China
+Fox Hunt
+Interpol
+50 cent
+50-cent
+Hikvision
+Dahua
+Huawei
+Alibaba
+ByteDance
+Tencent
+Didi
+Ant Group
+Xinhua
+CGTN
+CCDI
+CPC
+CPSU
+MIIT
+CAC
+Caixin
+SCMP
+Apple Daily
+Twitter
+Facebook
+Instagram
+Telegram
+Shadowsocks
+VMess
+Safeguard Defenders
+Freedom House
+Human Rights Watch
+Al Jazeera
+Pelosi
+Chen Quanguo
+Li Wenliang
+Dalai Lama
+Quran
+Koran
+Rongcheng
+Pingyi
+Pingluo
+Shandong
+Jiangsu
+Zhejiang
+Fujian
+Hebei
+Ningxia
+Liaoning
+Inner Mongolia
+Meng Hongwei
+Idris Hasan
+Chen Jinping
+Digital Leninism
+Cyberspace Administration
+Supreme People's Court
+Patriotic Education Law
+Social Credit Law
+State Council
+United Front Work Department
+Central Party School
+Party Control Commission
+Gosplan
+State Planning Committee
+Shuanggui
+shuanggui
+Tongzhi
+AI-tocracy
+Zero Trust
