@@ -440,28 +440,34 @@ class CampaignLoader {
         }
     }
 
-    /// Returns the Cold War campaign with hardcoded data as fallback
-    func getColdWarCampaign() -> CampaignConfig {
-        if let loaded = loadCampaign(id: "coldwar") {
+    /// Returns the current campaign (the PSR in Year 104) with hardcoded
+    /// data as fallback.
+    func currentCampaign() -> CampaignConfig {
+        if let loaded = loadCampaign(id: RepublicContent.campaignId) {
             return loaded
         }
 
         // Fallback to hardcoded config — cache it so the dozens of per-turn
         // callers don't re-probe the bundle (and re-log) on every call.
-        let fallback = createColdWarConfig()
-        loadedCampaigns["coldwar"] = fallback
+        let fallback = createRepublicConfig()
+        loadedCampaigns[RepublicContent.campaignId] = fallback
         return fallback
     }
 
-    private func createColdWarConfig() -> CampaignConfig {
+    /// Legacy name for `currentCampaign()`, kept for the simulation harness.
+    func getColdWarCampaign() -> CampaignConfig {
+        currentCampaign()
+    }
+
+    private func createRepublicConfig() -> CampaignConfig {
         CampaignConfig(
-            id: "coldwar",
+            id: RepublicContent.campaignId,
             name: "Nomenklatura",
-            era: "Cold War Era",
+            era: "Year 104 of the Revolution",
             description: "You have just been elected General Secretary by a divided Standing Committee. Consolidate your fragile authority, outmaneuver rivals, and survive the intrigues of the nomenklatura to keep supreme power.",
             nationName: "The People's Socialist Republic",
             leaderTitle: "General Secretary",
-            currencyName: "dollars",
+            currencyName: "vels",
             startingPosition: 8,  // General Secretary — the game is about keeping power
             startingStats: StartingStats(
                 stability: 50,

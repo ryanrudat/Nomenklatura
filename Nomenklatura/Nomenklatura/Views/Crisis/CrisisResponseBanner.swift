@@ -108,7 +108,7 @@ struct CrisisResponseBanner: View {
 #Preview("Crisis Banner") {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Game.self, configurations: config)
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
     container.mainContext.insert(game)
 
     return VStack(spacing: 0) {

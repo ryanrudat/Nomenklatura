@@ -715,7 +715,7 @@ struct PositionIndicatorBanner: View {
     @Environment(\.theme) var theme
 
     private var positionTitle: String {
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
         return config.ladder.first { $0.index == game.currentPositionIndex }?.title ?? "Unknown"
     }
 

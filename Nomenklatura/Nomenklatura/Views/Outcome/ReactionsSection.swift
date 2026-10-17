@@ -773,7 +773,7 @@ private struct ReactionsPreviewContainer: View {
     var body: some View {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
         let container = try! ModelContainer(for: Game.self, configurations: config)
-        let game = Game(campaignId: "coldwar")
+        let game = Game(campaignId: RepublicContent.campaignId)
 
         // Add test characters to game
         let patron = GameCharacter(templateId: "sutton", name: "Gen. Sutton", role: .patron)

@@ -390,7 +390,7 @@ struct PersonalSecurityView: View {
     // MARK: - Computed Properties
 
     private var subjectName: String {
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
         let positionTitle = config.ladder.first(where: { $0.index == game.currentPositionIndex })?.title ?? "Official"
         return "Comrade \(positionTitle)"
     }

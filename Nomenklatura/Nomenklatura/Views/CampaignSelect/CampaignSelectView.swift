@@ -11,18 +11,26 @@ import SwiftData
 struct CampaignSelectView: View {
     let onCampaignSelected: (String) -> Void
     @Environment(\.theme) var theme
+    @Environment(\.modelContext) private var modelContext
+    @Query private var games: [Game]
+    @State private var confirmArchiveDelete = false
 
     // Available campaigns
     private let campaigns: [(id: String, name: String, era: String, description: String, startRole: String, available: Bool)] = [
         (
-            id: "coldwar",
-            name: "The Apparatus",
-            era: "",
-            description: "The previous General Secretary has been retired to an honorary chair — alive, watching, and owed favors by half the Central Committee. The Standing Committee has chosen you — a compromise candidate — to lead the People's Socialist Republic. Consolidate power, outmaneuver rivals, and survive the treacherous politics of supreme leadership.",
+            id: RepublicContent.campaignId,
+            name: "The Grid",
+            era: "Year 104 of the Revolution",
+            description: "General Secretary Brennane built the Grid and broke the Red Pass Spring, then had a stroke. He is alive, watching from the Central Advisory Council, and owed favors by half the Central Committee. A plenum has chosen you — a compromise candidate — to lead the People's Socialist Republic. Keep power, run the machine, and decide what it is for.",
             startRole: "General Secretary",
             available: true
         )
     ]
+
+    /// Saves from an earlier content edition. They are not migrated.
+    private var archivedGames: [Game] {
+        games.filter { !RepublicContent.isCurrent($0) }
+    }
 
     var body: some View {
         ZStack {
@@ -48,6 +56,9 @@ struct CampaignSelectView: View {
                 // Campaign cards
                 ScrollView {
                     VStack(spacing: 15) {
+                        if !archivedGames.isEmpty {
+                            archivedDossierNotice
+                        }
                         ForEach(campaigns, id: \.id) { campaign in
                             CampaignCardView(
                                 name: campaign.name,
@@ -67,6 +78,50 @@ struct CampaignSelectView: View {
                 }
             }
         }
+        .alert("Delete the archived dossier?", isPresented: $confirmArchiveDelete) {
+            Button("Delete", role: .destructive) { deleteArchivedGames() }
+            Button("Keep", role: .cancel) {}
+        } message: {
+            Text("\(archivedGames.count) saved game\(archivedGames.count == 1 ? "" : "s") from an earlier edition will be removed. This cannot be undone.")
+        }
+    }
+
+    /// An archived dossier from an earlier edition cannot be opened; it can
+    /// only be deleted, after asking.
+    private var archivedDossierNotice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("ARCHIVED DOSSIER")
+                .font(theme.tagFont)
+                .tracking(2)
+                .foregroundColor(theme.accentGold)
+            Text("An archived dossier from an earlier edition cannot be opened. \(archivedGames.count) saved game\(archivedGames.count == 1 ? "" : "s") from before Year 104 remain\(archivedGames.count == 1 ? "s" : "") on this device.")
+                .font(theme.bodyFontSmall)
+                .foregroundColor(Color(hex: "888888"))
+                .lineSpacing(4)
+            Button(role: .destructive) {
+                confirmArchiveDelete = true
+            } label: {
+                Text("DELETE ARCHIVED DOSSIER")
+                    .font(theme.tagFont)
+                    .tracking(1)
+                    .foregroundColor(theme.schemeText)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .overlay(Rectangle().stroke(Color(hex: "666666"), lineWidth: 1))
+            }
+            .padding(.top, 4)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background(Color(hex: "1A1A1A"))
+        .overlay(Rectangle().stroke(Color(hex: "444444"), lineWidth: 1))
+    }
+
+    private func deleteArchivedGames() {
+        for game in archivedGames {
+            modelContext.delete(game)
+        }
+        try? modelContext.save()
     }
 }
 

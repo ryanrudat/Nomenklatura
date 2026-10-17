@@ -283,7 +283,7 @@ struct MemoNoteRow: View {
 
         MemoTrayButton(
             game: {
-                let g = Game(campaignId: "coldwar")
+                let g = Game(campaignId: RepublicContent.campaignId)
                 // Add sample entries
                 g.addJournalEntry(JournalEntry(
                     turnDiscovered: 3,

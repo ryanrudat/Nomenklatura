@@ -579,7 +579,7 @@ struct OperationFlowLayout: Layout {
 // MARK: - Preview
 
 #Preview("Classified Operation Card") {
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
 
     ZStack {
         Color.black.ignoresSafeArea()
@@ -611,7 +611,7 @@ struct OperationFlowLayout: Layout {
 }
 
 #Preview("Military Action") {
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
 
     ZStack {
         Color.black.ignoresSafeArea()

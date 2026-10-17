@@ -36,6 +36,9 @@ final class GameBootstrapService {
         // Create new game
         let newGame = Game(campaignId: campaignId)
         newGame.playerFactionId = factionId
+        // Every path that creates a game, the harness included, records the
+        // content edition; ContentView resumes only games of this edition.
+        newGame.variables[RepublicContent.versionKey] = RepublicContent.version
 
         // Pin the RNG stream before any seeding draws so a caller-supplied
         // seed makes the entire bootstrap (and the run after it) reproducible.
@@ -44,7 +47,7 @@ final class GameBootstrapService {
         }
 
         // Load campaign config and initialize game state
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
 
         // Set starting stats (base values)
         newGame.stability = config.startingStats.stability

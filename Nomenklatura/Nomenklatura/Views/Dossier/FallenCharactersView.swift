@@ -323,7 +323,7 @@ private struct CharacterStatusBadge: View {
 // MARK: - Preview
 
 #Preview("Fallen Characters") {
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
     let characters: [GameCharacter] = [
         {
             let c = GameCharacter(templateId: "wallace", name: "Director Wallace", title: "Former Head of State Security", role: .patron)

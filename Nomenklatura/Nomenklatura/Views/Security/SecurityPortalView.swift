@@ -1454,7 +1454,7 @@ struct SecurityPositionBanner: View {
 
     private var positionTitle: String {
         guard hasAuthority else { return "Observer Only" }
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
         return config.ladder.first { $0.index == game.currentPositionIndex }?.title ?? "Unknown"
     }
 

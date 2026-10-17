@@ -806,7 +806,7 @@ struct EventTypeHelpView: View {
 
     return DynamicEventView(
         event: mockEvent,
-        game: Game(campaignId: "coldwar"),
+        game: Game(campaignId: RepublicContent.campaignId),
         onDismiss: { _ in }
     )
 }

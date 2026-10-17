@@ -460,10 +460,10 @@ struct PassTurnButton: View {
 #Preview {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Game.self, configurations: config)
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
     container.mainContext.insert(game)
 
-    let campaign = CampaignLoader.shared.getColdWarCampaign()
+    let campaign = CampaignLoader.shared.currentCampaign()
 
     return PersonalActionView(
         game: game,

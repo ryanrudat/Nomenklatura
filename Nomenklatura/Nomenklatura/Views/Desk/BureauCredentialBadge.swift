@@ -264,7 +264,7 @@ struct BureauCredentialBadge: View {
 #Preview {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Game.self, configurations: config)
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
     game.currentPositionIndex = 4
     game.committedTrack = ExpandedCareerTrack.securityServices.rawValue
     container.mainContext.insert(game)

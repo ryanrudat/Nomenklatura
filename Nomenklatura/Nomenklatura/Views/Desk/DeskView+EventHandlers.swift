@@ -126,7 +126,7 @@ extension DeskView {
             return
         }
 
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
 
         if responseId.hasPrefix("accept_") {
             // Accept the position offer

@@ -547,7 +547,7 @@ struct NextMeetingCard: View {
     private var turnsUntilNextMeeting: Int {
         // Cadence comes from the campaign's leadership config — must match
         // StandingCommitteeMeetingService.shouldHaveMeeting's schedule.
-        let meetingInterval = CampaignLoader.shared.getColdWarCampaign().leadershipConfig?.meetingFrequency ?? 4
+        let meetingInterval = CampaignLoader.shared.currentCampaign().leadershipConfig?.meetingFrequency ?? 4
         let turnsSinceLast = game.turnNumber - lastMeetingTurn
         return max(0, meetingInterval - turnsSinceLast)
     }

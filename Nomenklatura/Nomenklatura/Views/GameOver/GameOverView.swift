@@ -322,7 +322,7 @@ struct CareerSummaryCard: View {
 
     private var positionTitle: String {
         let ladder = CampaignLoader.shared.loadCampaign(id: game.campaignId)?.ladder
-            ?? CampaignLoader.shared.getColdWarCampaign().ladder
+            ?? CampaignLoader.shared.currentCampaign().ladder
         return ladder.first(where: { $0.index == game.currentPositionIndex })?.title ?? "Unknown"
     }
 
@@ -436,7 +436,7 @@ struct DynastyCard: View {
 #Preview {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Game.self, configurations: config)
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
     game.status = GameStatus.lost.rawValue
     game.turnNumber = 15
     game.standing = 12

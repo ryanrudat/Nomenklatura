@@ -609,7 +609,7 @@ class GameOverChecker {
         cause: String
     ) -> GameOverCondition {
         // Get current position title
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
         let currentPosition = config.ladder.first(where: { $0.index == game.currentPositionIndex })
         let positionTitle = currentPosition?.title ?? "Unknown Position"
 

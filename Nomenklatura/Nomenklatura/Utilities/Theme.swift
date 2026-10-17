@@ -99,7 +99,7 @@ struct ShadowToken {
 // MARK: - Cold War Theme (Soviet Brutalist)
 
 struct ColdWarTheme: CampaignTheme {
-    let id = "coldwar"
+    let id = RepublicContent.campaignId
 
     // Colors - Document/Light Mode (Stitch-refined)
     let parchment = Color(hex: "F5F0E1")       // Newsprint paper (Stitch)
@@ -325,7 +325,7 @@ class ThemeManager: ObservableObject {
 
     func setTheme(for campaignId: String) {
         switch campaignId {
-        case "coldwar":
+        case RepublicContent.campaignId, "coldwar":
             currentTheme = ColdWarTheme()
         // Future campaigns:
         // case "crown":

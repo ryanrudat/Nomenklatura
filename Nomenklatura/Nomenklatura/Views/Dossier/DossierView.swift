@@ -1007,7 +1007,7 @@ struct PlayerStatsCard: View {
     @Environment(\.theme) var theme
 
     private var campaignConfig: CampaignConfig {
-        CampaignLoader.shared.getColdWarCampaign()
+        CampaignLoader.shared.currentCampaign()
     }
 
     private var currentPosition: String {
@@ -1914,7 +1914,7 @@ struct MenuOptionRow: View {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Game.self, GameCharacter.self, GameFaction.self, configurations: config)
 
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
 
     // Add sample characters
     let wallace = GameCharacter(templateId: "wallace", name: "Director Wallace", title: "Head of State Security", role: .patron)

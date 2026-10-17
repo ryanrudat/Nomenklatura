@@ -655,7 +655,7 @@ extension Game {
     /// The resolved ladder position for the player's current office and rank.
     var resolvedCurrentPosition: LadderPosition? {
         let config = CampaignLoader.shared.loadCampaign(id: campaignId)
-            ?? CampaignLoader.shared.getColdWarCampaign()
+            ?? CampaignLoader.shared.currentCampaign()
         let positionsAtIndex = config.ladder.filter { $0.index == currentPositionIndex }
 
         guard !positionsAtIndex.isEmpty else { return nil }
@@ -1774,7 +1774,7 @@ extension Game {
         // Check if already earned
         guard !earnedBadges.contains(where: { $0.badgeId == badgeId }) else { return }
 
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
         let currentPosition = config.ladder.first(where: { $0.index == currentPositionIndex })
 
         let badge = EarnedBadge(
