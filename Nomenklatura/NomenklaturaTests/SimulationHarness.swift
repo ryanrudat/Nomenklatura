@@ -416,6 +416,9 @@ struct SimulationResult {
     /// stat name -> value after each completed turn (index 0 = after turn 1)
     var curves: [String: [Int]] = [:]
 
+    /// Distinct sectors that fell into sector crisis (output ≤ 15) during the run.
+    var sectorCrisisFlags: Int = 0
+
     var survivedToEnd: Bool { endReason == nil }
 
     func csv() -> String {
@@ -463,7 +466,9 @@ final class SimulationRunner {
         strategy: PlayerStrategy,
         maxTurns: Int = 60,
         factionId: String = "old_guard",
-        trace: Bool = false
+        trace: Bool = false,
+        setup: ((Game) -> Void)? = nil,
+        observe: ((Game) -> Void)? = nil
     ) async -> SimulationResult {
         // Force the fully local content path: no network, no AI, no async loading.
         let aiKey = "settings.ai.enabled"
@@ -488,6 +493,7 @@ final class SimulationRunner {
             rngSeed: seed
         )
         let ladder = CampaignLoader.shared.getColdWarCampaign().ladder
+        setup?(game)
 
         defer {
             // Never leave a dangling pipeline sentinel to poison the next run.
@@ -714,6 +720,8 @@ final class SimulationRunner {
             snapshot("after-pipeline")
 
             recordStats(game, into: &result)
+            recordSectorCrises(game, into: &result)
+            observe?(game)
             result.turnsPlayed = game.turnNumber
 
             let endCheck = GameEngine.shared.checkGameEndConditions(game: game, ladder: ladder)
@@ -789,6 +797,10 @@ final class SimulationRunner {
         case "gdpIndex": return game.gdpIndex
         default: return 0
         }
+    }
+
+    private func recordSectorCrises(_ game: Game, into result: inout SimulationResult) {
+        result.sectorCrisisFlags = game.flags.filter { $0.hasPrefix("sector_crisis_") }.count
     }
 
     private func finish(_ result: inout SimulationResult, game: Game, check: GameEndCheck) {

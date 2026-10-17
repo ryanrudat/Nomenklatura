@@ -83,6 +83,7 @@ final class SimulationBalanceTests: XCTestCase {
     /// trajectory. Fixed seed list; every seed must collapse and none may
     /// die before turn 10; at least 5 of 6 must land inside the window.
     /// Measured after the board phase 2 merge: 13, 24, 17, 16, 14, 15.
+    /// After the sector-economy pass (2026-10): 27, 16, 19, 18, 13, 19.
     func testPassiveCollapseBaseline() async throws {
         let seeds: [UInt64] = [42, 99, 1, 2, 3, 4]
         var inWindow = 0
@@ -116,13 +117,29 @@ final class SimulationBalanceTests: XCTestCase {
     /// reached turn 40. The seed list is fixed (1...10 plus 99), not picked
     /// for passing. Greedy now also uses the nomenklatura board (fills
     /// vacancies, breaks corrupt regional machines). Measured after the
-    /// board phase 2 merge: 9 of 11 reach turn 40 or win.
+    /// board phase 2 merge: 9 of 11 reach turn 40 or win. After the
+    /// sector-economy pass (2026-10): 7 of 11 here (four rival takeovers on
+    /// a re-rolled RNG path); over seeds 1...60, 49 reach turn 40 against
+    /// 45 before the pass.
     func testGreedySurvivalWindow() async throws {
         let seeds: [UInt64] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 99]
         var reached: [UInt64] = []
         var turns: [String] = []
+        // Sector engine guard (2026-10): sectors settle toward a steady state.
+        // The old engine stacked focus modifiers every turn, so sectors either
+        // collapsed into sector crisis or pinned at 100.
+        var sectorTurns = 0
+        var pinned = 0
+        var crisisFlags = 0
         for seed in seeds {
-            let result = try await SimulationRunner().run(seed: seed, strategy: GreedyStrategy(), maxTurns: 40)
+            let result = try await SimulationRunner().run(seed: seed, strategy: GreedyStrategy(), maxTurns: 40, observe: { game in
+                guard game.turnNumber >= 5 else { return }
+                for sector in EconomicSector.allCases {
+                    sectorTurns += 1
+                    if game.sectorPerformance(for: sector).actualOutput >= 100 { pinned += 1 }
+                }
+            })
+            crisisFlags += result.sectorCrisisFlags
             turns.append("\(seed):\(result.turnsPlayed)")
             // A victory before turn 40 is success too (Legacy / Reformer endings).
             if result.survivedToEnd || result.turnsPlayed >= 40 || result.endStatus == "won" {
@@ -132,6 +149,9 @@ final class SimulationBalanceTests: XCTestCase {
             }
         }
         print("=== greedy survival window: \(reached.count)/\(seeds.count) reached turn 40 [\(turns.joined(separator: " "))] ===")
+        print("=== greedy sector outputs: \(pinned)/\(sectorTurns) sector-turns pinned at 100, \(crisisFlags) sector crises ===")
+        XCTAssertEqual(crisisFlags, 0, "a sector fell into crisis under competent play — the sector engine is ratcheting down")
+        XCTAssertLessThan(pinned * 20, max(1, sectorTurns), "over 5% of sector-turns pinned at 100 — the sector engine is ratcheting up")
 
         XCTAssertGreaterThanOrEqual(
             reached.count, 7,

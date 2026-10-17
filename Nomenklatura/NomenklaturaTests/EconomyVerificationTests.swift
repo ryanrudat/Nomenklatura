@@ -418,3 +418,349 @@ final class EconomyVerificationTests: XCTestCase {
             "liberalization shock must cut elite loyalty (−8): \(eliteBefore) -> \(axisGame.eliteLoyalty)")
     }
 }
+
+// MARK: - Sector engine and ministries (engine audit 2026-10)
+
+/// The sector engine settles instead of ratcheting, investment has a real
+/// inflow, and the nomenklatura board's economic posts drive the economy:
+/// ministers set their sectors' efficiency drift, investment and padding;
+/// Agriculture the grain; Finance the leakage and the credit warning;
+/// Internal Affairs regional order; a sector action works on its sector
+/// through its ministry. Full bootstrapped games (board seated) driven
+/// through EconomyService.processEconomy with fixed seeds.
+@MainActor
+final class MinistryEconomyTests: XCTestCase {
+
+    private func makeGame(seed: UInt64, in context: ModelContext) -> Game {
+        GameBootstrapService.shared.createNewGame(
+            campaignId: "ministry_test_\(seed)",
+            factionId: "old_guard",
+            modelContext: context,
+            generateCodexWelcome: false,
+            rngSeed: seed
+        )
+    }
+
+    private func character(_ templateId: String, in game: Game) -> GameCharacter {
+        guard let character = game.characters.first(where: { $0.templateId == templateId }) else {
+            XCTFail("missing template \(templateId)")
+            fatalError()
+        }
+        return character
+    }
+
+    private func setFocus(_ focusId: String, for sector: EconomicSector, in game: Game) {
+        var focuses = game.sectorFocuses
+        focuses[sector.rawValue] = focusId
+        game.sectorFocuses = focuses
+    }
+
+    /// The economy step alone, N turns (no board turnover, no politics).
+    private func runEconomy(_ game: Game, turns: Int, afterTurn: (() -> Void)? = nil) {
+        for _ in 0..<turns {
+            EconomyService.shared.processEconomy(game: game)
+            afterTurn?()
+            game.turnNumber += 1
+        }
+    }
+
+    // MARK: Focus drift
+
+    /// A focus sets where a sector settles; it is not added every turn. The
+    /// weakest and the strongest energy focus both settle inside the band —
+    /// no sector crisis, no pinning at 100 — and still differ.
+    func testFocusSetsASteadyStateInsteadOfStacking() throws {
+        let container = try SimulationFixtures.makeContainer()
+        var settled: [String: Int] = [:]
+        for focusId in ["coal", "nuclear"] {
+            let game = makeGame(seed: 21, in: container.mainContext)
+            setFocus(focusId, for: .energy, in: game)
+            var outputs: [Int] = []
+            runEconomy(game, turns: 30) { outputs.append(game.sectorPerformance(for: .energy).actualOutput) }
+            print("[FocusDrift] energy.\(focusId) output: \(outputs)")
+
+            let tail = Array(outputs.suffix(8))
+            XCTAssertLessThanOrEqual(tail.max()! - tail.min()!, 6, "energy.\(focusId) should have settled, last 8 turns: \(tail)")
+            XCTAssertGreaterThan(outputs.min()!, 15, "energy.\(focusId) fell into sector crisis: \(outputs)")
+            XCTAssertLessThan(outputs.max()!, 100, "energy.\(focusId) pinned at 100: \(outputs)")
+            XCTAssertFalse(game.flags.contains("sector_crisis_energy"))
+
+            let perf = game.sectorPerformance(for: .energy)
+            let outlook = EconomyService.shared.sectorOutlook(for: .energy, game: game)
+            XCTAssertEqual(Double(perf.productionLevel), Double(outlook.productionTarget), accuracy: 3,
+                           "production should sit at its target (\(outlook.productionTarget)), not ratchet")
+            settled[focusId] = perf.productionLevel
+        }
+        XCTAssertGreaterThan(settled["coal"]!, settled["nuclear"]!, "the +8 focus must still out-produce the −5 focus: \(settled)")
+    }
+
+    // MARK: Investment inflow
+
+    /// Investment depreciates toward a steady state fed by a real inflow:
+    /// a starved sector recovers, an overfed one sheds the excess.
+    func testInvestmentHasARealInflow() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(seed: 22, in: container.mainContext)
+        game.updateSector(.heavyIndustry, investment: 5)
+        game.updateSector(.agriculture, investment: 100)
+
+        var heavy: [Int] = []
+        var farms: [Int] = []
+        runEconomy(game, turns: 25) {
+            heavy.append(game.sectorPerformance(for: .heavyIndustry).investmentLevel)
+            farms.append(game.sectorPerformance(for: .agriculture).investmentLevel)
+        }
+        print("[Investment] heavyIndustry from 5: \(heavy)")
+        print("[Investment] agriculture from 100: \(farms)")
+
+        for (sector, curve) in [(EconomicSector.heavyIndustry, heavy), (.agriculture, farms)] {
+            let outlook = EconomyService.shared.sectorOutlook(for: sector, game: game)
+            XCTAssertGreaterThan(outlook.investmentInflow, 0, "\(sector) has no inflow")
+            let steady = outlook.investmentInflow * BalanceConfig.sectorInvestmentDepreciationDivisor
+            XCTAssertEqual(Double(curve.last!), Double(steady), accuracy: Double(BalanceConfig.sectorInvestmentDepreciationDivisor),
+                           "\(sector) investment should approach inflow × depreciation divisor (\(steady)): \(curve)")
+        }
+        XCTAssertGreaterThan(heavy.last!, 30, "a starved sector must recover: \(heavy)")
+        XCTAssertLessThan(farms.last!, 70, "an overfed sector must shed the excess: \(farms)")
+    }
+
+    // MARK: Ministers
+
+    /// The Minister of Agriculture's competence and corruption set the
+    /// sector's efficiency drift, landed investment and padding chance — and
+    /// the grain harvest. A sharp, clean minister's sector out-performs a
+    /// dull, corrupt one's from the same start.
+    func testMinisterCompetenceAndCorruptionDriveTheirSector() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let good = makeGame(seed: 33, in: container.mainContext)
+        let bad = makeGame(seed: 33, in: container.mainContext)
+        character("sullivan_i", in: good).personalityCompetent = 95
+        character("sullivan_i", in: good).personalityCorrupt = 5
+        character("sullivan_i", in: bad).personalityCompetent = 15
+        character("sullivan_i", in: bad).personalityCorrupt = 95
+
+        let goodEffect = try XCTUnwrap(MinistryEconomy.effect(for: .agriculture, in: good))
+        let badEffect = try XCTUnwrap(MinistryEconomy.effect(for: .agriculture, in: bad))
+        print("[Minister] good: \(goodEffect.headline), investment \(goodEffect.investmentPercent)%, pads \(goodEffect.paddingChance)%")
+        print("[Minister] bad:  \(badEffect.headline), investment \(badEffect.investmentPercent)%, pads \(badEffect.paddingChance)%")
+        XCTAssertGreaterThan(goodEffect.efficiencyDrift, 0)
+        XCTAssertLessThan(badEffect.efficiencyDrift, 0)
+        XCTAssertGreaterThan(goodEffect.investmentPercent, badEffect.investmentPercent)
+        XCTAssertLessThan(goodEffect.paddingChance, badEffect.paddingChance)
+        XCTAssertGreaterThan(MinistryEconomy.agricultureGrainPercent(in: good), MinistryEconomy.agricultureGrainPercent(in: bad))
+
+        runEconomy(good, turns: 20)
+        runEconomy(bad, turns: 20)
+        let goodPerf = good.sectorPerformance(for: .agriculture)
+        let badPerf = bad.sectorPerformance(for: .agriculture)
+        print("[Minister] agriculture after 20 turns — good: eff \(goodPerf.efficiency) inv \(goodPerf.investmentLevel) out \(goodPerf.actualOutput); bad: eff \(badPerf.efficiency) inv \(badPerf.investmentLevel) out \(badPerf.actualOutput)")
+        XCTAssertGreaterThan(goodPerf.efficiency, badPerf.efficiency + 15)
+        XCTAssertGreaterThan(goodPerf.investmentLevel, badPerf.investmentLevel)
+        XCTAssertGreaterThan(goodPerf.actualOutput, badPerf.actualOutput + 8)
+    }
+
+    /// An empty ministry costs its sectors efficiency every turn and lands
+    /// less of their investment than a middling minister would.
+    func testVacantMinistryCostsEfficiencyEveryTurn() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let control = makeGame(seed: 44, in: container.mainContext)
+        let vacant = makeGame(seed: 44, in: container.mainContext)
+        character("collins", in: control).personalityCompetent = 50
+        character("collins", in: control).personalityCorrupt = 40
+        vacant.actionPoints = 5
+        XCTAssertTrue(NomenklaturaService.shared.dismiss(character("collins", in: vacant), game: vacant).success)
+
+        let controlEffect = try XCTUnwrap(MinistryEconomy.effect(for: .heavyIndustry, in: control))
+        let vacantEffect = try XCTUnwrap(MinistryEconomy.effect(for: .heavyIndustry, in: vacant))
+        XCTAssertEqual(controlEffect.efficiencyDrift, 0)
+        XCTAssertTrue(vacantEffect.isVacant)
+        XCTAssertEqual(vacantEffect.efficiencyDrift, BalanceConfig.vacantMinistryEfficiencyDrift)
+        XCTAssertEqual(vacantEffect.investmentPercent, BalanceConfig.vacantMinistryInvestmentPercent)
+        XCTAssertEqual(vacantEffect.paddingChance, 0, "nobody is there to pad")
+
+        runEconomy(control, turns: 15)
+        runEconomy(vacant, turns: 15)
+        let controlPerf = control.sectorPerformance(for: .heavyIndustry)
+        let vacantPerf = vacant.sectorPerformance(for: .heavyIndustry)
+        print("[Vacancy] heavyIndustry after 15 turns — seated: eff \(controlPerf.efficiency) inv \(controlPerf.investmentLevel) out \(controlPerf.actualOutput); vacant: eff \(vacantPerf.efficiency) inv \(vacantPerf.investmentLevel) out \(vacantPerf.actualOutput)")
+        XCTAssertLessThanOrEqual(vacantPerf.efficiency, controlPerf.efficiency - 2)
+        XCTAssertLessThan(vacantPerf.investmentLevel, controlPerf.investmentLevel)
+        XCTAssertLessThan(vacantPerf.actualOutput, controlPerf.actualOutput)
+    }
+
+    /// Finance, Gosplan and Internal Affairs: a competent, clean holder beats
+    /// a corrupt one, and a vacancy costs.
+    func testFinanceGosplanAndInternalAffairsReadTheBoard() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(seed: 55, in: container.mainContext)
+        game.stability = 40
+        let carpenter = character("carpenter", in: game)
+        carpenter.personalityCompetent = 85
+        carpenter.personalityCorrupt = 30
+        XCTAssertEqual(MinistryEconomy.treasuryLeakage(in: game), 0, "a sharp, honest Finance minister plugs the leaks")
+        let sharpWarning = try XCTUnwrap(MinistryEconomy.creditWarningThreshold(in: game))
+        XCTAssertLessThan(sharpWarning, BalanceConfig.creditCrashRiskThreshold, "and warns before the crash odds are real")
+
+        carpenter.personalityCompetent = 30
+        carpenter.personalityCorrupt = 85
+        XCTAssertGreaterThan(MinistryEconomy.treasuryLeakage(in: game), 0)
+        XCTAssertGreaterThan(try XCTUnwrap(MinistryEconomy.creditWarningThreshold(in: game)), sharpWarning)
+
+        // The warning is a real memo, once per crossing.
+        carpenter.personalityCompetent = 85
+        carpenter.personalityCorrupt = 30
+        game.setCreditStance(.neutral, forced: true)
+        game.creditBubble = sharpWarning + 5   // neutral credit cools it 2 this turn
+        runEconomy(game, turns: 1)
+        let memos = game.events.filter { $0.details["kind"] == "finance_credit_warning" }
+        XCTAssertEqual(memos.count, 1, "the Ministry of Finance warns once the gauge reaches \(sharpWarning)")
+
+        let kowalski = character("kowalski", in: game)
+        kowalski.personalityCompetent = 85
+        kowalski.personalityCorrupt = 10
+        let calmPlan = MinistryEconomy.gosplanPressure(in: game)
+        kowalski.personalityCompetent = 20
+        kowalski.personalityCorrupt = 90
+        XCTAssertLessThan(calmPlan, MinistryEconomy.gosplanPressure(in: game), "a corrupt planning chief drives padding")
+
+        let strickland = character("strickland", in: game)
+        strickland.personalityCompetent = 85
+        strickland.personalityCorrupt = 20
+        let orderly = MinistryEconomy.internalAffairsInstability(in: game)
+        strickland.personalityCompetent = 25
+        strickland.personalityCorrupt = 90
+        XCTAssertLessThan(orderly, 0)
+        XCTAssertGreaterThan(MinistryEconomy.internalAffairsInstability(in: game), 0)
+
+        game.actionPoints = 5
+        XCTAssertTrue(NomenklaturaService.shared.dismiss(carpenter, game: game).success)
+        XCTAssertNil(MinistryEconomy.creditWarningThreshold(in: game), "nobody warns from an empty ministry")
+        XCTAssertGreaterThan(MinistryEconomy.treasuryLeakage(in: game), 0)
+    }
+
+    /// With no board seated every ministerial effect is neutral.
+    func testBareGameIsNeutral() {
+        let game = Game(campaignId: "bare_ministry_test")
+        XCTAssertNil(MinistryEconomy.effect(for: .agriculture, in: game))
+        XCTAssertEqual(MinistryEconomy.treasuryLeakage(in: game), 0)
+        XCTAssertEqual(MinistryEconomy.gosplanPressure(in: game), 0)
+        XCTAssertEqual(MinistryEconomy.agricultureGrainPercent(in: game), 100)
+        XCTAssertEqual(MinistryEconomy.internalAffairsInstability(in: game), 0)
+        XCTAssertNil(MinistryEconomy.creditWarningThreshold(in: game))
+        EconomyService.shared.processEconomy(game: game)
+    }
+
+    // MARK: Target-sector actions
+
+    /// An action aimed at a sector changes that sector — and only that one —
+    /// and is executed through that sector's ministry.
+    func testSectorActionWorksOnItsTargetSector() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(seed: 66, in: container.mainContext)
+        game.actionPoints = 5
+        let transportBefore = game.sectorPerformance(for: .transport)
+        let heavyBefore = game.sectorPerformance(for: .heavyIndustry)
+
+        let abandon = try XCTUnwrap(EconomicAction.allActions.first { $0.id == "abandon_sector" })
+        let result = EconomicActionService.shared.executeAction(abandon, targetSector: .transport, for: game, modelContext: container.mainContext)
+        let impact = try XCTUnwrap(abandon.sectorImpact(succeeded: result.succeeded))
+        let transportAfter = game.sectorPerformance(for: .transport)
+        let heavyAfter = game.sectorPerformance(for: .heavyIndustry)
+        print("[SectorAction] abandon transport (\(result.succeeded ? "success" : "failure")): investment \(transportBefore.investmentLevel)->\(transportAfter.investmentLevel), production \(transportBefore.productionLevel)->\(transportAfter.productionLevel)")
+        XCTAssertTrue(result.succeeded, "a near-certain action under a sharp premier")
+        XCTAssertEqual(transportAfter.investmentLevel, max(0, transportBefore.investmentLevel + impact.investment))
+        XCTAssertEqual(transportAfter.productionLevel, max(0, transportBefore.productionLevel + impact.production))
+        XCTAssertEqual(heavyAfter.investmentLevel, heavyBefore.investmentLevel, "other sectors are untouched")
+        XCTAssertEqual(heavyAfter.productionLevel, heavyBefore.productionLevel)
+
+        // A fixed-sector action works on its own sector whatever was picked.
+        let reform = try XCTUnwrap(EconomicAction.allActions.first { $0.id == "agricultural_reform" })
+        XCTAssertEqual(reform.effectiveSector(picked: .energy), .agriculture)
+
+        // The roll belongs to the sector's ministry: a sharp minister beats an
+        // empty office.
+        let thompson = character("thompson", in: game)
+        thompson.personalityCompetent = 90
+        let sharp = EconomicActionService.shared.executionModifier(for: .energy, game: game)
+        XCTAssertEqual(sharp, thompson.competenceSuccessModifier, accuracy: 0.0001)
+        XCTAssertTrue(NomenklaturaService.shared.dismiss(thompson, game: game).success)
+        XCTAssertEqual(EconomicActionService.shared.executionModifier(for: .energy, game: game),
+                       BalanceConfig.vacantMinistryRollModifier, accuracy: 0.0001)
+    }
+
+    // MARK: Grain and food
+
+    /// Grain extraction follows the grain belt's farms, its first secretary
+    /// and the Minister of Agriculture; a grain shortfall reaches the table.
+    func testGrainFollowsTheFarmsAndADeficitCutsFood() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let rich = makeGame(seed: 77, in: container.mainContext)
+        let poor = makeGame(seed: 77, in: container.mainContext)
+        let richBelt = try XCTUnwrap(rich.regions.first { $0.regionId == "zone_3" })
+        let poorBelt = try XCTUnwrap(poor.regions.first { $0.regionId == "zone_3" })
+        poorBelt.agriculturalOutput = 30
+        if var governor = poorBelt.governor {
+            governor.competence = 20
+            poorBelt.governor = governor
+        }
+        XCTAssertGreaterThan(MinistryEconomy.regionalGrainPercent(for: richBelt, in: rich),
+                             MinistryEconomy.regionalGrainPercent(for: poorBelt, in: poor))
+
+        EconomySupplyChainEngine.shared.processSupplyChain(game: rich)
+        EconomySupplyChainEngine.shared.processSupplyChain(game: poor)
+        let richGrain = rich.lastSupplyChainResult?.extractedByRegion["zone_3"]?["grain"] ?? 0
+        let poorGrain = poor.lastSupplyChainResult?.extractedByRegion["zone_3"]?["grain"] ?? 0
+        print("[Grain] grain belt extraction — healthy: \(richGrain), run-down: \(poorGrain)")
+        XCTAssertGreaterThan(richGrain, poorGrain)
+
+        // Empty granaries and no grain from the regions: the people go short.
+        let hungry = makeGame(seed: 78, in: container.mainContext)
+        for region in hungry.regions {
+            var endowments = region.endowments
+            endowments[.grain] = nil
+            region.endowments = endowments
+        }
+        var reserves = hungry.strategicReserves
+        reserves[.grain] = 0
+        hungry.strategicReserves = reserves
+        let foodBefore = hungry.foodSupply
+        EconomySupplyChainEngine.shared.processSupplyChain(game: hungry)
+        print("[Grain] deficit: food \(foodBefore) -> \(hungry.foodSupply), deficits \(hungry.lastSupplyChainResult?.deficitResources ?? [])")
+        XCTAssertTrue(hungry.lastSupplyChainResult?.deficitResources.contains("grain") ?? false)
+        XCTAssertLessThan(hungry.foodSupply, foodBefore, "a grain deficit must move the food supply")
+    }
+
+    // MARK: Paid imports
+
+    /// A shortfall the treasury pays to import is not also charged to the
+    /// constituency; an unpaid one is.
+    func testPaidImportSparesTheConstituency() throws {
+        let container = try SimulationFixtures.makeContainer()
+        for (treasury, shouldBleed) in [(80, false), (0, true)] {
+            let game = makeGame(seed: 88, in: container.mainContext)
+            setFocus("conventional_arms", for: .defense, in: game)   // inputs: steel
+            let result = SupplyChainResult(
+                turn: game.turnNumber,
+                extractedByRegion: [:],
+                producedBySector: [:],
+                consumedBySector: [:],
+                shortfallBySector: [EconomicSector.defense.rawValue: 30],
+                deficitResources: [StrategicResource.steel.rawValue],
+                tradeImportsByPartner: [:],
+                tradeExportsByPartner: [:]
+            )
+            game.lastSupplyChainResultData = try JSONEncoder().encode(result)
+            game.treasury = treasury
+            let militaryBefore = game.militaryLoyalty
+
+            GameEngine.shared.applyStrategicResourceFeedback(game: game)
+            print("[Import] treasury \(treasury): military \(militaryBefore) -> \(game.militaryLoyalty), treasury now \(game.treasury)")
+            if shouldBleed {
+                XCTAssertLessThan(game.militaryLoyalty, militaryBefore, "an unpaid shortfall bites the army")
+            } else {
+                XCTAssertEqual(game.militaryLoyalty, militaryBefore, "the treasury paid for the steel; the army is not also charged")
+                XCTAssertEqual(game.treasury, treasury - BalanceConfig.strategicImportCost)
+            }
+        }
+    }
+}

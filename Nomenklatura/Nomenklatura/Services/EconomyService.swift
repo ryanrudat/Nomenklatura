@@ -297,8 +297,9 @@ class EconomyService {
         // Governance dividend.
         delta += calculateGovernanceBonus(game: game)
 
-        // Base state revenue (mirrors the 2c step in processEconomy).
+        // Base state revenue and leakage (mirror steps 2c / 2c' in processEconomy).
         delta += calculateBaseStateRevenue(game: game)
+        delta -= MinistryEconomy.treasuryLeakage(in: game)
 
         // Active sector-focus upkeep.
         for sector in EconomicSector.allCases {
@@ -600,13 +601,9 @@ class EconomyService {
     }
 
     private func calculateCorruption(game: Game) -> Int {
-        // Corruption/inefficiency is inverse of stability
-        // Lower stability = more waste.
-        // Divisor widened from /10 → /15 (rebalance 2026-05): old formula bled
-        // +6/turn at stability=40 which compounded the death spiral. New scaling:
-        // stability=80 → +1, stability=40 → +4, stability=20 → +5.
-        let inefficiency = max(0, (100 - game.stability) / BalanceConfig.corruptionStabilityDivisor)
-        return inefficiency
+        // The leakage processEconomy really charges: instability-driven waste
+        // ((100 − stability) ÷ 15) scaled by the Ministry of Finance.
+        MinistryEconomy.treasuryLeakage(in: game)
     }
 
     /// Stable-governance dividend — small flat income when the apparatus is
@@ -816,6 +813,14 @@ class EconomyService {
         // about -1/turn — pressure, not a death slide.
         game.applyStat("treasury", change: calculateBaseStateRevenue(game: game))
 
+        // 2c'. Leakage — waste and theft, the economic report's "Inefficiency"
+        // line, scaled by how well the Ministry of Finance guards the books
+        // (zero with no board seated). It used to be display-only.
+        let leakage = MinistryEconomy.treasuryLeakage(in: game)
+        if leakage > 0 {
+            game.applyStat("treasury", change: -leakage)
+        }
+
         // 2d. Credit cycle — bubble evolution under the current lending
         // stance, and the crash roll once overheated (see CreditPolicy).
         processCreditCycle(game: game)
@@ -823,6 +828,9 @@ class EconomyService {
         // 2e. Growth tournament — governors pad their reported returns;
         // ripe distortion can be exposed (see GrowthTournament).
         processGrowthTournament(game: game)
+
+        // 2e'. Ministries pad their sectors' returns the same way.
+        processMinistryPadding(game: game)
 
         // 2f. Pilot zone — Special Development Zone scoring and resolution
         // (see PilotZone).
@@ -963,11 +971,39 @@ class EconomyService {
             game.applyStat("eliteLoyalty", change: -1)
         }
 
+        issueCreditWarningIfDue(game: game)
+
         // Crash roll: risk begins above 60, rising linearly (bubble − 50)%.
         let bubble = game.creditBubble
         if bubble > BalanceConfig.creditCrashRiskThreshold, Int.random(in: 1...100, using: &rng) <= bubble - BalanceConfig.creditCrashChanceOffset {
             applyCreditCrash(game: game)
         }
+    }
+
+    /// The Ministry of Finance's early warning: once the gauge reaches the
+    /// minister's threshold (lower for a competent, honest minister; none at
+    /// all while the post is vacant) a memo lands once, and re-arms when the
+    /// gauge cools well below it.
+    private func issueCreditWarningIfDue(game: Game) {
+        let issuedKey = "credit_warning_issued"
+        guard let threshold = MinistryEconomy.creditWarningThreshold(in: game) else { return }
+        let bubble = game.creditBubble
+        if bubble < threshold - BalanceConfig.financeWarningResetMargin {
+            if game.intVariable(issuedKey) != 0 { game.setIntVariable(issuedKey, 0) }
+            return
+        }
+        guard bubble >= threshold, game.intVariable(issuedKey) == 0,
+              let minister = NomenklaturaService.shared.holder(of: MinistryEconomy.financePostId, in: game) else { return }
+        game.setIntVariable(issuedKey, 1)
+
+        let risk = bubble > BalanceConfig.creditCrashRiskThreshold
+            ? "The crash odds are already \(bubble - BalanceConfig.creditCrashChanceOffset)% a turn."
+            : "Above \(BalanceConfig.creditCrashRiskThreshold) the odds of a crash become real."
+        let summary = "Memorandum from \(minister.name), Minister of Finance: enterprise credit is overheating (gauge \(bubble)/100). \(risk) The ministry recommends tightening before the State Bank has to."
+        let event = GameEvent(turnNumber: game.turnNumber, eventType: .outcome, summary: summary)
+        event.importance = 6
+        event.details = ["kind": "finance_credit_warning", "bubble": String(bubble)]
+        game.events.append(event)
     }
 
     private func applyCreditCrash(game: Game) {
@@ -1092,6 +1128,7 @@ class EconomyService {
     /// tournament pressure ("the center demands numbers"). Ripe distortion
     /// can be exposed by events — the shock scales with how long the lie ran.
     private func processGrowthTournament(game: Game) {
+        let gosplanPressure = MinistryEconomy.gosplanPressure(in: game)
         var rng = game.rng
         defer { game.rng = rng }
 
@@ -1105,6 +1142,7 @@ class EconomyService {
             let competence = governor?.competence ?? 50
             var padChance = (corruption + (100 - competence)) / BalanceConfig.statPaddingChanceDivisor   // ~10-45%
             if game.gdpIndex < 100 { padChance += BalanceConfig.gdpPressurePaddingBonus }
+            padChance += gosplanPressure
             if Int.random(in: 1...100, using: &rng) <= padChance {
                 distortion += Int.random(in: 1...2, using: &rng)
                 game.setStatDistortion(distortion, for: region.regionId)
@@ -1485,74 +1523,173 @@ class EconomyService {
         processSectorPerformance(game: game)
     }
 
-    /// Process each sector's performance, applying dependencies and natural drift
+    /// Where a sector is heading this turn: the levels its production, morale
+    /// and efficiency drift toward, and the investment it will hold after
+    /// this turn's inflow and depreciation. Pure — the Gosplan screens show
+    /// the same numbers the turn applies.
+    struct SectorOutlook {
+        var productionTarget: Int
+        var moraleTarget: Int
+        var efficiencyTarget: Int
+        var investment: Int
+        var investmentInflow: Int
+        var investmentDepreciation: Int
+        /// The ministry's own per-turn push on efficiency (0 with no board).
+        var ministerEfficiencyDrift: Int
+    }
+
+    func sectorOutlook(for sector: EconomicSector, game: Game) -> SectorOutlook {
+        let current = game.sectorPerformance(for: sector)
+        let focus = game.activeFocus(for: sector)
+        let ministry = MinistryEconomy.effect(for: sector, in: game)
+        let base = BalanceConfig.sectorTargetBase
+
+        // Investment: a real inflow — a share of base revenue plus the focus
+        // upkeep the treasury pays — of which the ministry lands its share;
+        // depreciation eats a fixed fraction of the stock.
+        let rawInflow = calculateBaseStateRevenue(game: game) * BalanceConfig.sectorInvestmentRevenueSharePercent / 100
+            + max(0, focus?.treasuryCostPerTurn ?? 0) * BalanceConfig.sectorInvestmentPerUpkeepPoint
+        let inflow = rawInflow * (ministry?.investmentPercent ?? 100) / 100
+        let depreciation = max(1, current.investmentLevel / BalanceConfig.sectorInvestmentDepreciationDivisor)
+        let investment = max(0, min(100, current.investmentLevel + inflow - depreciation))
+
+        var policyProduction = 0
+        var policyEfficiency = 0
+        applySectorPolicyEffects(game: game, sector: sector, productionChange: &policyProduction, efficiencyChange: &policyEfficiency)
+
+        var production = BalanceConfig.sectorProductionTargetBase
+            + (focus?.sectorProductionModifier ?? 0) * BalanceConfig.sectorFocusProductionScale
+            + (investment - base) / BalanceConfig.sectorInvestmentProductionDivisor
+            + (current.efficiency - base) / BalanceConfig.sectorEfficiencyProductionDivisor
+            + policyProduction * BalanceConfig.sectorPolicyTargetScale
+        for dependency in sector.dependencies {
+            production += (game.sectorPerformance(for: dependency).actualOutput - base) / BalanceConfig.sectorDependencyDivisor
+        }
+        // Inputs the supply chain could not deliver last turn idle the plant.
+        if let satisfaction = game.lastSupplyChainResult?.shortfallBySector[sector.rawValue] {
+            production -= (100 - satisfaction) / BalanceConfig.sectorSupplyShortfallDivisor
+        }
+
+        var morale = base + (focus?.sectorMoraleModifier ?? 0)
+            + (game.popularSupport - base) / BalanceConfig.sectorMoraleSupportDivisor
+        if game.stability <= 40 {
+            morale -= BalanceConfig.sectorMoraleInstabilityPenalty
+        }
+
+        var efficiency = base + (focus?.sectorEfficiencyModifier ?? 0)
+            + (investment - base) / BalanceConfig.sectorInvestmentEfficiencyDivisor
+            + policyEfficiency * BalanceConfig.sectorPolicyTargetScale
+        // Nationalization's bureaucratic drag is permanent: it lowers where
+        // the sector settles, not just this turn's figure.
+        if game.flags.contains(EconomicActionService.shared.nationalizedSectorFlag(for: sector)) {
+            efficiency += BalanceConfig.nationalizedSectorEfficiencyPenalty
+        }
+
+        return SectorOutlook(
+            productionTarget: max(0, min(100, production)),
+            moraleTarget: max(0, min(100, morale)),
+            efficiencyTarget: max(0, min(100, efficiency)),
+            investment: investment,
+            investmentInflow: inflow,
+            investmentDepreciation: depreciation,
+            ministerEfficiencyDrift: ministry?.efficiencyDrift ?? 0
+        )
+    }
+
+    /// One turn's move toward a target: a quarter of the gap, rounded.
+    private func driftStep(from current: Int, to target: Int) -> Int {
+        Int((Double(target - current) / Double(BalanceConfig.sectorDriftDivisor)).rounded())
+    }
+
+    /// Process each sector's performance. Steady state: production, morale
+    /// and efficiency each close part of the gap to the sector's outlook
+    /// every turn, and the ministry pushes efficiency on top. The focus
+    /// modifiers set where a sector settles; they used to be added every
+    /// turn, so half the focuses collapsed into sector crisis and the rest
+    /// pinned at 100 (engine audit 2026-10).
     private func processSectorPerformance(game: Game) {
-        // Process each sector
         for sector in EconomicSector.allCases {
-            var productionChange = 0
-            var moraleChange = 0
-            var efficiencyChange = 0
-
-            let currentPerf = game.sectorPerformance(for: sector)
-
-            // 1. Check dependency health - weak dependencies hurt production
-            for depSector in sector.dependencies {
-                let depPerf = game.sectorPerformance(for: depSector)
-                if depPerf.actualOutput < 40 {
-                    productionChange -= 3  // Dependent sector struggling
-                } else if depPerf.actualOutput < 60 {
-                    productionChange -= 1
-                } else if depPerf.actualOutput >= 80 {
-                    productionChange += 1  // Strong dependencies boost output
-                }
-            }
-
-            // 2. Investment effects - investment drives production growth
-            if currentPerf.investmentLevel >= 70 {
-                productionChange += 2
-                efficiencyChange += 1
-            } else if currentPerf.investmentLevel <= 30 {
-                productionChange -= 2  // Underinvestment causes decay
-                efficiencyChange -= 1
-            }
-
-            // Investment naturally decays (needs constant allocation)
-            game.applySectorChange(sector, investmentChange: BalanceConfig.sectorInvestmentDecayPerTurn)
-
-            // 3. Morale effects from national conditions
-            if game.popularSupport >= 70 {
-                moraleChange += 1
-            } else if game.popularSupport <= 30 {
-                moraleChange -= 2
-            }
-
-            // Stability affects worker morale
-            if game.stability <= 40 {
-                moraleChange -= 1
-            }
-
-            // 4. Policy effects on specific sectors
-            applySectorPolicyEffects(game: game, sector: sector, productionChange: &productionChange, efficiencyChange: &efficiencyChange)
-
-            // 5. Sector focus modifiers
+            advanceSector(sector, game: game)
             let focus = game.activeFocus(for: sector)
-            if let focus {
-                productionChange += focus.sectorProductionModifier
-                moraleChange += focus.sectorMoraleModifier
-                efficiencyChange += focus.sectorEfficiencyModifier
 
-                if focus.treasuryCostPerTurn != 0 {
-                    game.applyStat("treasury", change: -focus.treasuryCostPerTurn)
-                }
+            if let focus, focus.treasuryCostPerTurn != 0 {
+                game.applyStat("treasury", change: -focus.treasuryCostPerTurn)
             }
 
-            // 6. Apply changes
-            game.applySectorChange(sector, productionChange: productionChange, moraleChange: moraleChange, efficiencyChange: efficiencyChange)
-
-            // 7. Sector output affects national economy (shaped by active focus)
+            // Sector output affects national economy (shaped by active focus)
             let newPerf = game.sectorPerformance(for: sector)
             applySectorToNationalEconomy(game: game, sector: sector, performance: newPerf, focus: focus)
         }
+    }
+
+    /// One turn of a sector's own dynamics: each metric drifts toward its
+    /// outlook, the ministry pushes efficiency, investment takes its inflow
+    /// and depreciation.
+    private func advanceSector(_ sector: EconomicSector, game: Game) {
+        let current = game.sectorPerformance(for: sector)
+        let outlook = sectorOutlook(for: sector, game: game)
+        game.updateSector(
+            sector,
+            production: current.productionLevel + driftStep(from: current.productionLevel, to: outlook.productionTarget),
+            investment: outlook.investment,
+            morale: current.workerMorale + driftStep(from: current.workerMorale, to: outlook.moraleTarget),
+            efficiency: current.efficiency + driftStep(from: current.efficiency, to: outlook.efficiencyTarget)
+                + outlook.ministerEfficiencyDrift
+        )
+    }
+
+    /// Start a new game's sectors at their steady state. The economy the
+    /// player inherits has been running for years; without this every sector
+    /// spent the opening turns climbing from 50 and every focus paid half.
+    /// Sector dynamics only — no treasury, no national effects, no RNG.
+    func settleSectors(game: Game) {
+        for _ in 0..<BalanceConfig.sectorSettleTurns {
+            for sector in EconomicSector.allCases {
+                advanceSector(sector, game: game)
+            }
+        }
+    }
+
+    /// Ministries pad their sectors' returns the way governors pad their
+    /// regions': corrupt or incompetent ministers more often, and every
+    /// ministry more under a planning chief who sets targets nobody can meet
+    /// honestly. The padding flatters the Five-Year Plan review until it is
+    /// exposed. A vacant ministry has nobody to pad.
+    private func processMinistryPadding(game: Game) {
+        guard NomenklaturaService.shared.board(in: game) != nil else { return }
+        let pressure = MinistryEconomy.gosplanPressure(in: game)
+        var rng = game.rng
+        defer { game.rng = rng }
+
+        for sector in EconomicSector.allCases {
+            var distortion = game.sectorDistortion(for: sector)
+            if let ministry = MinistryEconomy.effect(for: sector, in: game), !ministry.isVacant,
+               Int.random(in: 1...100, using: &rng) <= ministry.paddingChance + pressure {
+                distortion += Int.random(in: 1...2, using: &rng)
+                game.setSectorDistortion(distortion, for: sector)
+            }
+
+            if distortion >= GrowthTournament.shockThreshold,
+               Int.random(in: 1...100, using: &rng) <= GrowthTournament.shockChancePercent {
+                applyMinistryPaddingShock(game: game, sector: sector, distortion: distortion)
+            }
+        }
+    }
+
+    private func applyMinistryPaddingShock(game: Game, sector: EconomicSector, distortion: Int) {
+        game.applySectorChange(sector, productionChange: -distortion)
+        game.applyStat("treasury", change: -distortion / BalanceConfig.statShockTreasuryDivisor)
+        game.applyStat("stability", change: BalanceConfig.ministryPaddingShockStability)
+        game.setSectorDistortion(0, for: sector)
+
+        let postId = MinistryEconomy.postId(for: sector)
+        let ministry = NomenklaturaCatalog.post(postId)?.title ?? "the ministry"
+        let summary = "The \(sector.displayName.lowercased()) returns filed by \(ministry) were fiction: \(distortion) points of output that existed only in the reports. The plan figures are restated, the shortfall lands at once, and the questions start with whoever signed them."
+        let event = GameEvent(turnNumber: game.turnNumber, eventType: .crisis, summary: summary)
+        event.importance = 7
+        event.details = ["kind": "ministry_padding_exposed", "sector": sector.rawValue, "postId": postId]
+        game.events.append(event)
+        game.variables["press_domestic_flash"] = "statistics_scandal"
     }
 
     /// Apply policy effects to specific sectors

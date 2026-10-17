@@ -1349,7 +1349,8 @@ struct EconomicActionCard: View {
                 actionVerb: action.actionVerb,
                 onConfirm: {
                     showingConfirmation = false
-                    if action.targetType == .sector {
+                    // Actions bound to one sector (agricultural reform) skip the picker.
+                    if action.targetType == .sector && action.targetSector == nil {
                         showingSectorSheet = true
                     } else {
                         executeAction(sector: nil)
@@ -1366,6 +1367,7 @@ struct EconomicActionCard: View {
         .sheet(isPresented: $showingSectorSheet) {
             SectorSelectionSheet(
                 action: action,
+                game: game,
                 onSelect: { sector in
                     showingSectorSheet = false
                     executeAction(sector: sector)
@@ -1509,6 +1511,7 @@ struct LockedEconomicActionsPreview: View {
 
 struct SectorSelectionSheet: View {
     let action: EconomicAction
+    let game: Game
     let onSelect: (EconomicSector) -> Void
     let onCancel: () -> Void
     @Environment(\.theme) var theme
@@ -1524,9 +1527,12 @@ struct SectorSelectionSheet: View {
                             Image(systemName: sector.iconName)
                                 .foregroundColor(theme.accentGold)
 
-                            VStack(alignment: .leading) {
+                            VStack(alignment: .leading, spacing: 2) {
                                 Text(sector.displayName)
                                     .foregroundColor(theme.inkBlack)
+                                // The ministry that will carry it out — its
+                                // minister's competence scales the roll.
+                                SectorMinistryLine(sector: sector, game: game)
                             }
 
                             Spacer()

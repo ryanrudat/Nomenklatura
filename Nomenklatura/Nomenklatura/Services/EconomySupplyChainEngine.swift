@@ -17,7 +17,12 @@
 //
 //    2.5 Feed — the civilian population consumes grain each turn, scaled
 //       by the number of regions still under state control. Unmet demand
-//       is recorded as a grain deficit like any recipe shortfall.
+//       is recorded as a grain deficit like any recipe shortfall, and the
+//       shortfall reaches the table: food supply falls with it.
+//
+//  Grain extraction is not a static endowment: each region's grain scales
+//  with its agricultural output and its first secretary's competence, and
+//  the whole harvest with the Minister of Agriculture (MinistryEconomy).
 //
 //    3. Record — write a SupplyChainResult to game.lastSupplyChainResult
 //       so the UI (Phase 3.3) can show "Energy strained: oil 33%
@@ -50,15 +55,17 @@ final class EconomySupplyChainEngine {
         var tradeImports: [String: [String: Int]] = [:]
         var tradeExports: [String: [String: Int]] = [:]
 
-        // STEP 1: Extract from regions
+        // STEP 1: Extract from regions. The grain belt delivers what its farms
+        // grow, under its first secretary and the Ministry of Agriculture.
+        let agricultureGrainPercent = MinistryEconomy.agricultureGrainPercent(in: game)
         for region in game.regions {
-            let multiplier = extractionMultiplier(for: region)
-            guard multiplier > 0 else { continue }
+            guard extractionMultiplier(for: region) > 0 else { continue }
 
             var regionExtraction: [String: Int] = [:]
             for (resource, capacity) in region.endowments {
                 guard game.canUse(resource) else { continue }
-                let amount = Int((Double(capacity) * multiplier).rounded())
+                let amount = extraction(of: resource, capacity: capacity, from: region,
+                                        agricultureGrainPercent: agricultureGrainPercent, game: game)
                 guard amount > 0 else { continue }
                 reserves[resource, default: 0] += amount
                 regionExtraction[resource.rawValue] = amount
@@ -131,6 +138,14 @@ final class EconomySupplyChainEngine {
                 // Unmet civilian demand is a grain deficit exactly like a recipe
                 // shortfall — the auto-import/constituency-bleed feedback picks it up.
                 shortResources.insert(.grain)
+                // ...and the people eat less this turn: the granary and the
+                // food supply are one model, not two. Rationing absorbs a
+                // small gap; a real shortfall reaches the table.
+                let unmetPercent = (grainDemand - eaten) * 100 / grainDemand
+                let foodLoss = unmetPercent / BalanceConfig.grainDeficitFoodDivisor
+                if foodLoss > 0 {
+                    game.applyStat("foodSupply", change: -foodLoss)
+                }
             }
         }
 
@@ -175,7 +190,26 @@ final class EconomySupplyChainEngine {
         return 2 + feedingRegions * 2
     }
 
-    // MARK: - Extraction Multiplier
+    // MARK: - Extraction
+
+    /// What one region delivers of one resource this turn: its endowment,
+    /// scaled by its political status, and for grain by its farms, its first
+    /// secretary and the Ministry of Agriculture. Shared with the focus
+    /// forecast so the preview extracts what the turn will.
+    func extraction(of resource: StrategicResource, from region: Region, game: Game) -> Int {
+        extraction(of: resource, capacity: region.endowments[resource] ?? 0, from: region,
+                   agricultureGrainPercent: MinistryEconomy.agricultureGrainPercent(in: game), game: game)
+    }
+
+    private func extraction(of resource: StrategicResource, capacity: Int, from region: Region,
+                            agricultureGrainPercent: Int, game: Game) -> Int {
+        var scaled = Double(capacity) * extractionMultiplier(for: region)
+        if resource == .grain {
+            scaled *= Double(MinistryEconomy.regionalGrainPercent(for: region, in: game)) / 100
+            scaled *= Double(agricultureGrainPercent) / 100
+        }
+        return Int(scaled.rounded())
+    }
 
     /// Per-region extraction efficiency. Reflects political reality: a
     /// rebellious region cannot deliver coal even if the deposit exists.

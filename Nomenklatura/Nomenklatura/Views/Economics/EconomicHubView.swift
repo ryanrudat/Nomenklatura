@@ -419,6 +419,16 @@ struct EconomicHubView: View {
         }
     }
 
+    /// Who watches the gauge for you: the Minister of Finance warns once the
+    /// bubble reaches their threshold; nobody warns while the post is vacant.
+    private var financeWatchText: String {
+        let minister = MinistryEconomy.occupancy(of: MinistryEconomy.financePostId, in: game).character
+        guard let minister, let threshold = MinistryEconomy.creditWarningThreshold(in: game) else {
+            return "MINISTRY OF FINANCE VACANT — NOBODY WILL WARN YOU"
+        }
+        return "\(minister.name.uppercased()) (FINANCE) WARNS AT \(threshold)/100"
+    }
+
     private var creditPolicyCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -458,6 +468,12 @@ struct EconomicHubView: View {
             Text(game.creditStance.effectCaption)
                 .font(.system(size: 9, design: .monospaced))
                 .foregroundColor(theme.inkGray)
+
+            if NomenklaturaService.shared.board(in: game) != nil {
+                Text(financeWatchText)
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundColor(MinistryEconomy.creditWarningThreshold(in: game) == nil ? theme.stampRed : theme.inkGray)
+            }
 
             AdvisorNote(text: "Loose credit buys growth and the enterprise managers' affection — until the gauge crosses 60 and the crash odds printed above become real. Tightening cools it, but the elite pay first: one point of loyalty every turn. And while the price bureau holds full controls, inflation hides — the cost waits in the shortage queue, not the price tag.")
 
@@ -589,6 +605,9 @@ struct EconomicHubView: View {
                 .padding(.horizontal, 15)
 
             AdvisorNote(text: "Every sector feeds something beyond itself: the farms feed the food supply, the mills feed industry and the army's patience, the power plants feed everyone's inputs. Open a sector and change its focus — I will bring you the full forecast before you sign anything.")
+                .padding(.horizontal, 15)
+
+            MinistriesCard(game: game)
                 .padding(.horizontal, 15)
 
             ForEach(EconomicSector.allCases, id: \.self) { sector in
@@ -740,6 +759,8 @@ private struct SectorDetailCard: View {
             }
 
             SectorBar(value: production)
+
+            SectorMinistryLine(sector: sector, game: game)
 
             if let deps = sectorDependencies(sector) {
                 HStack(spacing: 4) {

@@ -149,6 +149,10 @@ class RegionSecessionService {
             }
         }
 
+        // The Ministry of Internal Affairs: a competent, clean minister's
+        // militia keeps order everywhere; a corrupt one sells it.
+        score += MinistryEconomy.internalAffairsInstability(in: game)
+
         return max(0, min(100, score))
     }
 
