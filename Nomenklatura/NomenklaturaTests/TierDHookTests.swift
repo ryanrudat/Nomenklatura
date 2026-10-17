@@ -207,14 +207,14 @@ final class TierDHookTests: XCTestCase {
         game.characters.append(contentsOf: [scapegoat, waverer, careerist])
 
         let action = try XCTUnwrap(PartyAction.allActions.first { $0.id == "purge_faction" })
+        let treasuryBefore = game.treasury
         let initiation = PartyActionService.shared.executeAction(
             action,
-            targetCadre: nil,
-            targetDepartment: nil,
-            targetFactionId: "opposition",
+            target: .faction("opposition"),
             for: game,
             modelContext: context
         )
+        XCTAssertEqual(game.treasury, treasuryBefore - action.treasuryCost, "The one-off treasury is charged at signing (R17)")
         XCTAssertTrue(initiation.succeeded, "Campaign must initiate (was: \(initiation.description))")
         let campaign = try XCTUnwrap(initiation.campaignStarted)
         XCTAssertEqual(campaign.targetFactionId, "opposition", "The campaign must lock onto the targeted faction")
