@@ -432,75 +432,11 @@ final class BureauOperationsService {
 
     // MARK: - Available Tasks
 
-    /// Get available tasks for a bureau based on player position and cooldowns
+    /// The bureau's directive cards with availability and cooldown set. One
+    /// builder serves the directive phase, the Ledger and the harness
+    /// (design §10.1: `BureauTask.directiveTasks(for:game:)`).
     func getAvailableTasks(for bureau: ExpandedCareerTrack, game: Game) -> [BureauTask] {
-        let baseTasks = BureauTask.tasks(for: bureau)
-        let positionIndex = game.currentPositionIndex
-        let affinity = getBureauAffinity(bureau: bureau, game: game)
-
-        return baseTasks.map { task in
-            var mutableTask = task
-
-            // Check position requirement
-            if positionIndex < task.minimumPosition {
-                mutableTask.isAvailable = false
-                mutableTask.unavailableReason = "Requires position level \(task.minimumPosition)"
-            }
-
-            // Check affinity requirement
-            else if affinity < task.requiredAffinity {
-                mutableTask.isAvailable = false
-                mutableTask.unavailableReason = "Requires \(task.requiredAffinity)% bureau affinity"
-            }
-
-            // Check cooldown
-            else {
-                let cooldownRemaining = getCooldownRemaining(
-                    actionId: task.actionId,
-                    bureau: bureau,
-                    game: game
-                )
-                mutableTask.cooldownRemaining = cooldownRemaining
-                if cooldownRemaining > 0 {
-                    mutableTask.isAvailable = false
-                    mutableTask.unavailableReason = "Available in \(cooldownRemaining) turn(s)"
-                }
-            }
-
-            return mutableTask
-        }
-    }
-
-    /// Get cooldown remaining for an action
-    private func getCooldownRemaining(actionId: String, bureau: ExpandedCareerTrack, game: Game) -> Int {
-        switch bureau {
-        case .securityServices:
-            let cooldowns = SecurityActionService.shared.getSecurityCooldowns(for: game)
-            return cooldowns.turnsRemaining(actionId: actionId, currentTurn: game.turnNumber)
-        case .economicPlanning:
-            let cooldowns = EconomicActionService.shared.getEconomicCooldowns(for: game)
-            return cooldowns.turnsRemaining(actionId: actionId, currentTurn: game.turnNumber)
-        case .partyApparatus:
-            let cooldowns = PartyActionService.shared.getPartyCooldowns(for: game)
-            return cooldowns.turnsRemaining(actionId: actionId, currentTurn: game.turnNumber)
-        default:
-            return 0
-        }
-    }
-
-    /// Get player's affinity with a bureau
-    private func getBureauAffinity(bureau: ExpandedCareerTrack, game: Game) -> Int {
-        let scores = game.trackAffinityScores
-        switch bureau {
-        case .securityServices:
-            return scores.securityServices
-        case .economicPlanning:
-            return scores.economicPlanning
-        case .partyApparatus:
-            return scores.partyApparatus
-        default:
-            return 0
-        }
+        BureauTask.directiveTasks(for: bureau, game: game)
     }
 
     // MARK: - Helper Methods
@@ -534,15 +470,23 @@ final class BureauOperationsService {
 
     // MARK: - Task Execution
 
-    /// Unified result for bureau task execution
+    /// Unified result for bureau task execution.
+    ///
+    /// `tookEffect` (ruling R17) is true on every path past validation: a
+    /// won roll, a lost roll, a no-roll action, a started operation or a
+    /// queued Committee item. It is false only for a refusal (validation, a
+    /// missing target, no network), which spends nothing.
     struct TaskExecutionResult {
         let succeeded: Bool
         let roll: Int
         let successChance: Int
         let description: String
         let networkCostApplied: Int
-        let operationInitiated: Bool
+        let tookEffect: Bool
         let errorMessage: String?
+
+        /// Older name for `tookEffect`, kept so views and the harness compile.
+        var operationInitiated: Bool { tookEffect }
 
         static func failure(_ message: String) -> TaskExecutionResult {
             TaskExecutionResult(
@@ -551,7 +495,7 @@ final class BureauOperationsService {
                 successChance: 0,
                 description: message,
                 networkCostApplied: 0,
-                operationInitiated: false,
+                tookEffect: false,
                 errorMessage: message
             )
         }
@@ -563,22 +507,27 @@ final class BureauOperationsService {
                 successChance: successChance,
                 description: description,
                 networkCostApplied: networkCost,
-                operationInitiated: operationInitiated,
+                tookEffect: tookEffect,
                 errorMessage: errorMessage
             )
         }
     }
 
-    /// Execute a bureau task by routing to the appropriate action service.
-    /// Pass `targetCharacter` for security tasks where the player chose the target.
-    /// Pass `viaDecree: true` for security tasks issued under Chairman's Decree —
-    /// bypasses committee approval / maxTargetPosition at a steep political cost
-    /// (consumes 1 of game.decreeChargesRemaining, handled inside SecurityActionService).
+    /// Execute a Security or Party bureau task by routing to its action service.
+    /// `target` is the signed directive's target (design §10.1 `DirectiveTarget`);
+    /// a nil target auto-picks where the action needs one. Pass `viaDecree: true`
+    /// for Security tasks issued under Chairman's Decree — bypasses committee
+    /// approval / maxTargetPosition at a steep political cost (consumes 1 of
+    /// game.decreeChargesRemaining, handled inside SecurityActionService).
+    ///
+    /// This spends no directive point: `TurnCoordinator.executeDirective` is the
+    /// one DP spend site (R17). Economic rows are AP levers on the portal and
+    /// are refused here.
     func executeTask(
         _ task: BureauTask,
         for game: Game,
         modelContext: ModelContext,
-        targetCharacter: GameCharacter? = nil,
+        target: DirectiveTarget? = nil,
         viaDecree: Bool = false
     ) -> TaskExecutionResult {
         // Verify task can be initiated
@@ -586,7 +535,7 @@ final class BureauOperationsService {
             return .failure(task.unavailableReason ?? "Task cannot be initiated")
         }
 
-        // Check network cost up front; only deduct after successful initiation.
+        // Check network cost up front; only deduct after the action took effect.
         if task.networkCost > 0 {
             guard game.network >= task.networkCost else {
                 return .failure("Insufficient network (need \(task.networkCost), have \(game.network))")
@@ -598,16 +547,16 @@ final class BureauOperationsService {
         // Route to appropriate service based on action category
         switch task.actionCategory {
         case "security":
-            execution = executeSecurityTask(task, for: game, modelContext: modelContext, targetCharacter: targetCharacter, viaDecree: viaDecree)
-        case "economic":
-            execution = executeEconomicTask(task, for: game, modelContext: modelContext)
+            execution = executeSecurityTask(task, for: game, modelContext: modelContext, target: target, viaDecree: viaDecree)
         case "party":
-            execution = executePartyTask(task, for: game, modelContext: modelContext)
+            execution = executePartyTask(task, for: game, modelContext: modelContext, target: target)
+        case "economic":
+            return .failure("Economic Planning rows are Attention levers on the Plan portal, not directives")
         default:
             return .failure("Unknown action category: \(task.actionCategory)")
         }
 
-        if execution.operationInitiated && task.networkCost > 0 {
+        if execution.tookEffect && task.networkCost > 0 {
             game.applyStat("network", change: -task.networkCost)  // clamped (the task may already have lowered network)
             return execution.withNetworkCostApplied(task.networkCost)
         }
@@ -615,43 +564,74 @@ final class BureauOperationsService {
         return execution.withNetworkCostApplied(0)
     }
 
-    /// Execute a security-related task. Uses `targetCharacter` if provided, otherwise auto-picks.
-    /// When `viaDecree` is true, the SecurityActionService bypasses committee approval and
-    /// maxTargetPosition gates, and applies the decree political cost + charge consumption.
+    /// Older call shape (a chosen character); maps to a `.character` target.
+    func executeTask(
+        _ task: BureauTask,
+        for game: Game,
+        modelContext: ModelContext,
+        targetCharacter: GameCharacter?,
+        viaDecree: Bool = false
+    ) -> TaskExecutionResult {
+        executeTask(task, for: game, modelContext: modelContext,
+                    target: targetCharacter.map { .character($0.id) }, viaDecree: viaDecree)
+    }
+
+    // MARK: Security
+
+    /// Execute a security task. Resolves the directive target to the character
+    /// or faction the service takes, auto-picking when none was chosen.
+    /// Validation runs here first so a refusal spends nothing; past it the
+    /// result took effect whatever the roll.
     private func executeSecurityTask(
         _ task: BureauTask,
         for game: Game,
         modelContext: ModelContext,
-        targetCharacter providedTarget: GameCharacter? = nil,
-        viaDecree: Bool = false
+        target: DirectiveTarget?,
+        viaDecree: Bool
     ) -> TaskExecutionResult {
-        // Find the security action by ID
         guard let action = SecurityAction.allActions.first(where: { $0.id == task.actionId }) else {
             return .failure("Security action not found: \(task.actionId)")
         }
 
-        let targetCharacter: GameCharacter?
-        let targetFaction: GameFaction?
+        var targetCharacter: GameCharacter? = nil
+        var targetFaction: GameFaction? = nil
         switch action.targetType {
         case .character:
-            if let provided = providedTarget {
-                targetCharacter = provided
-            } else {
-                guard let resolved = pickSecurityTarget(for: action, game: game) else {
-                    return .failure("No eligible target available for \(action.name)")
-                }
-                targetCharacter = resolved
+            switch target {
+            case .character(let id)?, .cadre(let id)?:
+                targetCharacter = game.characters.first { $0.id == id }
+            case .detention(let id)?:
+                targetCharacter = detainee(for: id, game: game)
+            default:
+                targetCharacter = pickSecurityTarget(for: action, game: game)
             }
-            targetFaction = nil
+            guard targetCharacter != nil else {
+                return .failure("No eligible target available for \(action.name)")
+            }
         case .faction:
-            guard let resolved = pickFactionTarget(game: game) else {
+            if case .faction(let factionId)? = target {
+                targetFaction = game.factions.first { $0.factionId == factionId }
+            }
+            if targetFaction == nil {
+                targetFaction = pickFactionTarget(game: game)
+            }
+            guard targetFaction != nil else {
                 return .failure("No faction target available for \(action.name)")
             }
-            targetCharacter = nil
-            targetFaction = resolved
-        default:
-            targetCharacter = nil
-            targetFaction = nil
+        case .sector:
+            // §5.10: the Inspection Team takes a region. Resolved here (chosen
+            // or auto-picked) so the lever id and the record name it.
+            // P0 (10.2.4): SecurityActionService.executeAction takes no region yet.
+            _ = resolvedRegionId(target, game: game)
+        case .department, .country, .none:
+            break
+        }
+
+        let validation = SecurityActionService.shared.validateAction(
+            action, targetCharacter: targetCharacter, targetFaction: targetFaction, for: game, viaDecree: viaDecree
+        )
+        guard validation.canExecute else {
+            return .failure(validation.reason ?? "Action cannot be executed")
         }
 
         let result = SecurityActionService.shared.executeAction(
@@ -669,69 +649,52 @@ final class BureauOperationsService {
             successChance: result.successChance,
             description: result.description,
             networkCostApplied: 0,
-            operationInitiated: result.roll > 0 || result.succeeded,
+            tookEffect: true,
             errorMessage: result.succeeded ? nil : result.description
         )
     }
 
-    /// Execute an economic-related task
-    private func executeEconomicTask(
-        _ task: BureauTask,
-        for game: Game,
-        modelContext: ModelContext
-    ) -> TaskExecutionResult {
-        // Find the economic action by ID
-        guard let action = EconomicAction.allActions.first(where: { $0.id == task.actionId }) else {
-            return .failure("Economic action not found: \(task.actionId)")
-        }
+    // MARK: Party
 
-        let targetSector: EconomicSector?
-        if action.targetType == .sector {
-            targetSector = action.targetSector ?? pickEconomicSector(game: game)
-        } else {
-            targetSector = action.targetSector
-        }
-
-        let result = EconomicActionService.shared.executeAction(
-            action,
-            targetSector: targetSector,
-            for: game,
-            modelContext: modelContext
-        )
-
-        return TaskExecutionResult(
-            succeeded: result.succeeded,
-            roll: result.roll,
-            successChance: result.successChance,
-            description: result.description,
-            networkCostApplied: 0,
-            operationInitiated: result.roll > 0 || result.projectStarted != nil || result.succeeded,
-            errorMessage: result.succeeded ? nil : result.description
-        )
-    }
-
-    /// Execute a party-related task
+    /// Execute a party task. `.faction` travels as the service's
+    /// `targetFactionId`; `.cadre`/`.character` as `targetCadre`. A nil target
+    /// auto-picks inside the service (`mostHostileFactionId`, the appointment
+    /// default). The old `.department` branch is gone: no Party action takes
+    /// a department string any more.
     private func executePartyTask(
         _ task: BureauTask,
         for game: Game,
-        modelContext: ModelContext
+        modelContext: ModelContext,
+        target: DirectiveTarget?
     ) -> TaskExecutionResult {
-        // Find the party action by ID
         guard let action = PartyAction.allActions.first(where: { $0.id == task.actionId }) else {
             return .failure("Party action not found: \(task.actionId)")
         }
 
-        let targetDepartment: String?
-        if action.targetType == .department {
-            targetDepartment = action.organ.displayName
-        } else {
-            targetDepartment = nil
+        var targetCadre: GameCharacter? = nil
+        var targetFactionId: String? = nil
+        switch target {
+        case .character(let id)?, .cadre(let id)?:
+            targetCadre = game.characters.first { $0.id == id }
+        case .faction(let factionId)?:
+            targetFactionId = factionId
+        case .segment?:
+            // P1 (10.3.3): PartyActionService.executeAction gains targetSegment for Common Cause.
+            break
+        default:
+            break
+        }
+
+        let validation = PartyActionService.shared.validateAction(action, targetCadre: targetCadre, for: game)
+        guard validation.canExecute else {
+            return .failure(validation.reason ?? "Action cannot be executed")
         }
 
         let result = PartyActionService.shared.executeAction(
             action,
-            targetCadre: nil,
-            targetDepartment: targetDepartment,
+            targetCadre: targetCadre,
+            targetDepartment: nil,
+            targetFactionId: targetFactionId,
             for: game,
             modelContext: modelContext
         )
@@ -742,22 +705,46 @@ final class BureauOperationsService {
             successChance: result.successChance,
             description: result.description,
             networkCostApplied: 0,
-            operationInitiated: result.roll > 0 || result.campaignStarted != nil || result.succeeded,
+            tookEffect: true,
             errorMessage: result.succeeded ? nil : result.description
         )
+    }
+
+    // MARK: Auto-picks
+
+    /// The detained character behind a `.detention` target.
+    private func detainee(for detentionId: UUID, game: Game) -> GameCharacter? {
+        guard let detention = SecurityActionService.shared.getActiveDetentions(for: game)
+            .first(where: { $0.id == detentionId }) else { return nil }
+        return game.characters.first { $0.id.uuidString == detention.targetCharacterId }
+            ?? game.characters.first { $0.templateId == detention.targetCharacterId }
+    }
+
+    /// Whether a character may be auto-picked as a bureau target. Network
+    /// contacts and informants are the player's own assets (10.2: "contacts
+    /// and informants out of the target filters"); founders join in P5.
+    static func isAutoPickable(_ character: GameCharacter, game: Game) -> Bool {
+        guard character.isAlive && character.isActive else { return false }
+        if character.currentStatus == .detained || character.currentStatus == .underInvestigation {
+            return false
+        }
+        switch character.currentRole {
+        case .contact, .informant:
+            return false
+        default:
+            break
+        }
+        let informantIds = Set(SecurityActionService.shared.informantRoster(for: game).map(\.templateId))
+        if informantIds.contains(character.templateId) { return false }
+        return true
     }
 
     private func pickSecurityTarget(for action: SecurityAction, game: Game) -> GameCharacter? {
         let maxPosition = action.maxTargetPosition ?? Int.max
 
         let eligible = game.characters.filter { character in
-            guard character.isAlive && character.isActive else { return false }
-            let position = character.positionIndex ?? 0
-            if position > maxPosition { return false }
-            if character.currentStatus == .detained || character.currentStatus == .underInvestigation {
-                return false
-            }
-            return true
+            guard Self.isAutoPickable(character, game: game) else { return false }
+            return (character.positionIndex ?? 0) <= maxPosition
         }
 
         if let rival = game.primaryRival,
@@ -765,10 +752,13 @@ final class BureauOperationsService {
             return rival
         }
 
+        // Ties break on cast order, never on templateId or a UUID string.
+        let order = NomenklaturaService.shared.castOrder(game)
         return eligible.max {
             let lhsScore = $0.personalityCorrupt + (100 - $0.disposition)
             let rhsScore = $1.personalityCorrupt + (100 - $1.disposition)
-            return lhsScore < rhsScore
+            if lhsScore != rhsScore { return lhsScore < rhsScore }
+            return (order[$0.id] ?? Int.max) > (order[$1.id] ?? Int.max)
         }
     }
 
@@ -776,16 +766,31 @@ final class BureauOperationsService {
         let nonPlayerFactions = game.factions.filter { faction in
             faction.factionId != game.playerFactionId
         }
-        return nonPlayerFactions.min(by: { $0.playerStanding < $1.playerStanding })
-            ?? game.factions.min(by: { $0.playerStanding < $1.playerStanding })
+        let pool = nonPlayerFactions.isEmpty ? game.factions : nonPlayerFactions
+        return pool.min {
+            if $0.playerStanding != $1.playerStanding { return $0.playerStanding < $1.playerStanding }
+            return $0.factionId < $1.factionId
+        }
     }
 
-    private func pickEconomicSector(game: Game) -> EconomicSector {
-        if game.foodSupply < 40 { return .agriculture }
-        if game.industrialOutput < 40 { return .heavyIndustry }
-        if game.treasury < 35 { return .lightIndustry }
-        if game.stability < 35 { return .construction }
-        return .heavyIndustry
+    /// The region a region-targeted action lands on: the chosen one, else the
+    /// region with the worst reported status, ties by regionId (design §10.1).
+    func resolvedRegionId(_ target: DirectiveTarget?, game: Game) -> String? {
+        if case .region(let regionId)? = target,
+           game.regions.contains(where: { $0.regionId == regionId }) {
+            return regionId
+        }
+        return pickRegionTarget(game: game)?.regionId
+    }
+
+    /// NEW `.region` auto-pick: the worst reported status, ties by regionId.
+    func pickRegionTarget(game: Game) -> Region? {
+        game.regions.max {
+            let lhs = $0.status.severity
+            let rhs = $1.status.severity
+            if lhs != rhs { return lhs < rhs }
+            return $0.regionId > $1.regionId
+        }
     }
 
     // MARK: - Summary Statistics

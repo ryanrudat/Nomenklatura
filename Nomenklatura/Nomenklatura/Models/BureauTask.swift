@@ -2,15 +2,18 @@
 //  BureauTask.swift
 //  Nomenklatura
 //
-//  Actionable tasks that players can initiate from the Ledger operations center.
-//  Links to existing action systems (SecurityAction, EconomicAction, etc.)
+//  Directive cards: the actionable tasks the General Secretary signs in the
+//  directive phase (and the Ledger operations center). One builder,
+//  `BureauTask.directiveTasks(for:game:)`, produces every bureau's cards from
+//  its action list (design §10.1, ruling R17). Also the directive drafts the
+//  portals write and the directive phase signs (`DirectiveDraftStore`).
 //
 
 import Foundation
 
 // MARK: - Bureau Task
 
-/// An actionable task available from the Ledger operations center
+/// An actionable task available from the directive phase or the Ledger
 struct BureauTask: Identifiable, Sendable {
     let id: String
     let bureauTrack: String                    // ExpandedCareerTrack.rawValue
@@ -20,8 +23,8 @@ struct BureauTask: Identifiable, Sendable {
     let iconName: String
 
     // Link to existing action systems
-    let actionId: String                       // ID in SecurityAction, EconomicAction, etc.
-    let actionCategory: String                 // e.g., "security", "economic", "party"
+    let actionId: String                       // ID in SecurityAction, PartyAction, etc.
+    let actionCategory: String                 // e.g., "security", "party", "military", "diplomatic", "stateMinistry"
 
     // Requirements
     let minimumPosition: Int                   // Required position level (0-8)
@@ -96,12 +99,158 @@ struct BureauTask: Identifiable, Sendable {
     }
 }
 
-// MARK: - Predefined Tasks by Bureau
+// MARK: - Bureau ↔ action category
+
+extension ExpandedCareerTrack {
+    /// The `BureauTask.actionCategory` string each bureau's cards carry; nil
+    /// for the two tracks that are not bureaus.
+    var directiveActionCategory: String? {
+        switch self {
+        case .securityServices: return "security"
+        case .partyApparatus: return "party"
+        case .economicPlanning: return "economic"
+        case .militaryPolitical: return "military"
+        case .foreignAffairs: return "diplomatic"
+        case .stateMinistry: return "stateMinistry"
+        case .shared, .regional: return nil
+        }
+    }
+}
+
+// MARK: - Directive Drafts (ruling R17)
+
+/// A bureau action drafted on a portal (or a card) at any time, waiting to be
+/// signed in the directive phase. Unsigned drafts are cleared at turn end.
+struct DirectiveDraft: Codable, Equatable, Identifiable {
+    var bureau: ExpandedCareerTrack
+    var actionId: String
+    var variantId: String? = nil
+    var target: DirectiveTarget? = nil
+    var viaCommittee: Bool = false
+    var turn: Int
+
+    /// Stable identity for lists: a second draft of the same action on the
+    /// same target in the same turn replaces the first.
+    var id: String {
+        "\(bureau.rawValue).\(actionId):\(variantId ?? "-"):\(target?.leverKey ?? "none"):\(turn)"
+    }
+}
+
+/// The draft queue, `game.variables["directive_drafts"]` as sorted-key JSON.
+enum DirectiveDraftStore {
+    static let key = "directive_drafts"
+
+    static func drafts(in game: Game) -> [DirectiveDraft] {
+        guard let raw = game.variables[key], let data = raw.data(using: .utf8),
+              let list = try? JSONDecoder().decode([DirectiveDraft].self, from: data) else { return [] }
+        return list
+    }
+
+    /// Append a draft; an identical draft (same id) is replaced, not duplicated.
+    static func add(_ draft: DirectiveDraft, game: Game) {
+        var list = drafts(in: game).filter { $0.id != draft.id }
+        list.append(draft)
+        save(list, game: game)
+    }
+
+    static func remove(_ draft: DirectiveDraft, game: Game) {
+        save(drafts(in: game).filter { $0.id != draft.id }, game: game)
+    }
+
+    /// Drop every unsigned draft (turn end).
+    static func clear(game: Game) {
+        guard game.variables[key] != nil else { return }
+        game.variables.removeValue(forKey: key)
+    }
+
+    private static func save(_ list: [DirectiveDraft], game: Game) {
+        guard !list.isEmpty else {
+            game.variables.removeValue(forKey: key)
+            return
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        if let data = try? encoder.encode(list), let raw = String(data: data, encoding: .utf8) {
+            game.variables[key] = raw
+        }
+    }
+}
+
+// MARK: - Target options (owners may adopt)
+
+/// A bureau owner that can list the targets one of its actions accepts, for
+/// target kinds the directive phase cannot enumerate itself (`.issue`,
+/// `.post`, `.treaty`). `DirectivePhaseView` asks
+/// `BureauActionRegistry.owner(for:) as? DirectiveTargetOptions`.
+protocol DirectiveTargetOptions: AnyObject {
+    func targetOptions(for actionId: String, game: Game) -> [DirectiveTarget]
+}
+
+extension DirectiveTarget {
+    /// What the pickers and the drafts block print for a target.
+    func displayLabel(in game: Game) -> String {
+        switch self {
+        case .character(let id), .cadre(let id):
+            return game.characters.first { $0.id == id }?.name ?? "Unknown official"
+        case .detention(let id):
+            if let detention = SecurityActionService.shared.getActiveDetentions(for: game).first(where: { $0.id == id }) {
+                return "Detainee: \(detention.targetName)"
+            }
+            return "Detainee"
+        case .faction(let factionId):
+            return game.factions.first { $0.factionId == factionId }?.name ?? factionId
+        case .segment(let segment):
+            return segment.displayName
+        case .region(let regionId):
+            if let region = game.regions.first(where: { $0.regionId == regionId }) { return region.name }
+            if let theater = TheaterCommand(rawValue: regionId) { return theater.displayName }
+            return regionId
+        case .post(let postId, let publish):
+            let title = NomenklaturaCatalog.posts.first { $0.id == postId }?.title ?? postId
+            return publish ? "\(title) (published)" : title
+        case .issue(let issue):
+            return issue.replacingOccurrences(of: "_", with: " ").capitalized
+        case .country(let countryId):
+            return game.foreignCountries.first { $0.countryId == countryId }?.name ?? countryId
+        case .treaty(let treatyId):
+            for country in game.foreignCountries {
+                if let treaty = country.treaties.first(where: { $0.id == treatyId }) {
+                    return "\(treaty.type.rawValue.capitalized) with \(country.name)"
+                }
+            }
+            return "Treaty"
+        case .sector(let sector):
+            return EconomicSector(rawValue: sector)?.displayName ?? sector
+        }
+    }
+}
+
+extension LockReason {
+    /// The card's unavailable-reason text for an owner's lock.
+    var directiveReason: String {
+        switch self {
+        case .positionTooLow(let required, _): return "Requires Position \(required)"
+        case .lawNotPassed(let gate): return "Requires: \(gate.displayName)"
+        case .statTooLow(let stat, let required): return "Requires \(stat) \(required)"
+        case .cooldownActive(let turns): return "On cooldown (\(turns) turns remaining)"
+        case .other(let text): return text
+        }
+    }
+
+    var cooldownTurns: Int {
+        if case .cooldownActive(let turns) = self { return turns }
+        return 0
+    }
+}
+
+// MARK: - Static Security tasks
 
 extension BureauTask {
 
-    // MARK: - Security Services Tasks
-
+    /// Security Services keeps named cards for its signature actions: the four
+    /// legacy ones plus the Inspection Team (§5.10), Rectify the Organs and
+    /// Hold the Passport (10.2). The last two reference actions the Security
+    /// lane adds; until the action exists the card is shown but not in force.
     static func securityTasks() -> [BureauTask] {
         [
             BureauTask(
@@ -166,38 +315,431 @@ extension BureauTask {
                 estimatedDuration: 5,
                 riskLevel: .critical,
                 potentialEffects: ["-Network", "-Stability", "±Elite Loyalty", "-Popular Support"]
+            ),
+            BureauTask(
+                id: "sec_vertical_inspection",
+                bureauTrack: ExpandedCareerTrack.securityServices.rawValue,
+                name: "Send an Inspection Team",
+                briefDescription: "A central team with full authority over one region's apparatus",
+                fullDescription: "Dispatch a central inspection team to a region whose own organs can no longer be trusted to report on themselves. The team answers to the capital alone and reads the files the governor would rather it did not. Costs \(BalanceConfig.secVerticalInspectionTreasuryCost) from the treasury at signing.",
+                iconName: "arrow.up.arrow.down.circle.fill",
+                actionId: "order_vertical_inspection",
+                actionCategory: "security",
+                minimumPosition: 6,
+                cooldownTurns: 6,
+                estimatedDuration: 2,
+                riskLevel: .moderate,
+                potentialEffects: ["-\(BalanceConfig.secVerticalInspectionTreasuryCost) Treasury", "Evidence", "+Network", "±Stability"]
+            ),
+            BureauTask(
+                id: "sec_rectify_organs",
+                bureauTrack: ExpandedCareerTrack.securityServices.rawValue,
+                name: "Rectify the Organs",
+                briefDescription: "Audit the security apparatus's own padded files and idle desks",
+                fullDescription: "Order a rectification inside the security organs themselves: quotas audited, informant rolls pruned, idle desks closed. The apparatus resents being inspected by its master, and runs leaner for it.",
+                iconName: "checklist",
+                actionId: "rectify_the_organs",
+                actionCategory: "security",
+                minimumPosition: 6,
+                cooldownTurns: 8,
+                riskLevel: .moderate,
+                potentialEffects: ["+Information", "-Backlog", "Chair's Leverage"]
+            ),
+            BureauTask(
+                id: "sec_hold_passport",
+                bureauTrack: ExpandedCareerTrack.securityServices.rawValue,
+                name: "Hold the Passport",
+                briefDescription: "Freeze an official's exit papers at the border gates",
+                fullDescription: "Place an official on the exit-ban list. The border troops hold the passport and the Passage Code goes red at every gate. Nothing is said aloud; the official learns of it when the gate refuses him.",
+                iconName: "airplane.circle.fill",
+                actionId: "hold_passport",
+                actionCategory: "security",
+                minimumPosition: 5,
+                cooldownTurns: 2,
+                riskLevel: .low,
+                potentialEffects: ["Exit Ban", "-Disposition", "Family Pressure"]
             )
         ]
     }
 
-    // MARK: - Economic Planning Tasks
+    // MARK: - Legacy accessor
 
-    static func economicTasks() -> [BureauTask] {
-        // Economic bureau wrappers were duplicates of the portal's own actions;
-        // economic directives now route through the portal actions directly.
-        []
-    }
-
-    // MARK: - Party Apparatus Tasks
-
-    static func partyTasks() -> [BureauTask] {
-        // Party bureau wrappers were duplicates of the portal's own actions;
-        // party directives now route through the portal actions directly.
-        []
-    }
-
-    // MARK: - Get All Tasks for Bureau
-
+    /// The static (non-generated) cards of a bureau. Only Security has any;
+    /// the Economic and Party wrappers were duplicates of their portals'
+    /// actions and are gone. Prefer `directiveTasks(for:game:)`.
     static func tasks(for bureau: ExpandedCareerTrack) -> [BureauTask] {
         switch bureau {
         case .securityServices:
             return securityTasks()
-        case .economicPlanning:
-            return economicTasks()
-        case .partyApparatus:
-            return partyTasks()
         default:
             return []
+        }
+    }
+}
+
+// MARK: - The one builder (§10.1, R17)
+
+extension BureauTask {
+
+    /// Every directive card of a bureau, with `isAvailable`,
+    /// `unavailableReason` and `cooldownRemaining` set. Security: its static
+    /// `sec_*` cards plus a generated `dir_<id>` card for each other action;
+    /// Party, Military, Foreign Affairs and State Ministry: `dir_<id>` cards
+    /// from `allActions`; Economic Planning: none (its rows are AP levers on
+    /// the portal). Availability comes from the registered `BureauActionOwner`
+    /// when one exists, else from the service's `validateAction` for actions
+    /// that need no target, else the cooldown alone.
+    static func directiveTasks(for bureau: ExpandedCareerTrack, game: Game) -> [BureauTask] {
+        let positionIndex = game.currentPositionIndex
+        let owner = BureauActionRegistry.owner(for: bureau)
+        var cards: [BureauTask]
+
+        switch bureau {
+        case .securityServices:
+            let statics = securityTasks()
+            let coveredIds = Set(statics.map(\.actionId))
+            let generated = SecurityAction.allActions
+                .filter { !coveredIds.contains($0.id) && $0.effectiveMinimumPosition <= positionIndex }
+                .map { action in
+                    BureauTask(
+                        id: "dir_\(action.id)",
+                        bureauTrack: bureau.rawValue,
+                        name: action.name,
+                        briefDescription: action.description,
+                        fullDescription: action.detailedDescription,
+                        iconName: action.iconName,
+                        actionId: action.id,
+                        actionCategory: "security",
+                        minimumPosition: action.effectiveMinimumPosition,
+                        cooldownTurns: action.cooldownTurns,
+                        estimatedDuration: action.executionTurns > 1 ? action.executionTurns : nil,
+                        riskLevel: mapRisk(action.riskLevel)
+                    )
+                }
+            cards = statics + generated
+
+        case .partyApparatus:
+            cards = PartyAction.allActions
+                .filter { $0.minimumPositionIndex <= positionIndex }
+                .map { action in
+                    BureauTask(
+                        id: "dir_\(action.id)",
+                        bureauTrack: bureau.rawValue,
+                        name: action.name,
+                        briefDescription: action.description,
+                        fullDescription: action.detailedDescription,
+                        iconName: action.iconName,
+                        actionId: action.id,
+                        actionCategory: "party",
+                        minimumPosition: action.minimumPositionIndex,
+                        cooldownTurns: action.cooldownTurns,
+                        estimatedDuration: action.executionTurns > 1 ? action.executionTurns : nil,
+                        riskLevel: mapRisk(action.riskLevel)
+                    )
+                }
+
+        case .militaryPolitical:
+            cards = MilitaryAction.allActions
+                .filter { $0.minimumPositionIndex <= positionIndex }
+                .map { action in
+                    BureauTask(
+                        id: "dir_\(action.id)",
+                        bureauTrack: bureau.rawValue,
+                        name: action.name,
+                        briefDescription: action.description,
+                        fullDescription: action.detailedDescription,
+                        iconName: action.iconName,
+                        actionId: action.id,
+                        actionCategory: "military",
+                        minimumPosition: action.minimumPositionIndex,
+                        cooldownTurns: action.cooldownTurns,
+                        estimatedDuration: action.executionTurns > 1 ? action.executionTurns : nil,
+                        riskLevel: mapRisk(action.riskLevel)
+                    )
+                }
+
+        case .foreignAffairs:
+            cards = DiplomaticAction.allActions
+                .filter { $0.minimumPositionIndex <= positionIndex }
+                .map { action in
+                    BureauTask(
+                        id: "dir_\(action.id)",
+                        bureauTrack: bureau.rawValue,
+                        name: action.name,
+                        briefDescription: action.description,
+                        fullDescription: action.detailedDescription,
+                        iconName: action.iconName,
+                        actionId: action.id,
+                        actionCategory: "diplomatic",
+                        minimumPosition: action.minimumPositionIndex,
+                        cooldownTurns: action.cooldownTurns,
+                        estimatedDuration: action.executionTurns > 1 ? action.executionTurns : nil,
+                        riskLevel: mapRisk(action.riskLevel)
+                    )
+                }
+
+        case .stateMinistry:
+            cards = StateMinistryAction.allActions
+                .filter { $0.minimumPositionIndex <= positionIndex }
+                .map { action in
+                    BureauTask(
+                        id: "dir_\(action.id)",
+                        bureauTrack: bureau.rawValue,
+                        name: action.name,
+                        briefDescription: action.description,
+                        fullDescription: action.detailedDescription,
+                        iconName: action.iconName,
+                        actionId: action.id,
+                        actionCategory: "stateMinistry",
+                        minimumPosition: action.minimumPositionIndex,
+                        cooldownTurns: action.cooldownTurns,
+                        estimatedDuration: action.executionTurns > 1 ? action.executionTurns : nil,
+                        riskLevel: mapRisk(action.riskLevel)
+                    )
+                }
+
+        case .economicPlanning, .shared, .regional:
+            return []
+        }
+
+        return cards.map { card in
+            var card = card
+            applyAvailability(to: &card, bureau: bureau, owner: owner, game: game)
+            return card
+        }
+    }
+
+    // MARK: Availability
+
+    private static func applyAvailability(
+        to card: inout BureauTask,
+        bureau: ExpandedCareerTrack,
+        owner: BureauActionOwner?,
+        game: Game
+    ) {
+        // Position and affinity gates come from the card itself (the static
+        // Security tasks carry them; generated cards pass position by filter).
+        if game.currentPositionIndex < card.minimumPosition {
+            card.isAvailable = false
+            card.unavailableReason = "Requires position level \(card.minimumPosition)"
+            return
+        }
+        if card.requiredAffinity > 0, bureauAffinity(bureau, game: game) < card.requiredAffinity {
+            card.isAvailable = false
+            card.unavailableReason = "Requires \(card.requiredAffinity)% bureau affinity"
+            return
+        }
+
+        // The owner's lock, when a bureau lane has registered one.
+        if let owner = owner {
+            card.cooldownRemaining = cooldownRemaining(actionId: card.actionId, bureau: bureau, game: game)
+            if let lock = owner.availability(of: card.actionId, target: nil, game: game) {
+                card.isAvailable = false
+                card.unavailableReason = lock.directiveReason
+                if lock.cooldownTurns > 0 { card.cooldownRemaining = lock.cooldownTurns }
+            } else if card.cooldownRemaining > 0 {
+                card.isAvailable = false
+                card.unavailableReason = "Available in \(card.cooldownRemaining) turn(s)"
+            }
+            return
+        }
+
+        // No owner yet: the service's validateAction where a nil target is
+        // meaningful, else the cooldown alone.
+        switch bureau {
+        case .securityServices:
+            guard let action = SecurityAction.allActions.first(where: { $0.id == card.actionId }) else {
+                card.isAvailable = false
+                card.unavailableReason = "Not yet in force"
+                return
+            }
+            card.cooldownRemaining = cooldownRemaining(actionId: card.actionId, bureau: bureau, game: game)
+            if action.targetType == .none || action.targetType == .sector || action.targetType == .department {
+                let validation = SecurityActionService.shared.validateAction(action, targetCharacter: nil, targetFaction: nil, for: game)
+                if !validation.canExecute {
+                    card.isAvailable = false
+                    card.unavailableReason = validation.reason ?? "Unavailable"
+                    return
+                }
+            }
+
+        case .partyApparatus:
+            guard let action = PartyAction.allActions.first(where: { $0.id == card.actionId }) else {
+                card.isAvailable = false
+                card.unavailableReason = "Not yet in force"
+                return
+            }
+            card.cooldownRemaining = cooldownRemaining(actionId: card.actionId, bureau: bureau, game: game)
+            let validation = PartyActionService.shared.validateAction(action, targetCadre: nil, for: game)
+            if !validation.canExecute {
+                card.isAvailable = false
+                card.unavailableReason = validation.reason ?? "Unavailable"
+                return
+            }
+
+        case .militaryPolitical:
+            guard let action = MilitaryAction.allActions.first(where: { $0.id == card.actionId }) else {
+                card.isAvailable = false
+                card.unavailableReason = "Not yet in force"
+                return
+            }
+            card.cooldownRemaining = cooldownRemaining(actionId: card.actionId, bureau: bureau, game: game)
+            let validation = MilitaryActionService.shared.validateAction(action, targetOfficer: nil, for: game)
+            if !validation.canExecute {
+                card.isAvailable = false
+                card.unavailableReason = validation.reason ?? "Unavailable"
+                return
+            }
+
+        case .foreignAffairs:
+            guard let action = DiplomaticAction.allActions.first(where: { $0.id == card.actionId }) else {
+                card.isAvailable = false
+                card.unavailableReason = "Not yet in force"
+                return
+            }
+            card.cooldownRemaining = cooldownRemaining(actionId: card.actionId, bureau: bureau, game: game)
+            if action.targetType != .country && action.targetType != .treaty {
+                let validation = DiplomaticActionService.shared.validateAction(action, targetCountry: nil, for: game)
+                if !validation.canExecute {
+                    card.isAvailable = false
+                    card.unavailableReason = validation.reason ?? "Unavailable"
+                    return
+                }
+            }
+
+        case .stateMinistry:
+            guard let action = StateMinistryAction.allActions.first(where: { $0.id == card.actionId }) else {
+                card.isAvailable = false
+                card.unavailableReason = "Not yet in force"
+                return
+            }
+            card.cooldownRemaining = cooldownRemaining(actionId: card.actionId, bureau: bureau, game: game)
+            let validation = StateMinistryActionService.shared.validateAction(action, targetMinistry: nil, targetOfficial: nil, for: game)
+            if !validation.canExecute {
+                card.isAvailable = false
+                card.unavailableReason = validation.reason ?? "Unavailable"
+                return
+            }
+
+        case .economicPlanning, .shared, .regional:
+            return
+        }
+
+        if card.cooldownRemaining > 0 {
+            card.isAvailable = false
+            card.unavailableReason = "Available in \(card.cooldownRemaining) turn(s)"
+        }
+    }
+
+    /// Turns left on an action's cooldown, from each service's tracker.
+    static func cooldownRemaining(actionId: String, bureau: ExpandedCareerTrack, game: Game) -> Int {
+        let turn = game.turnNumber
+        switch bureau {
+        case .securityServices:
+            return SecurityActionService.shared.getSecurityCooldowns(for: game).turnsRemaining(actionId: actionId, currentTurn: turn)
+        case .economicPlanning:
+            return EconomicActionService.shared.getEconomicCooldowns(for: game).turnsRemaining(actionId: actionId, currentTurn: turn)
+        case .partyApparatus:
+            return PartyActionService.shared.getPartyCooldowns(for: game).turnsRemaining(actionId: actionId, currentTurn: turn)
+        case .militaryPolitical:
+            return MilitaryActionService.shared.getMilitaryCooldowns(for: game).turnsRemaining(actionId: actionId, currentTurn: turn)
+        case .stateMinistry:
+            return StateMinistryActionService.shared.getMinistryCooldowns(for: game).turnsRemaining(actionId: actionId, currentTurn: turn)
+        case .foreignAffairs:
+            return DiplomaticActionService.shared.actionsOnCooldown(for: game)[actionId] ?? 0
+        case .shared, .regional:
+            return 0
+        }
+    }
+
+    private static func bureauAffinity(_ bureau: ExpandedCareerTrack, game: Game) -> Int {
+        let scores = game.trackAffinityScores
+        switch bureau {
+        case .securityServices: return scores.securityServices
+        case .economicPlanning: return scores.economicPlanning
+        case .partyApparatus: return scores.partyApparatus
+        case .militaryPolitical: return scores.militaryPolitical
+        case .foreignAffairs: return scores.foreignAffairs
+        case .stateMinistry: return scores.stateMinistry
+        case .shared, .regional: return 0
+        }
+    }
+
+    // MARK: Committee flag
+
+    /// Whether signing this card needs Standing Committee approval (ruling
+    /// R21): the action model's flag, or Security's position threshold for the
+    /// chosen target. The owner's `fourCosts`/`availability` do not carry the
+    /// flag, so the models stay the source.
+    static func requiresCommitteeApproval(actionId: String, category: String, target: DirectiveTarget?, game: Game) -> Bool {
+        switch category {
+        case "security":
+            guard let action = SecurityAction.allActions.first(where: { $0.id == actionId }) else { return false }
+            if action.requiresCommitteeApproval { return true }
+            if case .character(let id)? = target, let threshold = action.requiresApprovalAbove,
+               let character = game.characters.first(where: { $0.id == id }) {
+                return (character.positionIndex ?? 0) > threshold
+            }
+            return false
+        case "party":
+            return PartyAction.allActions.first { $0.id == actionId }?.requiresCommitteeApproval ?? false
+        case "military":
+            return MilitaryAction.allActions.first { $0.id == actionId }?.requiresCommitteeApproval ?? false
+        case "diplomatic":
+            return DiplomaticAction.allActions.first { $0.id == actionId }?.requiresCommitteeApproval ?? false
+        case "stateMinistry":
+            return StateMinistryAction.allActions.first { $0.id == actionId }?.requiresCommitteeApproval ?? false
+        default:
+            return false
+        }
+    }
+
+    // MARK: Risk mapping
+
+    static func mapRisk(_ risk: SecurityRiskLevel) -> BureauRiskLevel {
+        switch risk {
+        case .minimal: return .minimal
+        case .low: return .low
+        case .moderate: return .moderate
+        case .high: return .high
+        case .extreme: return .critical
+        }
+    }
+
+    static func mapRisk(_ risk: PartyRiskLevel) -> BureauRiskLevel {
+        switch risk {
+        case .routine: return .minimal
+        case .moderate: return .moderate
+        case .significant, .major: return .high
+        case .extreme: return .critical
+        }
+    }
+
+    static func mapRisk(_ risk: MilitaryRiskLevel) -> BureauRiskLevel {
+        switch risk {
+        case .routine: return .minimal
+        case .moderate: return .moderate
+        case .significant, .major: return .high
+        case .extreme: return .critical
+        }
+    }
+
+    static func mapRisk(_ risk: DiplomaticRiskLevel) -> BureauRiskLevel {
+        switch risk {
+        case .minimal: return .minimal
+        case .low: return .low
+        case .moderate: return .moderate
+        case .high: return .high
+        case .extreme: return .critical
+        }
+    }
+
+    static func mapRisk(_ risk: MinistryRiskLevel) -> BureauRiskLevel {
+        switch risk {
+        case .routine: return .minimal
+        case .moderate: return .moderate
+        case .significant, .major: return .high
+        case .extreme: return .critical
         }
     }
 }

@@ -20,15 +20,12 @@
 //      the chief doesn't act every turn after the threshold; they act, the
 //      player gets a wake-up call, and the cycle restarts.
 //
-//  Detection of "issued this turn":
-//    - For securityServices/economicPlanning/partyApparatus we read the unified
-//      BureauOperationsService active-operations view and look for any operation
-//      with initiatedTurn == game.turnNumber.
-//    - For militaryPolitical we check MilitaryActionService.getActiveCampaigns
-//      (campaigns are recorded with initiatedTurn = game.turnNumber on dispatch).
-//    - For stateMinistry we check StateMinistryActionService.getActiveProjects.
-//    - For foreignAffairs we decode the pending diplomatic actions blob on Game
-//      (DiplomaticActionService stores DiplomaticActionRecord with initiatedTurn).
+//  Detection of "issued this turn" (design §10.1):
+//    - Every priced act of a bureau — a signed directive, an Economic AP
+//      action, or a Grid order whose operator post sits on the bureau's track —
+//      writes game.variables["bureau_last_directed"][track] through
+//      Game.recordBureauUse. The check reads that, for every track alike, so
+//      an instant directive counts as attention the same as a campaign.
 //
 
 import Foundation
@@ -89,50 +86,18 @@ final class BureauChiefAgencyService {
 
     // MARK: - Detection: "Was this bureau directed this turn?"
 
+    /// Whether any priced act of the bureau landed this turn: the
+    /// `bureau_last_directed` record a signed directive (or an Economic AP
+    /// action, or a track-operated Grid order) writes. Multi-turn operations
+    /// are no longer counted on their own, so an instant directive counts and
+    /// an operation started last turn does not.
     private func didIssueDirective(to bureau: ExpandedCareerTrack, game: Game) -> Bool {
-        let turn = game.turnNumber
-
         switch bureau {
-        case .securityServices, .economicPlanning, .partyApparatus:
-            // BureauOperationsService normalises all three of these to a
-            // unified BureauOperation view. A directive issued this turn
-            // shows up as an operation with initiatedTurn == game.turnNumber.
-            let ops = BureauOperationsService.shared.getActiveOperations(for: bureau, game: game)
-            return ops.contains { $0.initiatedTurn == turn }
-
-        case .militaryPolitical:
-            let campaigns = MilitaryActionService.shared.getActiveCampaigns(for: game)
-            return campaigns.contains { $0.initiatedTurn == turn }
-
-        case .stateMinistry:
-            let projects = StateMinistryActionService.shared.getActiveProjects(for: game)
-            return projects.contains { $0.initiatedTurn == turn }
-
-        case .foreignAffairs:
-            return diplomaticActionDispatched(thisTurn: turn, game: game)
-
         case .shared, .regional:
             return false
+        default:
+            return game.lastBureauUseTurn(bureau) == game.turnNumber
         }
-    }
-
-    /// Inspect the pending diplomatic actions blob stored under
-    /// `game.variables["_pending_diplomatic_actions"]` (the same store
-    /// DiplomaticActionService writes to). We only need to know whether ANY
-    /// record was initiated this turn, so a minimal decoder is sufficient.
-    private func diplomaticActionDispatched(thisTurn turn: Int, game: Game) -> Bool {
-        guard let data = game.pendingDiplomaticActionsData else { return false }
-        guard let records = try? JSONDecoder().decode([DiplomaticTurnProbe].self, from: data) else {
-            return false
-        }
-        return records.contains { $0.initiatedTurn == turn }
-    }
-
-    /// A minimal Decodable shape that extracts just the `initiatedTurn` field
-    /// from each DiplomaticActionRecord. Avoids coupling this service to the
-    /// full record schema (which has many optional fields that may evolve).
-    private struct DiplomaticTurnProbe: Decodable {
-        let initiatedTurn: Int
     }
 
     // MARK: - Consequences
@@ -142,24 +107,20 @@ final class BureauChiefAgencyService {
 
         switch bureau {
         case .securityServices:
-            // The security chief acts alone: opens a quiet file on a sitting
-            // Politburo member. The player isn't briefed — a flag marks the
-            // event for later narrative payoff.
-            let politburoIds = game.standingCommittee?.memberIds ?? []
-            var rng = game.rng
-            let targetId = politburoIds.randomElement(using: &rng)
-            game.rng = rng
+            // The Chair of State Security acts alone: an apparatus nobody
+            // directs becomes his. The neglect lands as leverage on his post
+            // (§3.5 through the surveillance seam), not as a hidden suspicion
+            // counter. The player isn't briefed — a flag marks the event for
+            // later narrative payoff.
             let flag = "sec_chief_acted_alone_\(turn)"
             if !game.flags.contains(flag) {
                 game.flags.append(flag)
             }
-            if let id = targetId {
-                // Persist accumulated chief-driven suspicion against the
-                // specific committee member so downstream systems (codex,
-                // show trials, future security actions) can find it later.
-                let key = "sec_chief_suspicion_\(id)"
-                game.setIntVariable(key, game.intVariable(key) + BalanceConfig.securityChiefSuspicionPerNeglect)
-            }
+            ControlHooks.addLeverageMod(
+                postId: "state_protection",
+                amount: BalanceConfig.bureauNeglectSecurityLeverageMod,
+                game: game
+            )
             // No GameEvent — this consequence is deliberately invisible.
 
         case .militaryPolitical:

@@ -1602,14 +1602,95 @@ class GameEngine {
         gameLogger.info("End-of-turn processing complete.")
     }
 
+    /// Advance every bureau's standing operations and record each result that
+    /// resolves this turn as a GameEvent and a Journal line, so the player sees
+    /// what the apparatus did with the orders (design §10.1; 10.5.1 fix 6).
     private func processBureauOperations(game: Game, context: ModelContext) {
-        _ = SecurityActionService.shared.processPendingActions(for: game, modelContext: context)
-        _ = SecurityActionService.shared.processActiveDetentions(for: game, modelContext: context)
-        _ = EconomicActionService.shared.advanceProjects(for: game, modelContext: context)
-        _ = PartyActionService.shared.advanceCampaigns(for: game, modelContext: context)
-        _ = MilitaryActionService.shared.advanceCampaigns(for: game, modelContext: context)
-        _ = StateMinistryActionService.shared.advanceProjects(for: game, modelContext: context)
-        _ = DiplomaticActionService.shared.processPendingActions(for: game, modelContext: context)
+        for record in SecurityActionService.shared.processPendingActions(for: game, modelContext: context) {
+            let name = SecurityAction.action(withId: record.actionId)?.name ?? record.actionId
+            let outcome = record.result?.description ?? "resolved"
+            recordBureauOperationResult(
+                title: "Security Services: \(name)",
+                summary: "\(name): \(outcome)",
+                succeeded: record.result?.succeeded,
+                game: game
+            )
+        }
+        for detention in SecurityActionService.shared.processActiveDetentions(for: game, modelContext: context) {
+            let outcome = detention.outcome.map { "\($0.rawValue.replacingOccurrences(of: "_", with: " "))" } ?? "concluded"
+            recordBureauOperationResult(
+                title: "Security Services: detention concluded",
+                summary: "The detention of \(detention.targetName) has concluded: \(outcome).",
+                succeeded: detention.confessionObtained,
+                game: game
+            )
+        }
+        for completion in EconomicActionService.shared.advanceProjects(for: game, modelContext: context) {
+            recordBureauOperationResult(
+                title: "Economic Planning: \(completion.projectName)",
+                summary: "\(completion.projectName): \(completion.description)",
+                succeeded: completion.succeeded,
+                game: game
+            )
+        }
+        for completion in PartyActionService.shared.advanceCampaigns(for: game, modelContext: context) {
+            recordBureauOperationResult(
+                title: "Party Apparatus: \(completion.campaignName)",
+                summary: "\(completion.campaignName): \(completion.description)",
+                succeeded: completion.succeeded,
+                game: game
+            )
+        }
+        for completion in MilitaryActionService.shared.advanceCampaigns(for: game, modelContext: context) {
+            recordBureauOperationResult(
+                title: "Military-Political: \(completion.campaignName)",
+                summary: "\(completion.campaignName): \(completion.description)",
+                succeeded: completion.succeeded,
+                game: game
+            )
+        }
+        for completion in StateMinistryActionService.shared.advanceProjects(for: game, modelContext: context) {
+            recordBureauOperationResult(
+                title: "State Ministry: \(completion.projectName)",
+                summary: "\(completion.projectName): \(completion.description)",
+                succeeded: completion.succeeded,
+                game: game
+            )
+        }
+        for result in DiplomaticActionService.shared.processPendingActions(for: game, modelContext: context) {
+            let name = result.pendingRecord?.actionName ?? "Foreign Affairs"
+            recordBureauOperationResult(
+                title: "Foreign Affairs: \(name)",
+                summary: result.description,
+                succeeded: result.succeeded,
+                game: game
+            )
+        }
+    }
+
+    /// One bureau result: a GameEvent (importance 6) plus a Journal line.
+    private func recordBureauOperationResult(title: String, summary: String, succeeded: Bool?, game: Game) {
+        let event = GameEvent(
+            turnNumber: game.turnNumber,
+            eventType: .outcome,
+            summary: summary
+        )
+        event.importance = BalanceConfig.bureauOperationEventImportance
+        event.narrativeWeight = 5
+        if let succeeded = succeeded {
+            event.details["succeeded"] = succeeded ? "true" : "false"
+        }
+        event.game = game
+        game.events.append(event)
+
+        JournalService.shared.addEntry(
+            to: game,
+            category: .plotDevelopment,
+            title: title,
+            content: summary,
+            importance: BalanceConfig.bureauOperationEventImportance,
+            showToast: false
+        )
     }
 
     /// Generate Codex messages for characters affected by fired consequences

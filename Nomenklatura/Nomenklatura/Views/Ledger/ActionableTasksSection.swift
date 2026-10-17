@@ -359,12 +359,22 @@ struct TaskConfirmationSheet: View {
                     .buttonStyle(.bordered)
                     .disabled(isExecuting)
 
-                    Button(isExecuting ? "Initiating..." : "Initiate Action") {
+                    Button(isExecuting ? "Signing..." : (isDirectivePhase ? "Sign Directive" : "Draft for the Directive Phase")) {
                         executeTask()
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(bureauColor)
-                    .disabled(isExecuting)
+                    .disabled(isExecuting || (isDirectivePhase && game.directivePoints <= 0))
+                }
+
+                if !isDirectivePhase {
+                    Text("Bureau actions cost 1 directive point and are signed in the directive phase. Drafting queues this one there.")
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundColor(ColdWarTheme.shared.carbonCopy)
+                } else if game.directivePoints <= 0 {
+                    Text("No directive points remaining this turn.")
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundColor(Color(hex: "8B0000"))
                 }
             }
             .padding()
@@ -373,7 +383,7 @@ struct TaskConfirmationSheet: View {
         }
         .presentationDetents([.medium, .large])
         .alert(
-            executionResult?.succeeded == true ? "Action Initiated" : "Action Failed",
+            executionResult?.succeeded == true ? "Directive Signed" : "Directive Refused",
             isPresented: $showingResult
         ) {
             Button("OK") {
@@ -388,21 +398,38 @@ struct TaskConfirmationSheet: View {
         }
     }
 
+    private var isDirectivePhase: Bool {
+        game.phase == GamePhase.directive.rawValue
+    }
+
     // MARK: - Task Execution
 
+    /// One price on every surface (design §10.1, R17): in the directive phase
+    /// the Ledger signs through `TurnCoordinator.executeDirective` (the one DP
+    /// spend site); in any other phase it drafts the action for that phase.
     private func executeTask() {
+        guard let bureau = task.bureau else { return }
         isExecuting = true
 
-        // Execute the task via BureauOperationsService
-        let result = BureauOperationsService.shared.executeTask(
-            task,
-            for: game,
-            modelContext: modelContext
-        )
+        if isDirectivePhase {
+            let result = TurnCoordinator.shared.executeDirective(
+                task,
+                game: game,
+                modelContext: modelContext,
+                target: nil
+            )
+            executionResult = result
+            isExecuting = false
+            showingResult = true
+            return
+        }
 
-        executionResult = result
+        DirectiveDraftStore.add(
+            DirectiveDraft(bureau: bureau, actionId: task.actionId, turn: game.turnNumber),
+            game: game
+        )
         isExecuting = false
-        showingResult = true
+        dismiss()
     }
 
     private func effectColor(for effect: String) -> Color {
