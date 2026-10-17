@@ -180,12 +180,12 @@ final class AchievementRegistry {
             ),
             AchievementDefinition(
                 id: "stakhanovite_standard",
-                name: "Stakhanovite Standard",
-                description: "Achieve a Stakhanovite (6/6) Five-Year Plan completion",
+                name: "Pacesetter Standard",
+                description: "Achieve a Pacesetter (4/4) Five-Year Plan completion",
                 iconName: "hammer.fill",
                 category: .excellence,
                 isSecret: false,
-                requirement: "Complete Five-Year Plan with Stakhanovite rating"
+                requirement: "Complete a Five-Year Plan with a Pacesetter rating"
             ),
             AchievementDefinition(
                 id: "supreme_commander",

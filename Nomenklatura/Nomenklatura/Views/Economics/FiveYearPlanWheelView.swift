@@ -217,8 +217,8 @@ struct FiveYearPlanWheelView: View {
         return [
             PlanSectorData(
                 id: "industry",
-                name: "Heavy Industry",
-                icon: "gearshape.fill",
+                name: "Advanced Manufacturing",
+                icon: "memorychip",
                 realProgress: min(100, game.industrialOutput),
                 propagandaProgress: min(100, propaganda.industrialOutput)
             ),
@@ -238,8 +238,8 @@ struct FiveYearPlanWheelView: View {
             ),
             PlanSectorData(
                 id: "infrastructure",
-                name: "Infrastructure",
-                icon: "road.lanes",
+                name: "Networks & Infrastructure",
+                icon: "antenna.radiowaves.left.and.right",
                 realProgress: min(100, game.stability),
                 propagandaProgress: min(100, max(60, game.stability + 15))
             ),

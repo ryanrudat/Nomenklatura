@@ -251,7 +251,7 @@ final class GameBootstrapService {
         // supply chain isn't self-starved on turn 1 while default sector focuses ramp
         // up production. Without this, default steel-consuming focuses ran at 0% and
         // bled loyalty before the player made a single choice. (Economy audit 2026-06.)
-        newGame.strategicReserves = [.steel: 14, .grain: 16, .energy: 16]
+        newGame.strategicReserves = [.components: 14, .grain: 16, .energy: 16]
 
         // The inherited economy has been running for years: start every sector
         // at the steady state its focus, investment and ministry produce.

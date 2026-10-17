@@ -207,7 +207,7 @@ final class EconomyVerificationTests: XCTestCase {
         game.actionPoints = 3
 
         let region = try XCTUnwrap(game.regions.first(where: { $0.regionId == "zone_2" }),
-            "seeded games must include zone_2 (Industrial Zone)")
+            "seeded games must include zone_2 (the Torvesk Belt)")
 
         let apBefore = game.actionPoints
         let treasuryBefore = game.treasury
@@ -738,7 +738,7 @@ final class MinistryEconomyTests: XCTestCase {
         let container = try SimulationFixtures.makeContainer()
         for (treasury, shouldBleed) in [(80, false), (0, true)] {
             let game = makeGame(seed: 88, in: container.mainContext)
-            setFocus("conventional_arms", for: .defense, in: game)   // inputs: steel
+            setFocus("conventional_forces", for: .defense, in: game)   // inputs: components
             let result = SupplyChainResult(
                 turn: game.turnNumber,
                 extractedByRegion: [:],

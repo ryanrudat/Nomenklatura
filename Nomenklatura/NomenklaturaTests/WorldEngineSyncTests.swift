@@ -381,7 +381,7 @@ final class WorldEngineSyncTests: XCTestCase {
         TradeService.shared.processTurn(game: game)
         EconomySupplyChainEngine.shared.processSupplyChain(game: game)
         XCTAssertTrue(pact.isActive)
-        XCTAssertEqual(game.lastSupplyChainResult?.tradeImportsByPartner["soviet_union"]?["steel"], 3)
+        XCTAssertEqual(game.lastSupplyChainResult?.tradeImportsByPartner["soviet_union"]?["components"], 3)
 
         soviet.relationshipScore = -60
         TradeService.shared.processTurn(game: game)

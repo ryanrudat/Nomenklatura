@@ -458,7 +458,7 @@ extension TradeAgreement {
             trade.relationshipEffect = 5
             // Phase 3.6: machinery and raw materials flow in;
             // agricultural goods flow out.
-            trade.commodityImports = [.steel: 3]
+            trade.commodityImports = [.components: 3]
             trade.commodityExports = [.grain: 4]
             agreements.append(trade)
         }
@@ -483,7 +483,7 @@ extension TradeAgreement {
             techCoop.relationshipEffect = 5
             // Phase 3.6: Czech industry sends aluminum stock in
             // exchange for our agricultural surplus.
-            techCoop.commodityImports = [.steel: 2]
+            techCoop.commodityImports = [.components: 2]
             techCoop.commodityExports = [.grain: 2]
             agreements.append(techCoop)
         }

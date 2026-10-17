@@ -982,7 +982,7 @@ final class EconomicActionService {
         if succeeded {
             switch action.id {
             case "meet_quota" where variantId == "stakhanovite":
-                return "Stakhanovite achievement! You have exceeded the quota by a significant margin."
+                return "Pacesetter achievement! You have exceeded the quota by a significant margin."
             case "meet_quota":
                 return "Quota fulfilled! Production targets for this period have been met."
             case "falsify_reports":
@@ -997,7 +997,7 @@ final class EconomicActionService {
         } else {
             switch action.id {
             case "meet_quota" where variantId == "stakhanovite":
-                return "Stakhanovite targets not achieved. Production fell short of heroic goals."
+                return "Pacesetter targets not achieved. Production fell short of heroic goals."
             case "meet_quota":
                 return "Quota not met. Shortfalls must be explained to superiors."
             case "falsify_reports":

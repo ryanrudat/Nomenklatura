@@ -189,7 +189,7 @@ enum NomenklaturaCatalog {
     private static let government: [PostDefinition] = [
         PostDefinition(id: "heavy_industry", title: "Minister of Heavy Industry", group: .government,
                        track: "stateMinistry", rank: 4, ccVotes: 5, regionId: nil, powers: [.economy],
-                       summary: "Steel, machines, and the plan's heaviest numbers."),
+                       summary: "Fabs, networks, and the plan's heaviest numbers."),
         PostDefinition(id: "agriculture", title: "Minister of Agriculture", group: .government,
                        track: "stateMinistry", rank: 4, ccVotes: 5, regionId: nil, powers: [.economy],
                        summary: "Bread. The one number no regime can fake for long."),

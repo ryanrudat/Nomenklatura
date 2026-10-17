@@ -2,45 +2,45 @@
 //  TechEra.swift
 //  Nomenklatura
 //
-//  Five technology eras that gate which strategic resources can be
-//  extracted, which sector focuses are available, and which trade
-//  agreements can be signed. Eras unlock as the player completes
-//  Five-Year Plans with high ratings — fitting the Chairman role
-//  (the player invests in research budget, doesn't pick individual
-//  technologies).
+//  Five control-technology eras. Each era raises the ceilings on the
+//  surveillance stack's layer levels and unlocks tools for the agencies that
+//  run them. The type name and the Int raw values are logic keys
+//  (`currentTechEraRaw`, `SectorRecipe.requiredTechEra`). Progress today
+//  still follows completed Five-Year Plans; the control-tech progress step
+//  (§1.5, `processControlTech`) replaces it when the engine lands.
 //
 
 import Foundation
 
 enum TechEra: Int, Codable, Comparable, CaseIterable {
-    case industrial   = 0   // Game start
-    case mechanized   = 1   // 1 successful Five-Year Plan
-    case atomic       = 2   // 1 Stakhanovite plan + research investment
-    case computerized = 3   // 2 Stakhanovite plans + Western trade access
-    case modern       = 4   // 3 Stakhanovite plans + sustained research
+    case networked    = 0   // Game start: the half-built Grid
+    case platform     = 1   // Bulk and rules: pass codes, payment feeds, liaison cells
+    case smartCity    = 2   // Fusion across silos: the National Loom
+    case predictive   = 3   // Forewarning lists, AI censors, the programmable vel
+    case autonomous   = 4   // Flag-to-task with thin review
 
     var displayName: String {
         switch self {
-        case .industrial:   return "Industrial"
-        case .mechanized:   return "Mechanized"
-        case .atomic:       return "Atomic"
-        case .computerized: return "Computerized"
-        case .modern:       return "Modern"
+        case .networked:  return "Networked"
+        case .platform:   return "Platform"
+        case .smartCity:  return "Smart City"
+        case .predictive: return "Predictive"
+        case .autonomous: return "Autonomous"
         }
     }
 
     var description: String {
         switch self {
-        case .industrial:
-            return "Coal, oil, basic steel. The state runs on furnaces and railroads."
-        case .mechanized:
-            return "Aluminum production, refined oil, mechanized agriculture."
-        case .atomic:
-            return "Nuclear power, uranium enrichment, advanced metallurgy."
-        case .computerized:
-            return "Electronics, rare earth processing, automated planning."
-        case .modern:
-            return "Solar, advanced clean energy, full-spectrum strategic capability."
+        case .networked:
+            return "Real-name accounts, super-apps, digital payments and a firewall. Lookups by name, silo by silo; the Grid half-built and short of staff."
+        case .platform:
+            return "Bulk and rules: the Passage Code colors travel passes by rule, payment feeds run in real time, liaison cells sit inside the firms, village gates sniff phones."
+        case .smartCity:
+            return "Fusion across silos. The National Loom joins the files, and a city's cameras follow one person from gate to gate."
+        case .predictive:
+            return "Forewarning lists for people already listed, censors that read irony and a second script, the programmable vel, and a contested unified score."
+        case .autonomous:
+            return "Flag-to-task with thin review, persona flooding at scale, reach abroad at full strength. The machine runs itself, and nobody knows what it knows."
         }
     }
 
@@ -48,27 +48,27 @@ enum TechEra: Int, Codable, Comparable, CaseIterable {
         lhs.rawValue < rhs.rawValue
     }
 
-    /// Compute the tech era a player should be in given their plan history.
-    /// Mechanized requires 1 completed plan (any rating ≥ partial).
-    /// Atomic requires 1 Stakhanovite (4/4) plan.
-    /// Computerized requires 2 Stakhanovite plans.
-    /// Modern requires 3 Stakhanovite plans.
-    static func era(forCompletedPlans completedPlans: Int, stakhanovitePlans: Int) -> TechEra {
-        if stakhanovitePlans >= 3 { return .modern }
-        if stakhanovitePlans >= 2 { return .computerized }
-        if stakhanovitePlans >= 1 { return .atomic }
-        if completedPlans >= 1 { return .mechanized }
-        return .industrial
+    /// Compute the era a player should be in given their plan history.
+    /// Platform requires 1 completed plan (any rating ≥ partial).
+    /// Smart City requires 1 Pacesetter (4/4) plan.
+    /// Predictive requires 2 Pacesetter plans.
+    /// Autonomous requires 3 Pacesetter plans.
+    static func era(forCompletedPlans completedPlans: Int, pacesetterPlans: Int) -> TechEra {
+        if pacesetterPlans >= 3 { return .autonomous }
+        if pacesetterPlans >= 2 { return .predictive }
+        if pacesetterPlans >= 1 { return .smartCity }
+        if completedPlans >= 1 { return .platform }
+        return .networked
     }
 
-    /// Player-facing announcement when an era unlocks (for notifications and Codex events).
+    /// Player-facing announcement when an era is adopted (notifications and Codex events).
     var unlockHeadline: String {
         switch self {
-        case .industrial:   return "Industrial Foundation"
-        case .mechanized:   return "Mechanization Achieved"
-        case .atomic:       return "Atomic Era Begins"
-        case .computerized: return "Computerized Apparatus Online"
-        case .modern:       return "Modern State Capability Unlocked"
+        case .networked:  return "The Networked State"
+        case .platform:   return "The Platform State"
+        case .smartCity:  return "The Smart City"
+        case .predictive: return "The Predictive State"
+        case .autonomous: return "The Autonomous State"
         }
     }
 }

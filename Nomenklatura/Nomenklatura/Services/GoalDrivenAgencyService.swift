@@ -2026,7 +2026,7 @@ final class GoalDrivenAgencyService {
     }
 
     private func generateExceedQuotaEvent(character: GameCharacter, goal: NPCGoal, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
-        // Stakhanovite-style overachievement
+        // Pacesetter-style overachievement
         let success = Int.random(in: 0...100, using: &rng) < BalanceConfig.stakhanoviteSuccessChancePercent
 
         guard success else { return nil }
@@ -2034,7 +2034,7 @@ final class GoalDrivenAgencyService {
         return DynamicEvent(
             eventType: .characterMessage,
             priority: .elevated,
-            title: "Stakhanovite Achievement!",
+            title: "Pacesetter Achievement!",
             briefText: "\(character.name) has dramatically exceeded their production quota, achieving heroic worker status. They seek public recognition and rewards, hoping this success will advance their career in economic planning.",
             initiatingCharacterId: character.id,
             initiatingCharacterName: character.name,

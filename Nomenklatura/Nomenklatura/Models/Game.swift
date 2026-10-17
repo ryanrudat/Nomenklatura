@@ -217,7 +217,7 @@ final class Game {
     var planTargetsData: Data?                 // Encoded FiveYearPlanTargets
     var planPerformanceScore: Int = 50         // 0-100, overall plan performance
     var completedPlanCount: Int = 0            // Plans fully completed (regardless of rating)
-    var stakhanovitePlanCount: Int = 0         // Plans completed at 6/6 Stakhanovite rating
+    var stakhanovitePlanCount: Int = 0         // Plans completed at the 4/4 Pacesetter rating (stored name kept: schema)
 
     // Strategic resources (Phase 3.1 + 3.2)
     var currentTechEraRaw: Int = 0             // TechEra.rawValue — advances when plans complete
@@ -600,9 +600,16 @@ extension Game {
 
     /// Phase 3.1: Current technology era. Advances when Five-Year Plans
     /// complete with sufficient ratings (logic in FiveYearPlanService).
-    /// At game start: Industrial era. Caps at .modern.
+    /// Plans completed at the Pacesetter rating, by the setting's name. The
+    /// stored property keeps its old name so the SwiftData schema is untouched.
+    var pacesetterPlanCount: Int {
+        get { stakhanovitePlanCount }
+        set { stakhanovitePlanCount = newValue }
+    }
+
+    /// At game start: the Networked era. Caps at .autonomous.
     var currentTechEra: TechEra {
-        TechEra(rawValue: currentTechEraRaw) ?? .industrial
+        TechEra(rawValue: currentTechEraRaw) ?? .networked
     }
 
     /// Whether a strategic resource is unlocked for the player's current era.
@@ -3359,7 +3366,7 @@ extension Game {
         let previousEra = currentTechEra
         let newEra = TechEra.era(
             forCompletedPlans: completedPlanCount,
-            stakhanovitePlans: stakhanovitePlanCount
+            pacesetterPlans: stakhanovitePlanCount
         )
         if newEra > previousEra {
             currentTechEraRaw = newEra.rawValue

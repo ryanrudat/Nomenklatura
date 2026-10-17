@@ -2,9 +2,11 @@
 //  SectorFocus.swift
 //  Nomenklatura
 //
-//  Production focus options for each economic sector. Each sector has 3-4
+//  Production focus options for each economic sector. Each sector has four
 //  focus choices that determine what the sector produces and which national
-//  stats benefit. Creates real trade-offs in economic planning.
+//  stats benefit. Creates real trade-offs in economic planning. The 32 focuses
+//  are the Year 104 set (§1.5); each keeps its slot's numbers, so the balance
+//  tests run on unchanged defaults.
 //
 
 import Foundation
@@ -53,24 +55,25 @@ extension SectorFocus {
 
     /// Default focus id for a sector (first option)
     static func defaultFocusId(for sector: EconomicSector) -> String {
-        // Heavy Industry defaults to the steel PRODUCER, not the first listed focus
-        // ("tanks", a steel CONSUMER). Steel is the foundational input the downstream
-        // sectors (construction/transport/defense) consume; defaulting to a consumer
-        // with no producer starved the whole chain on turn 1 and bled loyalty before
-        // the player made any choice. (Economy audit, 2026-06.)
-        if sector == .heavyIndustry { return "steel" }
+        // Advanced Manufacturing defaults to the components PRODUCER, not the
+        // first listed focus (drones, a components CONSUMER). Components are the
+        // foundational input the downstream sectors (construction/transport/
+        // defense) consume; defaulting to a consumer with no producer starved
+        // the whole chain on turn 1 and bled loyalty before the player made any
+        // choice. (Economy audit, 2026-06.)
+        if sector == .heavyIndustry { return "chip_fabs" }
         return focuses(for: sector).first?.focusId ?? "default"
     }
 
-    // MARK: - Heavy Industry
+    // MARK: - Advanced Manufacturing
 
     private static let heavyIndustryFocuses: [SectorFocus] = [
         SectorFocus(
             sector: .heavyIndustry,
-            focusId: "tanks",
-            name: "Tank Production",
-            description: "Retool factories for armored vehicle output. Strengthens the military but diverts steel from civilian use.",
-            iconName: "shield.checkered",
+            focusId: "military_electronics",
+            name: "Drones & Military Electronics",
+            description: "Retool the lines for drones, guidance units and battlefield networks. Strengthens the army but diverts components from civilian use.",
+            iconName: "airplane",
             effects: ["militaryLoyalty": 2, "industrialOutput": -1],
             sectorProductionModifier: 5,
             sectorMoraleModifier: -5,
@@ -79,9 +82,9 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .heavyIndustry,
-            focusId: "tractors",
-            name: "Tractor Production",
-            description: "Manufacture agricultural machinery. Boosts food production at the expense of military hardware.",
+            focusId: "smart_farm_machinery",
+            name: "Smart Farm Machinery",
+            description: "Build sensor-guided harvesters and irrigation controllers for the conglomerates. Boosts food output at the expense of military hardware.",
             iconName: "leaf.arrow.circlepath",
             effects: ["foodSupply": 2, "militaryLoyalty": -1],
             sectorProductionModifier: 3,
@@ -91,10 +94,10 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .heavyIndustry,
-            focusId: "steel",
-            name: "Steel Expansion",
-            description: "Maximize raw steel output to feed all downstream sectors. High investment, high industrial returns.",
-            iconName: "hammer.fill",
+            focusId: "chip_fabs",
+            name: "Mature-Node Chip Fabs",
+            description: "Run the Torvesk fabs flat out on mature nodes to feed every downstream sector with components. High investment, high industrial returns.",
+            iconName: "memorychip",
             effects: ["industrialOutput": 3],
             sectorProductionModifier: 8,
             sectorMoraleModifier: -10,
@@ -103,9 +106,9 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .heavyIndustry,
-            focusId: "machinery",
-            name: "General Machinery",
-            description: "Balanced production of industrial equipment. Modest gains across all sectors, no dramatic trade-offs.",
+            focusId: "industrial_robotics",
+            name: "Industrial Robotics",
+            description: "Automate the assembly halls with domestic robotics. Modest gains across all sectors; the line workers notice who is being replaced.",
             iconName: "gearshape.2.fill",
             effects: ["industrialOutput": 1, "stability": 1],
             sectorProductionModifier: 2,
@@ -115,14 +118,14 @@ extension SectorFocus {
         )
     ]
 
-    // MARK: - Agriculture
+    // MARK: - Agriculture & Food
 
     private static let agricultureFocuses: [SectorFocus] = [
         SectorFocus(
             sector: .agriculture,
-            focusId: "collectives",
-            name: "Collective Farms",
-            description: "Large-scale collectivized agriculture. High theoretical output but poor worker morale and chronic inefficiency.",
+            focusId: "agri_conglomerates",
+            name: "State Agri-Conglomerates",
+            description: "Industrial-scale state farms run from a dashboard in Dalmar. High theoretical output; poor morale and padded returns.",
             iconName: "person.3.fill",
             effects: ["foodSupply": 2, "popularSupport": -2],
             sectorProductionModifier: 5,
@@ -133,8 +136,8 @@ extension SectorFocus {
         SectorFocus(
             sector: .agriculture,
             focusId: "private_plots",
-            name: "Private Plots",
-            description: "Allow peasant smallholdings alongside state farms. Higher morale and efficiency, but lower total output and ideological risk.",
+            name: "Family Farm Contracts",
+            description: "Let households contract land from the conglomerates and sell through the farm-payment app. Higher morale and efficiency; lower total output and ideological risk.",
             iconName: "house.fill",
             effects: ["popularSupport": 3, "foodSupply": 1],
             sectorProductionModifier: -3,
@@ -145,9 +148,9 @@ extension SectorFocus {
         SectorFocus(
             sector: .agriculture,
             focusId: "export_crops",
-            name: "Export Crops",
-            description: "Prioritize cash crops for foreign currency. Treasury gains but domestic food supply suffers.",
-            iconName: "dollarsign.circle.fill",
+            name: "Export Agribusiness",
+            description: "Prioritize cash crops for the Southern Republics and Meridia. The treasury gains; the domestic food supply suffers.",
+            iconName: "banknote.fill",
             effects: ["treasury": 3, "foodSupply": -2],
             sectorProductionModifier: 3,
             sectorMoraleModifier: -5,
@@ -156,9 +159,9 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .agriculture,
-            focusId: "mixed_farming",
-            name: "Mixed Agriculture",
-            description: "Balanced approach combining state and private output. Steady but unremarkable results.",
+            focusId: "rural_ecommerce",
+            name: "Rural E-Commerce Cooperatives",
+            description: "Village cooperatives selling through the platforms, state and private output side by side. Steady but unremarkable results.",
             iconName: "leaf.fill",
             effects: ["foodSupply": 1, "stability": 1],
             sectorProductionModifier: 0,
@@ -168,15 +171,15 @@ extension SectorFocus {
         )
     ]
 
-    // MARK: - Light Industry
+    // MARK: - Consumer Industry
 
     private static let lightIndustryFocuses: [SectorFocus] = [
         SectorFocus(
             sector: .lightIndustry,
-            focusId: "consumer_goods",
-            name: "Consumer Goods",
-            description: "Produce household items, appliances, and amenities. The people notice when shelves are full.",
-            iconName: "cart.fill",
+            focusId: "consumer_electronics",
+            name: "Phones & Home Electronics",
+            description: "Fill the shops with domestic phones, screens and appliances. The people notice when the shelves are full.",
+            iconName: "iphone",
             effects: ["popularSupport": 3, "stability": 1],
             sectorProductionModifier: 3,
             sectorMoraleModifier: 10,
@@ -185,9 +188,9 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .lightIndustry,
-            focusId: "textiles_export",
-            name: "Textile Exports",
-            description: "Manufacture textiles for foreign markets. Earns hard currency but leaves domestic shops empty.",
+            focusId: "export_assembly",
+            name: "Export Assembly",
+            description: "Run the Selveth assembly parks for foreign brands. Earns hard currency but leaves the domestic shops thin.",
             iconName: "dollarsign.arrow.circlepath",
             effects: ["treasury": 3, "popularSupport": -2],
             sectorProductionModifier: 5,
@@ -197,9 +200,9 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .lightIndustry,
-            focusId: "military_uniforms",
-            name: "Military Uniforms",
-            description: "Dedicate textile capacity to military outfitting. Strengthens military loyalty at the cost of civilian supply.",
+            focusId: "security_equipment",
+            name: "Security Equipment",
+            description: "Body cameras, checkpoint kit and riot gear for Public Security and the garrisons. Strengthens the forces' loyalty at the cost of civilian supply.",
             iconName: "shield.fill",
             effects: ["militaryLoyalty": 2, "popularSupport": -1],
             sectorProductionModifier: 2,
@@ -209,10 +212,10 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .lightIndustry,
-            focusId: "housing_materials",
-            name: "Housing Materials",
-            description: "Produce building materials and prefab components. Slow but steady improvement to living conditions.",
-            iconName: "building.fill",
+            focusId: "smart_appliances",
+            name: "Smart Meters & Appliances",
+            description: "Metered flats, connected boilers and prefab fittings. Slow but steady improvement to living conditions; every meter reports.",
+            iconName: "bolt.horizontal.circle.fill",
             effects: ["stability": 2, "popularSupport": 1],
             sectorProductionModifier: 0,
             sectorMoraleModifier: 5,
@@ -221,14 +224,14 @@ extension SectorFocus {
         )
     ]
 
-    // MARK: - Energy
+    // MARK: - Energy & Power
 
     private static let energyFocuses: [SectorFocus] = [
         SectorFocus(
             sector: .energy,
             focusId: "coal",
-            name: "Coal Production",
-            description: "Cheap and abundant but damages infrastructure and worker health over time. The backbone of early industrialization.",
+            name: "Coal Power",
+            description: "Cheap and abundant; the haze over the Belt and the miners' lungs pay for it. The backbone of the old grid.",
             iconName: "flame.fill",
             effects: ["industrialOutput": 2, "stability": -1],
             sectorProductionModifier: 8,
@@ -238,9 +241,9 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .energy,
-            focusId: "oil",
-            name: "Oil Extraction",
-            description: "Moderate cost, exportable surplus. Provides steady energy with foreign currency potential.",
+            focusId: "pipeline_gas",
+            name: "Domestic Gas Fields",
+            description: "Moderate cost, exportable surplus through the March pipelines. Steady energy with foreign-currency potential.",
             iconName: "drop.fill",
             effects: ["treasury": 2, "industrialOutput": 1],
             sectorProductionModifier: 3,
@@ -251,8 +254,8 @@ extension SectorFocus {
         SectorFocus(
             sector: .energy,
             focusId: "hydroelectric",
-            name: "Hydroelectric Power",
-            description: "Expensive dam construction pays off with efficient, clean power. A long-term investment in the future.",
+            name: "Teshar Cascade Hydro",
+            description: "Expensive works on the Cascade dams pay off with efficient power. Downstream, Marzovia counts every liter.",
             iconName: "water.waves",
             effects: ["industrialOutput": 1, "stability": 1],
             sectorProductionModifier: -3,
@@ -263,8 +266,8 @@ extension SectorFocus {
         SectorFocus(
             sector: .energy,
             focusId: "nuclear",
-            name: "Nuclear Program",
-            description: "Extremely expensive but delivers massive output once operational. A prestige project with strategic implications.",
+            name: "Reactor Fleet",
+            description: "Extremely expensive but delivers massive output once operational. A prestige program with strategic implications.",
             iconName: "atom",
             effects: ["industrialOutput": 3, "internationalStanding": 1],
             sectorProductionModifier: -5,
@@ -274,14 +277,14 @@ extension SectorFocus {
         )
     ]
 
-    // MARK: - Mining
+    // MARK: - Mining & Rare Earths
 
     private static let miningFocuses: [SectorFocus] = [
         SectorFocus(
             sector: .mining,
-            focusId: "iron_ore",
-            name: "Iron Ore",
-            description: "Feed the blast furnaces. Directly supports heavy industry at the cost of other mineral extraction.",
+            focusId: "rare_earths",
+            name: "Rare-Earth Mining & Refining",
+            description: "Feed the fabs and the refineries from the Ulmark pits. Directly supports advanced manufacturing at the cost of other extraction.",
             iconName: "cube.fill",
             effects: ["industrialOutput": 2],
             sectorProductionModifier: 5,
@@ -291,10 +294,10 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .mining,
-            focusId: "precious_metals",
-            name: "Precious Metals",
-            description: "Gold and platinum for state reserves and export. Enriches the treasury but does little for industry.",
-            iconName: "star.circle.fill",
+            focusId: "battery_metals",
+            name: "Battery Metals",
+            description: "Lithium, cobalt and nickel for export and the state reserve. Enriches the treasury but does little for industry.",
+            iconName: "battery.100percent",
             effects: ["treasury": 4],
             sectorProductionModifier: 0,
             sectorMoraleModifier: 0,
@@ -303,10 +306,10 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .mining,
-            focusId: "construction_materials",
-            name: "Construction Materials",
-            description: "Quarry stone, gravel, and cement for the building sector. Essential for housing and infrastructure programs.",
-            iconName: "building.2.fill",
+            focusId: "fab_materials",
+            name: "Silicon & Specialty Materials",
+            description: "Wafers, gases and high-purity inputs for the fabs. Essential for the component chain and the data campuses.",
+            iconName: "circle.hexagongrid.fill",
             effects: ["stability": 2, "popularSupport": 1],
             sectorProductionModifier: 3,
             sectorMoraleModifier: 0,
@@ -315,9 +318,9 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .mining,
-            focusId: "strategic_minerals",
-            name: "Strategic Minerals",
-            description: "Rare earth and uranium extraction for defense applications. Military value at high cost.",
+            focusId: "critical_minerals",
+            name: "Critical Minerals Leverage",
+            description: "Withhold and ration the minerals the Concord's fabs need. Military value and standing at high cost.",
             iconName: "shield.lefthalf.filled",
             effects: ["militaryLoyalty": 2, "internationalStanding": 1],
             sectorProductionModifier: -3,
@@ -327,14 +330,14 @@ extension SectorFocus {
         )
     ]
 
-    // MARK: - Construction
+    // MARK: - Construction & Networks
 
     private static let constructionFocuses: [SectorFocus] = [
         SectorFocus(
             sector: .construction,
-            focusId: "housing",
-            name: "Housing Program",
-            description: "Build apartment blocks for the masses. Slow but meaningful improvement to popular support.",
+            focusId: "smart_estates",
+            name: "Smart Housing Estates",
+            description: "Build metered estates for the property crisis, every flat on the grid. Slow but meaningful improvement to popular support.",
             iconName: "house.lodge.fill",
             effects: ["popularSupport": 3, "stability": 1],
             sectorProductionModifier: 3,
@@ -344,9 +347,9 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .construction,
-            focusId: "factories",
-            name: "Factory Construction",
-            description: "Expand industrial capacity with new plants and workshops. Boosts output but costs heavily.",
+            focusId: "industrial_parks",
+            name: "Industrial Parks",
+            description: "Expand capacity with new parks and assembly halls. Boosts output but costs heavily.",
             iconName: "wrench.and.screwdriver.fill",
             effects: ["industrialOutput": 3],
             sectorProductionModifier: 5,
@@ -356,10 +359,10 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .construction,
-            focusId: "infrastructure",
-            name: "Infrastructure",
-            description: "Roads, bridges, utilities, and public works. Benefits all sectors modestly through improved connectivity.",
-            iconName: "road.lanes",
+            focusId: "digital_infrastructure",
+            name: "Networks & Data Centers",
+            description: "Fiber, towers and the fenced data campuses. Benefits every sector through connectivity; the records concentrate.",
+            iconName: "antenna.radiowaves.left.and.right",
             effects: ["stability": 2, "industrialOutput": 1],
             sectorProductionModifier: 0,
             sectorMoraleModifier: 5,
@@ -368,9 +371,9 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .construction,
-            focusId: "military_bases",
-            name: "Military Installations",
-            description: "Construct barracks, bunkers, and defense works. Strengthens military loyalty but diverts resources from civilians.",
+            focusId: "security_installations",
+            name: "Police Stations & Checkpoints",
+            description: "Build the posts, gates and holding centers Public Security asks for. Strengthens the forces' loyalty; the public pays for it.",
             iconName: "shield.checkered",
             effects: ["militaryLoyalty": 3, "popularSupport": -1],
             sectorProductionModifier: 0,
@@ -380,14 +383,14 @@ extension SectorFocus {
         )
     ]
 
-    // MARK: - Transport
+    // MARK: - Logistics & Transport
 
     private static let transportFocuses: [SectorFocus] = [
         SectorFocus(
             sector: .transport,
-            focusId: "rail_network",
-            name: "Rail Network",
-            description: "Expand and modernize railways. Boosts industrial efficiency by connecting factories to resources.",
+            focusId: "high_speed_rail",
+            name: "High-Speed Rail",
+            description: "Extend the fast lines between Kestrane, the Belt and the coast. Boosts industrial efficiency; every ticket is real-name.",
             iconName: "train.side.front.car",
             effects: ["industrialOutput": 2, "stability": 1],
             sectorProductionModifier: 5,
@@ -397,10 +400,10 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .transport,
-            focusId: "roads",
-            name: "Road Construction",
-            description: "Build highways linking regional centers. Improves regional connectivity and popular satisfaction.",
-            iconName: "road.lanes",
+            focusId: "delivery_logistics",
+            name: "Delivery & Last-Mile Logistics",
+            description: "Depots, courier fleets and the apps that dispatch them. Improves regional connectivity and popular satisfaction.",
+            iconName: "box.truck.fill",
             effects: ["popularSupport": 2, "stability": 1],
             sectorProductionModifier: 3,
             sectorMoraleModifier: 5,
@@ -410,8 +413,8 @@ extension SectorFocus {
         SectorFocus(
             sector: .transport,
             focusId: "ports",
-            name: "Port Development",
-            description: "Invest in maritime infrastructure. Opens trade capacity and earns foreign currency.",
+            name: "Selveth Container Ports",
+            description: "Invest in the Ostral terminals. Opens trade capacity and earns foreign currency.",
             iconName: "ferry.fill",
             effects: ["treasury": 2, "internationalStanding": 1],
             sectorProductionModifier: 0,
@@ -421,9 +424,9 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .transport,
-            focusId: "military_logistics",
-            name: "Military Logistics",
-            description: "Prioritize supply chains for the armed forces. Strengthens military readiness at civilian expense.",
+            focusId: "frontier_logistics",
+            name: "Frontier Logistics",
+            description: "Prioritize supply lines to the March garrisons and the border. Strengthens readiness at civilian expense.",
             iconName: "shippingbox.fill",
             effects: ["militaryLoyalty": 2, "popularSupport": -1],
             sectorProductionModifier: -3,
@@ -433,14 +436,14 @@ extension SectorFocus {
         )
     ]
 
-    // MARK: - Defense
+    // MARK: - Defense & Security Industry
 
     private static let defenseFocuses: [SectorFocus] = [
         SectorFocus(
             sector: .defense,
-            focusId: "conventional_arms",
-            name: "Conventional Arms",
-            description: "Rifles, artillery, and standard military equipment. Reliable, moderate-cost military strengthening.",
+            focusId: "conventional_forces",
+            name: "Conventional Modernization",
+            description: "Rifles, armor and artillery for the line regiments. Reliable, moderate-cost strengthening of the army.",
             iconName: "scope",
             effects: ["militaryLoyalty": 3],
             sectorProductionModifier: 5,
@@ -450,9 +453,9 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .defense,
-            focusId: "nuclear_weapons",
-            name: "Nuclear Weapons Program",
-            description: "Pursue the ultimate deterrent. Enormous cost but unmatched international leverage and prestige.",
+            focusId: "missiles_space",
+            name: "Missiles & Space",
+            description: "The deterrent and the launch program. Enormous cost but unmatched leverage and prestige.",
             iconName: "bolt.shield.fill",
             effects: ["internationalStanding": 3, "militaryLoyalty": 1],
             sectorProductionModifier: -5,
@@ -462,11 +465,11 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .defense,
-            focusId: "intelligence_tech",
-            name: "Intelligence Technology",
-            description: "Develop surveillance equipment and signals intelligence. Enhances internal security apparatus.",
+            focusId: "surveillance_systems",
+            name: "Surveillance Systems",
+            description: "Cameras, sniffers and fusion software for the Grid, and for export. Buys the apparatus capacity, not public calm.",
             iconName: "eye.fill",
-            effects: ["stability": 2, "eliteLoyalty": 1],
+            effects: [:],
             sectorProductionModifier: 0,
             sectorMoraleModifier: -5,
             sectorEfficiencyModifier: 5,
@@ -474,9 +477,9 @@ extension SectorFocus {
         ),
         SectorFocus(
             sector: .defense,
-            focusId: "civil_defense",
-            name: "Civil Defense",
-            description: "Shelters, emergency services, and civil preparedness. Improves stability and popular confidence.",
+            focusId: "emergency_management",
+            name: "Emergency Management",
+            description: "Shelters, flood works and the emergency services the dams and the typhoon coast need. Improves stability and public confidence.",
             iconName: "person.badge.shield.checkmark.fill",
             effects: ["stability": 3, "popularSupport": 1],
             sectorProductionModifier: -3,

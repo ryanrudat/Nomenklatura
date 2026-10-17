@@ -291,7 +291,7 @@ final class CrisisResponseService {
             // `requiresDecreeCharge: true` already caused `executeOption`
             // to deduct one charge before reaching applyOptionSideEffects.
             // Without this flag, the charge would be double-counted.
-            EmergencyDecreeService.shared.apply(.requisitionGrain, to: game, force: true, viaChargeAlreadyPaid: true)
+            EmergencyDecreeService.shared.apply(.compulsoryProcurement, to: game, force: true, viaChargeAlreadyPaid: true)
 
         case "secession_deploy_troops":
             // Send troops into the most-at-risk region — raises military presence
@@ -595,7 +595,7 @@ final class CrisisResponseService {
             requiresDecreeCharge: true,
             minStatRequirements: [:],
             baseSuccessChance: 1.0,
-            // Stat top-ups only. The underlying EmergencyDecree.requisitionGrain
+            // Stat top-ups only. The underlying EmergencyDecree.compulsoryProcurement
             // applies treasury -5, popularSupport -8, stability -3 via
             // applyOptionSideEffects below — these deltas reflect the additional
             // crisis-mitigation framing (stability bump for plugging the
