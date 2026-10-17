@@ -538,3 +538,40 @@ extension Game {
         bureauLastDirected[track.rawValue]
     }
 }
+
+// MARK: - Levers from the control state put to the vote
+
+extension LeverAgendaId {
+    /// Parse any `lever:<prefix>.<leverId>:<target|none>:<turn>` id, whether the
+    /// prefix is a bureau key or a control-state owner (society, srv, tw, credit, firm).
+    static func parseAny(_ id: String) -> (prefix: String, leverId: String, targetKey: String?, turn: Int)? {
+        guard id.hasPrefix("lever:") else { return nil }
+        let body = String(id.dropFirst("lever:".count))
+        let parts = body.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 3, let turn = Int(parts[2]) else { return nil }
+        let head = parts[0].split(separator: ".", maxSplits: 1).map(String.init)
+        guard head.count == 2, !head[0].isEmpty, !head[1].isEmpty else { return nil }
+        return (head[0], head[1], parts[1] == "none" ? nil : parts[1], turn)
+    }
+
+    static func make(prefix: String, leverId: String, targetKey: String?, turn: Int) -> String {
+        "lever:\(prefix).\(leverId):\(targetKey ?? "none"):\(turn)"
+    }
+}
+
+/// Owners outside the bureaus register a resolver for their lever prefix
+/// (`society`, `srv`, `tw`, `credit`, `firm`); `completeMeeting` dispatches
+/// a voted `lever:<prefix>.…` item to it, passed or not, the way
+/// BureauActionRegistry serves the bureaus.
+enum LeverOwnerRegistry {
+    typealias Resolver = (CommitteeAgendaItem, Bool, Game) -> Void
+    private static var resolvers: [String: Resolver] = [:]
+
+    static func register(prefix: String, resolver: @escaping Resolver) {
+        resolvers[prefix] = resolver
+    }
+
+    static func resolver(for prefix: String) -> Resolver? {
+        resolvers[prefix]
+    }
+}

@@ -55,3 +55,24 @@ extension SocietyService {
         return 0
     }
 }
+
+extension SocietyService {
+    /// effort_r (§2.5): what a region's people actually put in, which follows
+    /// private support rather than professed loyalty. Equal to
+    /// `popularLoyalty` until the Ledgers lane fills the regional ledger.
+    func effort(regionId: String, game: Game) -> Double {
+        let state = self.state(in: game)
+        if let effort = state.effort[regionId] { return effort }
+        if let region = game.regions.first(where: { $0.regionId == regionId }) {
+            return Double(region.popularLoyalty)
+        }
+        return Double(game.popularSupport)
+    }
+
+    /// The basis for a sector's worker morale (§2.5): the public number's
+    /// anchor plus the movement of the sector's constituency's private
+    /// support, less withdrawal. Equal to `popularSupport` until filled.
+    func sectorMoraleBasis(for sector: EconomicSector, game: Game) -> Int {
+        game.popularSupport
+    }
+}

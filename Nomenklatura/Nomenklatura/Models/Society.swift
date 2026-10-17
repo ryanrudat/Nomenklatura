@@ -369,3 +369,50 @@ enum SquareAnswer: String, Codable, CaseIterable {
     case concede
     case hold
 }
+
+// MARK: - Geography (§1.2, §2.2)
+
+/// Where the segments live: each zone's population (millions) and segment
+/// mix (percent), from the design's RegionCatalog table (§1.2). Until the
+/// content pass lands RegionCatalog this is the single source; it stays the
+/// society model's own table either way, so the equilibria never depend on
+/// region prose. `distribution` is d[s][r] (§2.2): the share of a segment
+/// living in each zone, in percent.
+enum SocietyGeography {
+    static let zoneIds = ["zone_1", "zone_2", "zone_3", "zone_4", "zone_5", "zone_6", "zone_7"]
+
+    /// Population in millions.
+    static let populations: [String: Double] = [
+        "zone_1": 25, "zone_2": 36, "zone_3": 33, "zone_4": 7, "zone_5": 22, "zone_6": 9, "zone_7": 8,
+    ]
+
+    /// mix[zone][segment], percent of the zone's people; each zone sums to 100.
+    static let mix: [String: [SegmentId: Double]] = [
+        "zone_1": [.urbanMiddle: 38, .workers: 21, .rural: 3, .youth: 18, .entrepreneurs: 9, .retirees: 10, .periphery: 1],
+        "zone_2": [.urbanMiddle: 16, .workers: 43, .rural: 11, .youth: 12, .entrepreneurs: 5, .retirees: 11, .periphery: 2],
+        "zone_3": [.urbanMiddle: 4, .workers: 14, .rural: 62, .youth: 7, .entrepreneurs: 3, .retirees: 9, .periphery: 1],
+        "zone_4": [.urbanMiddle: 12, .workers: 39, .rural: 23, .youth: 9, .entrepreneurs: 5, .retirees: 9, .periphery: 3],
+        "zone_5": [.urbanMiddle: 29, .workers: 29, .rural: 7, .youth: 16, .entrepreneurs: 11, .retirees: 6, .periphery: 2],
+        "zone_6": [.urbanMiddle: 9, .workers: 25, .rural: 43, .youth: 9, .entrepreneurs: 4, .retirees: 8, .periphery: 2],
+        "zone_7": [.urbanMiddle: 7, .workers: 14, .rural: 18, .youth: 9, .entrepreneurs: 3, .retirees: 6, .periphery: 43],
+    ]
+
+    /// d[s][r]: the share of segment `segment` that lives in each zone, in
+    /// percent (sums to 100 over the zones).
+    static func distribution(_ segment: SegmentId) -> [String: Double] {
+        var raw: [String: Double] = [:]
+        for zone in zoneIds {
+            raw[zone] = (populations[zone] ?? 0) * (mix[zone]?[segment] ?? 0)
+        }
+        let total = raw.values.reduce(0, +)
+        guard total > 0 else { return [:] }
+        return raw.mapValues { $0 / total * 100 }
+    }
+
+    /// The zones a game actually has, in sorted order; a bare game with no
+    /// regions runs on the pseudo-zone the bootstrap seeds.
+    static func zones(in game: Game) -> [String] {
+        let ids = game.regions.map(\.regionId).sorted()
+        return ids.isEmpty ? [SocietyService.pseudoRegionId] : ids
+    }
+}

@@ -449,15 +449,27 @@ final class StandingCommitteeMeetingService {
         BureauActionRegistry.ensureRegistered()
         for result in results {
             let leverIds = [result.item.relatedLeverId, result.item.id].compactMap { $0 }
-            guard let leverId = leverIds.first(where: { LeverAgendaId.parse($0) != nil }) else { continue }
-            guard let owner = BureauActionRegistry.owner(forAgendaItemId: leverId) else {
-                // Every owner was just touched, so this fires only for a
-                // bureau with no service: the order was paid for at queue
-                // time and is now dropped. Kept loud.
-                meetingLogger.warning("SC meeting: no bureau owner registered for \(leverId, privacy: .public); the item is not resolved")
+            if let leverId = leverIds.first(where: { LeverAgendaId.parse($0) != nil }) {
+                guard let owner = BureauActionRegistry.owner(forAgendaItemId: leverId) else {
+                    // Every owner was just touched, so this fires only for a
+                    // bureau with no service: the order was paid for at queue
+                    // time and is now dropped. Kept loud.
+                    meetingLogger.warning("SC meeting: no bureau owner registered for \(leverId, privacy: .public); the item is not resolved")
+                    continue
+                }
+                owner.resolveAgendaItem(result.item, passed: result.passed, game: game)
                 continue
             }
-            owner.resolveAgendaItem(result.item, passed: result.passed, game: game)
+            // Control-state levers (society, surveillance, thought work, credit,
+            // firms) resolve through the owner registered for their prefix.
+            if let leverId = leverIds.first(where: { LeverAgendaId.parseAny($0) != nil }),
+               let parsed = LeverAgendaId.parseAny(leverId) {
+                if let resolve = LeverOwnerRegistry.resolver(for: parsed.prefix) {
+                    resolve(result.item, result.passed, game)
+                } else {
+                    meetingLogger.warning("SC meeting: no owner registered for lever prefix \(parsed.prefix, privacy: .public); the item is not resolved")
+                }
+            }
         }
 
         // What the committee blocked over your support can go to a plenum.

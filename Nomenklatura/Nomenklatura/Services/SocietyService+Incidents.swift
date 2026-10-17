@@ -47,3 +47,19 @@ extension SocietyService {
     func collectCardCandidates(_ state: inout SocietyState, incidents: [SocietyIncident], game: Game) {
     }
 }
+
+extension SocietyService {
+    /// This turn's crisis-card candidates (§2.6), for RegionSecessionService
+    /// to merge into its own list before the one-card cap.
+    func pendingCardCandidates(game: Game) -> [SocietyCardCandidate] {
+        state(in: game).cardCandidates
+    }
+
+    /// Called once the regional step has taken the candidates.
+    func clearCardCandidates(game: Game) {
+        var state = self.state(in: game)
+        guard !state.cardCandidates.isEmpty else { return }
+        state.cardCandidates = []
+        save(state, in: game)
+    }
+}
