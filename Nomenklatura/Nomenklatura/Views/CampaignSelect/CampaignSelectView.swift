@@ -18,7 +18,7 @@ struct CampaignSelectView: View {
             id: "coldwar",
             name: "The Apparatus",
             era: "",
-            description: "The previous General Secretary is dead. The Standing Committee has chosen you — a compromise candidate — to lead the People's Socialist Republic. Consolidate power, outmaneuver rivals, and survive the treacherous politics of supreme leadership.",
+            description: "The previous General Secretary has been retired to an honorary chair — alive, watching, and owed favors by half the Central Committee. The Standing Committee has chosen you — a compromise candidate — to lead the People's Socialist Republic. Consolidate power, outmaneuver rivals, and survive the treacherous politics of supreme leadership.",
             startRole: "General Secretary",
             available: true
         )

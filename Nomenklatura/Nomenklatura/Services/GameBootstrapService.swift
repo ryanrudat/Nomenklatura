@@ -126,6 +126,12 @@ final class GameBootstrapService {
         // start-of-game seeding is ever re-invoked.
         FactionService.shared.applyFactionStartingDisposition(game: newGame)
 
+        // Seat the cast into the nomenklatura's named posts (mirrors rank,
+        // track and title onto each holder). Runs before rival designation
+        // and committee seeding, which both read positionIndex; the former
+        // General Secretary becomes the Predecessor on the Advisory Council.
+        NomenklaturaService.shared.bootstrap(game: newGame)
+
         // Designate the principal rival at random from the senior cast (rather than
         // a fixed seeded character) so the antagonist varies each game. Run AFTER
         // the faction bias so the rival stays antagonistic. (Rival rework 2026-06.)
@@ -198,6 +204,11 @@ final class GameBootstrapService {
             region.game = newGame
             newGame.regions.append(region)
         }
+
+        // Regional first secretaries govern their regions; the inherited
+        // vacancies are the first thing on the new General Secretary's desk.
+        NomenklaturaService.shared.syncRegionGovernors(game: newGame)
+        NomenklaturaService.shared.announceOpeningVacancies(game: newGame)
 
         // Initialize foreign countries (international relations)
         let defaultCountries = ForeignCountry.createDefaultCountries()

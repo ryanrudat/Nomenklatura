@@ -97,7 +97,7 @@ enum RegionStatus: String, Codable, CaseIterable {
 
 // MARK: - Region Governor
 
-struct RegionGovernor: Codable, Identifiable {
+struct RegionGovernor: Codable, Identifiable, Equatable {
     var id: String { characterId }
     var characterId: String
     var appointedTurn: Int
@@ -114,6 +114,19 @@ struct RegionGovernor: Codable, Identifiable {
         self.competence = competence
         self.corruption = Int.random(in: 10...40, using: &rng)
         self.localPopularity = Int.random(in: 30...70, using: &rng)
+        self.isPlayerAppointed = isPlayerAppointed
+    }
+
+    /// Deterministic governor built from a seated regional first secretary
+    /// (NomenklaturaService) — no RNG draw.
+    init(characterId: String, appointedTurn: Int, loyaltyToPlayer: Int, competence: Int,
+         corruption: Int, localPopularity: Int, isPlayerAppointed: Bool) {
+        self.characterId = characterId
+        self.appointedTurn = appointedTurn
+        self.loyaltyToPlayer = loyaltyToPlayer
+        self.competence = competence
+        self.corruption = corruption
+        self.localPopularity = localPopularity
         self.isPlayerAppointed = isPlayerAppointed
     }
 }

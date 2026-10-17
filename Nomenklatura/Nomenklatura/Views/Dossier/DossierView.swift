@@ -108,6 +108,8 @@ struct DossierView: View {
                         switch selectedTab {
                         case .profile:
                             profileContent
+                        case .board:
+                            NomenklaturaBoardView(game: game)
                         case .figures:
                             figuresContent
                         case .factions:
@@ -1613,6 +1615,7 @@ struct ReputationRow: View {
 
 enum DossierTab: String, CaseIterable {
     case profile = "PROFILE"
+    case board = "BOARD"
     case figures = "FIGURES"
     case factions = "FACTIONS"
     case journal = "JOURNAL"

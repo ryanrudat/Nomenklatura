@@ -725,18 +725,8 @@ struct DirectivePhaseView: View {
 
     /// Get the bureau head character info for a given bureau
     private func bureauHead(for bureau: ExpandedCareerTrack) -> BureauHeadInfo {
-        // Find the highest-ranking character assigned to this bureau's track
-        let candidates = game.characters.filter { character in
-            guard character.isAlive,
-                  character.status == "active",
-                  let track = character.positionTrack else {
-                return false
-            }
-            return track == bureau.rawValue
-        }
-
-        // Pick the highest-positioned character as the bureau head
-        if let head = candidates.max(by: { ($0.positionIndex ?? 0) < ($1.positionIndex ?? 0) }) {
+        // Same lookup the bureau services use for competence modifiers
+        if let head = bureauChief(for: bureau.rawValue, in: game) {
             return BureauHeadInfo(
                 name: head.name,
                 title: head.title ?? bureau.displayName,

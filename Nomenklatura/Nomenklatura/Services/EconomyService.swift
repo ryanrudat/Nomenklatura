@@ -1162,6 +1162,12 @@ class EconomyService {
             if var governor = region.governor {
                 governor.loyaltyToPlayer = max(-100, governor.loyaltyToPlayer - 10)
                 region.governor = governor
+                // The governor is the regional first secretary on the
+                // nomenklatura board; the resentment lives on the person
+                // (the board re-derives governor loyalty from disposition).
+                if let secretary = game.characters.first(where: { $0.id.uuidString == governor.characterId }) {
+                    secretary.disposition = max(-100, secretary.disposition - 10)
+                }
             }
 
             let summary = "Audit of \(region.name): the returns were padded by \(distortion) points. The correction is handled quietly — figures restated, a deputy reassigned, the governor's office suddenly very cooperative."

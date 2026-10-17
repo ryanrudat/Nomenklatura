@@ -305,8 +305,10 @@ final class StandingCommitteeService {
 
         // Find the most powerful characters to be committee members
         // Selection criteria: influence (standing), faction leadership, experience
+        // Honorary office holders (the Predecessor, the velvet coffin) are
+        // not seated on the working committee.
         let eligibleMembers = game.characters
-            .filter { $0.isAlive && $0.positionIndex != nil }
+            .filter { $0.isAlive && $0.positionIndex != nil && !$0.hasCeremonialRole(in: game) }
             .sorted { characterPower($0) > characterPower($1) }
 
         // Take top members for the committee
@@ -316,10 +318,9 @@ final class StandingCommitteeService {
         committee.fullMemberIds = fullMembers.map { $0.templateId }
         committee.candidateMemberIds = candidateMembers.map { $0.templateId }
 
-        // Set chair as highest-power member
-        if let chair = fullMembers.first {
-            committee.chairId = chair.templateId
-        }
+        // The player chairs (addPlayer(as: .chairman) at bootstrap); no NPC
+        // chair pointer, so patronage follows the player's faction.
+        committee.chairId = nil
 
         // Calculate faction balance
         updateFactionBalance(committee: committee, game: game)
@@ -437,9 +438,10 @@ final class StandingCommitteeService {
         // Get eligible candidates
         let candidates = getEligibleCandidates(for: game)
 
-        // Get General Secretary (chair) for endorsement weighting
-        let chair = game.characters.first { $0.templateId == committee.chairId }
-        let chairFactionId = chair?.factionId
+        // The General Secretary's endorsement: the player chairs, so the
+        // player's faction is the one the Congress is steered toward.
+        let chair: GameCharacter? = nil
+        let chairFactionId = game.playerFactionId
 
         // Calculate election scores for each candidate (seeded — elections
         // must replay identically from the same save)
@@ -490,11 +492,6 @@ final class StandingCommitteeService {
         let fullMemberCount = 5
         committee.fullMemberIds = elected.prefix(fullMemberCount).map { $0.templateId }
         committee.candidateMemberIds = elected.dropFirst(fullMemberCount).map { $0.templateId }
-
-        // Chair is the highest-ranked or General Secretary
-        if let newChair = elected.first(where: { ($0.positionIndex ?? 0) >= 8 }) ?? elected.first {
-            committee.chairId = newChair.templateId
-        }
 
         // Update faction balance
         updateFactionBalance(committee: committee, game: game)
@@ -600,12 +597,10 @@ final class StandingCommitteeService {
         let candidates = getEligibleCandidates(for: game)
             .filter { !committee.memberIds.contains($0.templateId) }
 
-        // Chair's faction gets preference
-        let chairFactionId = game.characters
-            .first { $0.templateId == committee.chairId }?
-            .factionId
+        // The chairman's (player's) faction gets preference
+        let chairFactionId = game.playerFactionId
 
-        // Prefer chair's faction members
+        // Prefer the chairman's faction members
         let preferredCandidates = candidates.filter { $0.factionId == chairFactionId }
         let appointee = preferredCandidates.first ?? candidates.first
 

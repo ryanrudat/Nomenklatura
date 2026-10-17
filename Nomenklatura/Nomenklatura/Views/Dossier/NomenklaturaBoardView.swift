@@ -1,0 +1,666 @@
+//
+//  NomenklaturaBoardView.swift
+//  Nomenklatura
+//
+//  The BOARD tab of the Dossier: every named post, who holds it, whom
+//  they owe, and how the Central Committee would vote today. Tapping a
+//  post opens its file — appoint, rotate, sideline or dismiss from there.
+//
+
+import SwiftUI
+
+struct NomenklaturaBoardView: View {
+    @Bindable var game: Game
+    @State private var selectedPost: PostDefinition?
+    @Environment(\.theme) var theme
+
+    private let service = NomenklaturaService.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let board = service.board(in: game) {
+                CentralCommitteeMeter(
+                    projection: service.projection(board: board, game: game),
+                    nextCongressTurn: nextCongressTurn,
+                    turnNumber: game.turnNumber
+                )
+
+                let vacancies = service.vacantPosts(in: game)
+                if !vacancies.isEmpty {
+                    vacancyCallout(vacancies)
+                }
+
+                ForEach(PostGroup.allCases, id: \.self) { group in
+                    groupSection(group, board: board)
+                }
+            } else {
+                EmptyStateView(message: "The nomenklatura register is being compiled.")
+            }
+        }
+        .onAppear {
+            // Saves that predate the board are seated on first look.
+            service.ensureBoard(game: game)
+        }
+        .sheet(item: $selectedPost) { post in
+            PostFileSheet(game: game, post: post)
+        }
+    }
+
+    private var nextCongressTurn: Int {
+        (game.turnNumber / 20 + 1) * 20
+    }
+
+    private func vacancyCallout(_ vacancies: [PostDefinition]) -> some View {
+        let votes = vacancies.reduce(0) { $0 + $1.ccVotes }
+        return HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.circle.fill")
+                .foregroundColor(theme.stampRed)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(vacancies.count) POST\(vacancies.count == 1 ? "" : "S") VACANT")
+                    .font(theme.labelFont)
+                    .tracking(1)
+                    .foregroundColor(theme.stampRed)
+                Text("\(votes) Central Committee votes have no one to follow, so they drift with the elite's mood. Fill a post and its delegation starts following your appointee.")
+                    .font(theme.bodyFontSmall)
+                    .foregroundColor(theme.inkGray)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.stampRed.opacity(0.06))
+        .overlay(Rectangle().stroke(theme.stampRed.opacity(0.35), lineWidth: 1))
+    }
+
+    private func groupSection(_ group: PostGroup, board: NomenklaturaBoard) -> some View {
+        let posts = NomenklaturaCatalog.posts(in: group)
+        let votes = posts.reduce(0) { $0 + $1.ccVotes }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(group.displayName)
+                    .font(theme.labelFont)
+                    .tracking(1.5)
+                    .foregroundColor(theme.inkBlack)
+                Spacer()
+                if votes > 0 {
+                    Text("\(votes) VOTES")
+                        .font(theme.tagFont)
+                        .foregroundColor(theme.inkGray)
+                }
+            }
+            Text(group.blurb)
+                .font(theme.bodyFontSmall)
+                .foregroundColor(theme.inkGray)
+                .fixedSize(horizontal: false, vertical: true)
+
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 8)], spacing: 8) {
+                ForEach(posts) { post in
+                    Button {
+                        selectedPost = post
+                    } label: {
+                        PostCard(game: game, post: post, board: board)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.top, 6)
+    }
+}
+
+// MARK: - Central Committee Meter
+
+struct CentralCommitteeMeter: View {
+    let projection: CCProjection
+    let nextCongressTurn: Int
+    let turnNumber: Int
+    @Environment(\.theme) var theme
+
+    private var total: Double { Double(NomenklaturaCatalog.totalVotes) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("CENTRAL COMMITTEE")
+                    .font(theme.labelFont)
+                    .tracking(1.5)
+                    .foregroundColor(theme.inkBlack)
+                Spacer()
+                Text(projection.band.displayName)
+                    .font(theme.tagFont)
+                    .tracking(1)
+                    .foregroundColor(bandColor)
+            }
+
+            Text("\(projection.withYou) of \(NomenklaturaCatalog.totalVotes) with you")
+                .font(theme.headerFont)
+                .foregroundColor(theme.inkBlack)
+
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                ZStack(alignment: .leading) {
+                    HStack(spacing: 0) {
+                        Rectangle().fill(Color.statHigh)
+                            .frame(width: width * Double(projection.withYou) / total)
+                        Rectangle().fill(Color.statMedium.opacity(0.6))
+                            .frame(width: width * Double(projection.undecided) / total)
+                        Rectangle().fill(Color.statLow)
+                    }
+                    Rectangle()
+                        .fill(theme.inkBlack)
+                        .frame(width: 2, height: 22)
+                        .offset(x: width * Double(NomenklaturaCatalog.majority) / total - 1)
+                }
+            }
+            .frame(height: 16)
+
+            HStack(spacing: 12) {
+                legend(color: .statHigh, label: "With you \(projection.withYou)")
+                legend(color: .statMedium, label: "Undecided \(projection.undecided)")
+                legend(color: .statLow, label: "Against \(projection.against)")
+            }
+
+            Text("A majority is \(NomenklaturaCatalog.majority). Each post's delegation follows its holder more closely the longer they serve; the rest drift with the elite's mood. Next Party Congress: turn \(nextCongressTurn) (in \(max(0, nextCongressTurn - turnNumber)) turns).")
+                .font(theme.bodyFontSmall)
+                .foregroundColor(theme.inkGray)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(12)
+        .background(theme.parchmentDark)
+        .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var bandColor: Color {
+        switch projection.band {
+        case .secure, .working: return .statHigh
+        case .contested: return .statMedium
+        case .lost: return .statLow
+        }
+    }
+
+    private func legend(color: Color, label: String) -> some View {
+        HStack(spacing: 4) {
+            Rectangle().fill(color).frame(width: 8, height: 8)
+            Text(label)
+                .font(theme.tagFont)
+                .foregroundColor(theme.inkGray)
+        }
+    }
+}
+
+// MARK: - Post Card
+
+private struct PostCard: View {
+    let game: Game
+    let post: PostDefinition
+    let board: NomenklaturaBoard
+    @Environment(\.theme) var theme
+
+    private let service = NomenklaturaService.shared
+
+    var body: some View {
+        let occupancy = service.occupancy(of: post.id, board: board, game: game)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .top) {
+                Text(post.title.uppercased())
+                    .font(theme.tagFont)
+                    .foregroundColor(theme.inkGray)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                if post.ccVotes > 0 {
+                    Text("\(post.ccVotes)")
+                        .font(theme.statFont)
+                        .foregroundColor(theme.inkBlack)
+                        .accessibilityLabel("\(post.ccVotes) votes")
+                }
+            }
+
+            switch occupancy {
+            case .vacant:
+                Text("VACANT")
+                    .font(theme.labelFont)
+                    .tracking(2)
+                    .foregroundColor(post.isSidelining ? theme.inkLight : theme.stampRed)
+            case .suspended(let holder):
+                Text(holder.name)
+                    .font(theme.labelFont)
+                    .foregroundColor(theme.inkGray)
+                    .strikethrough()
+                Text(holder.currentStatus == .detained ? "DETAINED" : "SUSPENDED")
+                    .font(theme.tagFont)
+                    .foregroundColor(theme.stampRed)
+            case .held(let holder):
+                Text(holder.name)
+                    .font(theme.labelFont)
+                    .foregroundColor(theme.inkBlack)
+                    .lineLimit(1)
+                allegianceLine(holder)
+                if post.ccVotes > 0 {
+                    alignmentBar
+                }
+            }
+        }
+        .padding(9)
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .background(theme.parchment)
+        .overlay(Rectangle().stroke(borderColor(occupancy), lineWidth: 1))
+        .contentShape(Rectangle())
+    }
+
+    private func allegianceLine(_ holder: GameCharacter) -> some View {
+        let stance = service.stance(forScore: service.stanceScore(of: holder, board: board, game: game))
+        return HStack(spacing: 4) {
+            Circle().fill(stanceColor(stance)).frame(width: 7, height: 7)
+            Text(allegianceLabel(holder))
+                .font(theme.tagFont)
+                .foregroundColor(theme.inkGray)
+                .lineLimit(1)
+        }
+    }
+
+    private func allegianceLabel(_ holder: GameCharacter) -> String {
+        if holder.isRival { return "YOUR RIVAL" }
+        guard let patronId = service.patronId(of: holder, board: board) else { return "NO PATRON" }
+        if patronId == NomenklaturaService.playerPatron { return "YOUR APPOINTEE" }
+        guard let patron = game.characters.first(where: { $0.id.uuidString == patronId }) else { return "PATRON FALLEN" }
+        if patron.templateId == NomenklaturaCatalog.predecessorTemplateId { return "PREDECESSOR'S CLIENT" }
+        if patron.isRival { return "RIVAL'S CLIENT" }
+        return "OWES \(patron.name.uppercased())"
+    }
+
+    private var alignmentBar: some View {
+        let alignment = board.assignments[post.id]?.alignment ?? 0
+        return GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(theme.borderTan.opacity(0.5))
+                Rectangle().fill(theme.inkGray).frame(width: proxy.size.width * alignment)
+            }
+        }
+        .frame(height: 3)
+        .accessibilityLabel("Delegation alignment \(Int(alignment * 100)) percent")
+    }
+
+    private func borderColor(_ occupancy: PostOccupancy) -> Color {
+        switch occupancy {
+        case .vacant: return post.isSidelining ? theme.borderTan : theme.stampRed.opacity(0.6)
+        case .suspended: return theme.stampRed.opacity(0.6)
+        case .held: return theme.borderTan
+        }
+    }
+
+    private func stanceColor(_ stance: CCStance) -> Color {
+        switch stance {
+        case .withYou: return .statHigh
+        case .undecided: return .statMedium
+        case .against: return .statLow
+        }
+    }
+}
+
+// MARK: - Post File Sheet
+
+struct PostFileSheet: View {
+    @Bindable var game: Game
+    let post: PostDefinition
+    @Environment(\.theme) var theme
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var resultMessage: String?
+    @State private var resultSucceeded = true
+    @State private var pendingConfirmation: PendingMove?
+
+    private let service = NomenklaturaService.shared
+
+    private struct PendingMove: Identifiable {
+        let id = UUID()
+        let title: String
+        let detail: String
+        let perform: () -> NomenklaturaMoveResult
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+                    if let resultMessage {
+                        resultBanner(resultMessage)
+                    }
+                    if let board = service.board(in: game) {
+                        switch service.occupancy(of: post.id, board: board, game: game) {
+                        case .held(let holder):
+                            holderFile(holder, board: board)
+                            if !post.isHonorary && holder.currentRole != .leader {
+                                holderMoves(holder)
+                            }
+                        case .suspended(let holder):
+                            suspendedNote(holder)
+                            candidateList()
+                        case .vacant:
+                            if post.isSidelining {
+                                sideliningNote
+                            } else {
+                                candidateList()
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .background(theme.parchment)
+            .navigationTitle(post.group.displayName)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Text("AP \(game.actionPoints)")
+                        .font(theme.tagFont)
+                        .foregroundColor(theme.inkGray)
+                }
+            }
+            .confirmationDialog(
+                pendingConfirmation?.title ?? "",
+                isPresented: Binding(
+                    get: { pendingConfirmation != nil },
+                    set: { if !$0 { pendingConfirmation = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: pendingConfirmation
+            ) { move in
+                Button("Confirm") {
+                    let result = move.perform()
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        resultSucceeded = result.success
+                        resultMessage = result.message
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { move in
+                Text(move.detail)
+            }
+        }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(post.title.uppercased())
+                .font(theme.headerFont)
+                .tracking(1)
+                .foregroundColor(theme.inkBlack)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(post.summary)
+                .font(theme.bodyFont)
+                .foregroundColor(theme.inkGray)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                chip(post.ccVotes > 0 ? "\(post.ccVotes) CC VOTES" : "NO CC VOTES")
+                ForEach(post.powers, id: \.self) { power in
+                    chip(power.displayName.uppercased())
+                }
+            }
+        }
+    }
+
+    private func chip(_ text: String) -> some View {
+        Text(text)
+            .font(theme.tagFont)
+            .foregroundColor(theme.inkBlack)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 1))
+    }
+
+    private func resultBanner(_ message: String) -> some View {
+        Text(message)
+            .font(theme.bodyFontSmall)
+            .foregroundColor(resultSucceeded ? theme.inkBlack : theme.stampRed)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background((resultSucceeded ? Color.statHigh : theme.stampRed).opacity(0.08))
+            .overlay(Rectangle().stroke((resultSucceeded ? Color.statHigh : theme.stampRed).opacity(0.4), lineWidth: 1))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: Holder
+
+    private func holderFile(_ holder: GameCharacter, board: NomenklaturaBoard) -> some View {
+        let score = service.stanceScore(of: holder, board: board, game: game)
+        let stance = service.stance(forScore: score)
+        let assignment = board.assignments[post.id]
+        let share = service.voteShare(for: post, board: board, game: game)
+        return VStack(alignment: .leading, spacing: 8) {
+            sectionTitle("HOLDER")
+            Text(holder.name)
+                .font(theme.headerFont)
+                .foregroundColor(theme.inkBlack)
+            factRow("Stance toward you", "\(stance.displayName) (\(score))")
+            factRow("Owes their post to", service.patronName(of: holder, in: game))
+            factRow("Faction", factionName(holder.factionId))
+            factRow("Competence", "\(holder.personalityCompetent)")
+            factRow("Ambition", "\(holder.personalityAmbitious)")
+            if let assignment {
+                factRow("In post", "\(max(0, game.turnNumber - assignment.appointedTurn)) turns")
+                if post.ccVotes > 0 {
+                    factRow("Delegation follows them", "\(Int((assignment.alignment * 100).rounded()))%")
+                }
+            }
+            let tail = service.tailVotes(of: holder, board: board, game: game)
+            factRow("Their clients' votes", tail > 0 ? "\(tail)" : "None")
+            if post.ccVotes > 0 {
+                factRow("This post's votes today", String(format: "%.0f with you · %.0f undecided · %.0f against",
+                                                         share.withYou, share.undecided, share.against))
+            }
+        }
+        .padding(12)
+        .background(theme.parchmentDark)
+        .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 1))
+    }
+
+    private func holderMoves(_ holder: GameCharacter) -> some View {
+        let vacantWorking = service.vacantPosts(in: game).filter { $0.id != post.id }
+        let vacantSidelining = service.vacantPosts(in: game, includeSidelining: true).filter { $0.isSidelining }
+        let cost = BalanceConfig.boardMoveAPCost
+        return VStack(alignment: .leading, spacing: 10) {
+            sectionTitle("MOVES")
+            if !post.isSidelining && !vacantWorking.isEmpty {
+                Menu {
+                    ForEach(vacantWorking) { target in
+                        Button("\(target.title) (\(target.ccVotes) votes)") {
+                            pendingConfirmation = PendingMove(
+                                title: "Transfer \(holder.name)?",
+                                detail: "To \(target.title). Breaks their grip on their old delegation; a step down will be resented. Costs \(cost) AP.",
+                                perform: { service.rotate(holder, to: target.id, game: game) }
+                            )
+                        }
+                    }
+                } label: {
+                    moveLabel("ROTATE TO ANOTHER POST", "Break up a machine before it forms. \(cost) AP.")
+                }
+            } else if post.group == .embassies && !vacantWorking.isEmpty {
+                Menu {
+                    ForEach(vacantWorking) { target in
+                        Button("\(target.title) (\(target.ccVotes) votes)") {
+                            pendingConfirmation = PendingMove(
+                                title: "Recall \(holder.name)?",
+                                detail: "Back from abroad to serve as \(target.title). Costs \(cost) AP.",
+                                perform: { service.rotate(holder, to: target.id, game: game) }
+                            )
+                        }
+                    }
+                } label: {
+                    moveLabel("RECALL TO A WORKING POST", "Bring them home. \(cost) AP.")
+                }
+            }
+            if !post.isSidelining && !vacantSidelining.isEmpty {
+                Menu {
+                    ForEach(vacantSidelining) { target in
+                        Button(target.title) {
+                            pendingConfirmation = PendingMove(
+                                title: "Sideline \(holder.name)?",
+                                detail: "To \(target.title). Removes their votes and powers without a purge. Costs \(cost) AP and \(-BalanceConfig.boardSidelineNetworkCost) network.",
+                                perform: { service.kickUpstairs(holder, to: target.id, game: game) }
+                            )
+                        }
+                    }
+                } label: {
+                    moveLabel("KICK UPSTAIRS", "An honorary post or an embassy. \(cost) AP, \(-BalanceConfig.boardSidelineNetworkCost) network.")
+                }
+            }
+            if !post.isHonorary {
+                Button {
+                    pendingConfirmation = PendingMove(
+                        title: "Dismiss \(holder.name)?",
+                        detail: "They lose the post and join the cadre reserve, with a grudge.\(post.rank >= 5 ? " Dismissing a senior official adds to elite resentment." : "") Costs \(cost) AP.",
+                        perform: { service.dismiss(holder, game: game) }
+                    )
+                } label: {
+                    moveLabel("DISMISS", "Relieve them of duties. They will remember. \(cost) AP.")
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func moveLabel(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(theme.labelFont)
+                .tracking(1)
+                .foregroundColor(theme.inkBlack)
+            Text(detail)
+                .font(theme.bodyFontSmall)
+                .foregroundColor(theme.inkGray)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 1))
+        .contentShape(Rectangle())
+    }
+
+    private func suspendedNote(_ holder: GameCharacter) -> some View {
+        Text("\(holder.name) is \(holder.currentStatus == .detained ? "in detention" : "suspended pending investigation"). Their delegation has no one to follow. Appointing a replacement ends their claim on the post.")
+            .font(theme.bodyFontSmall)
+            .foregroundColor(theme.inkGray)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var sideliningNote: some View {
+        Text("This post carries no votes. It is filled by sidelining a serving official: open their post and choose Kick Upstairs.")
+            .font(theme.bodyFontSmall)
+            .foregroundColor(theme.inkGray)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: Candidates
+
+    private func candidateList() -> some View {
+        let candidates = service.candidates(for: post.id, game: game)
+        let cost = service.apCost(forAppointingTo: post)
+        return VStack(alignment: .leading, spacing: 10) {
+            sectionTitle("CANDIDATES")
+            Text(post.isSenior
+                 ? "A senior appointment costs \(cost) AP and goes ahead without Standing Committee approval — the committee will note it."
+                 : "An appointment costs \(cost) AP. Your appointee's delegation follows them more closely each turn they serve.")
+                .font(theme.bodyFontSmall)
+                .foregroundColor(theme.inkGray)
+                .fixedSize(horizontal: false, vertical: true)
+            if candidates.isEmpty {
+                Text("The cadre reserve has no one suitable.")
+                    .font(theme.bodyFontSmall)
+                    .foregroundColor(theme.inkLight)
+            }
+            ForEach(candidates) { candidate in
+                candidateCard(candidate, cost: cost)
+            }
+        }
+    }
+
+    private func candidateCard(_ candidate: AppointmentCandidate, cost: Int) -> some View {
+        let character = candidate.character
+        let stance = service.stance(forScore: candidate.stanceAfter)
+        let leaving = candidate.currentPostId.flatMap { NomenklaturaCatalog.post($0) }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(candidate.kind.displayName)
+                .font(theme.tagFont)
+                .tracking(1)
+                .foregroundColor(theme.stampRed)
+            Text(character.name)
+                .font(theme.labelFont)
+                .foregroundColor(theme.inkBlack)
+            if !candidate.kind.explanation.isEmpty {
+                Text(candidate.kind.explanation)
+                    .font(theme.bodyFontSmall)
+                    .foregroundColor(theme.inkGray)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            factRow("Now", character.title ?? "Cadre reserve")
+            factRow("Faction", factionName(character.factionId))
+            factRow("Owes their career to", service.patronName(of: character, in: game))
+            factRow("Competence", "\(character.personalityCompetent)")
+            factRow("Stance once appointed", "\(stance.displayName) (\(candidate.stanceAfter))")
+            factRow("Votes with you", "\(signed(candidate.deltaNow)) now · \(signed(candidate.deltaAfterCongress)) after the Congress")
+            if let leaving, !leaving.isSidelining {
+                Text("Leaves \(leaving.title) vacant.")
+                    .font(theme.tagFont)
+                    .foregroundColor(theme.stampRed)
+            }
+            Button {
+                pendingConfirmation = PendingMove(
+                    title: "Appoint \(character.name)?",
+                    detail: "As \(post.title). Costs \(cost) AP.\(post.isSenior ? " Proceeds without Standing Committee approval." : "")",
+                    perform: { service.appoint(character, to: post.id, game: game) }
+                )
+            } label: {
+                Text("APPOINT · \(cost) AP")
+                    .font(theme.labelFont)
+                    .tracking(1)
+                    .foregroundColor(game.actionPoints >= cost ? theme.parchment : theme.inkLight)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(game.actionPoints >= cost ? theme.stampRed : theme.borderTan)
+            }
+            .buttonStyle(.plain)
+            .disabled(game.actionPoints < cost)
+        }
+        .padding(12)
+        .background(theme.parchmentDark)
+        .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 1))
+    }
+
+    // MARK: Helpers
+
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text)
+            .font(theme.labelFont)
+            .tracking(1.5)
+            .foregroundColor(theme.inkGray)
+    }
+
+    private func factRow(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label)
+                .font(theme.bodyFontSmall)
+                .foregroundColor(theme.inkGray)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(theme.bodyFontSmall)
+                .foregroundColor(theme.inkBlack)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+
+    private func factionName(_ factionId: String?) -> String {
+        guard let factionId else { return "None" }
+        return game.factions.first { $0.factionId == factionId }?.name ?? factionId
+    }
+
+    private func signed(_ value: Int) -> String {
+        value > 0 ? "+\(value)" : "\(value)"
+    }
+}

@@ -2016,4 +2016,57 @@ struct BalanceConfig {
     /// Divisor converting a nationalized sector's per-turn output into its
     /// treasury share (output 50 with divisor 25 → +2 treasury per turn)
     static var nationalizedSectorTreasuryDivisor: Int = 25
+
+    // MARK: - Nomenklatura Board (NomenklaturaService)
+
+    /// Delegation alignment of officials already in post at game start.
+    static var ccBootstrapAlignment: Double = 0.70
+    /// Delegation alignment of a freshly appointed official.
+    static var ccNewAppointeeAlignment: Double = 0.40
+    /// Per-turn growth of a holder's grip on their delegation.
+    static var ccAlignmentGrowthPerTurn: Double = 0.05
+    /// Ceiling on alignment between Party Congresses.
+    static var ccAlignmentCap: Double = 0.90
+
+    /// Stance baseline: party discipline inclines officials toward the
+    /// sitting General Secretary before anything personal is counted.
+    static var ccOfficeBaseline: Double = 4
+    /// Stance at or above which a holder delivers their delegation to you.
+    static var ccWithYouThreshold: Int = 55
+    /// Stance at or below which a holder delivers their delegation against you.
+    static var ccAgainstThreshold: Int = 45
+    /// Stance bonus for officials who owe their post to you.
+    static var ccPlayerClientBonus: Double = 10
+    /// Stance bonus for officials of your own faction.
+    static var ccSameFactionBonus: Double = 10
+    /// Stance penalty for clients of the principal rival.
+    static var ccRivalClientPenalty: Double = 15
+    /// Stance penalty for the principal rival themself.
+    static var ccRivalPenalty: Double = 25
+    /// Stance penalty for an ambitious official (ambition > 70) at rank 6+.
+    static var ccContenderPenalty: Double = 10
+
+    /// Action-point cost of an ordinary appointment, rotation, sidelining or dismissal.
+    static var boardMoveAPCost: Int = 1
+    /// Action-point cost of a Leadership or Secretariat appointment.
+    static var boardSeniorAppointmentAPCost: Int = 2
+    /// Disposition gained by an official you appoint.
+    static var boardAppointmentDispositionGain: Int = 15
+    /// Gratitude (appointment debt) gained by an official you appoint.
+    static var boardAppointmentGratitudeGain: Int = 30
+    /// Gratitude gained by an official you rotate to another post.
+    static var boardRotationGratitudeGain: Int = 10
+    /// Grudge (negative) and disposition hit when a rotation is a demotion.
+    static var boardDemotionGrudge: Int = -15
+    static var boardDemotionDispositionHit: Int = -10
+    /// Grudge when sent to an honorary post / an embassy.
+    static var boardHonoraryGrudge: Int = -10
+    static var boardEmbassyGrudge: Int = -20
+    /// Network spent arranging a dignified sidelining.
+    static var boardSidelineNetworkCost: Int = -10
+    /// Grudge and disposition hit when dismissed outright.
+    static var boardDismissalGrudge: Int = -25
+    static var boardDismissalDispositionHit: Int = -15
+    /// Elite resentment added by dismissing an official of rank 5+.
+    static var boardSeniorDismissalResentment: Int = 2
 }

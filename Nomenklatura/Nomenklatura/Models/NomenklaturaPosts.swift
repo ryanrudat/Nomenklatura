@@ -1,0 +1,326 @@
+//
+//  NomenklaturaPosts.swift
+//  Nomenklatura
+//
+//  The nomenklatura: the named posts the General Secretary fills, and the
+//  Central Committee votes each one carries. Appointments today are votes
+//  at the next plenum — the circular flow of power.
+//
+//  Design: docs/plans/NOMENKLATURA_BOARD_DESIGN.md. `rank` mirrors the
+//  existing positionIndex scale so every system that reads positionIndex
+//  (committee eligibility, conspiracy strength, rival selection) keeps
+//  working against board-seated characters.
+//
+
+import Foundation
+
+enum PostGroup: String, Codable, CaseIterable {
+    case leadership
+    case secretariat
+    case regions
+    case government
+    case force
+    case press
+    case embassies
+    case honorary
+
+    var displayName: String {
+        switch self {
+        case .leadership: return "LEADERSHIP"
+        case .secretariat: return "SECRETARIAT"
+        case .regions: return "REGIONAL COMMITTEES"
+        case .government: return "COUNCIL OF MINISTERS"
+        case .force: return "ORGANS OF FORCE"
+        case .press: return "PRESS AND SCHOOLS"
+        case .embassies: return "EMBASSIES"
+        case .honorary: return "HONORARY POSTS"
+        }
+    }
+
+    var blurb: String {
+        switch self {
+        case .leadership: return "Your colleagues on the Standing Committee's front bench."
+        case .secretariat: return "The party machine: cadres, paper, discipline, mass organizations."
+        case .regions: return "The regional bosses. Their delegations are the backbone of any majority."
+        case .government: return "The ministries that run the economy and the interior."
+        case .force: return "Commands that matter on the night a vote goes wrong."
+        case .press: return "The voice of the party and the school that trains its cadres."
+        case .embassies: return "No votes. A dignified distance for those you want out of the capital."
+        case .honorary: return "No votes, no powers. A velvet coffin with a title on the lid."
+        }
+    }
+
+    /// Posts that carry no Central Committee votes — destinations for
+    /// sidelining rather than seats of power.
+    var isSidelining: Bool { self == .embassies || self == .honorary }
+}
+
+enum PostPower: String, Codable {
+    case heir
+    case cadres
+    case paperFlow
+    case discipline
+    case coercion
+    case capitalGarrison
+    case propaganda
+    case economy
+    case diplomacy
+    case massOrganization
+
+    var displayName: String {
+        switch self {
+        case .heir: return "Heir apparent"
+        case .cadres: return "Cadre appointments"
+        case .paperFlow: return "Controls your paper flow"
+        case .discipline: return "Party discipline"
+        case .coercion: return "Armed force"
+        case .capitalGarrison: return "Capital garrison"
+        case .propaganda: return "Propaganda"
+        case .economy: return "Economic portfolio"
+        case .diplomacy: return "Foreign relations"
+        case .massOrganization: return "Mass organization"
+        }
+    }
+}
+
+struct PostDefinition: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let group: PostGroup
+    /// ExpandedCareerTrack raw value mirrored onto the holder's positionTrack.
+    let track: String
+    /// Mirrored onto the holder's positionIndex.
+    let rank: Int
+    let ccVotes: Int
+    let regionId: String?
+    let powers: [PostPower]
+    let summary: String
+
+    var isHonorary: Bool { group == .honorary }
+    var isSidelining: Bool { group.isSidelining }
+    /// Senior posts need Standing Committee sign-off (bypass cost applies).
+    var isSenior: Bool { group == .leadership || group == .secretariat }
+}
+
+enum NomenklaturaCatalog {
+
+    static let totalVotes = 150
+    static let majority = 76
+
+    static let posts: [PostDefinition] = leadership + secretariat + regions + government + force + press + embassies + honorary
+
+    private static let byId: [String: PostDefinition] = Dictionary(uniqueKeysWithValues: posts.map { ($0.id, $0) })
+
+    static func post(_ id: String) -> PostDefinition? { byId[id] }
+
+    static func posts(in group: PostGroup) -> [PostDefinition] {
+        posts.filter { $0.group == group }
+    }
+
+    // MARK: - Catalog
+
+    private static let leadership: [PostDefinition] = [
+        PostDefinition(id: "deputy_gs", title: "Deputy General Secretary", group: .leadership,
+                       track: "shared", rank: 7, ccVotes: 2, regionId: nil, powers: [.heir],
+                       summary: "The heir's chair. Whoever sits here is the obvious alternative to you."),
+        PostDefinition(id: "second_secretary", title: "Second Secretary of the Central Committee", group: .leadership,
+                       track: "partyApparatus", rank: 6, ccVotes: 2, regionId: nil, powers: [.cadres],
+                       summary: "Runs the Secretariat and the party's daily business. The kingmaker's seat."),
+        PostDefinition(id: "premier", title: "First Deputy Chairman of the Council of Ministers", group: .leadership,
+                       track: "stateMinistry", rank: 6, ccVotes: 2, regionId: nil, powers: [.economy],
+                       summary: "Heads the government apparatus and speaks for the ministries."),
+        PostDefinition(id: "state_protection", title: "Director of State Protection", group: .leadership,
+                       track: "securityServices", rank: 6, ccVotes: 2, regionId: nil, powers: [.coercion],
+                       summary: "Commands the security organs. The files are kept here."),
+        PostDefinition(id: "foreign_minister", title: "Minister of Foreign Affairs", group: .leadership,
+                       track: "foreignAffairs", rank: 6, ccVotes: 2, regionId: nil, powers: [.diplomacy],
+                       summary: "The Republic's face abroad, and its ears."),
+        PostDefinition(id: "gosplan_chair", title: "Chairman of the State Planning Commission", group: .leadership,
+                       track: "economicPlanning", rank: 6, ccVotes: 2, regionId: nil, powers: [.economy],
+                       summary: "Sets the plan every ministry and region will report against."),
+        PostDefinition(id: "mpd_head", title: "Head of the Main Political Directorate", group: .leadership,
+                       track: "militaryPolitical", rank: 6, ccVotes: 2, regionId: nil, powers: [.coercion],
+                       summary: "The party's eyes inside the army."),
+    ]
+
+    private static let secretariat: [PostDefinition] = [
+        PostDefinition(id: "org_department", title: "Head of the Organization Department", group: .secretariat,
+                       track: "partyApparatus", rank: 5, ccVotes: 4, regionId: nil, powers: [.cadres],
+                       summary: "Keeps the nomenklatura lists. Proposes a name for every post."),
+        PostDefinition(id: "ideology_secretary", title: "Secretary of the Central Committee for Ideology", group: .secretariat,
+                       track: "partyApparatus", rank: 5, ccVotes: 4, regionId: nil, powers: [.propaganda],
+                       summary: "Decides what the line is, and who has strayed from it."),
+        PostDefinition(id: "general_department", title: "Head of the General Department", group: .secretariat,
+                       track: "partyApparatus", rank: 5, ccVotes: 4, regionId: nil, powers: [.paperFlow],
+                       summary: "Controls what reaches your desk, and when."),
+        PostDefinition(id: "party_control", title: "Chairman of the Party Control Commission", group: .secretariat,
+                       track: "partyApparatus", rank: 5, ccVotes: 4, regionId: nil, powers: [.discipline],
+                       summary: "Investigates party members. Every purge passes through here."),
+        PostDefinition(id: "youth_league", title: "First Secretary of the Youth League", group: .secretariat,
+                       track: "partyApparatus", rank: 5, ccVotes: 4, regionId: nil, powers: [.massOrganization],
+                       summary: "Commands the next generation of cadres, and their enthusiasm."),
+        PostDefinition(id: "trade_unions", title: "Chairman of the Trade Union Council", group: .secretariat,
+                       track: "partyApparatus", rank: 5, ccVotes: 4, regionId: nil, powers: [.massOrganization],
+                       summary: "Speaks for the workers. Must never be allowed to speak for itself."),
+    ]
+
+    private static let regions: [PostDefinition] = [
+        regional("region_capital", "First Secretary of the Capital District Committee", "zone_1", 14,
+                 "The capital's party boss. Fourteen votes, and the streets outside your window."),
+        regional("region_industrial", "First Secretary of the Industrial Zone Committee", "zone_2", 12,
+                 "The foundries and the directors who run them."),
+        regional("region_agricultural", "First Secretary of the Agricultural Zone Committee", "zone_3", 11,
+                 "The grain belt. When it lies about the harvest, everyone goes hungry."),
+        regional("region_coastal", "First Secretary of the Coastal Zone Committee", "zone_5", 8,
+                 "The ports, the shipyards, and the foreign sailors."),
+        regional("region_northern", "First Secretary of the Northern Zone Committee", "zone_4", 7,
+                 "Mines, timber, camps. Far from the capital and used to it."),
+        regional("region_mountain", "First Secretary of the Mountain Zone Committee", "zone_6", 6,
+                 "Proud valleys with long memories."),
+        regional("region_border", "First Secretary of the Border Zone Committee", "zone_7", 6,
+                 "The frontier. Loyalty here is a security question."),
+    ]
+
+    private static func regional(_ id: String, _ title: String, _ regionId: String, _ votes: Int, _ summary: String) -> PostDefinition {
+        PostDefinition(id: id, title: title, group: .regions, track: "regional", rank: 5, ccVotes: votes,
+                       regionId: regionId, powers: [], summary: summary)
+    }
+
+    private static let government: [PostDefinition] = [
+        PostDefinition(id: "heavy_industry", title: "Minister of Heavy Industry", group: .government,
+                       track: "stateMinistry", rank: 4, ccVotes: 5, regionId: nil, powers: [.economy],
+                       summary: "Steel, machines, and the plan's heaviest numbers."),
+        PostDefinition(id: "agriculture", title: "Minister of Agriculture", group: .government,
+                       track: "stateMinistry", rank: 4, ccVotes: 5, regionId: nil, powers: [.economy],
+                       summary: "Bread. The one number no regime can fake for long."),
+        PostDefinition(id: "finance", title: "Minister of Finance", group: .government,
+                       track: "economicPlanning", rank: 4, ccVotes: 5, regionId: nil, powers: [.economy],
+                       summary: "Guards the treasury, and knows where it leaks."),
+        PostDefinition(id: "internal_affairs", title: "Minister of Internal Affairs", group: .government,
+                       track: "securityServices", rank: 4, ccVotes: 5, regionId: nil, powers: [.coercion],
+                       summary: "Commands the militia and the interior troops."),
+        PostDefinition(id: "energy", title: "Minister of Energy", group: .government,
+                       track: "economicPlanning", rank: 4, ccVotes: 5, regionId: nil, powers: [.economy],
+                       summary: "Coal, oil, and the lights in the capital."),
+        PostDefinition(id: "defense_industry", title: "Minister of Defense Industry", group: .government,
+                       track: "militaryPolitical", rank: 4, ccVotes: 5, regionId: nil, powers: [.economy],
+                       summary: "The factories the generals depend on."),
+    ]
+
+    private static let force: [PostDefinition] = [
+        PostDefinition(id: "first_deputy_protection", title: "First Deputy Director of State Protection", group: .force,
+                       track: "securityServices", rank: 4, ccVotes: 3, regionId: nil, powers: [.coercion],
+                       summary: "Watches the Director. Every Director has one."),
+        PostDefinition(id: "capital_district", title: "Commander of the Capital Military District", group: .force,
+                       track: "militaryPolitical", rank: 4, ccVotes: 3, regionId: nil, powers: [.capitalGarrison],
+                       summary: "The tanks nearest your office."),
+        PostDefinition(id: "general_staff", title: "Chief of the General Staff", group: .force,
+                       track: "militaryPolitical", rank: 4, ccVotes: 3, regionId: nil, powers: [.coercion],
+                       summary: "Plans the wars, and knows which units would follow which orders."),
+        PostDefinition(id: "border_troops", title: "Commander of the Border Troops", group: .force,
+                       track: "securityServices", rank: 4, ccVotes: 3, regionId: nil, powers: [.coercion],
+                       summary: "Keeps the frontier closed in both directions."),
+    ]
+
+    private static let press: [PostDefinition] = [
+        PostDefinition(id: "party_daily", title: "Editor-in-Chief of the Party Daily", group: .press,
+                       track: "partyApparatus", rank: 3, ccVotes: 2, regionId: nil, powers: [.propaganda],
+                       summary: "What the country reads with its breakfast."),
+        PostDefinition(id: "broadcasting", title: "Chairman of State Broadcasting", group: .press,
+                       track: "stateMinistry", rank: 3, ccVotes: 2, regionId: nil, powers: [.propaganda],
+                       summary: "What the country hears in the evening."),
+        PostDefinition(id: "party_school", title: "Rector of the Higher Party School", group: .press,
+                       track: "partyApparatus", rank: 3, ccVotes: 2, regionId: nil, powers: [.cadres],
+                       summary: "Trains the cadres who will fill these posts in ten years."),
+    ]
+
+    private static let embassies: [PostDefinition] = [
+        PostDefinition(id: "embassy_fraternal", title: "Ambassador to the Fraternal Capital", group: .embassies,
+                       track: "foreignAffairs", rank: 3, ccVotes: 0, regionId: nil, powers: [.diplomacy],
+                       summary: "The most important embassy, and the most closely watched."),
+        PostDefinition(id: "embassy_nonaligned", title: "Ambassador to the Non-Aligned Capitals", group: .embassies,
+                       track: "foreignAffairs", rank: 3, ccVotes: 0, regionId: nil, powers: [.diplomacy],
+                       summary: "Courting the uncommitted world."),
+        PostDefinition(id: "embassy_assembly", title: "Permanent Representative to the World Assembly", group: .embassies,
+                       track: "foreignAffairs", rank: 3, ccVotes: 0, regionId: nil, powers: [.diplomacy],
+                       summary: "Speeches abroad, cables home."),
+        PostDefinition(id: "embassy_distant", title: "Ambassador to the Southern Republics", group: .embassies,
+                       track: "foreignAffairs", rank: 3, ccVotes: 0, regionId: nil, powers: [.diplomacy],
+                       summary: "Far enough away that the capital forgets you."),
+    ]
+
+    private static let honorary: [PostDefinition] = [
+        PostDefinition(id: "presidium_chair", title: "Chairman of the Presidium of the People's Congress", group: .honorary,
+                       track: "shared", rank: 7, ccVotes: 0, regionId: nil, powers: [],
+                       summary: "Head of state in name. Signs whatever is put on the desk."),
+        PostDefinition(id: "presidium_vice_chair", title: "Vice-Chairman of the Presidium of the People's Congress", group: .honorary,
+                       track: "shared", rank: 7, ccVotes: 0, regionId: nil, powers: [],
+                       summary: "Ribbons, receptions, and no telephone that matters."),
+        PostDefinition(id: "advisory_council", title: "Chairman of the Central Advisory Council", group: .honorary,
+                       track: "shared", rank: 7, ccVotes: 0, regionId: nil, powers: [],
+                       summary: "Where former leaders go to be consulted, and ignored."),
+    ]
+
+    // MARK: - Bootstrap seating
+
+    /// Designed opening seating for the Cold War cast (templateId → postId).
+    /// Leaves the Northern, Mountain and Border regional committees vacant —
+    /// the turn-1 decision that teaches the board. The former General
+    /// Secretary (`brenner`) becomes the Predecessor on the Advisory Council.
+    /// Unmapped characters (other campaigns, mid-game saves) fall back to
+    /// track-based seating; anyone left over joins the cadre reserve.
+    static let openingSeating: [String: String] = [
+        "brenner": "advisory_council",
+        "ozols": "deputy_gs",
+        "morozova": "second_secretary",
+        "crawford": "premier",
+        "wallace": "state_protection",
+        "marshall": "foreign_minister",
+        "kowalski": "gosplan_chair",
+        "fletcher": "mpd_head",
+        "steinmetz": "org_department",
+        "kadaris": "ideology_secretary",
+        "polzin": "general_department",
+        "kirillova": "party_control",
+        "graham": "youth_league",
+        "lincoln": "trade_unions",
+        "mason": "region_capital",
+        "sheridan": "region_industrial",
+        "armstrong": "region_agricultural",
+        "bodine": "region_coastal",
+        "collins": "heavy_industry",
+        "sullivan_i": "agriculture",
+        "carpenter": "finance",
+        "strickland": "internal_affairs",
+        "thompson": "energy",
+        "orlando": "defense_industry",
+        "edwards": "first_deputy_protection",
+        "bellows": "capital_district",
+        "spencer": "general_staff",
+        "reynolds": "border_troops",
+        "kennedy": "party_daily",
+        "walsh": "broadcasting",
+        "erickson": "party_school",
+        "chambers": "embassy_fraternal",
+        "sanchez": "embassy_nonaligned",
+        "roberts": "embassy_assembly",
+        "lawrence": "embassy_distant",
+    ]
+
+    /// Who owes whom at game start (client templateId → patron templateId),
+    /// read from the cast's mentor/protégé/debt history. Characters without an
+    /// explicit patron who share the Predecessor's faction owe him by default.
+    static let openingPatrons: [String: String] = [
+        "morozova": "brenner",
+        "kirillova": "morozova",
+        "spencer": "ozols",
+        "edwards": "wallace",
+        "kowalski": "wallace",
+        "bellows": "fletcher",
+        "peterson": "strickland",
+        "sutton": "carpenter",
+    ]
+
+    /// The Predecessor's template id (the former General Secretary).
+    static let predecessorTemplateId = "brenner"
+}

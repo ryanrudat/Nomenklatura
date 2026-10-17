@@ -18,6 +18,7 @@
 		B10151A7C4D2E3F5A6B7C8D9 /* SimulationHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20151A7C4D2E3F5A6B7C8D9 /* SimulationHarness.swift */; };
 		B30151A7C4D2E3F5A6B7C8D9 /* SimulationBalanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40151A7C4D2E3F5A6B7C8D9 /* SimulationBalanceTests.swift */; };
 		B50151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift */; };
+		B50151A7C4D2E3F5A6B7C8DB /* NomenklaturaBoardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60151A7C4D2E3F5A6B7C8DB /* NomenklaturaBoardTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -44,6 +45,7 @@
 		B20151A7C4D2E3F5A6B7C8D9 /* SimulationHarness.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SimulationHarness.swift; sourceTree = "<group>"; };
 		B40151A7C4D2E3F5A6B7C8D9 /* SimulationBalanceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SimulationBalanceTests.swift; sourceTree = "<group>"; };
 		B60151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TierDHookTests.swift; sourceTree = "<group>"; };
+		B60151A7C4D2E3F5A6B7C8DB /* NomenklaturaBoardTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NomenklaturaBoardTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -121,6 +123,7 @@
 				B20151A7C4D2E3F5A6B7C8D9 /* SimulationHarness.swift */,
 				B40151A7C4D2E3F5A6B7C8D9 /* SimulationBalanceTests.swift */,
 				B60151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift */,
+				B60151A7C4D2E3F5A6B7C8DB /* NomenklaturaBoardTests.swift */,
 			);
 			path = NomenklaturaTests;
 			sourceTree = "<group>";
@@ -240,6 +243,7 @@
 				B10151A7C4D2E3F5A6B7C8D9 /* SimulationHarness.swift in Sources */,
 				B30151A7C4D2E3F5A6B7C8D9 /* SimulationBalanceTests.swift in Sources */,
 				B50151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift in Sources */,
+				B50151A7C4D2E3F5A6B7C8DB /* NomenklaturaBoardTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

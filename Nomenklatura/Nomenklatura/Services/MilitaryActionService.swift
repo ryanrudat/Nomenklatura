@@ -476,10 +476,9 @@ final class MilitaryActionService {
 
     /// Initiate promotion of a target officer
     private func initiatePromotion(target: GameCharacter, game: Game, modelContext: ModelContext) {
-        // Increase target position if possible
-        if let currentPosition = target.positionIndex, currentPosition < 6 {
-            target.positionIndex = currentPosition + 1
-        }
+        // Move the officer one step up into a vacant post on the nomenklatura
+        // board (no post open = gratitude only; ranks are posts, not counters)
+        NomenklaturaService.shared.promote(target, game: game)
 
         // Increase target's disposition and gratitude
         target.disposition = min(100, target.disposition + 20)

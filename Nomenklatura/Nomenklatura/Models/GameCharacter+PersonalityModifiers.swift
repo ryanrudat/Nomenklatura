@@ -28,13 +28,19 @@ extension GameCharacter {
     }
 }
 
-/// Find the head of a bureau by track. Returns nil if no active character
-/// is on that track. The "chief" is the highest-positioned active member.
-/// Characters in ceremonial roles (co-opted via Promote Sideways) are
-/// excluded — that path's whole point is to neutralize a rival's effective
-/// power, and they shouldn't be applying their competence modifier to the
-/// bureau's ops either.
+/// Find the head of a bureau by track: the holder of that track's
+/// Leadership post on the nomenklatura board. While that post is vacant or
+/// its holder suspended, the highest-positioned active member of the track
+/// acts as chief. Characters in ceremonial roles (co-opted via Promote
+/// Sideways) are excluded — that path's whole point is to neutralize a
+/// rival's effective power, and they shouldn't be applying their competence
+/// modifier to the bureau's ops either.
 func bureauChief(for track: String, in game: Game) -> GameCharacter? {
+    if let chief = NomenklaturaService.shared.leadershipHolder(forTrack: track, in: game),
+       chief.currentStatus == .active,
+       !chief.hasCeremonialRole(in: game) {
+        return chief
+    }
     return game.characters
         .filter {
             $0.currentStatus == .active

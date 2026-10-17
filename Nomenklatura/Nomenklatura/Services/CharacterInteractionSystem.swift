@@ -2314,10 +2314,9 @@ class CharacterInteractionSystem {
                 narrative = "You arranged a private meeting with \(targetName). A discreet envelope changed hands. \(targetName) pocketed it without comment, then smiled. 'We understand each other now, Comrade.' The bribe was accepted."
 
             case .promoteSideways:
-                // Bump positionIndex by 1 (ceremonial elevation)
-                if let current = character.positionIndex {
-                    character.positionIndex = current + 1
-                }
+                // Ceremonial elevation: an honorary seat (or, failing that, an
+                // embassy) on the nomenklatura board — the old post is vacated.
+                NomenklaturaService.shared.elevateCeremonially(character, game: game)
                 let flag = "ceremonial_role_\(targetId.uuidString)"
                 ceremonialFlag = flag
                 if !game.flags.contains(flag) {

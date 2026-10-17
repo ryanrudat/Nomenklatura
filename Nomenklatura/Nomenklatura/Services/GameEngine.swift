@@ -230,147 +230,6 @@ class GameEngine {
         )
     }
 
-    // MARK: - Appoint Successor
-
-    /// Execute the `appoint_successor` personal action. Unlike the generic
-    /// `executeAction` path, this requires a pre-selected target character
-    /// (the candidate the player picked in the target-selection sheet) and
-    /// a vacant slot index. It applies AP cost, mutates the candidate's
-    /// `positionIndex`, applies faction-aware ripple effects, sets the
-    /// per-turn cooldown flag, logs a narrative GameEvent, and returns an
-    /// ActionResult the view can render.
-    func executeAppointSuccessor(
-        action: PersonalAction,
-        candidate: GameCharacter,
-        vacancySlot: Int,
-        game: Game,
-        ladder: [LadderPosition]
-    ) -> ActionResult {
-        // Sanity-check availability the same way the generic path does.
-        let availability = action.isAvailable(game: game)
-        guard availability.available else {
-            return ActionResult(
-                success: false,
-                outcomeText: availability.reason ?? "This appointment is not available."
-            )
-        }
-
-        guard game.actionPoints >= action.costAP else {
-            return ActionResult(success: false, outcomeText: "Not enough action points.")
-        }
-
-        guard !game.usedActionsThisTurn.contains(action.id) else {
-            return ActionResult(success: false, outcomeText: "You have already appointed someone this turn.")
-        }
-
-        // Re-validate that the slot is still vacant in case state shifted
-        // mid-turn (e.g., another system filled it). Cheap defensive check.
-        let stillVacant = !game.characters.contains { c in
-            c.isActive && c.positionIndex == vacancySlot
-        }
-        guard stillVacant else {
-            return ActionResult(success: false, outcomeText: "The seat is no longer vacant.")
-        }
-
-        // Lookup the slot title for narrative text.
-        let slotTitle = ladder.first(where: { $0.index == vacancySlot })?.title ?? "Position \(vacancySlot)"
-
-        // Spend AP and mark used.
-        game.actionPoints -= action.costAP
-        game.usedActionsThisTurn.append(action.id)
-
-        // Move the candidate into the slot. Use the matching ladder position
-        // to set the track string so display code keeps working.
-        let ladderForSlot = ladder.first { $0.index == vacancySlot }
-        candidate.positionIndex = vacancySlot
-        candidate.positionTrack = ladderForSlot?.expandedTrack.rawValue ?? candidate.positionTrack
-
-        // Candidate's gratitude (+20 disposition toward the player).
-        candidate.disposition = max(-100, min(100, candidate.disposition + 20))
-
-        // Direct stat ripple from the action definition (network -15, eliteLoyalty +5).
-        var statChanges = action.effects
-        for (key, value) in statChanges {
-            game.applyStat(key, change: value)
-        }
-
-        // Faction ripple: same faction = +3 disposition to other members,
-        // different faction = -5 disposition to the player's faction (perceived
-        // betrayal). The player's faction is `game.playerFactionId`; the
-        // appointment is compared to that.
-        let playerFaction = game.playerFactionId
-        let sameFactionAsPlayer: Bool = {
-            guard let pf = playerFaction, let cf = candidate.factionId else { return false }
-            return pf == cf
-        }()
-
-        if let pf = playerFaction {
-            if sameFactionAsPlayer {
-                // Reward signal: other player-faction members appreciate it.
-                for other in game.characters where other.isActive
-                    && other.id != candidate.id
-                    && other.factionId == pf {
-                    other.disposition = max(-100, min(100, other.disposition + 3))
-                }
-            } else if candidate.factionId != nil {
-                // Betrayal signal: player-faction members feel passed-over.
-                for other in game.characters where other.isActive
-                    && other.factionId == pf {
-                    other.disposition = max(-100, min(100, other.disposition - 5))
-                }
-                statChanges["factionBetrayal"] = -5
-            }
-        }
-
-        // Cooldown flag, scoped to this turn so the generator can detect it.
-        let cooldownFlag = "last_appointment_turn_\(game.turnNumber)"
-        if !game.flags.contains(cooldownFlag) {
-            game.flags.append(cooldownFlag)
-        }
-
-        // Narrative event for the Ledger / history.
-        let factionClause: String = {
-            guard let cf = candidate.factionId else { return "" }
-            if sameFactionAsPlayer {
-                return " The \(cf) bloc takes note of the favor."
-            } else if playerFaction != nil {
-                return " Your own faction grumbles at the choice."
-            }
-            return ""
-        }()
-        let summary = "Appointed \(candidate.name) to \(slotTitle).\(factionClause)"
-
-        let event = GameEvent(
-            turnNumber: game.turnNumber,
-            eventType: .narrative,
-            summary: summary
-        )
-        event.importance = 6
-        // Tag with a "kind" marker so PersonalityDriftService.scanPromotions
-        // can corroborate the positionIndex delta and apply +loyal drift to
-        // the appointee. The marker is part of
-        // `PersonalityDriftService.appointmentKindMarkers`.
-        event.details = [
-            "kind": "appointment_made",
-            "candidateId": candidate.id.uuidString,
-            "slotIndex": String(vacancySlot)
-        ]
-        event.game = game
-        game.events.append(event)
-
-        let outcomeText = "You raise \(candidate.name) into the vacant seat of \(slotTitle). The apparatus acknowledges your decision; \(candidate.name) owes you their advancement.\(factionClause)"
-
-        return ActionResult(
-            success: true,
-            outcomeText: outcomeText,
-            statChanges: statChanges,
-            wasDiscovered: false,
-            discoveredBy: nil,
-            newFlags: [cooldownFlag],
-            removedFlags: []
-        )
-    }
-
     private func calculateDiscovery(action: PersonalAction, game: Game) -> (wasDiscovered: Bool, discoveredBy: String?) {
         // Base discovery chance based on risk level
         var discoveryChance: Int
@@ -1283,6 +1142,13 @@ class GameEngine {
             }
         }
 
+        // Nomenklatura board — vacate posts of the purged, dead and demoted,
+        // keep holders' rank/track/title mirrored, grow appointees' grip on
+        // their Central Committee delegations, sync regional governors.
+        runStep("processNomenklatura") {
+            NomenklaturaService.shared.processTurn(game: game)
+        }
+
         // Corruption pressure: wealth visibility fades as people forget, and
         // an open Discipline Commission inquiry (stance flag set by the
         // investigation event) resolves with real consequences.
@@ -1460,6 +1326,11 @@ class GameEngine {
     private var pipelineStepCounter = 0
     private var pipelineSkipThrough = 0
     private var activePipelineGame: Game?
+    /// Resume counts are positional, so a save interrupted mid-turn on an
+    /// older pipeline layout must be re-aligned around inserted stages.
+    /// Layout 2 inserted `processNomenklatura` after `processCommitteeRoster`.
+    private static let pipelineLayoutVersion = "2"
+    private var resumingLegacyLayout = false
 
     func hasInterruptedTurnPipeline(game: Game) -> Bool {
         game.variables["pipeline_in_flight"] == "1"
@@ -1469,6 +1340,9 @@ class GameEngine {
         pipelineStepCounter = 0
         pipelineSkipThrough = hasInterruptedTurnPipeline(game: game)
             ? game.intVariable("pipeline_completed_steps") : 0
+        resumingLegacyLayout = pipelineSkipThrough > 0
+            && game.variables["pipeline_layout"] != Self.pipelineLayoutVersion
+        game.variables["pipeline_layout"] = Self.pipelineLayoutVersion
         if pipelineSkipThrough > 0 {
             gameLogger.info("Resuming interrupted turn pipeline: skipping \(self.pipelineSkipThrough) completed stages")
         }
@@ -1485,12 +1359,19 @@ class GameEngine {
         activePipelineGame = nil
         pipelineSkipThrough = 0
         pipelineStepCounter = 0
+        resumingLegacyLayout = false
     }
 
     private func runStep(_ name: String, _ body: () -> Void) {
         // Standalone use (tests/previews) without a begun pipeline: run plain.
         guard activePipelineGame != nil else { body(); return }
         pipelineStepCounter += 1
+        // A legacy-layout resume that already passed this inserted stage's
+        // position never ran it: skip it and shift the remaining count.
+        if resumingLegacyLayout && name == "processNomenklatura" && pipelineStepCounter <= pipelineSkipThrough {
+            pipelineSkipThrough += 1
+            return
+        }
         if pipelineStepCounter <= pipelineSkipThrough { return }
         body()
         activePipelineGame?.setIntVariable("pipeline_completed_steps", pipelineStepCounter)
