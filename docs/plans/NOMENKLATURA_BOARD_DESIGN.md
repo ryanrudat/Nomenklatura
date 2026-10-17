@@ -759,3 +759,81 @@ other engines ignoring the board. Fixed so far:
   baron stops entrenching. An heir who succeeds leaves the board and cannot
   inherit again. Plenum, committee and coup removals are staged
   (`Game.stageRemoval`) so heir succession applies, as §7 intended.
+
+## The economy reads the board (2026-10-17)
+
+The engine audit found the sector engine broken and blind to the board:
+focus modifiers were added every turn (half the 32 focuses collapsed into
+sector crisis, the rest pinned at 100), investment only decayed, and
+appointing a competent Minister of Agriculture changed nothing. Built:
+
+- **Steady state, not a ratchet** (`EconomyService.sectorOutlook`). Each turn
+  a sector's production, morale and efficiency close a quarter of the gap to
+  a target. Production: 60 + the focus's production modifier × 2 +
+  investment + efficiency (management shows in output) + its two
+  dependencies + policy − last turn's supply-chain shortfall; morale and
+  efficiency start from 50 + the focus's modifiers. An ordinary sector meets
+  its plan (60s); a well-run one reaches the ≥ 70 band where its focus pays
+  in full. Nationalization lowers the efficiency target for good. One-off
+  kicks (focus retooling, policies, actions) fade back to the target;
+  investment lasts. New games start at the steady state
+  (`settleSectors`, 30 turns of sector dynamics at bootstrap): the economy
+  you inherit has been running for years.
+- **Investment has an inflow**: a quarter of base state revenue plus one
+  point per point of focus upkeep the treasury already pays (an earmark, not
+  a new charge), against depreciation of an eighth of the stock.
+- **Ministers drive their sectors** (`Services/MinistryEconomy.swift`).
+  Heavy Industry runs heavy industry and mining; Agriculture, Energy and
+  Defense Industry their sectors; the premier the three sectors without a
+  ministry (light industry, construction, transport). The holder's
+  competence and corruption (above 50) set the efficiency drift (±4/turn),
+  the share of investment that arrives (60–130%) and the padding chance.
+  A vacant ministry: efficiency −1/turn, 85% of investment, ×0.85 on action
+  rolls. Ministers who become barons gain corruption every turn (phase 2), so
+  their ministries degrade until you rotate them.
+- **Ministry padding** is the sector half of the Growth Tournament: padded
+  points accumulate per sector, the Five-Year Plan is reviewed on reported
+  (padded) output, and ripe padding can be exposed (production, treasury and
+  stability hit). The **Gosplan chair** adds padding pressure to every
+  ministry and region (a competent, honest chair lowers it).
+- **Agriculture**: grain extraction scales with the minister, and each
+  region's grain with its farm output and its first secretary's competence.
+  Unmet civilian grain demand cuts the food supply (one food model).
+- **Finance**: the economic report's "Inefficiency" line is now really
+  charged, scaled by the minister (a sharp, honest one plugs it; a vacancy
+  leaks 125%). The minister sends a credit-overheating memo at a threshold
+  set by their competence; nobody warns from an empty ministry.
+- **Internal Affairs** shifts every region's instability score (±5; vacant
+  +5).
+- **Economic actions** aimed at a sector change that sector (production,
+  efficiency, lasting investment) and are rolled with that sector's
+  minister; fixed-sector actions (agricultural reform) skip the picker.
+- **Paid imports** no longer also charge the starved sector's constituency.
+- **Gosplan screens**: each sector card names its minister and their
+  efficiency/investment effect; the sector sheet has a MINISTRY block
+  (effects, padding chance, action roll, and where the sector is settling);
+  the Sectors tab lists the Gosplan chair, Finance, Agriculture and Internal
+  Affairs effects; the credit card says who warns and when; the sector
+  picker shows each sector's minister.
+
+With no board seated every ministerial effect is neutral. Tests:
+`MinistryEconomyTests` in `NomenklaturaTests/EconomyVerificationTests.swift`.
+
+**Probe** (69b3969 vs this pass, same harness):
+
+| Measure | Before | After |
+|---|---|---|
+| Greedy sector-turns at output 100 (turn ≥ 5, all sectors) | 41% | 0% |
+| Greedy sector-turns at 80+ / 60–79 / 40–59 | 83% / 5% / 8% | 28% / 71% / 0% |
+| Focus sweep (32 focuses × 2 seeds, greedy t24): collapsed ≤ 15 / pinned 100 | 14 / 18 of 64 | 0 / 0 (all settle 60–84) |
+| Greedy reaches turn 40, seeds 1–60 | 45/60 | 49/60 |
+| Pinned set: greedy 13 seeds / random 8 / passive 6 | 13 reach t40 (one win) / min 6 / 5 in 12–22 | 9 reach t40 / min 6 / 5 in 12–22 |
+
+Before, sector outputs were the same on every seed (the ratchet pinned them);
+now they vary with the board. Thirteen-seed greedy counts swing by ±3 with any
+change to the order of RNG draws, so the 60-seed count is the one to trust.
+Tuning notes: with a production base of 50 every focus paid half (output under
+70) and greedy reached turn 40 on 1 of 13; the opening ministers' baron
+corruption creep was the main late-game drain, hence corruption counting only
+above 50 and Internal Affairs capped at ±5.
+

@@ -1696,7 +1696,7 @@ class GameEngine {
     /// starved sectors into political stat changes so the new economy actually
     /// matters politically. Healthy supply chain → no penalties; crisis →
     /// compounding penalties across loyalty/support/output.
-    private func applyStrategicResourceFeedback(game: Game) {
+    func applyStrategicResourceFeedback(game: Game) {
         // Simplified 3-resource economy: a shortfall is auto-IMPORTED for a VISIBLE
         // treasury cost (charged again each turn the deficit persists) instead of a
         // hidden political-stat bleed through a ledger the player was never shown.
@@ -1705,6 +1705,7 @@ class GameEngine {
         let deficits = Set(game.lastSupplyChainResult?.deficitResources ?? [])
         let importCost = BalanceConfig.strategicImportCost
         var unmetShortages = 0
+        var importedResources: Set<StrategicResource> = []
 
         for resource in [StrategicResource.steel, .grain, .energy] where deficits.contains(resource.rawValue) {
             if game.treasury >= importCost {
@@ -1730,6 +1731,7 @@ class GameEngine {
                 var reserves = game.strategicReserves
                 reserves[resource, default: 0] += max(1, demand)
                 game.strategicReserves = reserves
+                importedResources.insert(resource)
             } else {
                 switch resource {
                 case .grain:
@@ -1746,10 +1748,18 @@ class GameEngine {
         }
 
         // Sector capacity feedback — sectors running below half capacity have
-        // political consequences proportional to their constituency.
+        // political consequences proportional to their constituency. A
+        // shortfall the treasury already paid to import is not ALSO charged to
+        // the constituency: the visible import cost replaces the bleed.
         if let result = game.lastSupplyChainResult {
-            for (sectorRaw, satisfaction) in result.shortfallBySector where satisfaction < 50 {
+            for (sectorRaw, satisfaction) in result.shortfallBySector.sorted(by: { $0.key < $1.key }) where satisfaction < 50 {
                 guard let sector = EconomicSector(rawValue: sectorRaw) else { continue }
+                if let recipe = SectorRecipe.recipe(for: game.sectorFocus(for: sector)), recipe.sector == sector {
+                    let starvedInputs = recipe.inputs.keys.filter { deficits.contains($0.rawValue) }
+                    if !starvedInputs.isEmpty && starvedInputs.allSatisfy({ importedResources.contains($0) }) {
+                        continue
+                    }
+                }
                 switch sector {
                 case .agriculture:
                     game.applyStat("popularSupport", change: -2)

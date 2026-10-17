@@ -291,9 +291,6 @@ struct BalanceConfig {
     /// Divisor scaling statistics-shock treasury damage from accumulated distortion
     static var statShockTreasuryDivisor: Int = 2
 
-    /// Per-turn natural decay of every sector's investment level
-    static var sectorInvestmentDecayPerTurn: Int = -3
-
     /// Cap on GDP growth bonus from stacking trade agreements
     static var tradeAgreementGrowthCap: Int = 3
 
@@ -320,6 +317,121 @@ struct BalanceConfig {
 
     /// Turns per Five-Year-Plan year (plan-cycle pacing clock)
     static var turnsPerPlanYear: Int = 4
+
+    // MARK: - Sector Engine & Ministries (EconomyService, MinistryEconomy)
+
+    // Steady state: each turn a sector's production, morale and efficiency
+    // move part of the way toward a target set by its focus, investment,
+    // dependencies, policy, supply and ministry. The focus modifiers are where
+    // a sector settles, not a per-turn increment (they used to stack, so weak
+    // focuses collapsed into sector crisis and strong ones pinned at 100).
+
+    /// Neutral level of morale, efficiency and investment (the point their
+    /// targets start from and their effects are measured against).
+    static var sectorTargetBase: Int = 50
+    /// Production target before any modifier: an ordinary sector under an
+    /// ordinary minister meets its plan (≥ 60) and a well-run one reaches the
+    /// ≥ 70 band where its focus pays in full.
+    static var sectorProductionTargetBase: Int = 60
+    /// Each turn a metric closes (gap ÷ this, rounded) toward its target.
+    static var sectorDriftDivisor: Int = 4
+    /// Turns of sector dynamics run at game creation so the inherited economy
+    /// starts at its steady state (GameBootstrapService).
+    static var sectorSettleTurns: Int = 30
+    /// A focus's production modifier × this = its production target shift.
+    static var sectorFocusProductionScale: Int = 2
+    /// (investment − 50) ÷ this = production target shift.
+    static var sectorInvestmentProductionDivisor: Int = 5
+    /// (investment − 50) ÷ this = efficiency target shift.
+    static var sectorInvestmentEfficiencyDivisor: Int = 10
+    /// (efficiency − 50) ÷ this = production target shift: management shows in output.
+    static var sectorEfficiencyProductionDivisor: Int = 3
+    /// Each dependency's (output − 50) ÷ this = production target shift.
+    static var sectorDependencyDivisor: Int = 10
+    /// Policy terms (applySectorPolicyEffects) × this = target shift.
+    static var sectorPolicyTargetScale: Int = 3
+    /// (100 − last turn's recipe satisfaction) ÷ this = production target cut.
+    static var sectorSupplyShortfallDivisor: Int = 4
+    /// (popular support − 50) ÷ this = morale target shift.
+    static var sectorMoraleSupportDivisor: Int = 5
+    /// Morale target cut while national stability is 40 or lower.
+    static var sectorMoraleInstabilityPenalty: Int = 5
+
+    /// Investment inflow each turn: base state revenue × this % (an earmark of
+    /// revenue the treasury already books, not an extra charge) ...
+    static var sectorInvestmentRevenueSharePercent: Int = 25
+    /// ... plus this much per point of focus upkeep the treasury pays.
+    static var sectorInvestmentPerUpkeepPoint: Int = 1
+    /// Investment depreciates by (level ÷ this, at least 1) each turn.
+    static var sectorInvestmentDepreciationDivisor: Int = 8
+
+    // Ministers: the board's economic posts drive their sectors. With no board
+    // seated (bare games) every ministerial effect is neutral.
+
+    /// Efficiency drift per turn = (competence − 50) ÷ competence divisor
+    /// − (corruption − floor) ÷ corruption divisor, clamped to ± cap.
+    static var ministerCompetenceDriftDivisor: Int = 10
+    static var ministerCorruptionDriftDivisor: Int = 15
+    static var ministerCorruptionFloor: Int = 50
+    static var ministerDriftCap: Int = 4
+    /// A vacant ministry's efficiency drift per turn.
+    static var vacantMinistryEfficiencyDrift: Int = -1
+    /// Share (%) of the investment inflow that reaches the sector:
+    /// 100 + (competence − 50) ÷ competence divisor − (corruption − floor) ÷ corruption divisor.
+    static var ministerInvestmentCompetenceDivisor: Int = 2
+    static var ministerInvestmentCorruptionDivisor: Int = 2
+    static var ministerInvestmentPercentMin: Int = 60
+    static var ministerInvestmentPercentMax: Int = 130
+    static var vacantMinistryInvestmentPercent: Int = 85
+    /// Per-turn chance (%) a ministry pads its returns: (corruption + 100 − competence) ÷ this.
+    static var ministerPaddingChanceDivisor: Int = 8
+    /// Exposed ministry padding: stability hit (production and treasury scale with the lie).
+    static var ministryPaddingShockStability: Int = -3
+    /// Success-roll multiplier for a sector action whose ministry is vacant.
+    static var vacantMinistryRollModifier: Double = 0.85
+
+    /// Gosplan chair's padding pressure on every ministry and region:
+    /// (50 − competence) ÷ competence divisor + (corruption − 50) ÷ corruption divisor, ± cap.
+    static var gosplanPressureCompetenceDivisor: Int = 10
+    static var gosplanPressureCorruptionDivisor: Int = 15
+    static var gosplanPressureCap: Int = 8
+    static var vacantGosplanPressure: Int = 5
+
+    /// Agriculture minister's grain extraction (%):
+    /// 100 + (competence − 50) ÷ competence divisor − (corruption − floor) ÷ corruption divisor.
+    static var agricultureGrainCompetenceDivisor: Int = 2
+    static var agricultureGrainCorruptionDivisor: Int = 3
+    static var agricultureGrainPercentMin: Int = 70
+    static var agricultureGrainPercentMax: Int = 125
+    static var vacantAgricultureGrainPercent: Int = 85
+    /// A region's grain extraction (%): base + agricultural output × weight ÷ 100 ...
+    static var regionGrainBasePercent: Int = 75
+    static var regionGrainOutputWeight: Int = 30
+    /// ... × its first secretary's (100 + (competence − 50) ÷ this) %, or the vacant rate.
+    static var governorGrainCompetenceDivisor: Int = 4
+    static var vacantGovernorGrainPercent: Int = 90
+    /// Unmet civilian grain demand: food supply falls (unmet % ÷ this);
+    /// rationing absorbs a gap smaller than this share.
+    static var grainDeficitFoodDivisor: Int = 25
+
+    /// Finance: the treasury's leakage is the inefficiency term
+    /// ((100 − stability) ÷ corruptionStabilityDivisor) × leak % ÷ 100, where
+    /// leak % = 100 − (competence − 50) × competence weight + (corruption − floor) × corruption weight.
+    static var financeLeakCompetenceWeight: Int = 3
+    static var financeLeakCorruptionWeight: Int = 2
+    static var financeLeakPercentMax: Int = 200
+    static var vacantFinanceLeakPercent: Int = 125
+    /// Finance warns of credit overheating at base − (competence − 50) ÷ 2 + (corruption − floor) ÷ 2.
+    static var financeWarningBase: Int = 60
+    /// The warning re-arms once the gauge falls this far below its threshold.
+    static var financeWarningResetMargin: Int = 10
+
+    /// Internal Affairs: every region's instability score shifts by
+    /// (50 − competence) ÷ competence divisor + (corruption − floor) ÷ corruption divisor, ± cap.
+    static var internalAffairsCompetenceDivisor: Int = 5
+    static var internalAffairsCorruptionDivisor: Int = 5
+    static var internalAffairsCap: Int = 5
+    static var vacantInternalAffairsInstability: Int = 5
 
     // MARK: - Corruption & Investigation (CorruptionService)
 

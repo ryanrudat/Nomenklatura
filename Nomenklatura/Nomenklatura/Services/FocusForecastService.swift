@@ -49,14 +49,15 @@ final class FocusForecastService {
         )
 
         // Reserve projection: take current reserves, add expected
-        // extraction (sum of all region endowments), apply proposed
-        // recipe's net effect (outputs - inputs). Holds other sectors
-        // constant; that's a UI simplification (otherwise the math
-        // explodes for a single-sector preview).
+        // extraction (what the supply chain will extract from every region —
+        // status, farms, first secretaries and the Ministry of Agriculture
+        // included), apply proposed recipe's net effect (outputs - inputs).
+        // Holds other sectors constant; that's a UI simplification
+        // (otherwise the math explodes for a single-sector preview).
         var projection = game.strategicReserves
         for region in game.regions {
-            for (resource, amount) in region.endowments where game.canUse(resource) {
-                projection[resource, default: 0] += amount
+            for resource in region.endowments.keys where game.canUse(resource) {
+                projection[resource, default: 0] += EconomySupplyChainEngine.shared.extraction(of: resource, from: region, game: game)
             }
         }
         for (resource, amount) in proposedRecipe?.inputs ?? [:] {

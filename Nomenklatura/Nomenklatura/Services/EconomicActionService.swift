@@ -179,7 +179,7 @@ final class EconomicActionService {
         chance += (variant?.riskLevel ?? action.riskLevel).successModifier
 
         // Sector-specific modifiers
-        if let sector = targetSector {
+        if let sector = action.effectiveSector(picked: targetSector) {
             chance += sectorDifficultyModifier(sector: sector, game: game)
         }
 
@@ -274,7 +274,7 @@ final class EconomicActionService {
             actionId: action.id,
             name: action.name,
             description: action.detailedDescription,
-            targetSector: targetSector,
+            targetSector: action.effectiveSector(picked: targetSector),
             initiatedTurn: game.turnNumber,
             completionTurn: game.turnNumber + action.executionTurns,
             successChance: successChance,
@@ -317,12 +317,15 @@ final class EconomicActionService {
         for game: Game,
         modelContext: ModelContext
     ) -> ExecutionResult {
-        // Roll for success — bureau chief's competence scales the chance.
+        // Roll for success — whoever executes it scales the chance: the
+        // target sector's minister (a vacant ministry is a penalty), or the
+        // Gosplan chief for actions with no sector.
         // The RNG is written back immediately (not deferred) because the
         // Tier D hooks below may reach into services that draw from game.rng
         // themselves — never hold two live copies in one call chain.
-        let chiefModifier = bureauChief(for: "economicPlanning", in: game)?.competenceSuccessModifier ?? 1.0
-        let modifiedChance = max(0, min(100, Int((Double(successChance) * chiefModifier).rounded())))
+        let sector = action.effectiveSector(picked: targetSector)
+        let executionModifier = self.executionModifier(for: sector, game: game)
+        let modifiedChance = max(0, min(100, Int((Double(successChance) * executionModifier).rounded())))
         var rng = game.rng
         let roll = Int.random(in: 1...100, using: &rng)
         game.rng = rng
@@ -334,8 +337,9 @@ final class EconomicActionService {
             ? (variant?.successEffects ?? action.successEffects)
             : (variant?.failureEffects ?? action.failureEffects)
 
-        // Apply effects
-        applyEffects(effects, targetSector: targetSector, for: game, modelContext: modelContext)
+        // Apply effects — national, then on the target sector itself
+        applyEffects(effects, targetSector: sector, for: game, modelContext: modelContext)
+        applySectorImpact(action.sectorImpact(succeeded: succeeded), to: sector, game: game)
 
         // Set cooldown
         var cooldowns = getEconomicCooldowns(for: game)
@@ -346,7 +350,7 @@ final class EconomicActionService {
         // into a real system instead of ending at the stat trade above.
         var hookNote: String? = nil
         if succeeded {
-            hookNote = applySystemicHook(for: action, variantId: variantId, targetSector: targetSector, game: game)
+            hookNote = applySystemicHook(for: action, variantId: variantId, targetSector: sector, game: game)
         }
 
         // Generate description
@@ -354,7 +358,7 @@ final class EconomicActionService {
             action: action,
             variantId: variantId,
             succeeded: succeeded,
-            targetSector: targetSector,
+            targetSector: sector,
             effects: effects
         )
         if let hookNote {
@@ -373,6 +377,26 @@ final class EconomicActionService {
     }
 
     // MARK: - Effect Application
+
+    /// Success-roll multiplier for an action: the target sector's minister,
+    /// or the Gosplan chief for actions that work on no sector.
+    func executionModifier(for sector: EconomicSector?, game: Game) -> Double {
+        if let sector {
+            return MinistryEconomy.executionModifier(for: sector, in: game)
+        }
+        return bureauChief(for: "economicPlanning", in: game)?.competenceSuccessModifier ?? 1.0
+    }
+
+    /// Apply an action's impact to the sector it targets.
+    private func applySectorImpact(_ impact: SectorImpact?, to sector: EconomicSector?, game: Game) {
+        guard let impact, let sector else { return }
+        game.applySectorChange(
+            sector,
+            productionChange: impact.production,
+            investmentChange: impact.investment,
+            efficiencyChange: impact.efficiency
+        )
+    }
 
     /// Apply economic effects to game state
     private func applyEffects(
@@ -756,12 +780,18 @@ final class EconomicActionService {
     ) -> ProjectCompletionEvent {
         var rng = game.rng
         defer { game.rng = rng }
-        // Roll for success
+        let action = EconomicAction.allActions.first(where: { $0.id == project.actionId })
+        // Roll for success. A sector project is delivered by that sector's
+        // ministry when it completes: its minister's competence (or the
+        // vacancy) scales the odds.
+        let sector = project.targetSector ?? action?.targetSector
+        let chance = sector.map { Int((Double(project.successChance) * MinistryEconomy.executionModifier(for: $0, in: game)).rounded()) }
+            ?? project.successChance
         let roll = Int.random(in: 1...100, using: &rng)
-        let succeeded = roll <= project.successChance
+        let succeeded = roll <= chance
 
         // Get the original action
-        guard let action = EconomicAction.allActions.first(where: { $0.id == project.actionId }) else {
+        guard let action else {
             return ProjectCompletionEvent(
                 projectId: project.id,
                 projectName: project.name,
@@ -776,7 +806,8 @@ final class EconomicActionService {
         // Apply effects (treasury already paid at initiation)
         var adjustedEffects = effects
         adjustedEffects.treasuryChange = 0 // Already paid
-        applyEffects(adjustedEffects, targetSector: project.targetSector, for: game, modelContext: modelContext)
+        applyEffects(adjustedEffects, targetSector: sector, for: game, modelContext: modelContext)
+        applySectorImpact(action.sectorImpact(succeeded: succeeded), to: sector, game: game)
 
         project.phase = succeeded ? .completed : .failed
 

@@ -38,6 +38,9 @@ struct SectorDetailView: View {
                 // Performance bars
                 performanceSection
 
+                // The ministry answerable for this sector, and where it is heading
+                SectorMinistrySection(sector: sector, game: game)
+
                 // Phase 3.3: Supply chain (inputs, outputs, source regions, shortfall)
                 if SectorRecipe.recipe(for: activeFocusId) != nil {
                     supplyChainSection
@@ -556,7 +559,9 @@ private struct FocusOptionCard: View {
 
             // Trade-off indicators
             HStack(spacing: 16) {
-                tradeoffPill(label: "PROD", value: focus.sectorProductionModifier)
+                // Where the focus moves the sector's steady state (production
+                // modifier × the engine's focus scale), not a per-turn change.
+                tradeoffPill(label: "PROD", value: focus.sectorProductionModifier * BalanceConfig.sectorFocusProductionScale)
                 tradeoffPill(label: "MORALE", value: focus.sectorMoraleModifier)
                 tradeoffPill(label: "EFFIC", value: focus.sectorEfficiencyModifier)
 

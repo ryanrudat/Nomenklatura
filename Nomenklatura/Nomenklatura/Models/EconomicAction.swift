@@ -218,11 +218,13 @@ struct FiveYearPlanState: Codable {
     let ambitious: Bool              // Ambitious plans double the review's swings
     let targets: [String: Int]       // EconomicSector rawValue → target actualOutput
 
-    /// Sectors whose current output meets or beats their target.
+    /// Sectors whose REPORTED output meets or beats their target. The Plan is
+    /// reviewed on the ministries' returns, padding and all (see
+    /// Game.reportedSectorOutput).
     func metTargetCount(in game: Game) -> Int {
         targets.reduce(0) { count, entry in
             guard let sector = EconomicSector(rawValue: entry.key) else { return count }
-            return count + (game.sectorPerformance(for: sector).actualOutput >= entry.value ? 1 : 0)
+            return count + (game.reportedSectorOutput(for: sector) >= entry.value ? 1 : 0)
         }
     }
 }
@@ -264,6 +266,51 @@ struct EconomicEffects: Codable {
     var startsProject: Bool = false
     var completesQuota: Bool = false
     var causesShortage: Bool = false
+}
+
+// MARK: - Sector Impact
+
+/// What a sector-targeted action does to the sector itself. Production and
+/// efficiency kicks fade back toward the sector's steady state; investment
+/// lasts (it depreciates slowly and raises where the sector settles).
+struct SectorImpact: Equatable {
+    var production: Int = 0
+    var efficiency: Int = 0
+    var investment: Int = 0
+}
+
+extension EconomicAction {
+    /// The sector this action works on: its own fixed sector, else the one
+    /// the player picked.
+    func effectiveSector(picked: EconomicSector?) -> EconomicSector? {
+        targetSector ?? picked
+    }
+
+    /// The action's effect on its target sector, or nil when it has none.
+    func sectorImpact(succeeded: Bool) -> SectorImpact? {
+        switch id {
+        case "propose_modernization":
+            return succeeded
+                ? SectorImpact(production: 5, efficiency: 10, investment: 25)
+                : SectorImpact(investment: 10)
+        case "agricultural_reform":
+            return succeeded
+                ? SectorImpact(production: 8, efficiency: 5, investment: 10)
+                : SectorImpact(production: -5)
+        case "nationalize_sector":
+            // The efficiency drag is the nationalization hook's; the state's
+            // capital arrives with the takeover.
+            return succeeded ? SectorImpact(investment: 15) : nil
+        case "abandon_sector":
+            return succeeded ? SectorImpact(production: -10, investment: -40) : nil
+        case "launch_electrification_campaign":
+            return succeeded
+                ? SectorImpact(production: 10, efficiency: 5, investment: 30)
+                : SectorImpact(investment: 10)
+        default:
+            return nil
+        }
+    }
 }
 
 // MARK: - Economic Action Variant

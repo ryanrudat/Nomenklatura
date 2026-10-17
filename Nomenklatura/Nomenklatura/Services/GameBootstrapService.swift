@@ -253,6 +253,10 @@ final class GameBootstrapService {
         // bled loyalty before the player made a single choice. (Economy audit 2026-06.)
         newGame.strategicReserves = [.steel: 14, .grain: 16, .energy: 16]
 
+        // The inherited economy has been running for years: start every sector
+        // at the steady state its focus, investment and ministry produce.
+        EconomyService.shared.settleSectors(game: newGame)
+
         // The Chairman's household — an attack surface, not a sanctuary.
         var rng = newGame.rng
         newGame.playerFamily = PlayerFamily.generateRandomFamily(using: &rng)
