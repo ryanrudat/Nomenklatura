@@ -57,6 +57,11 @@ protocol PlayerStrategy {
     /// Called while action points remain. Return nil to stop spending.
     func nextPersonalAction(available: [PersonalAction], game: Game, rng: inout SeededRNG) -> PersonalAction?
 
+    /// The nomenklatura board (Dossier → BOARD). Called while action points
+    /// remain, before personal actions (at most two moves a turn). Moves are
+    /// executed through NomenklaturaService exactly as the board UI does.
+    func nextBoardMove(game: Game, rng: inout SeededRNG) -> BoardMove?
+
     /// A named rival scheme is on the Desk with a deadline (RivalMoveCard in
     /// the UI). Return one of the affordable counter options to authorize it
     /// (costs are charged exactly like RivalMoveCounterSheet), or nil to
@@ -84,6 +89,9 @@ extension PlayerStrategy {
 
     /// Default: close the picker — the directive is not executed.
     func pickDirectiveTargetCountry(for task: BureauTask, countries: [ForeignCountry], game: Game, rng: inout SeededRNG) -> ForeignCountry? { nil }
+
+    /// Default: leave the nomenklatura board alone.
+    func nextBoardMove(game: Game, rng: inout SeededRNG) -> BoardMove? { nil }
 }
 
 /// The catatonic Chairman: signs nothing, orders nothing, lets every
@@ -97,6 +105,13 @@ struct DoNothingStrategy: PlayerStrategy {
     func decideDocument(_ document: DeskDocument, game: Game, rng: inout SeededRNG) -> DocumentOption? { nil }
     func nextDirective(available: [BureauTask], game: Game, rng: inout SeededRNG) -> BureauTask? { nil }
     func nextPersonalAction(available: [PersonalAction], game: Game, rng: inout SeededRNG) -> PersonalAction? { nil }
+    func nextBoardMove(game: Game, rng: inout SeededRNG) -> BoardMove? { nil }
+}
+
+/// A move on the nomenklatura board.
+enum BoardMove {
+    case appoint(GameCharacter, postId: String)
+    case dismiss(GameCharacter)
 }
 
 /// Chaotic but engaged: always signs something, spends everything, picks
@@ -268,6 +283,40 @@ struct GreedyStrategy: PlayerStrategy {
         // De-escalation aims at the hottest flashpoint — the country list
         // shows each nation's tension gauge.
         countries.max { $0.diplomaticTension < $1.diplomaticTension }
+    }
+
+    func nextBoardMove(game: Game, rng: inout SeededRNG) -> BoardMove? {
+        let service = NomenklaturaService.shared
+        guard let board = service.board(in: game) else { return nil }
+
+        // 1. Fill the weightiest vacancy you can afford: a leaderless
+        //    delegation drifts with mood, an appointee follows you. Prefer
+        //    cadres who leave no hole behind; the card shows the vote gain.
+        let vacancies = service.vacantPosts(in: game).sorted { ($0.ccVotes, $1.id) > ($1.ccVotes, $0.id) }
+        for post in vacancies where game.actionPoints >= service.apCost(forAppointingTo: post) {
+            let fresh = service.candidates(for: post.id, game: game).filter { candidate in
+                guard let current = candidate.currentPostId else { return true }
+                return NomenklaturaCatalog.post(current)?.isSidelining ?? true
+            }
+            if let best = fresh.max(by: {
+                ($0.deltaAfterCongress, $0.character.personalityCompetent) < ($1.deltaAfterCongress, $1.character.personalityCompetent)
+            }), best.deltaAfterCongress > 0 {
+                return .appoint(best.character, postId: post.id)
+            }
+        }
+
+        // 2. Break a corrupt regional machine before its padded books bring
+        //    the region down (the BARON badge and the governor's corruption
+        //    are both on screen).
+        guard game.actionPoints >= BalanceConfig.boardMoveAPCost else { return nil }
+        for post in NomenklaturaCatalog.posts(in: .regions) {
+            if case .held(let holder) = service.occupancy(of: post.id, board: board, game: game),
+               service.isBaron(postId: post.id, board: board, game: game),
+               holder.personalityCorrupt >= 70 {
+                return .dismiss(holder)
+            }
+        }
+        return nil
     }
 
     func nextPersonalAction(available: [PersonalAction], game: Game, rng: inout SeededRNG) -> PersonalAction? {
@@ -607,6 +656,20 @@ final class SimulationRunner {
             if case .gameEnded(let check) = personalAdvance {
                 finish(&result, game: game, check: check)
                 return result
+            }
+            var boardMoves = 0
+            while game.actionPoints > 0, boardMoves < 2,
+                  let move = strategy.nextBoardMove(game: game, rng: &strategyRNG) {
+                let outcome: NomenklaturaMoveResult
+                switch move {
+                case .appoint(let character, let postId):
+                    outcome = NomenklaturaService.shared.appoint(character, to: postId, game: game)
+                case .dismiss(let character):
+                    outcome = NomenklaturaService.shared.dismiss(character, game: game)
+                }
+                if trace { print("TRACE t\(game.turnNumber) board: \(outcome.message)") }
+                boardMoves += 1
+                if !outcome.success { break }
             }
             while game.actionPoints > 0 {
                 let available = PersonalActionGenerator.shared.generateActions(for: game, ladder: ladder)
