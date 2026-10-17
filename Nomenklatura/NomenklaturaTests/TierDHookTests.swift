@@ -395,7 +395,7 @@ final class TierDHookTests: XCTestCase {
             task,
             game: game,
             modelContext: context,
-            targetTheater: .eastern
+            target: .region(TheaterCommand.eastern.rawValue)
         )
 
         XCTAssertTrue(result.succeeded, "Campaign directive must initiate (was: \(result.description))")

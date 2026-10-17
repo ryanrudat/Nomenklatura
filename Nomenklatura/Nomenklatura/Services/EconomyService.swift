@@ -578,11 +578,6 @@ class EconomyService {
     private func calculateDebtPayments(game: Game) -> Int {
         var debt = 0
 
-        // Legacy debt flags
-        if game.flags.contains("soviet_debt") {
-            debt += 5  // Paying back USSR for revolution support
-        }
-
         // Foreign loan payments
         debt += game.totalDebtService
 
@@ -1072,6 +1067,8 @@ class EconomyService {
         let event = GameEvent(turnNumber: game.turnNumber, eventType: .decision, summary: "\(region.name) designated a Special Development Zone. Market rules apply within its borders for \(PilotZone.trialLength) turns — an experiment the whole apparatus will be watching, some of it hoping for failure.")
         event.importance = 7
         game.events.append(event)
+        // The zone counts as directing Economic Planning (design §10.4.3).
+        EconomicActionService.shared.recordBureauUse(game: game)
         return nil
     }
 
@@ -1203,6 +1200,8 @@ class EconomyService {
         game.actionPoints -= GrowthTournament.auditAPCost
         game.applyStat("treasury", change: -GrowthTournament.auditTreasuryCost)
         game.recordAudit(for: region.regionId)
+        // A regional audit counts as directing Economic Planning (design §10.4.3).
+        EconomicActionService.shared.recordBureauUse(game: game)
 
         let distortion = game.statDistortion(for: region.regionId)
         if distortion > 4 {
@@ -2392,9 +2391,8 @@ class EconomyService {
     // MARK: - Foreign Loan Processing (removed 2026-06)
 
     // Foreign-loan processing (processLoanPayments / takeLoan / availableLoanSources /
-    // lenderRelationship) removed in the 2026-06 economy simplification: the loan
-    // market had no reachable UI (LoanProposalSheet was never instantiated), so
-    // game.foreignLoans could never become non-empty. A future crisis cash-injection
-    // is handled by an Emergency Decree instead. Game.foreignLoans plumbing and the
-    // LoanSource catalog are retained for SwiftData schema stability.
+    // lenderRelationship) was removed in the 2026-06 economy simplification and the
+    // `LoanSource` catalog was deleted in Year 104 (design §10.4.5): it was never
+    // Codable and nothing read it. `Game.foreignLoansData` and `ForeignLoan` stay for
+    // the stored schema. Crisis borrowing lives on the Crisis Panel only.
 }

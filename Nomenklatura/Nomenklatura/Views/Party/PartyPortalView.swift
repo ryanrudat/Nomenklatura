@@ -889,11 +889,24 @@ struct PartyActionRow: View {
     @State private var selectedMotion: PlenumMotion?
     /// Put to the Committee (R21) instead of acting now.
     @State private var committeePath = false
-    @State private var lastResult: PartyActionService.ExecutionResult?
+    @State private var lastResult: PortalOutcome?
 
     private let actionService = PartyActionService.shared
 
+    /// What the row reports after a confirmation: a draft queued, or the
+    /// directive phase's signing result.
+    struct PortalOutcome {
+        let text: String
+        let succeeded: Bool
+    }
+
     private var isPlenum: Bool { action.id == PartyActionService.plenumActionId }
+
+    /// In the directive phase the portal signs at once; in any other phase it
+    /// drafts for that phase (R17).
+    private var isDirectivePhase: Bool {
+        game.phase == GamePhase.directive.rawValue
+    }
 
     /// A Committee-flagged action other than the plenum offers Put to the
     /// Committee; the plenum is the Standing Committee overruled (R21).
@@ -928,7 +941,10 @@ struct PartyActionRow: View {
     private var confirmationDescription: String {
         var description = action.detailedDescription
         if committeePath {
-            description += "\n\nPut to the Standing Committee: the item is voted at its next meeting and launches only if it carries. The cooldown starts now; the treasury is charged if it passes."
+            description += "\n\nPut to the Standing Committee: the item is voted at its next meeting and launches only if it carries. The cooldown runs from the signing; the treasury is charged if it passes."
+        }
+        if !isDirectivePhase {
+            description += "\n\nDrafted now; signed in the directive phase."
         }
         if let faction = selectedFaction {
             description += "\n\nTarget: \(faction.name)"
@@ -1054,7 +1070,7 @@ struct PartyActionRow: View {
             }
 
             if let result = lastResult {
-                Text(result.description)
+                Text(result.text)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundColor(result.succeeded ? .green : .red)
                     .padding(.top, 4)
@@ -1120,7 +1136,7 @@ struct PartyActionRow: View {
                 riskLevel: action.riskLevel.displayName,
                 riskColor: riskColor(action.riskLevel),
                 accentColor: Color(hex: "#CC0000"),
-                actionVerb: committeePath ? "QUEUE" : action.actionVerb,
+                actionVerb: isDirectivePhase ? (committeePath ? "QUEUE" : action.actionVerb) : "DRAFT",
                 onConfirm: {
                     executeAction()
                     showingConfirmation = false
@@ -1156,19 +1172,45 @@ struct PartyActionRow: View {
         }
     }
 
+    /// One price on every surface (R17): the portal drafts and the directive
+    /// phase signs through `TurnCoordinator.executeDirective`, the only DP
+    /// spend site. The draft carries the target, the Committee route and, for
+    /// the plenum, the motion picked on the sheet (`variantId`), which the
+    /// service reads back when the card passes none. In the directive phase
+    /// the portal signs at once; otherwise the draft waits in the directive
+    /// phase's DRAFTS block. Nothing is charged here.
     private func executeAction() {
-        // P0-merge: draft via DirectiveDraftStore — the portal drafts and the
-        // directive phase signs (R17); the DP is spent only in
-        // TurnCoordinator.executeDirective. Nothing is charged here.
-        if committeePath {
-            lastResult = actionService.queueForCommittee(action, target: currentTarget, game: game)
+        let draft = DirectiveDraft(
+            bureau: .partyApparatus,
+            actionId: action.id,
+            variantId: selectedMotion?.id,
+            target: currentTarget,
+            viaCommittee: committeePath,
+            turn: game.turnNumber
+        )
+        DirectiveDraftStore.add(draft, game: game)
+
+        if isDirectivePhase {
+            if let card = BureauTask.directiveTasks(for: .partyApparatus, game: game)
+                .first(where: { $0.actionId == action.id }) {
+                let result = TurnCoordinator.shared.executeDirective(
+                    card,
+                    game: game,
+                    modelContext: modelContext,
+                    target: currentTarget,
+                    viaCommittee: committeePath
+                )
+                lastResult = PortalOutcome(text: result.description, succeeded: result.succeeded)
+            } else {
+                lastResult = PortalOutcome(text: "\(action.name) has no directive card this turn.", succeeded: false)
+            }
+            // Signed or refused, the draft has done its work for this phase.
+            DirectiveDraftStore.remove(draft, game: game)
         } else {
-            lastResult = actionService.executeAction(
-                action,
-                target: currentTarget,
-                plenumMotion: selectedMotion,
-                for: game,
-                modelContext: modelContext
+            let route = committeePath ? " for the Committee" : ""
+            lastResult = PortalOutcome(
+                text: "\(action.name)\(route) is drafted. Sign it in the directive phase: \(priceLabel).",
+                succeeded: true
             )
         }
         clearSelection()

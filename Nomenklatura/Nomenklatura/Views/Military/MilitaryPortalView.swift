@@ -967,7 +967,8 @@ struct MilitaryActionCategorySection: View {
 }
 
 /// One action row: its price, its odds, its four costs and whether it can be
-/// signed now. The directive phase does the signing.
+/// signed now. A row with no target drafts here (R17); a targeted row is
+/// picked and signed on its card in the directive phase.
 struct MilitaryActionCard: View {
     let action: MilitaryAction
     @Bindable var game: Game
@@ -978,11 +979,12 @@ struct MilitaryActionCard: View {
 
     private enum Availability {
         case ready
-        case needsTarget
         case cooldown(Int)
         case blocked(String)
     }
 
+    /// The owner's availability with no target: a targeted action reads
+    /// ready when everything but the target checks out.
     private var availability: Availability {
         switch actionService.availability(of: action.id, target: nil, game: game) {
         case nil:
@@ -990,7 +992,7 @@ struct MilitaryActionCard: View {
         case .cooldownActive(let remaining)?:
             return .cooldown(remaining)
         case .other(let reason)?:
-            return reason.hasPrefix("Select ") ? .needsTarget : .blocked(reason)
+            return .blocked(reason)
         case .some(let other):
             return .blocked("\(other)")
         }
@@ -999,6 +1001,26 @@ struct MilitaryActionCard: View {
     private var isOnCooldown: Bool {
         if case .cooldown = availability { return true }
         return false
+    }
+
+    /// A target-less action drafts from the portal; the drafts block signs
+    /// it. A targeted action has no picker here, so it is picked and signed
+    /// on its directive card.
+    private var canDraftHere: Bool {
+        !action.needsTarget
+    }
+
+    private var isDrafted: Bool {
+        DirectiveDraftStore.drafts(in: game).contains {
+            $0.bureau == .militaryPolitical && $0.actionId == action.id && $0.target == nil
+        }
+    }
+
+    private func draft() {
+        DirectiveDraftStore.add(
+            DirectiveDraft(bureau: .militaryPolitical, actionId: action.id, turn: game.turnNumber),
+            game: game
+        )
     }
 
     /// Odds before a target's terms; the directive card shows the final figure.
@@ -1055,7 +1077,7 @@ struct MilitaryActionCard: View {
                         Text("\(baseOdds)%")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundColor(successColor)
-                        if action.needsCharacterTarget || action.targetType == .theater {
+                        if action.needsTarget {
                             Text("before target")
                                 .font(.system(size: 7))
                                 .foregroundColor(theme.inkLight)
@@ -1098,14 +1120,36 @@ struct MilitaryActionCard: View {
                     Text("On cooldown for \(remaining) more turn\(remaining == 1 ? "" : "s").")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundColor(theme.inkGray)
-                case .needsTarget:
-                    Text("Pick the target and sign it in the directive phase.")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(theme.inkGray)
                 case .ready:
-                    Text("Ready to sign in the directive phase.")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(.green)
+                    if canDraftHere {
+                        HStack(spacing: 10) {
+                            Text(isDrafted
+                                 ? "Drafted. Sign it from the DRAFTS block in the directive phase."
+                                 : "Ready. Draft it here and sign it in the directive phase.")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundColor(.green)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            Spacer()
+
+                            Button(action: draft) {
+                                Text(isDrafted ? "DRAFTED" : "DRAFT")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(isDrafted ? theme.inkLight : Color(hex: "#8B0000"))
+                                    .cornerRadius(4)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(isDrafted)
+                        }
+                    } else {
+                        Text("Ready. Pick the target on its card in the directive phase and sign it there.")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundColor(.green)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
 

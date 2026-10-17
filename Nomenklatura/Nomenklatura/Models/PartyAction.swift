@@ -77,9 +77,6 @@ enum PartyTargetType: String, Codable {
     case faction        // One faction: the Snap Check, Dissolve a Faction
     case segment        // One society segment: Common Cause Work
     case none           // No target required
-    /// P0-merge: no action uses this; delete with the `.department` branch of
-    /// BureauOperationsService.executePartyTask (§10.3.3).
-    case department
 }
 
 // MARK: - Party Risk Level

@@ -176,6 +176,27 @@ enum DirectiveDraftStore {
     }
 }
 
+// MARK: - Registry warm-up
+
+extension BureauActionRegistry {
+    /// Touch the six bureau services so every owner is registered before
+    /// anything dispatches by bureau. Each service registers in its
+    /// singleton's `init`, so a cold process has an empty registry until
+    /// something touches `.shared`: a save reopened straight into a Standing
+    /// Committee meeting with a pending `lever:` item, or the first build of
+    /// the directive cards, would otherwise find no owner. Called from the
+    /// bootstrap, `TurnCoordinator.startTurn`, `completeMeeting` and
+    /// `directiveTasks`; idempotent and cheap after the first call.
+    static func ensureRegistered() {
+        _ = SecurityActionService.shared
+        _ = PartyActionService.shared
+        _ = EconomicActionService.shared
+        _ = MilitaryActionService.shared
+        _ = DiplomaticActionService.shared
+        _ = StateMinistryActionService.shared
+    }
+}
+
 // MARK: - Target options (owners may adopt)
 
 /// A bureau owner that can list the targets one of its actions accepts, for
@@ -207,7 +228,7 @@ extension DirectiveTarget {
             return regionId
         case .post(let postId, let publish):
             let title = NomenklaturaCatalog.posts.first { $0.id == postId }?.title ?? postId
-            return publish ? "\(title) (published)" : title
+            return publish ? "\(title) (published)" : "\(title) (quietly)"
         case .issue(let issue):
             return issue.replacingOccurrences(of: "_", with: " ").capitalized
         case .country(let countryId):
@@ -215,7 +236,7 @@ extension DirectiveTarget {
         case .treaty(let treatyId):
             for country in game.foreignCountries {
                 if let treaty = country.treaties.first(where: { $0.id == treatyId }) {
-                    return "\(treaty.type.rawValue.capitalized) with \(country.name)"
+                    return "\(treaty.type.displayName) with \(country.name)"
                 }
             }
             return "Treaty"
@@ -246,6 +267,12 @@ extension LockReason {
 // MARK: - Static Security tasks
 
 extension BureauTask {
+
+    /// The Inspection Team's one-off treasury, as the action charges it at
+    /// signing (`SecurityAction.treasuryCost`, refused when short: R5, R17).
+    private static var inspectionTreasury: Int {
+        Int(BalanceConfig.secInspectionTreasury.rounded(.up))
+    }
 
     /// Security Services keeps named cards for its signature actions: the four
     /// legacy ones plus the Inspection Team (§5.10), Rectify the Organs and
@@ -321,7 +348,7 @@ extension BureauTask {
                 bureauTrack: ExpandedCareerTrack.securityServices.rawValue,
                 name: "Send an Inspection Team",
                 briefDescription: "A central team with full authority over one region's apparatus",
-                fullDescription: "Dispatch a central inspection team to a region whose own organs can no longer be trusted to report on themselves. The team answers to the capital alone and reads the files the governor would rather it did not. Costs \(BalanceConfig.secVerticalInspectionTreasuryCost) from the treasury at signing.",
+                fullDescription: "Dispatch a central inspection team to a region whose own organs can no longer be trusted to report on themselves. The team answers to the capital alone and reads the files the governor would rather it did not. Costs \(inspectionTreasury) from the treasury at signing.",
                 iconName: "arrow.up.arrow.down.circle.fill",
                 actionId: "order_vertical_inspection",
                 actionCategory: "security",
@@ -329,7 +356,7 @@ extension BureauTask {
                 cooldownTurns: 6,
                 estimatedDuration: 2,
                 riskLevel: .moderate,
-                potentialEffects: ["-\(BalanceConfig.secVerticalInspectionTreasuryCost) Treasury", "Evidence", "+Network", "±Stability"]
+                potentialEffects: ["-\(inspectionTreasury) Treasury", "Evidence", "+Network", "±Stability"]
             ),
             BureauTask(
                 id: "sec_rectify_organs",
@@ -391,6 +418,7 @@ extension BureauTask {
     /// that need no target, else the cooldown alone.
     static func directiveTasks(for bureau: ExpandedCareerTrack, game: Game) -> [BureauTask] {
         let positionIndex = game.currentPositionIndex
+        BureauActionRegistry.ensureRegistered()
         let owner = BureauActionRegistry.owner(for: bureau)
         var cards: [BureauTask]
 
@@ -584,7 +612,10 @@ extension BureauTask {
                 return
             }
             card.cooldownRemaining = cooldownRemaining(actionId: card.actionId, bureau: bureau, game: game)
-            let validation = MilitaryActionService.shared.validateAction(action, targetOfficer: nil, for: game)
+            // The card is built before its target is picked: the cooldown, the
+            // campaign cap, the commissar slot, the hold cap and the treasury
+            // are checked, the missing target is let through (R17).
+            let validation = MilitaryActionService.shared.validateAction(action, targetOfficer: nil, for: game, requireTarget: false)
             if !validation.canExecute {
                 card.isAvailable = false
                 card.unavailableReason = validation.reason ?? "Unavailable"
@@ -668,27 +699,88 @@ extension BureauTask {
     // MARK: Committee flag
 
     /// Whether signing this card needs Standing Committee approval (ruling
-    /// R21): the action model's flag, or Security's position threshold for the
-    /// chosen target. The owner's `fourCosts`/`availability` do not carry the
-    /// flag, so the models stay the source.
+    /// R21). The action model's flag is the floor; each service's
+    /// `validateAction(...).requiresApproval` adds its target-dependent rules
+    /// (Security's `requiresApprovalAbove` for the chosen character or
+    /// detainee, the Military's senior-promotion rank and the March exercise),
+    /// so the route chooser appears wherever "Act now" would charge the
+    /// bypass cost. With no target the flag alone answers.
     static func requiresCommitteeApproval(actionId: String, category: String, target: DirectiveTarget?, game: Game) -> Bool {
         switch category {
         case "security":
-            guard let action = SecurityAction.allActions.first(where: { $0.id == actionId }) else { return false }
+            guard let action = SecurityAction.action(withId: actionId) else { return false }
             if action.requiresCommitteeApproval { return true }
-            if case .character(let id)? = target, let threshold = action.requiresApprovalAbove,
-               let character = game.characters.first(where: { $0.id == id }) {
-                return (character.positionIndex ?? 0) > threshold
-            }
-            return false
+            let resolved = BureauOperationsService.shared.securityTargets(target, game: game)
+            guard resolved.character != nil || resolved.faction != nil else { return false }
+            return SecurityActionService.shared.validateAction(
+                action, targetCharacter: resolved.character, targetFaction: resolved.faction, for: game
+            ).requiresApproval
         case "party":
-            return PartyAction.allActions.first { $0.id == actionId }?.requiresCommitteeApproval ?? false
+            guard let action = PartyAction.action(withId: actionId) else { return false }
+            if action.requiresCommitteeApproval { return true }
+            return PartyActionService.shared.validateAction(action, target: target, for: game).requiresApproval
         case "military":
-            return MilitaryAction.allActions.first { $0.id == actionId }?.requiresCommitteeApproval ?? false
+            // The static flag plus the two dynamic cases (a March exercise, a
+            // senior Recommend target), as the service rules them.
+            return MilitaryActionService.shared.requiresCommitteeApproval(actionId: actionId, target: target, game: game)
         case "diplomatic":
-            return DiplomaticAction.allActions.first { $0.id == actionId }?.requiresCommitteeApproval ?? false
+            // The diplomatic validator reports no approval; the flag is the rule.
+            return DiplomaticAction.action(withId: actionId)?.requiresCommitteeApproval ?? false
         case "stateMinistry":
-            return StateMinistryAction.allActions.first { $0.id == actionId }?.requiresCommitteeApproval ?? false
+            guard let action = StateMinistryAction.action(actionId) else { return false }
+            if action.requiresCommitteeApproval { return true }
+            return StateMinistryActionService.shared.validateAction(action, target: target, for: game).requiresApproval
+        default:
+            return false
+        }
+    }
+
+    /// Whether a Committee-flagged action can be *put to the Committee* at
+    /// all (R21). The Party plenum keeps only the bypass cost: a plenum is the
+    /// Standing Committee overruled, so it offers no vote route (§10.3.2).
+    static func offersCommitteeRoute(actionId: String, category: String) -> Bool {
+        if category == "party", actionId == PartyAction.plenumId { return false }
+        return true
+    }
+
+    // MARK: Target requirement
+
+    /// Whether signing this action without a chosen target would be blind:
+    /// the service either refuses a nil target or runs the action against a
+    /// default the player never saw. The Ledger drafts such a card so the
+    /// directive phase's picker chooses; the directive phase opens the picker
+    /// for a target-less draft. Mirrors `DirectivePhaseView.targetPicker`.
+    static func needsTarget(actionId: String, category: String, game: Game) -> Bool {
+        switch category {
+        case "security":
+            guard let action = SecurityAction.action(withId: actionId) else { return false }
+            switch action.targetType {
+            case .character, .faction, .sector: return true
+            case .department, .country, .none: return false
+            }
+        case "party":
+            guard let action = PartyAction.action(withId: actionId) else { return false }
+            switch action.targetType {
+            case .faction, .segment: return true
+            case .none: return false
+            }
+        case "military":
+            // The nationwide purge's theater is an optional scope (nil = the whole army).
+            if actionId == "nationwide_military_purge" { return false }
+            guard let action = MilitaryAction.action(withId: actionId) else { return false }
+            switch action.targetType {
+            case .officer, .cadre, .theater: return true
+            case .none: return false
+            }
+        case "diplomatic":
+            guard let action = DiplomaticAction.action(withId: actionId) else { return false }
+            switch action.targetType {
+            case .country, .treaty: return true
+            case .bloc, .organization, .none: return false
+            }
+        case "stateMinistry":
+            guard let action = StateMinistryAction.action(actionId) else { return false }
+            return action.targetKind != .none
         default:
             return false
         }

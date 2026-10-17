@@ -79,3 +79,42 @@ Branch `worktree-wf_9d057714-0db-8`, cut from 23a7f15. Files touched:
   this turn). Once `BureauChiefAgencyService` reads `bureau_last_directed`, this matches
   the service exactly; today a Security task that creates no operation record could be
   missed.
+
+## Requests after the fix pass
+
+- `Models/ControlShared.swift`, `enum BureauActionRegistry`: add
+  `static func ensureRegistered()` that touches the six owner singletons
+  (`SecurityActionService.shared`, `PartyActionService.shared`,
+  `EconomicActionService.shared`, `MilitaryActionService.shared`,
+  `StateMinistryActionService.shared`, `DiplomaticActionService.shared`), since each
+  registers in its `private init()` and a cold process has an empty registry until
+  something touches them. Call it from `GameBootstrapService` on create and load, and
+  at the top of the R21 loop in `StandingCommitteeMeetingService.completeMeeting`
+  (`Services/StandingCommitteeMeetingService.swift`, before `for result in results`
+  under the "Bureau actions put to the vote" comment). `completeMeeting` now logs a
+  `meetingLogger.warning` when a `lever:` item has no owner; keep the warning, it
+  should never fire once this lands. Then delete
+  `SimulationRunner.ensureBureauOwnersRegistered()` in
+  `NomenklaturaTests/SimulationHarness.swift` (marked `// P0-merge:
+  BureauActionRegistry.ensureRegistered()`) and call the registry's function from
+  `SimulationRunner.run` in its place.
+- Re-baseline note: `resolveVote` now threads one RNG copy through
+  `determineMemberVote` (the nested `var rng = game.rng … defer` copy is gone), so the
+  vote stream advances across the items of one meeting instead of replaying the same
+  variance per member. Draw count and ranges are unchanged; only the stream position
+  moves, so the §8 post-merge re-baseline covers it together with the committee's
+  other changes. The passive median quoted in the lane summary (16.0) predates this fix.
+- `GridTests` #7 (§7.8) can now zero `BalanceConfig.scVoteVarianceEarlyHalfWidth` and
+  `BalanceConfig.scVoteVarianceHalfWidth` (`Config/BalanceConfig+Committee.swift`) to
+  check `projectVote` against `resolveVote`; whoever writes that suite owns the test.
+- Still not simulated, for P8: the no-confidence challenge `SCMeetingView.advanceToNextItem`
+  raises after the last vote (`checkNoConfidenceRisk` → `resolveNoConfidenceVote` →
+  plenum). It needs a sweep/restraint strategy hook and opens a loss route for every
+  strategy, so it belongs with P8's probes and re-baseline, not P0.
+
+### Integrator disposition (2026-10-18)
+
+- `BureauActionRegistry.ensureRegistered()` — applied as an extension in `Models/BureauTask.swift` (`ControlShared.swift` is frozen for P0), called from `GameBootstrapService.createNewGame`, `TurnCoordinator.startTurn` (covers a loaded save), the top of `completeMeeting`'s R21 loop and `BureauTask.directiveTasks`; the harness's `ensureBureauOwnersRegistered()` is replaced by it. The `meetingLogger.warning` stays.
+- Re-baseline note — added to the design doc's §8.4 list.
+- GridTests #7 seam — nothing to do in P0.
+- No-confidence step — P8.

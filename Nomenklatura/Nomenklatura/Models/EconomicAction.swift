@@ -868,7 +868,12 @@ struct ForeignLoan: Codable, Identifiable {
 /// Push streak, the stockpile's price, the stimulus's bubble term, the Meter
 /// Check's per-sector cooldown) reads it; neglect does not — that reads
 /// `bureau_last_directed`.
-struct EconomicActionHistory: Codable {
+///
+/// The type grows by phase (P2's Meter Check, the later repeat windows), so
+/// its decoder is hand-written below: a key missing from an older save takes
+/// the field's default instead of failing the whole decode and wiping the
+/// history.
+struct EconomicActionHistory: Sendable {
     /// "actionId" or "actionId.variantId" → the turns it was used, pruned
     /// to the last `BalanceConfig.econHistoryWindowTurns`.
     var uses: [String: [Int]] = [:]
@@ -881,6 +886,10 @@ struct EconomicActionHistory: Codable {
     var toggles: [String: Bool] = [:]
     /// The last turn any priced act of the bureau happened.
     var lastActionTurn: Int? = nil
+
+    private enum CodingKeys: String, CodingKey {
+        case uses, meterChecks, meterCheckPosts, toggles, lastActionTurn
+    }
 
     struct MeterCheckReading: Codable, Equatable {
         var untilTurn: Int
@@ -917,5 +926,27 @@ struct EconomicActionHistory: Codable {
             cursor -= 1
         }
         return streak
+    }
+}
+
+// MARK: - EconomicActionHistory Codable Conformance (tolerant of added fields)
+
+extension EconomicActionHistory: Codable {
+    nonisolated init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        uses = try container.decodeIfPresent([String: [Int]].self, forKey: .uses) ?? [:]
+        meterChecks = try container.decodeIfPresent([String: MeterCheckReading].self, forKey: .meterChecks) ?? [:]
+        meterCheckPosts = try container.decodeIfPresent([MeterCheckPost].self, forKey: .meterCheckPosts) ?? []
+        toggles = try container.decodeIfPresent([String: Bool].self, forKey: .toggles) ?? [:]
+        lastActionTurn = try container.decodeIfPresent(Int.self, forKey: .lastActionTurn)
+    }
+
+    nonisolated func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(uses, forKey: .uses)
+        try container.encode(meterChecks, forKey: .meterChecks)
+        try container.encode(meterCheckPosts, forKey: .meterCheckPosts)
+        try container.encode(toggles, forKey: .toggles)
+        try container.encodeIfPresent(lastActionTurn, forKey: .lastActionTurn)
     }
 }

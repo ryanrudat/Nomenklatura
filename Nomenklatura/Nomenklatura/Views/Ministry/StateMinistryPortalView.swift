@@ -813,24 +813,60 @@ struct MinistryActionCategorySection: View {
     }
 }
 
+/// One action row. One price on every surface (§10.1, R17): in the directive
+/// phase the row signs through `TurnCoordinator.executeDirective`, the only
+/// place a directive point is spent; in any other phase it drafts the action
+/// (`DirectiveDraftStore`) for that phase. A Committee-flagged action offers
+/// *Put to the Committee* beside *Act now* (R21). The row never calls the
+/// service's executor itself, so nothing here is free and a portal act
+/// writes `bureau_last_directed` like a card does.
 struct MinistryActionRow: View {
     let action: StateMinistryAction
     @Bindable var game: Game
     let modelContext: ModelContext
     @Environment(\.theme) var theme
+    @State private var showingTargetPicker = false
     @State private var showingConfirmation = false
-    @State private var lastResult: StateMinistryActionService.ExecutionResult?
+    @State private var selectedTarget: DirectiveTarget?
+    @State private var committeePath = false
+    @State private var lastNotice: Notice?
+
+    private struct Notice {
+        let text: String
+        let succeeded: Bool
+    }
 
     private let actionService = StateMinistryActionService.shared
+    private let accent = Color(hex: "#2563EB")
 
-    // The portal signs untargeted until the region, post and issue pickers
-    // land with the directive plumbing (§10.7.1; LANE-NOTES.md).
+    private var isDirectivePhase: Bool {
+        game.phase == GamePhase.directive.rawValue
+    }
+
+    /// Availability is read untargeted, as the directive card reads it; the
+    /// confirmation shows the chance against the chosen target.
     private var validation: ActionValidationResult {
         actionService.validateAction(action, target: nil, for: game)
     }
 
+    private var targetedChance: Int {
+        actionService.calculateSuccessChance(action, target: selectedTarget, for: game)
+    }
+
+    private var targetOptions: [DirectiveTarget] {
+        actionService.targetOptions(for: action.id, game: game)
+    }
+
     private var fourCosts: FourCosts? {
         actionService.fourCosts(for: action.id)
+    }
+
+    private var offersCommitteeRoute: Bool {
+        action.requiresCommitteeApproval && game.standingCommittee != nil
+    }
+
+    private var noDirectivePoint: Bool {
+        isDirectivePhase && game.directivePoints < BalanceConfig.directivePointCost
     }
 
     var body: some View {
@@ -838,7 +874,7 @@ struct MinistryActionRow: View {
             HStack {
                 Image(systemName: action.iconName)
                     .font(.system(size: 14))
-                    .foregroundColor(Color(hex: "#2563EB"))
+                    .foregroundColor(accent)
                     .frame(width: 20)
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -855,16 +891,18 @@ struct MinistryActionRow: View {
                 Spacer()
 
                 if validation.canExecute {
-                    Button(action: { showingConfirmation = true }) {
-                        Text(action.actionVerb)
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(Color(hex: "#2563EB"))
-                            .cornerRadius(4)
+                    VStack(alignment: .trailing, spacing: 4) {
+                        rowButton(isDirectivePhase ? action.actionVerb : "Draft", filled: true) {
+                            beginFlow(viaCommittee: false)
+                        }
+                        if offersCommitteeRoute {
+                            rowButton("To Committee", filled: false) {
+                                beginFlow(viaCommittee: true)
+                            }
+                        }
                     }
-                    .buttonStyle(.plain)
+                    .disabled(noDirectivePoint)
+                    .opacity(noDirectivePoint ? 0.5 : 1)
                 } else {
                     Text(validation.reason ?? "Unavailable")
                         .font(.system(size: 8))
@@ -890,6 +928,10 @@ struct MinistryActionRow: View {
                             .foregroundColor(theme.inkGray)
                     }
 
+                    Text("1 DP")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundColor(theme.accentGold)
+
                     if action.requiresCommitteeApproval {
                         Text("State Council Approval")
                             .font(.system(size: 8, weight: .bold))
@@ -897,13 +939,19 @@ struct MinistryActionRow: View {
                     }
                 }
 
+                if noDirectivePoint {
+                    Text("No directive point left this turn")
+                        .font(.system(size: 8))
+                        .foregroundColor(theme.inkLight)
+                }
+
                 if let department = action.department {
                     Text(department.displayName)
                         .font(.system(size: 8))
-                        .foregroundColor(Color(hex: "#2563EB"))
+                        .foregroundColor(accent)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(Color(hex: "#2563EB").opacity(0.1))
+                        .background(accent.opacity(0.1))
                         .cornerRadius(4)
                 }
 
@@ -912,46 +960,149 @@ struct MinistryActionRow: View {
                 }
             }
 
-            if let result = lastResult {
-                Text(result.description)
+            if let notice = lastNotice {
+                Text(notice.text)
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(result.succeeded ? .green : .red)
+                    .foregroundColor(notice.succeeded ? .green : .red)
                     .padding(.top, 4)
             }
         }
         .padding(10)
         .background(theme.parchment)
         .cornerRadius(6)
+        .sheet(isPresented: $showingTargetPicker) {
+            MinistryTargetPickerSheet(
+                action: action,
+                options: targetOptions,
+                game: game,
+                onSelect: { target in
+                    selectedTarget = target
+                    showingTargetPicker = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        showingConfirmation = true
+                    }
+                },
+                onCancel: {
+                    showingTargetPicker = false
+                    clearSelection()
+                }
+            )
+        }
         .sheet(isPresented: $showingConfirmation) {
             ActionConfirmationSheet(
-                title: action.name,
-                description: action.detailedDescription,
-                successChance: validation.successChance,
+                title: committeePath ? "\(action.name) — To the Committee" : action.name,
+                description: confirmationDescription,
+                successChance: targetedChance,
                 riskLevel: action.riskLevel.displayName,
                 riskColor: riskColor(action.riskLevel),
-                accentColor: Color(hex: "#2563EB"),
-                actionVerb: action.actionVerb,
+                accentColor: accent,
+                actionVerb: confirmationVerb,
                 onConfirm: {
-                    executeAction()
+                    signOrDraft()
                     showingConfirmation = false
                 },
                 onCancel: {
                     showingConfirmation = false
+                    clearSelection()
                 }
             )
-            .presentationDetents([.height(380)])
+            .presentationDetents([.height(selectedTarget == nil ? 400 : 440)])
             .presentationDragIndicator(.hidden)
             .presentationBackground(Color.clear)
         }
     }
 
-    private func executeAction() {
-        lastResult = actionService.executeAction(
-            action,
-            target: nil,
-            for: game,
-            modelContext: modelContext
+    private func rowButton(_ label: String, filled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundColor(filled ? .white : accent)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(filled ? accent : accent.opacity(0.1))
+                .cornerRadius(4)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var confirmationVerb: String {
+        if !isDirectivePhase { return "DRAFT" }
+        return committeePath ? "QUEUE" : action.actionVerb
+    }
+
+    private var confirmationDescription: String {
+        var text = action.detailedDescription
+        if let target = selectedTarget {
+            text += "\n\nTarget: \(target.displayLabel(in: game))."
+        }
+        if committeePath {
+            text += "\n\nPut to the Standing Committee: it executes with no toll if the vote carries, and the directive point is spent either way."
+        } else if action.requiresCommitteeApproval {
+            text += "\n\nActing without the Committee's vote carries the bypass cost."
+        }
+        text += isDirectivePhase
+            ? "\n\nCosts 1 directive point, spent when signed now."
+            : "\n\nDrafted for the directive phase, where it costs 1 directive point."
+        return text
+    }
+
+    /// A targeted action picks its region, post or issue first; a national
+    /// action goes straight to the confirmation.
+    private func beginFlow(viaCommittee: Bool) {
+        committeePath = viaCommittee
+        if action.targetKind != .none, !targetOptions.isEmpty {
+            showingTargetPicker = true
+        } else {
+            showingConfirmation = true
+        }
+    }
+
+    /// The one price: sign through `TurnCoordinator.executeDirective` in the
+    /// directive phase (it spends the DP, records the bureau's use and, for
+    /// `viaCommittee`, queues the `lever:ministry.…` item); otherwise draft.
+    private func signOrDraft() {
+        let target = selectedTarget
+        let viaCommittee = committeePath
+        defer { clearSelection() }
+
+        guard isDirectivePhase else {
+            DirectiveDraftStore.add(
+                DirectiveDraft(
+                    bureau: .stateMinistry,
+                    actionId: action.id,
+                    target: target,
+                    viaCommittee: viaCommittee,
+                    turn: game.turnNumber
+                ),
+                game: game
+            )
+            lastNotice = Notice(
+                text: viaCommittee
+                    ? "Drafted for the directive phase, to be put to the Committee."
+                    : "Drafted for the directive phase.",
+                succeeded: true
+            )
+            return
+        }
+
+        guard let task = BureauTask.directiveTasks(for: .stateMinistry, game: game)
+            .first(where: { $0.actionId == action.id }) else {
+            lastNotice = Notice(text: "The directive card for \(action.name) is not available.", succeeded: false)
+            return
+        }
+        let result = TurnCoordinator.shared.executeDirective(
+            task,
+            game: game,
+            modelContext: modelContext,
+            target: target,
+            viaCommittee: viaCommittee
         )
+        lastNotice = Notice(text: result.errorMessage ?? result.description, succeeded: result.succeeded)
+    }
+
+    private func clearSelection() {
+        selectedTarget = nil
+        committeePath = false
     }
 
     private func riskColor(_ risk: MinistryRiskLevel) -> Color {
@@ -961,6 +1112,78 @@ struct MinistryActionRow: View {
         case .significant: return .orange
         case .major: return .red
         case .extreme: return .purple
+        }
+    }
+}
+
+// MARK: - Target Picker
+
+/// The portal's picker for a targeted action (§10.7.12): the rows are the
+/// service's `targetOptions(for:game:)`, the same list the directive phase
+/// shows, so a region, a post (Publish or Quiet) or an issue is chosen the
+/// same way on both surfaces.
+struct MinistryTargetPickerSheet: View {
+    let action: StateMinistryAction
+    let options: [DirectiveTarget]
+    let game: Game
+    let onSelect: (DirectiveTarget) -> Void
+    let onCancel: () -> Void
+    @Environment(\.theme) var theme
+
+    private var prompt: String {
+        switch action.targetKind {
+        case .region: return "Choose the region."
+        case .post: return "Choose the ministry post, and whether the result is published or kept quiet."
+        case .issue: return "Choose the issue."
+        case .none: return ""
+        }
+    }
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 0) {
+                VStack(spacing: 8) {
+                    Image(systemName: action.iconName)
+                        .font(.system(size: 24))
+                        .foregroundColor(Color(hex: "#2563EB"))
+
+                    Text(action.name)
+                        .font(theme.headerFont)
+                        .foregroundColor(theme.inkBlack)
+
+                    Text(prompt)
+                        .font(theme.tagFont)
+                        .foregroundColor(theme.inkGray)
+                        .multilineTextAlignment(.center)
+                }
+                .padding()
+                .frame(maxWidth: .infinity)
+                .background(theme.parchmentDark)
+
+                List(options, id: \.leverKey) { target in
+                    Button {
+                        onSelect(target)
+                    } label: {
+                        HStack {
+                            Text(target.displayLabel(in: game))
+                                .font(theme.bodyFont)
+                                .foregroundColor(theme.inkBlack)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10))
+                                .foregroundColor(theme.inkLight)
+                        }
+                    }
+                }
+                .listStyle(.plain)
+            }
+            .navigationTitle("Select Target")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { onCancel() }
+                }
+            }
         }
     }
 }

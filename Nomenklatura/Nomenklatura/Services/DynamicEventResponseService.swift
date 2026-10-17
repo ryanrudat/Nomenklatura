@@ -24,7 +24,9 @@ import Foundation
 /// "<domain>:<action>:<subjectId>[:<suffix>]" (the suffix only keeps ids
 /// unique; region, country, zone, firm and exile ids contain no colons).
 /// Thought-work ids carry their domain in the first part instead:
-/// "tw_<action>:<subjectId>[:<suffix>]".
+/// "tw_<action>:<subjectId>[:<suffix>]", or a bare "tw_<action>" for a storm
+/// with no subject (§4.8's "Patriots against capitulation"), which parses as
+/// the national subject.
 enum EventResponseRoute: Equatable {
     case regional(action: String, regionId: String)
     case international(action: String, countryId: String)
@@ -49,6 +51,10 @@ enum EventResponseRoute: Equatable {
     /// Card keys that act on the response's country rather than on a national stat.
     static let diplomaticTensionKey = "diplomaticTension"
     static let relationshipKey = "relationship"
+
+    /// The subject a bare "tw_<action>" id carries: the whole nation, not a
+    /// topic or a zone. Owners compare against it rather than the literal.
+    static let nationalSubject = "national"
 
     private static let thoughtWorkPrefix = "tw_"
 
@@ -102,10 +108,17 @@ enum EventResponseRoute: Equatable {
 
         let parts = responseId.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
 
-        // "tw_<action>:<subjectId>": the domain and the action share the first part.
+        // "tw_<action>:<subjectId>": the domain and the action share the first
+        // part. A bare "tw_<action>" (no colon) names no subject, so the
+        // storm is national; it is still a route, never a national card.
         if parts[0].hasPrefix(Self.thoughtWorkPrefix) {
             let action = String(parts[0].dropFirst(Self.thoughtWorkPrefix.count))
-            guard parts.count >= 2, !action.isEmpty, !parts[1].isEmpty else { return nil }
+            guard !action.isEmpty else { return nil }
+            if parts.count == 1 {
+                self = .thoughtWork(action: action, subjectId: Self.nationalSubject)
+                return
+            }
+            guard !parts[1].isEmpty else { return nil }
             self = .thoughtWork(action: action, subjectId: parts[1])
             return
         }
@@ -132,6 +145,12 @@ enum EventResponseRoute: Equatable {
 /// harness need no new call per owner. A handler owns the whole answer, the
 /// card's effects included, as RegionSecessionService.applyCrisisResponse
 /// takes cardEffects. A route with no owner yet logs and does nothing.
+///
+/// Register from a point that runs in every process before any event can be
+/// answered (game creation and the load path, or app start), not from a
+/// lazy `shared` init: a saved queue can hold a society: event that the Desk
+/// pops before anything has touched SocietyService in this launch, and an
+/// unregistered route drops the answer.
 enum ControlRouteHandlers {
     typealias Handler = (_ action: String, _ subjectId: String, _ response: EventResponse, _ game: Game) -> Void
 
@@ -228,7 +247,7 @@ final class DynamicEventResponseService {
     func defaultResponse(for event: DynamicEvent) -> EventResponse? {
         guard let id = event.defaultResponseId else { return nil }
         guard let response = event.responseOptions?.first(where: { $0.id == id }) else {
-            print("[ControlRoutes] \(event.title) names default response \(id) but carries no such option")
+            print("[EventDefaults] \(event.title) names default response \(id) but carries no such option")
             return nil
         }
         return response
@@ -236,10 +255,11 @@ final class DynamicEventResponseService {
 
     /// Apply the event's default response, when it has one, through the same
     /// path a tap takes (TurnCoordinator.applyDynamicEventResponse: routed
-    /// effects, flags, then the board's responses). Dismissing a climax, or a
-    /// strategy returning nil, calls this; it defines what DoNothing does at
-    /// the Square. Returns the response applied, so the caller can keep its
-    /// own bookkeeping (journal, cooldowns).
+    /// effects, flags, then the board's responses). The Desk and the harness
+    /// resolve the default themselves (response ?? defaultResponse(for:)) so
+    /// it rides their normal answer path; this is for a caller with no path of
+    /// its own, such as an expiry sweep. Returns the response applied, so the
+    /// caller can keep its own bookkeeping (journal, cooldowns).
     @discardableResult
     func applyDefaultResponse(for event: DynamicEvent, game: Game) -> EventResponse? {
         guard let response = defaultResponse(for: event) else { return nil }

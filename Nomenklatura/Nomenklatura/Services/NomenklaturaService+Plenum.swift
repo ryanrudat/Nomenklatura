@@ -442,9 +442,11 @@ extension NomenklaturaService {
 
         switch (motion.kind, carried) {
         case (.endorseReport, true):
+            // The report buys a mandate, not stats (10.3.2 hook 3): elite mood
+            // is a real input to the count; the Committee's members lean your
+            // way on your items while the mandate is live.
             game.applyStat("eliteLoyalty", change: BalanceConfig.plenumReportEliteGain)
-            game.applyStat("standing", change: BalanceConfig.plenumReportStandingGain)
-            game.applyStat("network", change: BalanceConfig.plenumReportNetworkGain)
+            game.setIntVariable(PartyActionService.plenumMandateKey, game.turnNumber + BalanceConfig.partyPlenumMandateTurns)
             narrative += " The report is approved without amendment, and the applause runs long."
 
         case (.passBlockedPolicy, _):

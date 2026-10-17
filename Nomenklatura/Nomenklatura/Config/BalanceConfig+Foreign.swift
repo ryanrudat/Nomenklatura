@@ -47,6 +47,14 @@ extension BalanceConfig {
     /// (10.6.6 item 2); the newspaper reads what remains.
     static var dipRecordKeepTurns: Int = 8
 
+    /// Item 4's scale for ConsequenceEngine.generateDiplomaticConsequences:
+    /// every delayed stat effect of a diplomatic act is scaled by
+    /// s = min(1, (|relationship| + max(0, tension)) / dipConsequenceScale),
+    /// so a protest (tension +5) draws a sixth of the retaliation measures
+    /// (relationship −40, tension +35) draw. Read once the engine's scaling
+    /// lands (see the lane notes); defined here so that edit has its name.
+    static var dipConsequenceScale: Int = 30
+
     /// Item 13, the ambassador's term in the odds: −5 while his post is
     /// vacant, −10 while its holder is against you.
     static var dipEmbassyVacantPenalty: Int = 5

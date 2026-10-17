@@ -1633,6 +1633,9 @@ class GameEngine {
                 game: game
             )
         }
+        // Common Cause councils lapse on their own clock (10.3); the lapse
+        // signal fires inside the service.
+        _ = PartyActionService.shared.advanceCommonCause(game: game)
         for completion in PartyActionService.shared.advanceCampaigns(for: game, modelContext: context) {
             recordBureauOperationResult(
                 title: "Party Apparatus: \(completion.campaignName)",

@@ -832,7 +832,7 @@ struct SCMeetingView: View {
         // without the variance, read against the vote the player has picked
         // (AYE until they pick; ABSTAIN when observing). No RNG is drawn.
         let projection = meetingService.projectVote(item: item, playerVote: projectionVote, game: game)
-        let stances = Dictionary(projection.members.map { ($0.characterId, $0.stance) }, uniquingKeysWith: { first, _ in first })
+        let projected = Dictionary(projection.members.map { ($0.characterId, $0) }, uniquingKeysWith: { first, _ in first })
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -850,10 +850,15 @@ struct SCMeetingView: View {
             }
 
             ForEach(members, id: \.id) { member in
-                let stance = stances[member.templateId] ?? .uncertain
+                let stance = projected[member.templateId]?.stance ?? .uncertain
+                // A candidate member's vote is advisory: resolveVote records
+                // it as an abstention whatever they prefer, so the card says
+                // so and agrees with the tally (§7.1.7).
+                let advisory = projected[member.templateId].map { !$0.countsInTally } ?? false
+                let color = advisory ? SCColors.neutralGray : stanceColor(stance)
                 HStack(spacing: 8) {
                     Circle()
-                        .fill(stanceColor(stance))
+                        .fill(color)
                         .frame(width: 8, height: 8)
 
                     Text(member.name)
@@ -862,9 +867,9 @@ struct SCMeetingView: View {
 
                     Spacer()
 
-                    Text(stanceLabel(stance))
+                    Text(advisory ? "ADVISORY" : stanceLabel(stance))
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundColor(stanceColor(stance))
+                        .foregroundColor(color)
                 }
             }
         }

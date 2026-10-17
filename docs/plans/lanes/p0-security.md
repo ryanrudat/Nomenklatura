@@ -116,11 +116,34 @@ its tests pass without any of it.
   `LayerId.mobility.openingLevel` / `LayerId.platforms.openingLevel` (2 and 2) as
   stand-ins until P2's `surveillance_state` exists (`// P2:` at both sites).
 - **Special Measures phases** at a 4-turn hold: isolation (turn 1),
-  interrogation (turn 2), confession sought from turn 3 or evidence 50,
-  documentation, referral at the limit; evidence 10–25 a turn; death roll from
-  turn 3 at evidence ≥ 80 (5%). At the limit: a confession → `.referredToTrial`,
-  else `.warned`. A held official can be referred by `recommend_prosecution` in
-  any phase (the design's gate is "a live Special Measures detention").
+  interrogation (turn 2), confession sought from turn 3 — rolled on the
+  advance that opens the phase and on every advance after, so a 4-turn hold
+  rolls at turns 3 and 4 (the fix pass removed a dead "or evidence 50"
+  accelerator that could never fire), documentation, referral at the limit;
+  evidence 10–25 a turn; death roll from turn 3 at evidence ≥ 80 (5%). At the
+  limit: a confession → `.referredToTrial`, else `.warned`. A held official
+  can be referred by `recommend_prosecution` in any phase (the design's gate
+  is "a live Special Measures detention"). A detainee who dies outside the
+  hold (an arranged accident, another system) closes it as `.diedInDetention`
+  with no second charge; `applyDetentionOutcome` never releases or arraigns a
+  dead man. With interrogation from turn 2 and a 2-turn Press interval, Press
+  fits once in a 4-turn hold (turn 2, feeding the turn-3 roll); "stacks once
+  every 2 turns" needs a longer hold or a 1-turn interval (§9 note).
+- **Nil-target contract.** `validateAction` with no target on a `.character`
+  action runs the target-independent checks and reads as available pending a
+  target (`BureauTask.directiveTasks` builds every card from it before one is
+  chosen); `perform` refuses the missing target ("No target named").
+- **Vote-bearing holders.** Place a Source and Hold the Passport refuse a cadre
+  who holds no board post ("holds no post"; `isVoteBearingHolder`, which is
+  nil before a board exists so the gate then does not apply); the target sheet
+  lists holders only for those two.
+- **The Self-Account's repeat window** is `turn − previous ≤ 16`: the window
+  equals the cooldown, so a repeat at the cooldown's end counts (with `<` the
+  rule could fire only after a Committee delay).
+- **Hold the Passport's family grievance** goes to `.periphery` when the held
+  official's post is the Border Zone's (`zone_7`), else `.urbanMiddle`. Under
+  `investigation_gs_office` no post runs the case, so the competence stand-in
+  is neutral (1.0), not the Chair's.
 - **The accident's `cadre_elimination` judgment entry** is not written in P0: the
   design writes it when the accident surfaces (P2) or in the Archive at game end
   (P7). The accident is recorded under `security_accidents` so both can find it.
@@ -165,6 +188,85 @@ its tests pass without any of it.
 rosters decode as empty), `security_passport_holds`, `security_accidents`,
 `security_stat_carry` (a `StatCarry` for the bureau's fractional treasury),
 `security_rectify_last_turn`, `security_rectify_repeat`,
-`security_committee_intensified:<leverId>`, `flight_held_<uuid>`; plus the
+`security_committee_intensified:<leverId>`, `flight_held_<uuid>`,
+`security_press_full_<uuid>` (a referred hold that used Full Pressure; read
+and cleared by ShowTrialService once request 2 lands); plus the
 existing `security_cooldowns`, `security_pending_actions`, `active_detentions`,
 `fabricated_conspiracy` (gains `factionId`), `evidence_<uuid>`.
+
+## Requests after the fix pass
+
+Checker findings verified against the merged checkout. Fixed in the lane's
+own files: the nil-target lock on every character card (`validate` accepts a
+pending target, `perform` refuses it); an arranged accident on a held official
+(the hold closes and its prosecution lane with it; `advanceDetention` and
+`applyDetentionOutcome` guard on `isAlive`); the confession rolled on the
+advance that opens the phase, with the dead evidence-50 clause removed; a
+Committee item whose target has left the board lapses instead of retargeting
+`defaultFactionTarget`; `DetentionCard` hides Press through
+`pressIsHidden(_:game:)`, not the lock's text; the "To Trial" stat counts the
+cases before the court (`game.activeShowTrials` not completed); the neutral
+stand-in under `investigation_gs_office`; the Self-Account window `≤`; the
+hold's periphery segment; the vote-bearing-holder gate. The changes below need
+files this lane does not own.
+
+1. **`Services/ShowTrialService.swift` `initiateTrial` (:50-55)** — P0 per
+   §10.2.6: pass `evidenceLevel: max(existing?.evidenceLevel ?? 0, min(100,
+   charges…))` where `existing = ProsecutionPipelineService.shared
+   .activeProsecution(for: character.id, in: game)`, so a referred hold's
+   evidence (up to 100) is not overwritten by the charges' sum.
+2. **`Services/ShowTrialService.swift` `calculateResistance` (:194)** — add
+   `BalanceConfig.secPressFullResistance` (20) when
+   `game.variables["security_press_full_<defendant uuid>"] == "1"` and the
+   confession was `.resisted`; clear the key when the trial completes. The
+   lane now writes that marker in `referForTrial` for a hold that used Full
+   Pressure (the hold itself is gone by the time the court sits).
+3. **`Config/BalanceConfig.swift` `prosecutionStallTurns` (:1068)** — the
+   comment still says "matched to maxDetentionTurns = 12"; the hold is
+   `secSpecialMeasuresMaxTurns` (4). Recommend 8 (a 5-turn senior case would be
+   pruned at 4), or refresh the prosecution's `lastUpdatedTurn` from
+   `processPendingActions`. `pruneStale` keeps live holds, so 12 is safe but
+   the comment is wrong either way.
+4. **`Services/GameBootstrapService.swift`** — touch
+   `_ = SecurityActionService.shared` at bootstrap so `BureauActionRegistry`
+   holds the Security owner before the first Committee meeting
+   (`completeMeeting` now dispatches through the registry; today the
+   singleton is first touched by `directiveTasks`' fallback or the turn-end
+   `processBureauOperations`).
+5. **`Services/SecurityBriefingService.swift` (:105-109, :301)** — `weeks` and
+   `duration_weeks: turnsInDetention * 2` are turns now; `isUrgent:
+   turnsInDetention >= 10` can never fire under a 4-turn hold (use
+   `>= BalanceConfig.secSpecialMeasuresMaxTurns - 1`); `pendingTrials` from
+   `referredToTrial` on active holds is always 0 (count
+   `game.activeShowTrials.filter { $0.phase != .completed }`).
+6. **`Utilities/ActionValidationResult.swift` `treasuryCost: Int`** — the
+   0.5-cost trail, hold and Press report `Int(ceil(0.5)) = 1`. No surface
+   reads the field today; widen it to `Double` or have surfaces read
+   `action.treasuryCost`. The refusal threshold (treasury < 1) is kept.
+7. **`Services/NPCLifeEventsService.swift` (:355)** — still open from the
+   merge: zero `defectionBaseChance` for a held official
+   (`SecurityActionService.shared.isPassportHeld(_:game:)`).
+8. **Design notes for §9 (no code):** (a) the trial referral sends
+   `visibleRepression` I 1 and §2.4's table also sends it at the show-trial
+   outcome (P1, ShowTrialService) — rule which survives before P1 lands;
+   (b) Hold the Passport has no lift path, so the repeat rule fires only when
+   a reserve cadre returns to a post, and the P2 upkeep would run until the
+   official leaves; the corrupt commander's "+1 corruption every 4 uses" is
+   P2 and unbuilt; (c) Press fits once in a 4-turn hold (see Deviations).
+
+Skipped as not real or out of scope: the two label changes ("base" →
+"chance"/"no roll"; "N of 4 turns") stay — the card shows the service's
+computed chance, so "base" would be wrong, and §10.2.5 Q3 moves the duration
+display with the hold. Hold the Passport's lift path and commander corruption
+are P2 (§8.8 phase table).
+
+### Integrator disposition (2026-10-18)
+
+1. `ShowTrialService.initiateTrial` — applied: evidence is `max(existing, charges)`.
+2. `calculateResistance` — applied: `+secPressFullResistance` while `security_press_full_<uuid>` is set; the marker is cleared when the trial completes. `referForTrial` now writes it only for a hold that used Full Pressure *and got no confession* (the hardened case); a confessed hold carries its confession, not the penalty.
+3. `BalanceConfig.prosecutionStallTurns` comment — skipped: `Config/BalanceConfig.swift` is frozen for P0; 12 is safe (`pruneStale` keeps live holds).
+4. Bootstrap touch — applied as `BureauActionRegistry.ensureRegistered()` (bootstrap, `TurnCoordinator.startTurn`, `completeMeeting`, `BureauTask.directiveTasks`).
+5. `SecurityBriefingService` — `isUrgent` (≥ `secSpecialMeasuresMaxTurns − 1`) and `pendingTrials` (live show trials) applied; the "weeks" wording is left for the text pass.
+6. `ActionValidationResult.treasuryCost: Int` — skipped: no surface reads it; the refusal threshold is unchanged.
+7. `NPCLifeEventsService.checkDefection` — applied as a guard: a held official (`isPassportHeld`) never rolls to defect.
+8. §9 design notes — no code; left for the design owner.

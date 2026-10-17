@@ -244,3 +244,132 @@ add the block to §8.4's group list. P5 adds `concordRareEarthFreezeTurns` (6),
   availability; determinism) are ready to write against the APIs above.
 - `RegressionTests.testAbrogateTreatyRemovesTreatyOnSuccess` passes unchanged
   (seed 10's first draw is 4; base 105 − 10 risk = 95 at a bare game).
+
+## Requests after the fix pass
+
+What changed in this lane's files during the fix pass (context for the
+integrator):
+- The `stageDirectiveOptions` stash is deleted. The Embassy portal drafts
+  through `DirectiveDraftStore` outside the directive phase and, in it, signs
+  through `TurnCoordinator.executeDirective(_:game:modelContext:target:viaCommittee:)`
+  with `.treaty(id)` / `.country(id)`, taking its card from the one builder,
+  `BureauTask.directiveTasks(for: .foreignAffairs, game:)`. The portal's
+  alert is titled by what happened (drafted / signed-and-queued or
+  initiated / succeeded / failed-or-refused), and *Put to the Committee* is
+  offered only while a Committee is seated. The untrue "files the draft"
+  message is gone with the DP guard: TurnCoordinator refuses at 0 DP.
+- `DiplomaticActionService.directiveTask(for:)` / `directiveTasks(for:)` are
+  deleted (the third builder); `executeAction` no longer writes
+  `recordBureauUse` (TurnCoordinator does, on `tookEffect`; one writer).
+- `executeAction(viaCommittee: true)` with no Committee seated now refuses
+  instead of falling through to the bypass toll. The service's
+  `queueForCommittee` stays (the plumbing fix made each service its own
+  queue; TurnCoordinator reads `committee_queued_<id>` in `triggeredEvents`)
+  and sets the cooldown at queue; `resolveAgendaItem` starts it if none is
+  running, so a motion from any route closes the card.
+- One-off treasury is charged in `performAction` at signing, before the roll
+  (§10.1 rule 3, R5); `resolveAction` settles only a gain or a dearer
+  failure (intervention's extra 25), and a cheaper failure refunds nothing.
+- The service adopts `DirectiveTargetOptions`, so the directive phase's
+  picker for Withdraw from a Treaty lists every treaty held as `.treaty(id)`
+  (countries by id, treaties by signedTurn then type); TurnCoordinator now
+  forwards `.treaty(id)` as `treatyId`, so the chosen treaty is the one
+  withdrawn from the portal, a draft or the directive phase alike.
+- `BalanceConfig.dipConsequenceScale` (30) is defined in
+  `Config/BalanceConfig+Foreign.swift` for the ConsequenceEngine edit below.
+- The section "Interim handoff the plumbing lane replaces" above is done.
+
+Already landed by the plumbing fix pass (no longer requested):
+`executeDiplomaticDirective` forwards `.treaty(id)` as `treatyId`, passes
+`viaCommittee`, and copies `tookEffect` / `roll` / `successChance`.
+Its comment "and records the bureau's use" can drop that clause: the service
+no longer writes it; `executeDirective` does.
+
+The following need files this lane does not own.
+
+### Services/ConsequenceEngine.swift — `generateDiplomaticConsequences` (:309-382) (item 4)
+`BalanceConfig.dipConsequenceScale` (30) now exists. Add the parameter
+`openedTradeTreaty: Bool` and:
+- scale every drawn stat effect:
+  `let s = min(1.0, Double(abs(relationshipChange) + max(0, tensionChange)) / Double(BalanceConfig.dipConsequenceScale))`
+  and `Int((Double(draw) * s).rounded())` on each `Int.random` value, drawing
+  exactly as today so the stream is unchanged;
+- in the non-hostile branch schedule `.tradeAdjustmentFeedback` (treasury
+  +5…+10) only when `openedTradeTreaty`; keep the allies' standing +2…+3.
+Then update this lane's one call site, `DiplomaticActionService.resolveAction`
+(`ConsequenceEngine.shared.generateDiplomaticConsequences(`), adding
+`openedTradeTreaty: succeeded && effects.triggersTreaty == .tradeAgreement,`.
+Until this lands the protest (tension +5) schedules the full hostile package
+(standing −5…−10, treasury −3…−8, allies −3…−5) instead of ≈ 0.17 of it; the
+hostility test itself is §8.8's P0 item and stays wired.
+
+### NomenklaturaTests/SimulationHarness.swift
+- `legacyDirectiveIds` (:819-829): the literal lists fifteen diplomatic ids
+  including `rare_earth_squeeze`; §10.1/10.6.7 pin fourteen. Replace the
+  `diplomatic` array so Random keeps only the survivors:
+  ```swift
+  return Set(security + DiplomaticAction.legacyIds.map { "dir_\($0)" })
+  ```
+- `diplomaticDirectiveTasks(game:)` (:1544) → `BureauTask.directiveTasks(for: .foreignAffairs, game: game)`
+  (the runner already touches `DiplomaticActionService.shared` at :897, so
+  the owner is registered); delete the mirror.
+
+### Models/ControlShared.swift — `BureauActionRegistry.owner(for:)` (:439)
+Owners register in `init` of a lazy `shared`, so a fresh process that builds
+the directive cards or resolves a `lever:foreign.…` meeting item before any
+diplomatic call sees no owner (`BureauTask.directiveTasks` falls back to the
+ownerless path and the treaty picker; `completeMeeting` drops the item, DP
+and cooldown spent). Resolve lazily:
+```swift
+static func owner(for bureau: ExpandedCareerTrack) -> BureauActionOwner? {
+    if owners[bureau] == nil {
+        switch bureau {
+        case .foreignAffairs: _ = DiplomaticActionService.shared
+        // …the other bureaus' services likewise…
+        default: break
+        }
+    }
+    return owners[bureau]
+}
+```
+(`owner(forAgendaItemId:)` goes through it.) The Embassy portal touches
+`DiplomaticActionService.shared` before building its card as a stopgap.
+
+### Models/BureauTask.swift — `DirectiveTarget.displayLabel(in:)` `.treaty` case (:217)
+`treaty.type.rawValue.capitalized` prints "Tradeagreement"; use
+`treaty.type.displayName`. This label is what the new treaty picker and the
+DRAFTS block show.
+
+### Still open from the sections above (unchanged)
+`EconomyService.processEconomy` (item 8: charge `recurringReportLines(for:)`
+and delete the two `applyStat("treasury", …)` writes in
+`processOngoingDiplomaticStates` and the aid −5 in
+`InternationalEventService.processTreatyEffects` in the same commit, or
+packages are double-charged); `InternationalEventService` 10.6.5 CUT rows and
+the pact Concord term; `WorldSimulationService` / `NewspaperGenerator` /
+`NPCBehaviorTypes` R18 deletions (then the IES stub and
+`NPCDiplomaticEvent`); `BureauChiefAgencyService.didIssueDirective` reading
+`bureau_last_directed`; §8.4 placement of the `dip*` and `concordRareEarth*`
+blocks.
+
+### Not changed, on purpose
+- `rare_earth_squeeze` reads `BalanceConfig.concordRareEarth*` inside
+  `static let allActions`, so a test that tunes those statics after first
+  access would not see it. No test does; a computed `allActions` would
+  rebuild fifteen structs on every `action(withId:)` lookup. Left as is.
+- The position fold assumes Position 8 (§10.1 rule 5); a bare test Game at a
+  lower index rolls the folded odds. As designed.
+- `embassyTerm` and `concordLead(in:)` key on the Year-104 ids and read 0 /
+  the strongest Concord state on the legacy roster until C3's WorldCast.
+
+### Integrator disposition (2026-10-18)
+
+- `ConsequenceEngine.generateDiplomaticConsequences` — applied: `s`-scaling by `dipConsequenceScale` on every drawn effect, `openedTradeTreaty` gate on the treasury feedback (the draw is still made, so the stream is unchanged); the call site passes `succeeded && effects.triggersTreaty == .tradeAgreement`.
+- Harness — applied (`legacyDirectiveIds` from `DiplomaticAction.legacyIds`; the mirror is deleted; `BureauTask.directiveTasks` builds every card).
+- `BureauActionRegistry.owner(for:)` lazy fallback — skipped: `Models/ControlShared.swift` is frozen for P0. Covered by `BureauActionRegistry.ensureRegistered()` (extension in `Models/BureauTask.swift`), called at bootstrap, `TurnCoordinator.startTurn`, `completeMeeting` and the top of `BureauTask.directiveTasks`, so neither the ownerless card path nor the dropped lever item can occur.
+- `DirectiveTarget.displayLabel` `.treaty` → `treaty.type.displayName` — applied.
+- `executeDiplomaticDirective` comment — applied.
+- R18 deletions — applied: `WorldSimulationService.processNPCDiplomacy` and its three converters, the IES stub and `NPCDiplomaticEvent`, `NPCDiplomaticActionType`, and the two `NewspaperGenerator` generators. No draw changes.
+- EconomyService item 8 (recurring report lines) — deferred: nothing charges `recurringReportLines` today, so there is no double charge; moving the lines onto the economic report with the two `applyStat` deletions and the IES aid −5 is one P1 economy-report commit.
+- 10.6.5 CUT rows (`executeDiplomaticAction`, `DiplomaticActionType`, `AccessLevel.availableActionTypes`, `NewspaperGenerator.recentDiplomaticActions`) and the pact Concord term — deferred: `recentDiplomaticActions` is read live by the newspaper (:369, :1013) and must be rewritten onto `records(for:)`/`isHostile` first; not a mechanical deletion.
+- §8.4 placement of the `dip*` / `concordRareEarth*` blocks — skipped: `Config/BalanceConfig.swift` is frozen for P0.

@@ -44,13 +44,17 @@ final class ShowTrialService {
         // .trial. If the prosecution wasn't pre-registered (e.g., trial was
         // started directly by NPC AI or a legacy code path), open one
         // retroactively so subsequent entry-point checks see it.
+        // A referred hold arrives with its own evidence (up to 100); the
+        // charges' sum never lowers it (§10.2.6).
+        let existingEvidence = ProsecutionPipelineService.shared.activeProsecution(for: character.id, in: game)?.evidenceLevel ?? 0
         if ProsecutionPipelineService.shared.activeProsecution(for: character.id, in: game) == nil {
             _ = ProsecutionPipelineService.shared.initiate(kind: .deskDocument, target: character, in: game)
         }
+        let chargedEvidence = min(100, charges.reduce(0) { $0 + $1.severity * BalanceConfig.trialChargeEvidenceMultiplier })
         ProsecutionPipelineService.shared.updateStage(
             for: character.id,
             stage: .trial,
-            evidenceLevel: min(100, charges.reduce(0) { $0 + $1.severity * BalanceConfig.trialChargeEvidenceMultiplier }),
+            evidenceLevel: max(existingEvidence, chargedEvidence),
             in: game
         )
 
@@ -72,7 +76,7 @@ final class ShowTrialService {
         case .confessionExtraction:
             // Determine if confession was obtained based on character traits
             let defendant = game.characters.first { $0.id == trial.defendantId }
-            let confessionResult = determineConfessionOutcome(for: defendant, trial: trial, using: &rng)
+            let confessionResult = determineConfessionOutcome(for: defendant, trial: trial, game: game, using: &rng)
             trial.confessionObtained = confessionResult.obtained
             trial.confessionType = confessionResult.type
             trial.phase = .publicTrial
@@ -90,6 +94,7 @@ final class ShowTrialService {
             // Determine and apply sentence
             trial.sentence = determineSentence(for: trial, game: game)
             trial.phase = .completed
+            game.variables.removeValue(forKey: Self.pressFullMarkerKey(for: trial.defendantId))
             applyTrialOutcome(trial: trial, game: game)
             return generateTrialConclusionEvent(trial: trial, game: game)
 
@@ -159,6 +164,7 @@ final class ShowTrialService {
     private func determineConfessionOutcome(
         for defendant: GameCharacter?,
         trial: ShowTrial,
+        game: Game,
         using rng: inout SeededRNG
     ) -> ConfessionResult {
         guard let defendant = defendant else {
@@ -170,7 +176,7 @@ final class ShowTrialService {
         }
 
         // Calculate resistance based on personality
-        let resistance = calculateResistance(for: defendant)
+        let resistance = calculateResistance(for: defendant, game: game)
         let roll = Int.random(in: 1...100, using: &rng)
 
         if roll > resistance {
@@ -191,9 +197,21 @@ final class ShowTrialService {
         }
     }
 
-    private func calculateResistance(for character: GameCharacter) -> Int {
+    /// The marker `SecurityActionService.referForTrial` writes for a hold that
+    /// used Full Pressure and still got no confession; cleared when the trial
+    /// completes.
+    static func pressFullMarkerKey(for defendantId: UUID) -> String {
+        "security_press_full_\(defendantId.uuidString)"
+    }
+
+    private func calculateResistance(for character: GameCharacter, game: Game) -> Int {
         // High loyalty + low paranoid + moderate competence = more likely to resist
         var resistance = BalanceConfig.confessionBaseResistance  // Base resistance
+
+        // A defendant hardened by Full Pressure in detention resists the court too (10.2).
+        if game.variables[Self.pressFullMarkerKey(for: character.id)] == "1" {
+            resistance += BalanceConfig.secPressFullResistance
+        }
 
         // Loyal characters resist betraying principles
         resistance += character.personalityLoyal / BalanceConfig.loyaltyResistanceDivisor

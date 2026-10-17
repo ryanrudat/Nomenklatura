@@ -306,17 +306,28 @@ class ConsequenceEngine {
 
     /// Generate delayed consequences for diplomatic actions.
     /// Batches all consequences before writing to avoid repeated encode/decode cycles.
+    /// - Parameter openedTradeTreaty: the action signed a trade agreement, which
+    ///   is the only non-hostile outcome that pays a treasury feedback (10.6
+    ///   item 4; a summit's goodwill alone pays nothing).
     func generateDiplomaticConsequences(
         wasHostile: Bool,
         targetCountryName: String,
         relationshipChange: Int,
         tensionChange: Int,
+        openedTradeTreaty: Bool = false,
         game: Game
     ) {
         var rng = game.rng
         defer { game.rng = rng }
         var consequences: [ScheduledConsequence] = []
         let currentTurn = game.turnNumber
+
+        // Every stat effect scales with the size of the move (10.6 item 4):
+        // a protest's +5 tension schedules about a sixth of the package an
+        // intervention does. The draws are made as before so the stream is
+        // unchanged; only the magnitudes shrink.
+        let s = min(1.0, Double(abs(relationshipChange) + max(0, tensionChange)) / Double(BalanceConfig.dipConsequenceScale))
+        func scaled(_ draw: Int) -> Int { Int((Double(draw) * s).rounded()) }
 
         if wasHostile {
             consequences.append(ScheduledConsequence(
@@ -325,8 +336,8 @@ class ConsequenceEngine {
                 magnitude: abs(relationshipChange),
                 description: "\(targetCountryName) retaliates against PSR diplomatic actions",
                 statEffects: [
-                    "internationalStanding": Int.random(in: -10 ... -5, using: &rng),
-                    "treasury": Int.random(in: -8 ... -3, using: &rng)
+                    "internationalStanding": scaled(Int.random(in: -10 ... -5, using: &rng)),
+                    "treasury": scaled(Int.random(in: -8 ... -3, using: &rng))
                 ]
             ))
 
@@ -336,7 +347,7 @@ class ConsequenceEngine {
                 magnitude: abs(relationshipChange) / 2,
                 description: "\(targetCountryName)'s allies express concern over PSR aggression",
                 statEffects: [
-                    "internationalStanding": Int.random(in: -5 ... -3, using: &rng)
+                    "internationalStanding": scaled(Int.random(in: -5 ... -3, using: &rng))
                 ]
             ))
 
@@ -348,21 +359,26 @@ class ConsequenceEngine {
                     magnitude: tensionChange,
                     description: "\(targetCountryName) begins military buildup along PSR borders",
                     statEffects: [
-                        "militaryReadiness": -5,
-                        "stability": Int.random(in: -5 ... -3, using: &rng)
+                        "militaryReadiness": scaled(-5),
+                        "stability": scaled(Int.random(in: -5 ... -3, using: &rng))
                     ]
                 ))
             }
         } else {
-            consequences.append(ScheduledConsequence(
-                triggerTurn: currentTurn + 1,
-                type: .tradeAdjustmentFeedback,
-                magnitude: relationshipChange,
-                description: "Trade benefits from improved relations with \(targetCountryName) begin flowing",
-                statEffects: [
-                    "treasury": Int.random(in: 5...10, using: &rng)
-                ]
-            ))
+            // The treasury feedback is drawn either way (stream parity) but
+            // scheduled only when a trade agreement was actually opened.
+            let tradeFeedback = Int.random(in: 5...10, using: &rng)
+            if openedTradeTreaty {
+                consequences.append(ScheduledConsequence(
+                    triggerTurn: currentTurn + 1,
+                    type: .tradeAdjustmentFeedback,
+                    magnitude: relationshipChange,
+                    description: "Trade benefits from improved relations with \(targetCountryName) begin flowing",
+                    statEffects: [
+                        "treasury": tradeFeedback
+                    ]
+                ))
+            }
 
             consequences.append(ScheduledConsequence(
                 triggerTurn: currentTurn + Int.random(in: 1...2, using: &rng),

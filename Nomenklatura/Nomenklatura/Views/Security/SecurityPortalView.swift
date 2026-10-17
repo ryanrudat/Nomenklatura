@@ -775,8 +775,13 @@ struct SecurityDetentionSection: View {
             // Position indicator
             SecurityPositionBanner(game: game)
 
-            // Detention overview
-            DetentionOverview(detentions: activeDetentions)
+            // Detention overview. A referred hold leaves the active list the
+            // turn it is referred, so "To Trial" counts the cases before the
+            // court, not the holds.
+            DetentionOverview(
+                detentions: activeDetentions,
+                beforeTheCourt: game.activeShowTrials.filter { $0.phase != .completed }.count
+            )
 
             // Active detentions
             if !activeDetentions.isEmpty {
@@ -811,21 +816,19 @@ struct SecurityDetentionSection: View {
 
 struct DetentionOverview: View {
     let detentions: [ShuangguiDetention]
+    /// Officials whose cases are before a public court.
+    let beforeTheCourt: Int
     @Environment(\.theme) var theme
 
     private var confessionsObtained: Int {
         detentions.filter { $0.confessionObtained }.count
     }
 
-    private var referredToTrial: Int {
-        detentions.filter { $0.referredToTrial }.count
-    }
-
     var body: some View {
         HStack(spacing: 16) {
             DetentionStat(label: "Active", value: "\(detentions.count)", color: theme.sovietRed)
             DetentionStat(label: "Confessions", value: "\(confessionsObtained)", color: .orange)
-            DetentionStat(label: "To Trial", value: "\(referredToTrial)", color: .green)
+            DetentionStat(label: "To Trial", value: "\(beforeTheCourt)", color: .green)
         }
         .padding(12)
         .frame(maxWidth: .infinity)
@@ -871,9 +874,7 @@ struct DetentionCard: View {
     /// Hidden on a founder's hold (those run through Firms) and outside the
     /// interrogation and confession phases.
     private var showsPressControl: Bool {
-        guard detention.canBePressed else { return false }
-        if let reason = pressBlockedReason, reason == "Founders are handled under Firms" { return false }
-        return true
+        detention.canBePressed && !SecurityActionService.shared.pressIsHidden(detention, game: game)
     }
 
     var body: some View {
@@ -1192,16 +1193,28 @@ struct SecurityActionCard: View {
     @State private var pendingCommitteeRoute = false
     @State private var selectedTarget: GameCharacter?
     @State private var selectedFaction: GameFaction?
-    @State private var lastResult: SecurityActionService.ExecutionResult?
+    @State private var lastResult: PortalOutcome?
     @State private var committeeNotice: String?
     // Intensified variant opt-in (Tier B merge) — e.g. Mass Detentions on
     // launch_anti_corruption_campaign.
     @State private var intensified = false
 
+    /// What the row reports after a sign or a draft.
+    private struct PortalOutcome {
+        let description: String
+        let succeeded: Bool
+    }
+
     private let actionService = SecurityActionService.shared
 
+    private var isDirectivePhase: Bool {
+        game.phase == GamePhase.directive.rawValue
+    }
+
+    /// A decree is a signing route (R21), so the portal offers it only where
+    /// it signs: in the directive phase. Elsewhere the row drafts.
     private var decreeAvailable: Bool {
-        action.canBeDecree && game.decreeChargesRemaining > 0 && !isOnCooldown
+        action.canBeDecree && game.decreeChargesRemaining > 0 && !isOnCooldown && isDirectivePhase
     }
 
     private var committeeAvailable: Bool {
@@ -1296,6 +1309,10 @@ struct SecurityActionCard: View {
                                 .foregroundColor(intensified && action.hasIntensifiedVariant ? theme.sovietRed : theme.inkBlack)
                             Text(action.noRoll ? "no roll" : "chance")
                                 .font(.system(size: 8))
+                                .foregroundColor(theme.inkGray)
+                            // One price on every surface (R17).
+                            Text(action.treasuryCost > 0 ? "1 DP + \(Int(action.treasuryCost.rounded(.up)))" : "1 DP")
+                                .font(.system(size: 8, weight: .bold))
                                 .foregroundColor(theme.inkGray)
                         }
                     }
@@ -1492,14 +1509,12 @@ struct SecurityActionCard: View {
                 riskLevel: action.riskLevel.displayName,
                 riskColor: riskColor(action.riskLevel),
                 accentColor: theme.sovietRed,
-                actionVerb: pendingCommitteeRoute ? "Put to the Committee" : action.actionVerb,
+                actionVerb: isDirectivePhase
+                    ? (pendingCommitteeRoute ? "Put to the Committee" : action.actionVerb)
+                    : "Draft",
                 onConfirm: {
                     showingConfirmation = false
-                    if pendingCommitteeRoute {
-                        putToCommittee()
-                    } else {
-                        executeAction()
-                    }
+                    signOrDraft(viaCommittee: pendingCommitteeRoute)
                 },
                 onCancel: {
                     showingConfirmation = false
@@ -1519,7 +1534,7 @@ struct SecurityActionCard: View {
                 selectedFaction = nil
             }
             Button("ISSUE DECREE", role: .destructive) {
-                executeAction()
+                signOrDraft(viaCommittee: false)
             }
         } message: {
             Text(decreeAlertMessage)
@@ -1567,40 +1582,59 @@ struct SecurityActionCard: View {
         return message
     }
 
-    private func executeAction() {
-        // P0-merge: draft via DirectiveDraftStore (R17: the portal drafts at
-        // 1 DP and the directive phase signs through executeDirective; until
-        // the plumbing lane's store lands, the portal executes as before).
-        lastResult = actionService.executeAction(
-            action,
-            targetCharacter: selectedTarget,
-            targetFaction: selectedFaction,
-            for: game,
-            modelContext: modelContext,
-            viaDecree: pendingViaDecree,
-            intensified: intensified && action.hasIntensifiedVariant
+    /// One price on every surface (R17, §10.1 rule 3): the portal drafts and
+    /// the directive phase signs through `TurnCoordinator.executeDirective`,
+    /// the only DP spend site. The draft carries the picked target, the
+    /// Committee route and, when toggled, the intensified variant
+    /// (`variantId`), which `BureauOperationsService.executeSecurityTask`
+    /// reads back. In the directive phase the portal signs at once (by
+    /// decree when that route was chosen); otherwise the draft waits in the
+    /// directive phase's DRAFTS block. Nothing is charged here.
+    private func signOrDraft(viaCommittee: Bool) {
+        let target: DirectiveTarget? = selectedFaction.map { DirectiveTarget.faction($0.factionId) }
+            ?? selectedTarget.map { DirectiveTarget.character($0.id) }
+        let variantId = intensified && action.hasIntensifiedVariant
+            ? BureauOperationsService.securityIntensifiedVariantId
+            : nil
+        let toCommittee = viaCommittee && !pendingViaDecree
+        let draft = DirectiveDraft(
+            bureau: .securityServices,
+            actionId: action.id,
+            variantId: variantId,
+            target: target,
+            viaCommittee: toCommittee,
+            turn: game.turnNumber
         )
+        DirectiveDraftStore.add(draft, game: game)
         committeeNotice = nil
+
+        if isDirectivePhase {
+            if let card = BureauTask.directiveTasks(for: .securityServices, game: game)
+                .first(where: { $0.actionId == action.id }) {
+                let result = TurnCoordinator.shared.executeDirective(
+                    card,
+                    game: game,
+                    modelContext: modelContext,
+                    target: target,
+                    viaCommittee: toCommittee,
+                    viaDecree: pendingViaDecree
+                )
+                lastResult = PortalOutcome(description: result.description, succeeded: result.succeeded)
+            } else {
+                lastResult = PortalOutcome(description: "\(action.name) has no directive card this turn.", succeeded: false)
+            }
+            // Signed or refused, the draft has done its work for this phase.
+            DirectiveDraftStore.remove(draft, game: game)
+        } else {
+            lastResult = nil
+            committeeNotice = toCommittee
+                ? "Drafted for the Committee. Sign it in the directive phase for 1 directive point."
+                : "Drafted. Sign it in the directive phase for 1 directive point."
+        }
+
         selectedTarget = nil
         selectedFaction = nil
         pendingViaDecree = false
-        pendingCommitteeRoute = false
-    }
-
-    private func putToCommittee() {
-        let queued = actionService.putToCommittee(
-            action,
-            targetCharacter: selectedTarget,
-            targetFaction: selectedFaction,
-            intensified: intensified && action.hasIntensifiedVariant,
-            for: game
-        )
-        lastResult = nil
-        committeeNotice = queued
-            ? "Put to the Standing Committee. It executes with no toll if it passes."
-            : "The Committee cannot take it up now."
-        selectedTarget = nil
-        selectedFaction = nil
         pendingCommitteeRoute = false
     }
 
@@ -1677,12 +1711,16 @@ struct TargetSelectionSheet: View {
         let listsDetainees = action.id == "recommend_prosecution"
         let order = NomenklaturaService.shared.castOrder(game)
 
+        // Place a Source and Hold the Passport reach vote-bearing holders only.
+        let holdersOnly = action.id == "recruit_informant" || action.id == "hold_passport"
+
         return game.characters.filter { character in
             character.isAlive &&
             NomenklaturaService.shared.isPoliticalActor(character) &&
             (listsDetainees ? character.isDetained || character.isActive : (!character.isDetained && character.isActive)) &&
             (character.positionIndex ?? 0) <= maxTargetPosition &&
-            (character.positionIndex ?? 0) <= playerPosition // Can't target superiors
+            (character.positionIndex ?? 0) <= playerPosition && // Can't target superiors
+            (!holdersOnly || SecurityActionService.shared.isVoteBearingHolder(character, game: game) != false)
         }.sorted {
             let lhs = $0.positionIndex ?? 0
             let rhs = $1.positionIndex ?? 0

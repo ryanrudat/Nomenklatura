@@ -26,6 +26,11 @@ final class GameBootstrapService {
         generateCodexWelcome: Bool = true,
         rngSeed: UInt64? = nil
     ) -> Game {
+        // The six bureau services register as `BureauActionOwner` in their
+        // singletons' init; touch them so the registry is populated before
+        // the first directive card or Standing Committee meeting (R21).
+        BureauActionRegistry.ensureRegistered()
+
         // Reset cross-game singleton state so a new run never inherits
         // pacing/cooldown/cache state from the previous game.
         ScenarioManager.shared.resetForNewGame()

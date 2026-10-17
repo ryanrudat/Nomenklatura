@@ -14,13 +14,15 @@ import SwiftData
 // MARK: - State Ministry Action Service
 
 /// Main service for State Ministry operations
-final class StateMinistryActionService: BureauActionOwner {
+final class StateMinistryActionService: BureauActionOwner, DirectiveTargetOptions {
     static let shared = StateMinistryActionService()
 
     private init() {
-        // Registered on first access of `shared`; GameEngine touches the
-        // service every turn (advanceProjects), so the registry sees it
-        // before any directive phase.
+        // Registered on first access of `shared`. GameEngine touches the
+        // service every turn (advanceProjects) and the directive phase on
+        // every build of its cards; a cold start that resolves a persisted
+        // `lever:ministry.…` item before either needs the bootstrap to touch
+        // the six services once (docs/plans/lanes/p0-ministry.md).
         BureauActionRegistry.register(self)
     }
 
@@ -39,8 +41,8 @@ final class StateMinistryActionService: BureauActionOwner {
     /// The targets an action can be signed with (§10.7.1): regions in sorted
     /// `regionId` order, the five ministry posts in catalog order (each with
     /// Publish and Quiet), or the six redress issues in `allCases` order. Empty
-    /// for a national action. Plain method until the plumbing lane's
-    /// `DirectiveTargetOptions` protocol lands (LANE-NOTES.md).
+    /// for a national action. `DirectivePhaseView` and the portal read this
+    /// through `DirectiveTargetOptions` for their pickers.
     func targetOptions(for actionId: String, game: Game) -> [DirectiveTarget] {
         guard let action = StateMinistryAction.action(actionId) else { return [] }
         switch action.targetKind {
@@ -114,23 +116,24 @@ final class StateMinistryActionService: BureauActionOwner {
 
     // MARK: - Validation
 
-    /// What blocks an action now, or nil. `checkCooldown` is false on the
-    /// Committee's pass path, where queuing already started the cooldown.
-    private func blockReason(
+    /// What locks an action now, or nil: the target, then the cooldown, then
+    /// the project cap. `availability` and `validateAction` both read this,
+    /// so the card and the portal show one reason. `checkCooldown` is false
+    /// on the Committee's pass path, where queuing already started the cooldown.
+    private func lockReason(
         _ action: StateMinistryAction,
         target: DirectiveTarget?,
         game: Game,
         checkCooldown: Bool
-    ) -> String? {
+    ) -> LockReason? {
         if let problem = targetProblem(action, target: target, game: game) {
-            return problem
+            return .other(problem)
         }
 
         if checkCooldown {
             let cooldowns = getMinistryCooldowns(for: game)
             if cooldowns.isOnCooldown(actionId: action.id, currentTurn: game.turnNumber) {
-                let remaining = cooldowns.turnsRemaining(actionId: action.id, currentTurn: game.turnNumber)
-                return "On cooldown (\(remaining) turns remaining)"
+                return .cooldownActive(turnsRemaining: cooldowns.turnsRemaining(actionId: action.id, currentTurn: game.turnNumber))
             }
         }
 
@@ -138,7 +141,7 @@ final class StateMinistryActionService: BureauActionOwner {
         if action.successEffects.initiatesProject {
             let projects = getActiveProjects(for: game)
             if projects.count >= BalanceConfig.ministryProjectCap {
-                return "Maximum active projects reached (\(BalanceConfig.ministryProjectCap))"
+                return .other("Maximum active projects reached (\(BalanceConfig.ministryProjectCap))")
             }
         }
 
@@ -152,10 +155,10 @@ final class StateMinistryActionService: BureauActionOwner {
         for game: Game
     ) -> ActionValidationResult {
         // Player is General Secretary — no position or track gate applies.
-        if let reason = blockReason(action, target: target, game: game, checkCooldown: true) {
+        if let lock = lockReason(action, target: target, game: game, checkCooldown: true) {
             return ActionValidationResult(
                 canExecute: false,
-                reason: reason,
+                reason: lock.directiveReason,
                 successChance: 0,
                 requiresApproval: action.requiresCommitteeApproval
             )
@@ -291,14 +294,7 @@ final class StateMinistryActionService: BureauActionOwner {
         guard let action = StateMinistryAction.action(actionId) else {
             return .other("Unknown State Ministry action: \(actionId)")
         }
-        let cooldowns = getMinistryCooldowns(for: game)
-        if cooldowns.isOnCooldown(actionId: action.id, currentTurn: game.turnNumber) {
-            return .cooldownActive(turnsRemaining: cooldowns.turnsRemaining(actionId: action.id, currentTurn: game.turnNumber))
-        }
-        if let reason = blockReason(action, target: target, game: game, checkCooldown: false) {
-            return .other(reason)
-        }
-        return nil
+        return lockReason(action, target: target, game: game, checkCooldown: true)
     }
 
     /// The projected effects, with no RNG: the stat deltas a success applies.
@@ -308,64 +304,78 @@ final class StateMinistryActionService: BureauActionOwner {
         return LeverPreview(statDeltas: action.successEffects.statDeltas)
     }
 
+    /// The four costs of an action that exists. `assume_county_debt` has its
+    /// text in the table but no row until P2, so it reads nil here.
     func fourCosts(for actionId: String) -> FourCosts? {
-        StateMinistryAction.fourCosts(for: actionId)
+        guard StateMinistryAction.action(actionId) != nil else { return nil }
+        return StateMinistryAction.fourCosts(for: actionId)
     }
 
     // MARK: - Committee path (ruling R21, §10.7.1)
 
-    /// Put a Committee-flagged action to the vote: a `CommitteeAgendaItem`
-    /// whose `relatedLeverId` is `lever:ministry.<actionId>:<target|none>:<turn>`.
-    /// Queuing starts the cooldown; the directive point is spent by the
-    /// signing path (TurnCoordinator). Returns nil when refused: not flagged,
-    /// no committee, already pending, or blocked by the cap, the target or
-    /// the cooldown. The alternative is `executeAction`, which pays the toll.
+    /// Start an action's cooldown from the turn it was put to the Committee.
+    /// R21 starts the cooldown when the item is queued (`queueForCommittee`);
+    /// `resolveAgendaItem` also calls it, so an item queued by any route still
+    /// gets its cooldown from the queue turn.
+    func startCooldown(for action: StateMinistryAction, queuedTurn: Int, in game: Game) {
+        var cooldowns = getMinistryCooldowns(for: game)
+        let availableTurn = queuedTurn + action.cooldownTurns
+        if (cooldowns.cooldowns[action.id] ?? Int.min) < availableTurn {
+            cooldowns.setCooldown(actionId: action.id, availableTurn: availableTurn)
+            saveMinistryCooldowns(cooldowns, for: game)
+        }
+    }
+
+    /// *Put to the Committee* (R21): queue the `lever:ministry.…` item for the
+    /// next meeting and start the cooldown now. The directive point is spent
+    /// by `TurnCoordinator.executeDirective`, the one spend site, which calls
+    /// this; the effects wait for the vote. nil when the action would be
+    /// refused, needs no vote, or no Committee is seated — nothing is spent.
     @discardableResult
     func queueForCommittee(
         _ action: StateMinistryAction,
         target: DirectiveTarget?,
         game: Game
     ) -> CommitteeAgendaItem? {
-        guard action.requiresCommitteeApproval,
-              let committee = game.standingCommittee,
-              let leverId = LeverAgendaId.make(bureau: .stateMinistry, actionId: action.id, target: target, turn: game.turnNumber)
-        else { return nil }
-
-        // One pending item per action
-        if committee.pendingAgenda.contains(where: { LeverAgendaId.parse($0.relatedLeverId ?? "")?.actionId == action.id }) {
+        guard let committee = game.standingCommittee else { return nil }
+        let validation = validateAction(action, target: target, for: game)
+        guard validation.canExecute, validation.requiresApproval else { return nil }
+        guard let leverId = LeverAgendaId.make(bureau: bureau, actionId: action.id, target: target, turn: game.turnNumber) else {
             return nil
         }
+        if committee.pendingAgenda.contains(where: { $0.relatedLeverId == leverId }) { return nil }
 
-        guard blockReason(action, target: target, game: game, checkCooldown: true) == nil else { return nil }
-
-        var description = action.description
-        if let targetText = targetDescription(target, game: game) {
-            description += " — \(targetText)"
-        }
+        var title = action.name
+        if let target { title += ": \(target.displayLabel(in: game))" }
         var item = CommitteeAgendaItem(
-            title: action.name,
-            description: description,
+            title: title,
+            description: action.detailedDescription,
             category: .policy,
-            priority: .important,
-            sponsorId: nil,
+            priority: action.riskLevel == .extreme ? .critical : .important,
+            sponsorId: NomenklaturaService.playerPatron,
             turnSubmitted: game.turnNumber
         )
         item.relatedLeverId = leverId
-
         var agenda = committee.pendingAgenda
         agenda.append(item)
         committee.pendingAgenda = agenda
 
-        var cooldowns = getMinistryCooldowns(for: game)
-        cooldowns.setCooldown(actionId: action.id, availableTurn: game.turnNumber + action.cooldownTurns)
-        saveMinistryCooldowns(cooldowns, for: game)
+        startCooldown(for: action, queuedTurn: game.turnNumber, in: game)
 
+        let event = GameEvent(
+            turnNumber: game.turnNumber,
+            eventType: .decision,
+            summary: "\(title) has been put to the Standing Committee."
+        )
+        event.importance = 5
+        game.events.append(event)
         return item
     }
 
     /// A `lever:ministry.…` item the Committee voted on. On a pass the cap
     /// and the target are re-checked and the action executes with no toll;
-    /// a blocked or rejected item lapses with no refund.
+    /// a blocked or rejected item lapses with no refund. The cooldown runs
+    /// from the queue turn either way.
     func resolveAgendaItem(_ item: CommitteeAgendaItem, passed: Bool, game: Game) {
         guard let leverId = item.relatedLeverId,
               let parsed = LeverAgendaId.parse(leverId),
@@ -374,25 +384,28 @@ final class StateMinistryActionService: BureauActionOwner {
         else { return }
 
         let target = directiveTarget(forKey: parsed.targetKey, kind: action.targetKind)
+        startCooldown(for: action, queuedTurn: parsed.turn, in: game)
 
         guard passed else {
-            recordCommitteeOutcome("\(action.name): the Standing Committee rejected the motion. The directive lapses.", game: game)
+            recordCommitteeOutcome("\(action.name): the Standing Committee rejected the motion. The directive lapses.", importance: 5, game: game)
             return
         }
 
-        if let reason = blockReason(action, target: target, game: game, checkCooldown: false) {
-            recordCommitteeOutcome("\(action.name): approved by the Standing Committee, but it can no longer proceed (\(reason)). The directive lapses.", game: game)
+        if let lock = lockReason(action, target: target, game: game, checkCooldown: false) {
+            recordCommitteeOutcome("\(action.name): approved by the Standing Committee, but it can no longer proceed (\(lock.directiveReason)). The directive lapses.", importance: 5, game: game)
             return
         }
 
         let chance = calculateSuccessChance(action, target: target, for: game)
         let result = perform(action, target: target, successChance: chance, for: game, startsCooldown: false)
-        recordCommitteeOutcome("\(action.name): approved by the Standing Committee. \(result.description)", game: game)
+        recordCommitteeOutcome("\(action.name): approved by the Standing Committee. \(result.description)", importance: 6, game: game)
     }
 
-    private func recordCommitteeOutcome(_ summary: String, game: Game) {
+    /// A carried order that executed is a bureau result (importance 6, §8.3);
+    /// a lapse is noted at 5.
+    private func recordCommitteeOutcome(_ summary: String, importance: Int, game: Game) {
         let event = GameEvent(turnNumber: game.turnNumber, eventType: .decision, summary: summary)
-        event.importance = 5
+        event.importance = importance
         game.events.append(event)
     }
 
@@ -427,8 +440,12 @@ final class StateMinistryActionService: BureauActionOwner {
         }
     }
 
-    /// Execute a state ministry action now. A Committee-flagged action pays
-    /// the bypass toll here ("Act now"); `queueForCommittee` is the vote.
+    /// Execute a state ministry action now ("Act now"). A Committee-flagged
+    /// action pays the bypass toll here; the vote is
+    /// `TurnCoordinator.executeDirective(viaCommittee: true)`, which queues
+    /// the `lever:ministry.…` item that `resolveAgendaItem` executes. Every
+    /// surface reaches this through `TurnCoordinator.executeDirective`, the
+    /// one place the directive point is spent (R17).
     func executeAction(
         _ action: StateMinistryAction,
         target: DirectiveTarget?,
@@ -447,22 +464,6 @@ final class StateMinistryActionService: BureauActionOwner {
         }
 
         return perform(action, target: target, successChance: validation.successChance, for: game, startsCooldown: true)
-    }
-
-    /// Bridge for `TurnCoordinator.executeStateMinistryDirective`, whose
-    /// `targetMinistry` and `targetOfficial` parameters `DirectiveTarget`
-    /// replaces (§10.7.1; the exact change is in LANE-NOTES.md). The
-    /// department was cosmetic and the official picker belonged to the cut
-    /// `recommend_appointments`, so both are dropped and the action runs
-    /// untargeted.
-    func executeAction(
-        _ action: StateMinistryAction,
-        targetMinistry: MinistryDepartment?,
-        targetOfficial: GameCharacter?,
-        for game: Game,
-        modelContext: ModelContext
-    ) -> ExecutionResult {
-        executeAction(action, target: nil, for: game, modelContext: modelContext)
     }
 
     /// Start a project or resolve an instant action. The chance has the chief
@@ -879,9 +880,12 @@ final class StateMinistryActionService: BureauActionOwner {
         return cooldowns
     }
 
-    /// Save ministry action cooldowns to game state
+    /// Save ministry action cooldowns to game state (sorted keys: the
+    /// dictionary's JSON must not vary between runs).
     func saveMinistryCooldowns(_ cooldowns: MinistryCooldowns, for game: Game) {
-        if let data = try? JSONEncoder().encode(cooldowns),
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        if let data = try? encoder.encode(cooldowns),
            let string = String(data: data, encoding: .utf8) {
             game.variables["ministry_cooldowns"] = string
         }
@@ -897,9 +901,11 @@ final class StateMinistryActionService: BureauActionOwner {
         return projects
     }
 
-    /// Save active ministry projects to game state
+    /// Save active ministry projects to game state (sorted keys)
     func saveActiveProjects(_ projects: [MinistryProject], for game: Game) {
-        if let data = try? JSONEncoder().encode(projects),
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        if let data = try? encoder.encode(projects),
            let string = String(data: data, encoding: .utf8) {
             game.variables["ministry_projects"] = string
         }

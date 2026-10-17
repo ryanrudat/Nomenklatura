@@ -359,16 +359,24 @@ struct TaskConfirmationSheet: View {
                     .buttonStyle(.bordered)
                     .disabled(isExecuting)
 
-                    Button(isExecuting ? "Signing..." : (isDirectivePhase ? "Sign Directive" : "Draft for the Directive Phase")) {
+                    Button(isExecuting ? "Signing..." : (signsNow ? "Sign Directive" : "Draft for the Directive Phase")) {
                         executeTask()
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(bureauColor)
-                    .disabled(isExecuting || (isDirectivePhase && game.directivePoints <= 0))
+                    .disabled(isExecuting || directivePhasePassed || (signsNow && game.directivePoints <= 0))
                 }
 
-                if !isDirectivePhase {
+                if directivePhasePassed {
+                    Text("The directive phase has passed this turn. A draft now would lapse unsigned; draft it again next turn.")
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundColor(Color(hex: "8B0000"))
+                } else if !isDirectivePhase {
                     Text("Bureau actions cost 1 directive point and are signed in the directive phase. Drafting queues this one there.")
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundColor(ColdWarTheme.shared.carbonCopy)
+                } else if needsTarget {
+                    Text("This directive takes a target. Drafting queues it in the directive phase, where the target is chosen and the point spent.")
                         .font(.system(size: 9, design: .monospaced))
                         .foregroundColor(ColdWarTheme.shared.carbonCopy)
                 } else if game.directivePoints <= 0 {
@@ -382,12 +390,11 @@ struct TaskConfirmationSheet: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
-        .alert(
-            executionResult?.succeeded == true ? "Directive Signed" : "Directive Refused",
-            isPresented: $showingResult
-        ) {
+        .alert(resultTitle, isPresented: $showingResult) {
             Button("OK") {
-                if executionResult?.succeeded == true {
+                // The point was spent (a won or lost roll alike); only a
+                // refusal leaves the sheet open to try again.
+                if executionResult?.tookEffect == true {
                     dismiss()
                 }
             }
@@ -402,16 +409,46 @@ struct TaskConfirmationSheet: View {
         game.phase == GamePhase.directive.rawValue
     }
 
+    /// The directive phase is behind us this turn (the personal-action
+    /// phase): a draft written now could never be signed and would lapse at
+    /// turn end, so the sheet does not offer one.
+    private var directivePhasePassed: Bool {
+        guard let phase = GamePhase(rawValue: game.phase) else { return false }
+        return phase.stepNumber > GamePhase.directive.stepNumber
+    }
+
+    /// Whether the action needs a chosen target. The Ledger has no picker, so
+    /// such a card is drafted even in the directive phase and signed from the
+    /// DRAFTS block, where the picker runs; it never signs blind.
+    private var needsTarget: Bool {
+        BureauTask.needsTarget(actionId: task.actionId, category: task.actionCategory, game: game)
+    }
+
+    /// Sign here, now: the directive phase, and an action that takes no target.
+    private var signsNow: Bool {
+        isDirectivePhase && !needsTarget
+    }
+
+    /// Keyed on `tookEffect` (R17): a lost roll spent the point and is a
+    /// failure, not a refusal.
+    private var resultTitle: String {
+        guard let result = executionResult else { return "Directive" }
+        if !result.tookEffect { return "Directive Refused" }
+        return result.succeeded ? "Directive Signed" : "Directive Failed"
+    }
+
     // MARK: - Task Execution
 
     /// One price on every surface (design §10.1, R17): in the directive phase
-    /// the Ledger signs through `TurnCoordinator.executeDirective` (the one DP
-    /// spend site); in any other phase it drafts the action for that phase.
+    /// the Ledger signs a target-less action through
+    /// `TurnCoordinator.executeDirective` (the one DP spend site); anything
+    /// else is drafted for the directive phase, whose DRAFTS block signs it
+    /// with its picker.
     private func executeTask() {
-        guard let bureau = task.bureau else { return }
+        guard let bureau = task.bureau, !directivePhasePassed else { return }
         isExecuting = true
 
-        if isDirectivePhase {
+        if signsNow {
             let result = TurnCoordinator.shared.executeDirective(
                 task,
                 game: game,

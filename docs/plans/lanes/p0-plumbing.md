@@ -37,12 +37,22 @@ lane needed in files it does not own, and contracts the bureau lanes build again
   conforms gets its list shown as the picker (`.issue`, `.post`, `.treaty` and anything
   else); otherwise the view maps target types itself (below). `DirectiveTarget.displayLabel(in:)`
   prints any target.
-- **Committee route** (R21): `executeDirective(..., viaCommittee: true)` on an action the
-  models flag `requiresCommitteeApproval` (or Security's `requiresApprovalAbove` for the
-  chosen character) appends a `CommitteeAgendaItem(category: .policy, priority: .important,
-  sponsorId: "player", relatedLeverId: LeverAgendaId.make(...))` to
-  `game.standingCommittee.pendingAgenda`, writes a GameEvent and returns `tookEffect: true`.
-  `BureauTask.requiresCommitteeApproval(actionId:category:target:game:)` is the shared flag reader.
+- **Committee route** (R21): `executeDirective(..., viaCommittee: true)` on an action that
+  needs the vote dispatches to the owner's own queue, which writes the
+  `lever:<bureau>.<actionId>:<target|none>:<turn>` item **and starts the cooldown**:
+  `SecurityActionService.putToCommittee`, `PartyActionService.queueForCommittee`,
+  `MilitaryActionService.executeAction(viaCommittee:)`, `DiplomaticActionService.executeAction(viaCommittee:)`,
+  `StateMinistryActionService.queueForCommittee`. The plumbing keeps two shared guards before
+  dispatch: a Committee must be seated, and no motion for the same bureau + action (+ target key
+  when one was chosen) may already be pending, whatever its turn. The result is `tookEffect: true`
+  (the DP is spent); a refusal spends nothing. `BureauTask.requiresCommitteeApproval(actionId:
+  category:target:game:)` is the shared flag reader: the model flag, or the service's
+  `validateAction(...).requiresApproval` for the resolved target (Security's `requiresApprovalAbove`
+  for a character or detainee, the Military's senior promotion and the March exercise).
+  `BureauTask.offersCommitteeRoute` is false for the Party plenum, which keeps only the bypass cost.
+- **Target requirement:** `BureauTask.needsTarget(actionId:category:game:)` says whether a nil
+  target would sign blind. The Ledger drafts such a card even in the directive phase; the
+  directive phase's DRAFTS block opens the picker for a target-less draft.
 - **Neglect:** `BureauChiefAgencyService.didIssueDirective` reads
   `game.lastBureauUseTurn(track) == game.turnNumber` for every track. Security's neglect
   calls `ControlHooks.addLeverageMod(postId: "state_protection", amount:
@@ -58,7 +68,7 @@ lane needed in files it does not own, and contracts the bureau lanes build again
 | Security `.faction`, Party `.faction` | `.faction(factionId)` | `GameFaction` / `targetFactionId` |
 | Security `.sector` (Inspection Team, §5.10) | `.region(regionId)` | resolved (`BureauOperationsService.resolvedRegionId`), **not yet passed**: `SecurityActionService.executeAction` takes no region (`// P0 (10.2.4)`) |
 | Party `.unitedFront` (Common Cause) | `.segment(SegmentId)` | **not yet passed**: `PartyActionService.executeAction` has no `targetSegment` (`// P1 (10.3.3)`) |
-| Party `.character` | `.cadre(UUID)` | `targetCadre` |
+| Party `.character` | — | no Party action takes a character any more (`PartyTargetType` is faction / segment / none; `.department` is unused); appointments are the board's |
 | Military `.officer` | `.character(UUID)` | `targetOfficer` |
 | Military `.theater` and the purge's optional scope | `.region(theater.rawValue)` | `TheaterCommand(rawValue:)` (10.5.1 fix 10's lever key) |
 | Foreign `.country` | `.country(countryId)` | `ForeignCountry` |
@@ -120,3 +130,48 @@ lane needed in files it does not own, and contracts the bureau lanes build again
   through `executeDirective` (inside it), so there is no free surface left.
 - `BureauChiefAgencyService` no longer draws from `game.rng` for the Security neglect
   consequence (the draw only chose the member for the deleted suspicion counter).
+
+## Requests after the fix pass
+
+Changes the fix pass needs in files this lane does not own (the integrator applies them).
+
+1. **§8.4 re-baseline list (design doc + harness lane).** Add an explicit entry: "the Security
+   neglect consequence no longer draws from `game.rng` (`BureauChiefAgencyService.applyChiefConsequence`,
+   `.securityServices`: the draw only picked the member for the deleted `sec_chief_suspicion_<id>`
+   counter). DoNothing/Random/Greedy streams shift after the first Security neglect cycle
+   (turn ≈ 6)." The §8.6 merge gate only excuses listed items; list it before measuring windows.
+2. **`NomenklaturaTests/SimulationHarness.swift` :1088 and :1421 (harness lane).** Both still
+   call the deprecated six-parameter `executeDirective`; switch to `target:` (`.country(country.countryId)`;
+   the move's own `DirectiveTarget` at :1421) and pass `viaCommittee: move.viaCommittee`. The
+   `legacyDirectiveIds` pin and the `diplomaticDirectiveTasks` mirror deletion (item 1 above) are
+   still outstanding. `TierDHookTests.swift:394` likewise: `target: .region(TheaterCommand.eastern.rawValue)`.
+3. **`Services/SecurityActionService.swift`, `putToCommittee` (Security lane).** It guards on
+   `action.requiresCommitteeApproval`, so an action that needs the vote only through
+   `requiresApprovalAbove` (a target above the threshold) shows the route chooser (the flag reader
+   now uses `validateAction(...).requiresApproval`) but *Put to the Committee* is refused with
+   "cannot be put to the Committee as it stands". Replace the guard with the validation's
+   `requiresApproval` so the threshold cases queue too; `resolveAgendaItem` already re-validates.
+4. **`Models/StateMinistryAction.swift` (Ministry lane).** `MinistryTargetType` and
+   `StateMinistryAction.targetType` are now unread: `DirectivePhaseView.targetPicker` reads
+   `targetKind` and `StateMinistryActionService.targetOptions(for:game:)`. Delete both, as the
+   model's comment asks.
+5. **`Config/BalanceConfig.swift:803` `securityChiefSuspicionPerNeglect`** is dead (restated).
+6. **Text pass.** The refusal "Economic Planning rows are Attention levers on the Plan portal, not
+   directives" (`TurnCoordinator.executeDirective`, `BureauOperationsService.executeTask`) is design
+   jargon shown in the result overlay; reword in-world. Left as it is here per the fix-pass rule on
+   display strings.
+
+Checker findings not acted on, with why: the deprecated wrapper's `targetMinistry` ordering is
+latent (no caller passes a ministry; one `DirectiveTarget` can carry one thing, and the official is
+the specific one); `CommitteeAgendaItem.priority` is now each owner's choice, since the plumbing no
+longer builds the item; `recordBureauOperationResult` outside `processBureauOperations` is within the
+fix-pass brief's allowed region; LANE-NOTES.md was folded into this file by the merge.
+
+### Integrator disposition (2026-10-18)
+
+1. §8.4 re-baseline entry — applied (design doc §8.4 list now names the Security neglect draw and the Committee vote stream).
+2. Harness :1088/:1421 and TierDHookTests:394 — applied; the deprecated `executeDirective` wrapper is deleted, `legacyDirectiveIds` is pinned to `DiplomaticAction.legacyIds`, the `diplomaticDirectiveTasks` and `bureauDirectiveTasks` mirrors are gone.
+3. `SecurityActionService.putToCommittee` — applied: the guard is `action.requiresCommitteeApproval || validation.requiresApproval`.
+4. `MinistryTargetType` / `StateMinistryAction.targetType` — deleted.
+5. `securityChiefSuspicionPerNeglect` — skipped: `Config/BalanceConfig.swift` is frozen for P0; the dead tunable waits for the config pass.
+6. Jargon refusal string — skipped (text pass).

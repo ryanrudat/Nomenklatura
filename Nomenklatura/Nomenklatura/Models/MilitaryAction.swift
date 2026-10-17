@@ -449,6 +449,12 @@ extension MilitaryAction {
     var needsCharacterTarget: Bool {
         targetType == .officer || targetType == .cadre
     }
+
+    /// Whether signing needs any target at all (fix 2). Clean Ranks is
+    /// `.none`: its theater scope is optional.
+    var needsTarget: Bool {
+        targetType != .none
+    }
 }
 
 // MARK: - Board keys (§10.5.3, §10.5.4)
@@ -462,7 +468,9 @@ extension MilitaryAction {
     /// The posts a Political Clearance Hold blocks on every fill route.
     static let vettingHeldPostIds = ["mpd_head", "capital_district", "general_staff"]
 
-    /// `game.variables` keys this bureau owns (§8.1 data model).
+    /// `game.variables` keys this bureau owns (§8.1 data model). The third is
+    /// an addition to §8.1's row: Remove from Command's repeat window
+    /// (§10.5.4) needs the turn of the last removal, and no removals list exists.
     static let vettingHoldsKey = "vetting_holds"            // {characterId: untilTurn}, sorted keys
     static let exerciseTurnsKey = "military_exercise_turns" // [{turn, countryId}] in issue order
     static let lastRemovalTurnKey = "military_last_removal_turn"

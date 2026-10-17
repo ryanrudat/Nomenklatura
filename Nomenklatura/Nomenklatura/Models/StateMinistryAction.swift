@@ -156,10 +156,11 @@ enum MinistryTargetKind: String, Codable {
     case post       // DirectiveTarget.post(postId, publish:) — one of the five sector-minister posts
     case issue      // DirectiveTarget.issue(MinistryRedressIssue raw value)
 
-    /// Whether a target is of this kind. A nil target matches every kind in
-    /// P0: the directive pickers for region, post and issue land with the
-    /// plumbing lane, and until then the actions run untargeted as they
-    /// always have. P2/P4a make the target required where the mechanics need it.
+    /// Whether a target is of this kind. A nil target is accepted for every
+    /// kind in P0: the directive card's availability is read untargeted, the
+    /// harness drops targets it cannot carry yet, and no P0 mechanic reads the
+    /// region, post or issue. P2 (Flagship, Drive) and P4a (Audit) make the
+    /// target required where their mechanics need it.
     func accepts(_ target: DirectiveTarget?) -> Bool {
         guard let target else { return true }
         switch (self, target) {
@@ -170,25 +171,12 @@ enum MinistryTargetKind: String, Codable {
 
     var displayName: String {
         switch self {
-        case .none: return "none"
+        case .none: return "no target"
         case .region: return "a region"
         case .post: return "a ministry post"
         case .issue: return "an issue"
         }
     }
-}
-
-/// Legacy target type, read by `DirectivePhaseView.directiveNeedsTarget`
-/// (not this lane's file) to choose a picker. Kept so that view compiles;
-/// no action carries `.ministry`, `.official`, `.policy` or `.sector` any
-/// more. Delete with the DirectivePhaseView change in LANE-NOTES.md.
-enum MinistryTargetType: String, Codable {
-    case ministry
-    case official
-    case policy
-    case region
-    case sector
-    case none
 }
 
 /// The abuses a Redress Drive (`launch_national_campaign`, §10.7.9) can
@@ -351,16 +339,6 @@ struct StateMinistryAction: Identifiable, Codable {
     let successEffects: MinistryEffects
     let failureEffects: MinistryEffects
 
-    /// Legacy picker key for `DirectivePhaseView` (see `MinistryTargetType`).
-    /// Every kind collapses to a no-picker value until the region, post and
-    /// issue pickers land; the directive then signs the action untargeted.
-    var targetType: MinistryTargetType {
-        switch targetKind {
-        case .region: return .region
-        case .none, .post, .issue: return .none
-        }
-    }
-
     // MARK: - All Actions
 
     static let allActions: [StateMinistryAction] = [
@@ -513,7 +491,9 @@ struct StateMinistryAction: Identifiable, Codable {
 
     /// What each action costs the regime, as the portal and the directive
     /// card show it before signing. The texts describe the Year 104 version
-    /// of each slot; the mechanics behind them land by phase (§8.8).
+    /// of each slot; the mechanics behind them land by phase (§8.8). The
+    /// `assume_county_debt` row is here for P2's action; the service's
+    /// `fourCosts(for:)` returns it only once that action exists.
     static func fourCosts(for actionId: String) -> FourCosts? {
         switch actionId {
         case "direct_major_project":

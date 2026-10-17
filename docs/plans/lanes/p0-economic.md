@@ -142,3 +142,91 @@ lane needs in a file it does not own, written out exactly so the owning lane
 The harness created this worktree at 81d5a68 (20 commits behind the brief's base).
 The branch had no commits of its own, so it was fast-forwarded to 23a7f15 before any
 edit (`git reset --hard 23a7f15`).
+
+## Fix pass (after the checker)
+
+Applied in the lane's own files; nothing else touched.
+
+- `EconomicActionService.perform` (and `initiateProject` / `resolveAction` / `resolveCertain`)
+  take `startsCooldown`; `resolveAgendaItem` passes `false`, so a passed Committee item keeps
+  the cooldown that started at queuing instead of restarting it on the vote turn. One
+  `startCooldown(for:game:)` helper replaces the four inline copies.
+- `putToCommittee` queues its item with `sponsorId: NomenklaturaService.playerPatron`
+  (the meeting view's "Proposed by YOU", the plenum mandate bonus and
+  `recordBlockedPolicies` all key on it).
+- `EconomicActionHistory` has a hand-written `init(from:)` / `encode(to:)` with
+  `decodeIfPresent` and the field defaults (TrackAffinityScores style, `nonisolated`), so a
+  field added in P2 does not fail the decode of an older save and wipe `uses`, `toggles`
+  and `lastActionTurn`. `MinistryEconomy.PaddingOrderTerm` is unchanged: its two
+  non-optional fields (`source`, `amount`) have no sensible default.
+- `executeAction`, `putToCommittee` and `availability(of:target:)` refuse a sector-picking
+  row (`targetType == .sector`, no fixed sector) that arrives with no sector, so a
+  hand-built `BureauMove` cannot charge AP and land only the national effects.
+  `validateAction` is unchanged (the portal reads it with no sector for the row's odds).
+- Portal: the `command_economy_reform` row now has both R21 paths. "Put to the Committee"
+  opens `LawProposalSheet` for the Economic Constitution (the Congress → Laws route, design
+  §10.4.5) and queues no lever item; "Act now" is unchanged.
+- Not changed, on purpose: the `fourCosts(for:)` text (see the content request below); the
+  disabled Flagship link row (P2).
+
+## Requests after the fix pass
+
+1. `Services/EconomyService.swift` — `designatePilotZone` (:1054, after the event is
+   appended, before `return nil`) and `auditRegion` (after `game.recordAudit(for:)`): add
+   `EconomicActionService.shared.recordBureauUse(game: game)`. Still unapplied at the fix
+   pass (design §10.4.3: the SDZ and the regional audit reset economic neglect).
+2. `Views/Economics/EconomicHubView.swift` — `creditPolicyCard`, after
+   `game.setCreditStance(stance)`: `EconomicActionService.shared.recordBureauUse(game: game)`.
+   Still unapplied.
+3. `Services/EconomyService.swift` — replace the stale loan comment (:2394-2399) with the
+   text in item 1 of "Changes needed" above, and delete the `soviet_debt` branch in
+   `calculateDebtPayments` (:582). Still present.
+4. `NomenklaturaTests/SimulationHarness.swift` — `bureauMoves(for: .economicPlanning)` and
+   the Economic branch of `executeBureauMove`: use
+   `EconomicActionService.shared.availableMoves(for: game)` and
+   `EconomicActionService.shared.execute(move, game:, modelContext:)`. The current branch
+   still enforces the deleted 3-project cap in its fallback, passes the bare `action.id` to
+   `availability(of:)` (so the `imports` variant's treasury gate and odds are read on the
+   default profile), and lists neither `sdz_designate` nor `viaCommittee`. The registry touch
+   (`_ = EconomicActionService.shared`) is already in the harness diff.
+5. `Services/GameBootstrapService.swift` (or the app's game-start path) — touch the six bureau
+   services' `.shared` once at game start so `BureauActionRegistry.owner(for:)` is non-nil
+   before anything can dispatch to it (today `EconomicActionService` registers on first
+   access, which in the app is `GameEngine.processBureauOperations` at the end of turn 1).
+6. `docs/plans/NEAR_FUTURE_CONTROL_STATE_DESIGN.md` §8.1 data-model row and
+   `NomenklaturaTests/DeterminismTests` JSON comparison list — add
+   `game.variables["ministry_padding_terms"]` (sorted keys) beside `econ_action_history`.
+7. Content pass C — `EconomicActionService.fourCosts(for:)` follows the §10.4.2 / §10.4.5
+   tables, so several lines name costs whose phase has not landed: `meet_quota` and
+   `meet_quota.stakhanovite` (distortion, the streak grievance: P1 with E1),
+   `falsify_reports` (the Data Administration file: P2; credibility: P3),
+   `reallocate_budget.imports` (the whole stockpile: P5), `reallocate_budget.labor`,
+   `propose_modernization`, `agricultural_reform`, `price_adjustment`, `abandon_sector` (the
+   grievance / components / unemployment lines: P1), `crisis_mobilization` (replaced by the
+   stimulus: P1), `nationalize_sector` and `command_economy_reform` (raids, chill, founders:
+   P5), `launch_electrification_campaign` (the corridor: P6). Re-verify each line against
+   what is shipped when the row's phase lands, or gate the FourCostsBlock per row until then.
+   The lane did not rewrite them in the fix pass (display text is the content session's).
+8. `Views/Congress/LawProposalSheet.swift` — optional: an `initialState: LawState? = nil`
+   parameter that preselects a rung, so the Economic portal's Put to the Committee on
+   `command_economy_reform` can preset the next liberalizing rung as §10.4.5 describes. The
+   portal opens the sheet unpreset today (a reform law offers one legal rung each way).
+9. P2 (10.7's Flagship) — replace the portal's disabled "Flagship Project" row
+   (`EconomicLinkedLeversSection`) with the 1-DP draft through `GridOrderService`. Between
+   P0 and then no bureau row or Grid lever builds a plant in a province; do not let P2 slip.
+10. P1 Grid shell — `FourCostsBlock` (Economic portal), `FourCostsList` (Military portal) and
+    the State Ministry portal's compact disclosure are three near-duplicates of §7.1.7's
+    `FourCostStrip`; have the Grid shell's strip replace all three.
+
+### Integrator disposition (2026-10-18)
+
+1. `EconomyService.designatePilotZone` / `auditRegion` — applied (`recordBureauUse`).
+2. `EconomicHubView.creditPolicyCard` — applied.
+3. Loan comment replaced; the `soviet_debt` branch deleted.
+4. Harness — applied: `bureauMoves(.economicPlanning)` is `availableMoves(for:)` and the move executes through `execute(_:game:modelContext:)`.
+5. Bootstrap touch — applied (`BureauActionRegistry.ensureRegistered()`).
+6. §8.1 row — `ministry_padding_terms` added beside `econ_action_history`. `DeterminismTests` has no per-key JSON comparison list to extend (it pins `rng_seed` only), so no test change.
+7. FourCosts text — content pass.
+8. `LawProposalSheet` preset — skipped (optional; later).
+9. Flagship — P2.
+10. `FourCostStrip` — P1 Grid shell.

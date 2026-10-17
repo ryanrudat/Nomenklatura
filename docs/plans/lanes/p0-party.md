@@ -130,3 +130,125 @@ fact another lane should know. Line numbers are at 23a7f15.
 - `organSpecificModifier` is deleted whole (§10.3.4). The two propaganda
   actions therefore lose its `+5 when popularSupport > 50`; their bases absorb
   the Position-8 bonus (85 → 90, 70 → 75), Dissolve's 60 → 65.
+
+## Fix pass (2026-10-18), against the checker's findings
+
+Files changed: `Services/PartyActionService.swift`, `Models/PartyAction.swift`
+(comment only), `Views/Party/PartyPortalView.swift`. `Config/BalanceConfig+Party.swift`
+is unchanged (no new tunable was needed).
+
+- **Nil-target auto-pick vs the R20 lock (bug).** `resolvedFactionId` now picks the
+  most hostile faction that no purge holds (`mostHostileFactionId(in:unlocked: true)`,
+  ties by factionId); the lock refusal applies only to an explicit `.faction` target.
+  A locked most-hostile faction no longer hides the Snap Check row or the card from
+  every other faction. With every rival locked the reason reads "Every rival faction
+  is already under a purge".
+- **Bypass cost before a refusable plenum (bug).** `validateAction` and
+  `chargeAndValidate` take `plenumMotion:` and refuse a `.noConfidence`/`.confirmHeir`
+  motion before any charge (`PartyActionService.plenumCanMove`). `resolvePlenum`'s
+  refund branch stays as a safety net. The vote's order relative to the bypass cost is
+  unchanged.
+- **RNG defer scopes (hardening).** `runSnapCheck`, `resolveAction` and
+  `completeCampaign` write `game.rng` back right after their draws, before any seam
+  or pipeline call. The Snap Check now draws once per holder in cast order (the
+  digest's draw shape); a finding still needs corruption ≥ threshold, roll ≤
+  corruption and no open case.
+- **Carried item that cannot launch (bug, "consider").** `resolveAgendaItem` lifts
+  the Dissolve cooldown when a carried item is refused (lock, running campaign,
+  treasury, no rival); a declined or launched item has its cooldown set from the
+  lever id's queue turn (R21), so the `TurnCoordinator.putToCommittee` route, which
+  leaves the cooldown to the owner, is covered. `startCooldown` never shortens a
+  running cooldown.
+- **Vet live with only its backlash (design gap).** `validateAction` locks
+  `vet_cadre_appraisals` ("The Cadre Review is not yet compiled") until P4a's
+  `SocialCreditService.vetNextReview` lands; it stays in `allActions`, so the card
+  count holds. `resolveVet` is kept for P4a.
+- **Common Cause (P1 item, judgment call).** Locked the same way while
+  `game.variables["society_state"]` is absent ("No consultative councils are
+  chartered yet"): every seam it writes is a no-op in P0, so the action would only
+  have cost the player 1 DP + 1 treasury and handed a rival faction +2 power. The
+  gate lifts by itself when `SocietyService` writes its state. Two lines to delete
+  if the integrator prefers it live now.
+- **Portal executes for free (R17, merge risk).** `PartyActionRow.executeAction`
+  now writes a `DirectiveDraft` (bureau, action, target, `viaCommittee`, and
+  `variantId` = the picked `PlenumMotion.id`). In the directive phase it signs at
+  once through `TurnCoordinator.executeDirective` on the action's `dir_` card and
+  removes the draft; in any other phase the draft waits in the DRAFTS block. NEW
+  `PartyActionService.pendingPlenumMotion(in:)` reads the latest plenum draft's
+  motion, so `executeAction` (when the card passes no motion) and `preview` use the
+  motion the player picked instead of `defaultMotion`. The "To the Committee"
+  confirmation line no longer says the cooldown "starts now".
+- **Preview of the plenum (minor).** Uses the draft's motion when there is one and
+  adds the elite gain only for the report.
+- **Legacy shim deleted.** `executeAction(_:targetCadre:targetDepartment:…)` had no
+  caller after the merge. `PartyTargetType.department` stays: `DirectivePhaseView
+  .targetPicker` (:1045) still names it (request 3 below).
+- **Skipped.** LANE-NOTES.md at the root: already moved by the merge. The preview
+  protocol has no motion parameter: resolved through the draft instead of a
+  protocol change (ControlShared.swift is not editable). Lane-C text: deferred per
+  the brief (list in request 6).
+
+## Requests after the fix pass
+
+1. **`Services/NomenklaturaService+Plenum.swift:446-447`, `Config/BalanceConfig.swift:2378-2379`,
+   `NomenklaturaTests/NomenklaturaBoardTests.swift:481`** (one commit): delete the
+   two `applyStat("standing"/"network", …)` lines in `convenePlenum`'s
+   `(.endorseReport, true)` case and the tunables `plenumReportStandingGain` /
+   `plenumReportNetworkGain`; flip the test line to
+   `XCTAssertEqual(game.intVariable(PartyActionService.plenumMandateKey), game.turnNumber + BalanceConfig.partyPlenumMandateTurns)`.
+   Optionally also `game.setIntVariable(PartyActionService.plenumMandateKey, game.turnNumber + BalanceConfig.partyPlenumMandateTurns)`
+   there, so a report carried outside the Party action buys the mandate too. Still
+   open: all three lines are present at 0eae6fa.
+2. **`Services/GameEngine.swift` (`processBureauOperations`, beside the
+   `PartyActionService.shared.advanceCampaigns` loop at :1636):** add
+   `_ = PartyActionService.shared.advanceCommonCause(game: game)`. Without it
+   councils never lapse and the lapse `coordinationSignal` never fires. Still missing.
+3. **`Views/Directive/DirectivePhaseView.swift:1045` (`targetPicker`, "party" case):**
+   `case .department, .none: return nil` → `case .none: return nil`; then delete
+   `PartyTargetType.department` (`Models/PartyAction.swift:80-83`) in the same commit.
+4. **`Services/GameBootstrapService.swift` (or `GameEngine`):** touch
+   `PartyActionService.shared` (and each bureau service's `shared`) once at bootstrap
+   so `BureauActionRegistry.owner(forAgendaItemId:)` is populated before the first
+   Standing Committee meeting; a `lever:party.…` item voted in a fresh process before
+   any Party access is otherwise dropped silently.
+5. **`Services/BureauOperationsService.swift` (`executePartyTask`):** optional,
+   `plenumMotion: PartyActionService.shared.pendingPlenumMotion(in: game)` makes the
+   draft's motion explicit; the service already falls back to it when the card passes
+   none. (The route through `queueForCommittee` and the `result.tookEffect` guard are
+   already in place.)
+6. **Lane C (text), for its list:** `PartyAction.swift` plenum `description`
+   ("Convene provincial party committee plenum") and `detailedDescription` ("Call a
+   full plenum of the provincial party committee…", it is a Central Committee count);
+   `PartyOrgan.displayName` "United Front Work Dept" → "Common Cause Department",
+   "Central Party School" → "Vanguard Institute", "Discipline Inspection" → "Central
+   Discipline Commission"; `PartyPortalView.swift:64` "Central Committee Organization
+   Department" → "Second Secretary of the Central Committee"; `:567` "Launch
+   ideological campaigns from the Actions tab" → "Thought campaigns run from the
+   Grid"; `Views/Directive/BureauCommandCard.swift:266` "Head, Organization
+   Department" → "Second Secretary".
+7. **`Views/Security/SecurityPortalView.swift:1571`** still executes for free behind
+   the same `P0-merge: draft via DirectiveDraftStore` comment; the Party portal's
+   pattern (write a `DirectiveDraft`; in the directive phase sign through
+   `TurnCoordinator.executeDirective` on the action's card) transfers directly.
+8. **P1 (society/economy):** reconcile the `party_common_cause` ledger with the
+   `cofront:<segment>` timed terms (one source of truth for "the councils sit";
+   `advanceCommonCause` lapses at `turnNumber + 1 >= untilTurn`); the "Common Cause
+   stipends" line in `EconomyService.processEconomy` from
+   `commonCauseLedger(for:).values.filter(\.active)` × `partyCommonCauseStipend`
+   (× `partyCommonCauseSkimMult` when `commonCauseChannelHolder(for:game:)?.personalityCorrupt > 60`).
+   The `society_state` gate in `validateAction` lifts by itself.
+9. **P4a:** `BalanceConfig.disciplineInspectionCorruptThreshold/EvidenceLevel`
+   (`BalanceConfig.swift:2030-2034`) are read by the interim `runSnapCheck`; retire
+   them with `runDigest`. `disciplineInspectionTargetDispositionHit` has no reader.
+   The Vet gate in `validateAction` deletes with `vetNextReview`.
+
+### Integrator disposition (2026-10-18)
+
+1. Plenum report — applied in `NomenklaturaService+Plenum.convenePlenum` (the standing/network lines are gone; a carried report sets `plenum_mandate_until`) and `NomenklaturaBoardTests:481` asserts the mandate. `plenumReportStandingGain`/`plenumReportNetworkGain` stay in `Config/BalanceConfig.swift` as unread symbols: the file is frozen for P0.
+2. `advanceCommonCause` — applied in `GameEngine.processBureauOperations` beside `advanceCampaigns`.
+3. `.department` — deleted from `DirectivePhaseView.targetPicker`, `BureauTask.needsTarget` and `PartyTargetType`.
+4. Registry at bootstrap — applied (`BureauActionRegistry.ensureRegistered()`).
+5. Explicit `plenumMotion:` in `executePartyTask` — skipped: the service already reads the draft's motion.
+6. Lane C text — left for the text pass.
+7. `SecurityPortalView` — applied: the row drafts (target, Committee route, intensified variant as `variantId`) and signs through `executeDirective` in the directive phase; the decree route is offered only in the directive phase.
+8–9. P1 / P4a — later phases.

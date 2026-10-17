@@ -106,7 +106,7 @@ class SecurityBriefingService {
                 fullDetails: "Subject \(detention.targetName) detained at \(detention.location.displayName) since Turn \(detention.initiatedTurn). Current phase: \(detention.phase.displayName). Evidence accumulated: \(detention.evidenceAccumulated)%. Confession status: \(detention.confessionObtained ? "OBTAINED" : "NOT YET"). Suicide watch: ACTIVE. Lawyer access: DENIED.",
                 rawIntelligence: "SPECIAL MEASURES REPORT: \(detention.targetName) (Pos \(detention.targetPosition)) under special measures detention at \(detention.location.displayName). Initiated by \(detention.initiatedByName). Duration: \(detention.turnsInDetention) weeks. Guards: \(detention.accompanyingProtectors). Evidence: \(detention.evidenceAccumulated)%. Confession: \(detention.confessionObtained). Implicated others: \(detention.implicatedCharacterIds.count). Refer to trial: \(detention.referredToTrial ? "YES" : "PENDING").",
                 sensitiveData: ["evidence": detention.evidenceAccumulated, "duration_weeks": detention.turnsInDetention * 2],
-                isUrgent: detention.turnsInDetention >= 10,
+                isUrgent: detention.turnsInDetention >= BalanceConfig.secSpecialMeasuresMaxTurns - 1,
                 reliabilityRating: "A",
                 recommendedActions: detention.confessionObtained ?
                     ["Refer to show trial", "Document implicated parties"] :
@@ -298,7 +298,8 @@ class SecurityBriefingService {
         // Count active operations
         let activeInvestigations = pendingActions.filter { $0.status == .inProgress }.count
         let activeDetentions = detentions.count
-        let pendingTrials = detentions.filter { $0.referredToTrial }.count
+        // A referral ends its hold, so the cases before the court are the live trials.
+        let pendingTrials = game.activeShowTrials.filter { $0.phase != .completed }.count
 
         // Calculate threat levels based on game state
         let stability = game.stability

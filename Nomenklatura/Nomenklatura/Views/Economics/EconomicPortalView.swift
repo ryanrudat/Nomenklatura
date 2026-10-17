@@ -1361,6 +1361,7 @@ struct EconomicActionCard: View {
     @State private var isExpanded = false
     @State private var showingConfirmation = false
     @State private var showingSectorSheet = false
+    @State private var showingLawSheet = false
     @State private var lastResult: EconomicActionService.ExecutionResult?
     // Selected execution profile (Tier B merge) — nil means the default profile.
     // e.g. meet_quota: Stakhanovite Push; reallocate_budget: Foreign Imports / Labor Transfer.
@@ -1385,6 +1386,17 @@ struct EconomicActionCard: View {
         action.requiresCommitteeApproval
             && action.id != "command_economy_reform"
             && game.standingCommittee != nil
+    }
+
+    /// The Economic Constitution's vote path is the law itself (design
+    /// §10.4.5): its Put to the Committee opens the same proposal sheet
+    /// Congress → Laws does, one rung at a time, and queues no lever item.
+    private var economicLaw: Law? {
+        game.laws.first { $0.lawId == ReformLaws.economicLawId }
+    }
+
+    private var offersLawRoute: Bool {
+        action.id == "command_economy_reform" && economicLaw != nil
     }
 
     /// The four costs of the selected profile (its own, else the action's).
@@ -1512,6 +1524,17 @@ struct EconomicActionCard: View {
                     Text("Acting now pays the Committee's toll. The vote carries no toll, but the item waits for the next meeting and the attention is spent either way.")
                         .font(.system(size: 9))
                         .foregroundColor(theme.inkGray)
+                } else if offersLawRoute {
+                    HStack(spacing: 8) {
+                        routeButton("\(action.actionVerb.uppercased()) NOW", route: .actNow, filled: false)
+                        pathButton("PUT TO THE COMMITTEE", filled: true) {
+                            showingLawSheet = true
+                        }
+                    }
+
+                    Text("Acting now pays the Committee's toll. The Economic Constitution is revised by law: the vote runs through Congress → Laws, one rung at a time.")
+                        .font(.system(size: 9))
+                        .foregroundColor(theme.inkGray)
                 } else {
                     routeButton(action.actionVerb.uppercased(), route: .actNow, filled: true)
                 }
@@ -1577,6 +1600,11 @@ struct EconomicActionCard: View {
                 }
             )
         }
+        .sheet(isPresented: $showingLawSheet) {
+            if let law = economicLaw {
+                LawProposalSheet(law: law, game: game)
+            }
+        }
     }
 
     private var confirmationTitle: String {
@@ -1605,10 +1633,14 @@ struct EconomicActionCard: View {
     }
 
     private func routeButton(_ label: String, route: EconomicActionRoute, filled: Bool) -> some View {
-        Button(action: {
+        pathButton(label, filled: filled) {
             pendingRoute = route
             showingConfirmation = true
-        }) {
+        }
+    }
+
+    private func pathButton(_ label: String, filled: Bool, onTap: @escaping () -> Void) -> some View {
+        Button(action: onTap) {
             Text(label)
                 .font(.system(size: 10, weight: .bold))
                 .foregroundColor(filled ? .white : theme.accentGold)

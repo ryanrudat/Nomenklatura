@@ -68,7 +68,12 @@ extension DeskView {
     func handleDynamicEventDismissed(_ response: EventResponse?) {
         guard let event = currentDynamicEvent else { return }
 
-        if let response = response {
+        // Dismissed without an answer: a climax applies its default (design
+        // §7.4.4) on exactly the path a tap takes; nothing happens for an
+        // event without one.
+        let response = response ?? DynamicEventResponseService.shared.defaultResponse(for: event)
+
+        if let response {
             // Handle position offer responses specially
             if event.eventType == .patronDirective {
                 handlePositionOfferResponse(response: response, event: event)
@@ -83,10 +88,6 @@ extension DeskView {
                response.text.lowercased().contains("file") {
                 saveEventToJournal(event)
             }
-        } else {
-            // Dismissed without an answer: a climax applies its default
-            // (design §7.4.4; nothing happens for an event without one).
-            DynamicEventResponseService.shared.applyDefaultResponse(for: event, game: game)
         }
 
         if let callbackFlag = event.callbackFlag, !game.flags.contains(callbackFlag) {

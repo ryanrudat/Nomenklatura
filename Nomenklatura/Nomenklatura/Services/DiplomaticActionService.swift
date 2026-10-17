@@ -7,9 +7,10 @@
 //  stored and rolled, the effects, ripples and delayed consequences, the
 //  treaties, the Committee route (ruling R21), the record store the
 //  newspaper reads, the cooldowns, and the recurring states (trade measures,
-//  the expeditionary contingent). Conforms to BureauActionOwner (§10.1) so
-//  the directive phase, the portal and the harness see one price, one
-//  availability and one preview per action.
+//  the expeditionary contingent). Conforms to BureauActionOwner (§10.1) so the
+//  directive phase, the portal and the harness see one price, one
+//  availability and one preview per action, and to DirectiveTargetOptions
+//  so the directive phase can pick a treaty.
 //
 
 import Foundation
@@ -25,7 +26,7 @@ struct ActionExecutionResult {
     let triggeredEvents: [String]
     let pendingRecord: DiplomaticActionRecord?
     /// True on every path past validation: an immediate roll won or lost, a
-    /// pending record, or an item queued for the Committee. The directive
+    /// pending record, or a motion queued for the Committee. The directive
     /// point is spent when this is true (R17), never on a refusal.
     let tookEffect: Bool
     /// The roll made (0 when nothing rolled) and the chance it rolled
@@ -65,19 +66,6 @@ final class DiplomaticActionService: BureauActionOwner {
         BureauActionRegistry.register(self)
     }
 
-    /// The interim handoff from the Embassy portal. `TurnCoordinator.executeDirective`
-    /// still takes only a country, so the portal stages the treaty choice and
-    /// the Committee route here and the next `executeAction` consumes them.
-    /// It goes when the directive plumbing passes `DirectiveTarget.treaty(id)`
-    /// and a `viaCommittee` flag through.
-    private var stagedTreatyId: String?
-    private var stagedViaCommittee = false
-
-    func stageDirectiveOptions(treatyId: String? = nil, viaCommittee: Bool = false) {
-        stagedTreatyId = treatyId
-        stagedViaCommittee = viaCommittee
-    }
-
     // MARK: - Available Actions
 
     /// Every action is the General Secretary's; the bureau has no track gate.
@@ -100,56 +88,9 @@ final class DiplomaticActionService: BureauActionOwner {
         return onCooldown
     }
 
-    // MARK: - Directive cards
-
-    /// The directive card for an action (`dir_<id>`), with `isAvailable`,
-    /// `unavailableReason` and `cooldownRemaining` set from this service, as
-    /// §10.1's `BureauTask.directiveTasks(for:game:)` builds it for every
-    /// bureau. The Embassy portal signs through it; the directive phase and
-    /// the harness switch to it with the shared builder.
-    func directiveTask(for action: DiplomaticAction, game: Game) -> BureauTask {
-        let lock = availability(of: action.id, target: nil, game: game)
-        let risk: BureauRiskLevel
-        switch action.riskLevel {
-        case .minimal: risk = .minimal
-        case .low: risk = .low
-        case .moderate: risk = .moderate
-        case .high: risk = .high
-        case .extreme: risk = .critical
-        }
-        return BureauTask(
-            id: "dir_\(action.id)",
-            bureauTrack: ExpandedCareerTrack.foreignAffairs.rawValue,
-            name: action.name,
-            briefDescription: action.description,
-            fullDescription: action.detailedDescription,
-            iconName: action.iconName,
-            actionId: action.id,
-            actionCategory: "diplomatic",
-            minimumPosition: action.minimumPositionIndex,
-            cooldownTurns: action.cooldownTurns,
-            isAvailable: lock == nil,
-            unavailableReason: lock.map(Self.text(for:)),
-            cooldownRemaining: actionsOnCooldown(for: game)[action.id] ?? 0,
-            estimatedDuration: action.executionTurns > 1 ? action.executionTurns : nil,
-            riskLevel: risk,
-            potentialEffects: []
-        )
-    }
-
-    func directiveTasks(for game: Game) -> [BureauTask] {
-        DiplomaticAction.allActions.map { directiveTask(for: $0, game: game) }
-    }
-
-    private static func text(for lock: LockReason) -> String {
-        switch lock {
-        case .cooldownActive(let remaining): return "On cooldown for \(remaining) more turn(s)"
-        case .other(let reason): return reason
-        case .positionTooLow(let required, _): return "Requires Position \(required)"
-        case .statTooLow(let stat, let required): return "Requires \(stat) \(required)"
-        case .lawNotPassed: return "Blocked by law"
-        }
-    }
+    // The directive cards (`dir_<id>`) come from the one builder,
+    // `BureauTask.directiveTasks(for: .foreignAffairs, game:)`, which reads
+    // this owner's `availability` (§10.1, 10.6.6 item 17).
 
     // MARK: - Validation
 
@@ -490,14 +431,21 @@ final class DiplomaticActionService: BureauActionOwner {
     ]
 
     /// A Committee-flagged action that was put to the vote (R21). Parses the
-    /// lever id, re-runs the gates against that country or treaty (the
-    /// cooldown started when it was queued) and, on a pass, executes with no
-    /// bypass price. A rejected or lapsed item refunds nothing.
+    /// lever id, re-runs the gates against that country or treaty and, on a
+    /// pass, executes with no bypass price. A rejected or lapsed item refunds
+    /// nothing: the DP went at signing and the cooldown runs either way.
     func resolveAgendaItem(_ item: CommitteeAgendaItem, passed: Bool, game: Game) {
         guard let leverId = item.relatedLeverId,
               let parsed = LeverAgendaId.parse(leverId),
               parsed.bureau == .foreignAffairs,
               let action = DiplomaticAction.action(withId: parsed.actionId) else { return }
+
+        // The cooldown belongs to the motion, not the vote. `queueForCommittee`
+        // starts it; a motion queued by another route (none sets a cooldown)
+        // starts it here at the latest.
+        if !getCooldownTracker(for: game).isOnCooldown(actionId: action.id, currentTurn: game.turnNumber) {
+            setCooldown(actionId: action.id, cooldownTurns: action.cooldownTurns, for: game)
+        }
 
         guard passed else {
             logEvent(game, importance: 5, "The Standing Committee declined \(action.name).")
@@ -672,9 +620,11 @@ final class DiplomaticActionService: BureauActionOwner {
     // MARK: - Execution
 
     /// Execute a diplomatic action. `treatyId` names the treaty a withdrawal
-    /// is aimed at; `viaCommittee` puts a Committee-flagged action to the vote
-    /// instead of paying the bypass price (R21). Both default to the options
-    /// the Embassy portal staged, if any.
+    /// is aimed at. For a Committee-flagged action, `viaCommittee` puts the
+    /// motion to the vote (R21; `resolveAgendaItem` executes it with no toll
+    /// if it carries) and is refused when no Committee is seated; otherwise
+    /// the action runs now at the tiered bypass price. `TurnCoordinator.executeDirective`
+    /// spends the DP and records the bureau's use when the result `tookEffect`.
     func executeAction(
         _ action: DiplomaticAction,
         targetCountry: ForeignCountry?,
@@ -683,24 +633,20 @@ final class DiplomaticActionService: BureauActionOwner {
         for game: Game,
         modelContext: ModelContext
     ) -> ActionExecutionResult {
-        let treatyId = treatyId ?? stagedTreatyId
-        let viaCommittee = viaCommittee || stagedViaCommittee
-        stagedTreatyId = nil
-        stagedViaCommittee = false
-
         // Final validation
         let validation = validateAction(action, targetCountry: targetCountry, treatyId: treatyId, for: game)
         guard validation.canExecute else {
             return .refused(validation.reason ?? "Cannot execute action")
         }
 
-        // Past validation the action takes effect (R17): the bureau was tended.
-        game.recordBureauUse(.foreignAffairs)
-
         if action.requiresCommitteeApproval {
-            if viaCommittee,
-               let queued = queueForCommittee(action, targetCountry: targetCountry, treatyId: treatyId, chance: validation.successChance, game: game) {
-                return queued
+            if viaCommittee {
+                // The player chose the vote; a missing Committee is a refusal,
+                // never a silent fall-through to the bypass toll.
+                guard game.standingCommittee != nil else {
+                    return .refused("No Standing Committee is seated to receive the motion")
+                }
+                return queueForCommittee(action, targetCountry: targetCountry, treatyId: treatyId, chance: validation.successChance, game: game)
             }
             // Act now: the tiered bypass price.
             game.applyCommitteeBypassCost(actionTitle: action.name)
@@ -716,33 +662,22 @@ final class DiplomaticActionService: BureauActionOwner {
         )
     }
 
-    /// Start a multi-turn action or resolve an immediate one.
-    private func performAction(
-        _ action: DiplomaticAction,
-        targetCountry: ForeignCountry?,
-        treatyId: String?,
-        game: Game,
-        successChance: Int,
-        applyCooldown: Bool
-    ) -> ActionExecutionResult {
-        if action.executionTurns > 0 {
-            return initiateMultiTurnAction(action, targetCountry: targetCountry, treatyId: treatyId, game: game, successChance: successChance, applyCooldown: applyCooldown)
-        }
-        return resolveAction(action, targetCountry: targetCountry, treatyId: treatyId, game: game, successChance: successChance, applyCooldown: applyCooldown, writeRecord: true)
-    }
-
     /// Put to the Committee (R21): a `CommitteeAgendaItem` under
-    /// `lever:foreign.<actionId>:<target>:<turn>`. The DP is spent and the
-    /// cooldown starts now; `resolveAgendaItem` executes it if it passes.
-    /// nil when no committee is seated, in which case the caller acts now.
+    /// `lever:foreign.<actionId>:<target>:<turn>`, carrying
+    /// `committee_queued_<actionId>` in `triggeredEvents` so
+    /// `TurnCoordinator.executeDiplomaticDirective` reads the route. The DP is
+    /// spent and the cooldown starts now; `resolveAgendaItem` executes the
+    /// motion if it passes. The caller has checked a Committee is seated.
     private func queueForCommittee(
         _ action: DiplomaticAction,
         targetCountry: ForeignCountry?,
         treatyId: String?,
         chance: Int,
         game: Game
-    ) -> ActionExecutionResult? {
-        guard let committee = game.standingCommittee else { return nil }
+    ) -> ActionExecutionResult {
+        guard let committee = game.standingCommittee else {
+            return .refused("No Standing Committee is seated to receive the motion")
+        }
         let target: DirectiveTarget?
         if let treatyId {
             target = .treaty(treatyId)
@@ -750,7 +685,7 @@ final class DiplomaticActionService: BureauActionOwner {
             target = targetCountry.map { .country($0.countryId) }
         }
         guard let leverId = LeverAgendaId.make(bureau: .foreignAffairs, actionId: action.id, target: target, turn: game.turnNumber) else {
-            return nil
+            return .refused("This bureau cannot put motions to the Committee")
         }
 
         var agenda = committee.pendingAgenda
@@ -782,6 +717,43 @@ final class DiplomaticActionService: BureauActionOwner {
             roll: 0,
             successChance: chance
         )
+    }
+
+    /// Start a multi-turn action or resolve an immediate one. The one-off
+    /// treasury is paid here, at signing and before any roll (§10.1 rule 3,
+    /// R5): a summit's or an operation's cost is owed when it is announced,
+    /// win or lose. `resolveAction` settles only what remains.
+    private func performAction(
+        _ action: DiplomaticAction,
+        targetCountry: ForeignCountry?,
+        treatyId: String?,
+        game: Game,
+        successChance: Int,
+        applyCooldown: Bool
+    ) -> ActionExecutionResult {
+        let upfront = Self.treasuryPaidAtSigning(for: action)
+        if upfront > 0 {
+            game.applyStat("treasury", change: -upfront)
+        }
+
+        if action.executionTurns > 0 {
+            return initiateMultiTurnAction(action, targetCountry: targetCountry, treatyId: treatyId, game: game, successChance: successChance, applyCooldown: applyCooldown)
+        }
+        return resolveAction(action, targetCountry: targetCountry, treatyId: treatyId, game: game, successChance: successChance, applyCooldown: applyCooldown, writeRecord: true)
+    }
+
+    /// The one-off cost charged at signing: the success cost when it is a
+    /// cost. A gain (a negative cost) and a dearer failure settle at the roll.
+    private static func treasuryPaidAtSigning(for action: DiplomaticAction) -> Int {
+        max(0, action.successEffects.treasuryCost)
+    }
+
+    /// What the roll still owes or pays after the signing charge: a success
+    /// pays out its gain; a failure that costs more than was paid charges the
+    /// difference, and one that costs less refunds nothing.
+    private static func treasurySettlement(for action: DiplomaticAction, effects: DiplomaticEffects, succeeded: Bool) -> Int {
+        let remaining = effects.treasuryCost - treasuryPaidAtSigning(for: action)
+        return succeeded ? -remaining : -max(0, remaining)
     }
 
     /// Initiate a multi-turn action (creates pending record)
@@ -852,7 +824,12 @@ final class DiplomaticActionService: BureauActionOwner {
         // Apply effects
         var triggeredEvents: [String] = []
 
-        applyEffects(effects, targetCountry: targetCountry, game: game)
+        applyEffects(
+            effects,
+            treasuryChange: Self.treasurySettlement(for: action, effects: effects, succeeded: succeeded),
+            targetCountry: targetCountry,
+            game: game
+        )
 
         if let country = targetCountry {
             let hostile = Self.isHostile(relationshipChange: effects.relationshipChange, tensionChange: effects.tensionChange)
@@ -874,6 +851,7 @@ final class DiplomaticActionService: BureauActionOwner {
                     targetCountryName: country.name,
                     relationshipChange: effects.relationshipChange,
                     tensionChange: effects.tensionChange,
+                    openedTradeTreaty: succeeded && effects.triggersTreaty == .tradeAgreement,
                     game: game
                 )
             }
@@ -947,9 +925,12 @@ final class DiplomaticActionService: BureauActionOwner {
 
     // MARK: - Effect Application
 
-    /// Apply diplomatic effects to the game state
+    /// Apply diplomatic effects to the game state. `treasuryChange` is the
+    /// roll's settlement (`treasurySettlement`), since the one-off cost was
+    /// paid at signing.
     private func applyEffects(
         _ effects: DiplomaticEffects,
+        treasuryChange: Int,
         targetCountry: ForeignCountry?,
         game: Game
     ) {
@@ -969,8 +950,8 @@ final class DiplomaticActionService: BureauActionOwner {
         // (Bloc-wide reactions, including blocRelationshipChange, are applied
         // once, by DiplomaticRippleService.)
 
-        // Apply treasury cost/gain and player stats through unified stat pipeline.
-        game.applyStat("treasury", change: -effects.treasuryCost)
+        // Settle the treasury and apply player stats through the unified stat pipeline.
+        game.applyStat("treasury", change: treasuryChange)
         game.applyStat("standing", change: effects.standingChange)
         game.applyStat("network", change: effects.networkChange)
 
@@ -1420,6 +1401,23 @@ final class DiplomaticActionService: BureauActionOwner {
 
     private func saveRecords(_ records: [DiplomaticActionRecord], for game: Game) {
         game.pendingDiplomaticActionsData = try? JSONEncoder().encode(records)
+    }
+}
+
+// MARK: - Directive-phase treaty picker
+
+extension DiplomaticActionService: DirectiveTargetOptions {
+    /// The directive phase's picker for Withdraw from a Treaty (10.6.6 item
+    /// 7): every treaty held, as `.treaty(id)`, countries in `countryId`
+    /// order and each country's treaties by (signedTurn, type). Other actions
+    /// list nothing and keep the view's country picker.
+    func targetOptions(for actionId: String, game: Game) -> [DirectiveTarget] {
+        guard let action = DiplomaticAction.action(withId: actionId), action.targetType == .treaty else { return [] }
+        return sortedCountries(in: game).flatMap { country in
+            country.treaties
+                .sorted { ($0.signedTurn, $0.type.rawValue) < ($1.signedTurn, $1.type.rawValue) }
+                .map { DirectiveTarget.treaty($0.id) }
+        }
     }
 }
 

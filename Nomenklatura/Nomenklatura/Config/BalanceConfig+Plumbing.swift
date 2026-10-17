@@ -26,6 +26,6 @@ extension BalanceConfig {
     /// advances or resolves at end of turn (§10.5.1 fix 6: results reach the player).
     static var bureauOperationEventImportance: Int = 6
 
-    /// Treasury noted on the Inspection Team card (§5.10: 1 DP + 6 treasury).
-    static var secVerticalInspectionTreasuryCost: Int = 6
+    // The Inspection Team's treasury is `secInspectionTreasury` (Security
+    // block): the action charges it at signing, and the card reads it.
 }

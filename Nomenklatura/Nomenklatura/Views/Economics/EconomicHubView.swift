@@ -450,6 +450,8 @@ struct EconomicHubView: View {
                     let locked = game.creditStanceCooldownRemaining > 0 && !isActive
                     Button {
                         game.setCreditStance(stance)
+                        // The dial counts as directing Economic Planning (design §10.4.3).
+                        EconomicActionService.shared.recordBureauUse(game: game)
                     } label: {
                         Text(stance.displayName)
                             .font(.system(size: 11, weight: .heavy, design: .monospaced))

@@ -816,60 +816,6 @@ extension ForeignAgentStatus: Codable {
     }
 }
 
-// MARK: - NPC Diplomatic Action Types
-
-/// Types of diplomatic actions taken by Foreign Affairs NPCs (for newspapers/events)
-enum NPCDiplomaticActionType: String, Codable, CaseIterable {
-    case proposedTreaty             // NPC proposed a treaty
-    case conductedNegotiations      // Ongoing diplomatic talks
-    case strengthenedAlliance       // Improved relations with ally
-    case counteredWesternInfluence  // Blocked capitalist influence
-    case expandedTrade              // New trade agreements
-    case defusedCrisis              // Resolved diplomatic incident
-    case conductedEspionage         // Intelligence operation (classified)
-    case proposedPolicyChange       // Submitted policy to Standing Committee
-    case respondedToCrisis          // Reacted to international event
-
-    /// Human-readable display name
-    var displayName: String {
-        switch self {
-        case .proposedTreaty: return "Treaty Proposal"
-        case .conductedNegotiations: return "Diplomatic Negotiations"
-        case .strengthenedAlliance: return "Alliance Strengthening"
-        case .counteredWesternInfluence: return "Countering Western Influence"
-        case .expandedTrade: return "Trade Expansion"
-        case .defusedCrisis: return "Crisis Resolution"
-        case .conductedEspionage: return "Intelligence Activity"
-        case .proposedPolicyChange: return "Policy Proposal"
-        case .respondedToCrisis: return "Crisis Response"
-        }
-    }
-
-    /// Whether this action is newsworthy (should appear in newspapers)
-    var isNewsworthy: Bool {
-        switch self {
-        case .conductedEspionage:
-            return false  // Classified
-        default:
-            return true
-        }
-    }
-
-    /// Importance level for headlines (1-5)
-    var importance: Int {
-        switch self {
-        case .proposedTreaty, .defusedCrisis, .respondedToCrisis:
-            return 4  // Major news
-        case .strengthenedAlliance, .counteredWesternInfluence:
-            return 3  // Significant
-        case .conductedNegotiations, .expandedTrade, .proposedPolicyChange:
-            return 2  // Moderate
-        case .conductedEspionage:
-            return 1  // Not public
-        }
-    }
-}
-
 // MARK: - Foreign Powers Helper
 
 /// Helper to get recruitment intensity for foreign powers

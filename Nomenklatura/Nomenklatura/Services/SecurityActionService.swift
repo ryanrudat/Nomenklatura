@@ -38,6 +38,11 @@ final class SecurityActionService {
     /// - Parameter viaDecree: When `true`, validates as a Chairman's Decree — bypasses the
     ///   Standing Committee approval gate and the `maxTargetPosition` ceiling, but requires
     ///   `game.decreeChargesRemaining > 0`. The action must also have `canBeDecree == true`.
+    ///
+    /// A `.character` action validated with no target runs only its
+    /// target-independent checks and reads as available pending a target:
+    /// `BureauTask.directiveTasks` builds every card from this before one is
+    /// chosen (§10.2.1). Execution refuses a missing target (`perform`).
     func validateAction(
         _ action: SecurityAction,
         targetCharacter: GameCharacter?,
@@ -115,10 +120,7 @@ final class SecurityActionService {
         // Decree bypasses the Standing Committee gate entirely; a Committee pass has it.
         var requiresApproval = (viaDecree || route == .committeeApproved) ? false : action.requiresCommitteeApproval
 
-        if action.targetType == .character {
-            guard let target = targetCharacter else {
-                return ActionValidationResult(canExecute: false, reason: "No target named", successChance: 0, treasuryCost: treasuryCost)
-            }
+        if action.targetType == .character, let target = targetCharacter {
             let targetPosition = target.positionIndex ?? 0
 
             // Decree bypasses the maxTargetPosition ceiling — Chairman can reach anyone.
@@ -202,8 +204,13 @@ final class SecurityActionService {
             if roster.count >= BalanceConfig.secSourceMax {
                 return "\(BalanceConfig.secSourceMax) sources are already in place"
             }
-            if let target = targetCharacter, roster.contains(where: { $0.targetId == target.id.uuidString }) {
-                return "A source already sits beside \(target.name)"
+            if let target = targetCharacter {
+                if roster.contains(where: { $0.targetId == target.id.uuidString }) {
+                    return "A source already sits beside \(target.name)"
+                }
+                if isVoteBearingHolder(target, game: game) == false {
+                    return "\(target.name) holds no post"
+                }
             }
             return nil
 
@@ -212,8 +219,13 @@ final class SecurityActionService {
             if LayerId.mobility.openingLevel < BalanceConfig.secHoldMobilityMin {
                 return "The Exit Gate does not exist yet"
             }
-            if let target = targetCharacter, passportHolds(for: game).contains(where: { $0.isActive && $0.targetId == target.id.uuidString }) {
-                return "\(target.name)'s papers are already held"
+            if let target = targetCharacter {
+                if passportHolds(for: game).contains(where: { $0.isActive && $0.targetId == target.id.uuidString }) {
+                    return "\(target.name)'s papers are already held"
+                }
+                if isVoteBearingHolder(target, game: game) == false {
+                    return "\(target.name) holds no post"
+                }
             }
             return nil
 
@@ -231,6 +243,14 @@ final class SecurityActionService {
     /// P5: `CharacterRole.founder` lands with the firms. Inert until then.
     private func isFounder(_ character: GameCharacter) -> Bool {
         false
+    }
+
+    /// Place a Source and Hold the Passport reach "any vote-bearing holder up
+    /// to Position 6" (§10.2.3): a cadre who holds a board post. nil before a
+    /// board exists, when the gate does not apply.
+    func isVoteBearingHolder(_ character: GameCharacter, game: Game) -> Bool? {
+        guard NomenklaturaService.shared.board(in: game) != nil else { return nil }
+        return postId(heldBy: character, game: game) != nil
     }
 
     // MARK: - Operators (§10.2.1)
@@ -377,10 +397,17 @@ final class SecurityActionService {
         }
 
         // The operator's competence scales the summed chance; the bureau
-        // chief stands in while the post is vacant.
+        // chief stands in while the post is vacant. When no post runs it
+        // (the findings come to you alone under investigation_gs_office) the
+        // stand-in is neutral.
         let operatorResolution = resolveOperator(for: action, targetCharacter: targetCharacter, game: game)
-        let operatorHolder = operatorResolution.holder ?? bureauChief(for: "securityServices", in: game)
-        let modifier = operatorHolder?.competenceSuccessModifier ?? 1.0
+        let modifier: Double
+        if operatorResolution.postId == nil {
+            modifier = 1.0
+        } else {
+            let operatorHolder = operatorResolution.holder ?? bureauChief(for: "securityServices", in: game)
+            modifier = operatorHolder?.competenceSuccessModifier ?? 1.0
+        }
         chance = Int((Double(chance) * modifier).rounded())
 
         // An operator against you sandbags the case.
@@ -451,6 +478,11 @@ final class SecurityActionService {
         route: Route
     ) -> ExecutionResult {
         let faction = action.targetType == .faction ? (targetFaction ?? defaultFactionTarget(game: game)) : targetFaction
+
+        // A card validates without a target; an order needs one.
+        if action.targetType == .character, targetCharacter == nil {
+            return .refused("No target named")
+        }
 
         // Validate first
         let validation = validate(action, targetCharacter: targetCharacter, targetFaction: faction,
@@ -578,9 +610,11 @@ final class SecurityActionService {
         if let minister = service.holder(of: SecurityAction.OperatorPost.publicSecurity, in: game) {
             minister.disposition = max(-100, minister.disposition + BalanceConfig.secRectifyMinisterDisposition)
         }
-        // A second within the window: the organs have learned to perform.
+        // A second within the window: the organs have learned to perform. The
+        // window equals the cooldown (§10.2.3 gives both 16), so a repeat at
+        // the cooldown's end counts as within it.
         let previous = game.variables[Self.rectifyLastTurnKey].flatMap { Int($0) }
-        let repeated = previous.map { game.turnNumber - $0 < BalanceConfig.secRectifyRepeatWindow } ?? false
+        let repeated = previous.map { game.turnNumber - $0 <= BalanceConfig.secRectifyRepeatWindow } ?? false
         game.variables[Self.rectifyRepeatKey] = repeated ? "1" : "0"
         game.variables[Self.rectifyLastTurnKey] = String(game.turnNumber)
         // P2: surveillance_state.rectifyUntilTurn = turn + secRectifyTurns (capacity P ×0.8).
@@ -913,12 +947,22 @@ final class SecurityActionService {
     }
 
     /// Advance a hold by one turn. The hold lasts at most
-    /// `secSpecialMeasuresMaxTurns` (4): isolation, interrogation from turn 2,
-    /// the confession sought from turn 3 (or from evidence 50), documentation
-    /// and referral by the limit. Press the Case speeds the confession.
+    /// `secSpecialMeasuresMaxTurns` (4): isolation at turn 1, interrogation
+    /// from turn 2, the confession sought from turn 3 (rolled on the advance
+    /// that opens the phase and on every advance after), documentation and
+    /// referral by the limit. Press the Case speeds the confession.
     func advanceDetention(_ detention: inout ShuangguiDetention, game: Game, modelContext: ModelContext) {
         var rng = game.rng
         defer { game.rng = rng }
+
+        // A detainee who died outside the hold (an arranged accident, another
+        // system's death) ends it: nothing to question, release or arraign,
+        // and no second charge for the death.
+        guard let target = game.character(withId: detention.targetCharacterId), target.isAlive else {
+            detention.outcome = .diedInDetention
+            return
+        }
+
         let phaseBeforeAdvance = detention.phase
         detention.turnsInDetention += 1
         let limit = detention.maxDetentionTurns
@@ -927,43 +971,43 @@ final class SecurityActionService {
         let evidenceGain = Int.random(in: BalanceConfig.secSpecialMeasuresEvidenceRange, using: &rng)
         detention.evidenceAccumulated = min(100, detention.evidenceAccumulated + evidenceGain)
 
-        // Phase progression based on evidence and time
+        // Phase progression by time: one step an advance.
         switch detention.phase {
         case .isolation:
             if detention.turnsInDetention >= 2 {
                 detention.phase = .interrogation
             }
         case .interrogation:
-            if detention.turnsInDetention >= 3 || detention.evidenceAccumulated >= 50 {
+            if detention.turnsInDetention >= 3 {
                 detention.phase = .confession
-            }
-        case .confession:
-            // Check for confession based on target personality
-            if let target = game.character(withId: detention.targetCharacterId) {
-                let confessionChance = calculateConfessionChance(target: target, detention: detention)
-                detention.pressBonus = nil   // the pressure was spent on this roll
-                if Int.random(in: 1...100, using: &rng) <= confessionChance {
-                    detention.confessionObtained = true
-                    detention.confessionType = determineConfessionType(target: target, using: &rng)
-
-                    // Implicates others? Under Full Pressure the names come from anyone.
-                    if detention.confessionType == .implicatedOthers {
-                        detention.implicatedCharacterIds = generateImplicatedCharacters(
-                            from: target, game: game, using: &rng,
-                            tailFirst: !(detention.fullPressureUsed ?? false)
-                        )
-                    }
-
-                    detention.phase = .documentation
-                }
             }
         case .documentation:
             if detention.turnsInDetention >= limit {
                 detention.phase = .referral
             }
-        case .referral:
-            // Ready for outcome
+        case .confession, .referral:
             break
+        }
+
+        // The confession is sought on the advance that opens the phase, so a
+        // 4-turn hold rolls at turns 3 and 4; Press the Case feeds the next roll.
+        if detention.phase == .confession {
+            let confessionChance = calculateConfessionChance(target: target, detention: detention)
+            detention.pressBonus = nil   // the pressure was spent on this roll
+            if Int.random(in: 1...100, using: &rng) <= confessionChance {
+                detention.confessionObtained = true
+                detention.confessionType = determineConfessionType(target: target, using: &rng)
+
+                // Implicates others? Under Full Pressure the names come from anyone.
+                if detention.confessionType == .implicatedOthers {
+                    detention.implicatedCharacterIds = generateImplicatedCharacters(
+                        from: target, game: game, using: &rng,
+                        tailFirst: !(detention.fullPressureUsed ?? false)
+                    )
+                }
+
+                detention.phase = .documentation
+            }
         }
 
         // Keep the canonical prosecution registry in step with detention
@@ -984,9 +1028,7 @@ final class SecurityActionService {
             && detention.evidenceAccumulated >= BalanceConfig.secDetentionDeathEvidence {
             if Int.random(in: 1...100, using: &rng) <= BalanceConfig.secDetentionDeathChance {
                 detention.outcome = .diedInDetention
-                if let target = game.character(withId: detention.targetCharacterId) {
-                    executeCharacter(target, method: .detention, game: game, modelContext: modelContext)
-                }
+                executeCharacter(target, method: .detention, game: game, modelContext: modelContext)
             }
         }
     }
@@ -1091,6 +1133,13 @@ final class SecurityActionService {
         let description: String
     }
 
+    /// Press is hidden, not merely locked, on a founder's hold: those run
+    /// through Firms (§6.3). The portal reads this, never the lock's text.
+    func pressIsHidden(_ detention: ShuangguiDetention, game: Game) -> Bool {
+        guard let target = game.character(withId: detention.targetCharacterId) else { return false }
+        return isFounder(target)
+    }
+
     /// Why a hold cannot be pressed now; nil when it can.
     func pressAvailability(_ detention: ShuangguiDetention, game: Game) -> String? {
         guard detention.outcome == nil else { return "The hold has resolved" }
@@ -1134,8 +1183,9 @@ final class SecurityActionService {
         if fullPressure {
             detentions[index].fullPressureUsed = true
             game.applyStat("internationalStanding", change: BalanceConfig.secPressFullInternational)
-            // P0-merge: ShowTrialService.calculateResistance adds secPressFullResistance after a
-            // resisted confession under Full Pressure (LANE-NOTES).
+            // ShowTrialService.calculateResistance adds secPressFullResistance
+            // when the hold used Full Pressure and still got no confession
+            // (`referForTrial` writes the marker).
         }
         saveActiveDetentions(detentions, for: game)
 
@@ -1212,6 +1262,17 @@ final class SecurityActionService {
     /// the record waits for the layers to find it.
     private func arrangeAccident(on target: GameCharacter, game: Game, modelContext: ModelContext) {
         executeCharacter(target, method: .accident, game: game, modelContext: modelContext, chargeCosts: false)
+
+        // A held official's hold ends with him: the record closes here, so the
+        // per-turn advance never questions, releases or arraigns a dead man,
+        // and the death is charged once (the action's profile).
+        var detentions = getActiveDetentions(for: game)
+        if let index = detentions.firstIndex(where: { $0.targetCharacterId == target.id.uuidString && $0.outcome == nil }) {
+            detentions.remove(at: index)
+            saveActiveDetentions(detentions, for: game)
+        }
+        ProsecutionPipelineService.shared.close(target: target.id, in: game)
+
         ControlHooks.addPlayerFile(BalanceConfig.secAccidentPlayerFile, game: game)
         ControlHooks.setSocietyTimedTerm(
             SocietyTimedTerm(source: "accident:\(target.id.uuidString)", segments: [:],
@@ -1267,11 +1328,18 @@ final class SecurityActionService {
             detentions[index].referredToTrial = true
             let detention = detentions.remove(at: index)
             saveActiveDetentions(detentions, for: game)
+            // The hold is gone by the time the court sits: a detainee who took
+            // Full Pressure and still did not confess is hardened, and the flag
+            // travels as a marker ShowTrialService.calculateResistance reads
+            // (+secPressFullResistance) and clears when the trial completes.
+            if detention.fullPressureUsed == true, !detention.confessionObtained {
+                game.variables["security_press_full_\(target.id.uuidString)"] = "1"
+            }
             applyDetentionOutcome(.referredToTrial, detention: detention, game: game, modelContext: modelContext)
         } else {
             initiateShowTrial(for: target, game: game, modelContext: modelContext)
         }
-        // P0-merge: ShowTrialService.initiateTrial keeps max(existing, charges) evidence (LANE-NOTES).
+        // ShowTrialService.initiateTrial keeps max(existing, charges) evidence.
 
         ControlHooks.enqueueSocietyImpulse(
             SocietyImpulse.on(.urbanMiddle, kind: .visibleRepression,
@@ -1498,6 +1566,12 @@ final class SecurityActionService {
         modelContext: ModelContext
     ) {
         guard let target = game.character(withId: detention.targetCharacterId) else { return }
+
+        // A dead detainee is neither released nor arraigned; the lane closes.
+        guard target.isAlive else {
+            ProsecutionPipelineService.shared.close(target: target.id, in: game)
+            return
+        }
 
         switch outcome {
         case .cleared, .warned:
@@ -1890,6 +1964,8 @@ final class SecurityActionService {
     // MARK: - Hold the Passport (§10.2.3)
 
     private static let holdsKey = "security_passport_holds"
+    /// §3.3's periphery program zone: its officials' families are periphery.
+    private static let peripheryRegionId = "zone_7"
 
     /// Every hold, active and ended, in the order they were placed.
     func passportHolds(for game: Game) -> [PassportHold] {
@@ -1936,12 +2012,14 @@ final class SecurityActionService {
         target.disposition = max(-100, target.disposition + BalanceConfig.secHoldDisposition / scale)
         target.grudgeLevel = max(-100, target.grudgeLevel + BalanceConfig.secHoldGrudge / scale)
 
-        // The family's grievance: the official's home segment, in his region if he has one.
+        // The family's grievance: the official's home segment (urbanMiddle, or
+        // periphery for the Border Zone's holder), in his region if he has one.
         let regionId = postId(heldBy: target, game: game).flatMap { postId in
             NomenklaturaCatalog.posts.first(where: { $0.id == postId })?.regionId
         }
+        let homeSegment: SegmentId = regionId == Self.peripheryRegionId ? .periphery : .urbanMiddle
         ControlHooks.enqueueSocietyImpulse(
-            SocietyImpulse.on(.urbanMiddle, kind: .grievanceShock, regionId: regionId,
+            SocietyImpulse.on(homeSegment, kind: .grievanceShock, regionId: regionId,
                               intensity: BalanceConfig.secHoldGrievanceIntensity * (repeated ? 2 : 1),
                               visible: false, source: "hold_passport"),
             game: game
@@ -1953,7 +2031,7 @@ final class SecurityActionService {
         // runs at +secHoldFamilyPressureBonus; a periphery official's exiled kin write varesh_abroad_hold_passport
         // through JudgmentLedger; the relative's citizen file reaches the Desk (P7).
         // P2: secHoldUpkeep/turn on §3.8's Active-orders line (R5); Data Administration bias +2 on him.
-        // P0-merge: NPCLifeEventsService zeroes defectionBaseChance for a held official (LANE-NOTES).
+        // NPCLifeEventsService.checkDefection skips a held official (isPassportHeld).
 
         let event = GameEvent(
             turnNumber: game.turnNumber,
@@ -2141,11 +2219,14 @@ extension SecurityActionService {
         intensified: Bool = false,
         for game: Game
     ) -> Bool {
-        guard action.requiresCommitteeApproval, let committee = game.standingCommittee else { return false }
+        guard let committee = game.standingCommittee else { return false }
         let faction = action.targetType == .faction ? (targetFaction ?? defaultFactionTarget(game: game)) : targetFaction
         let validation = validate(action, targetCharacter: targetCharacter, targetFaction: faction,
                                   for: game, viaDecree: false, intensified: intensified, route: .direct)
         guard validation.canExecute else { return false }
+        // The vote is offered wherever Act now would charge the bypass cost:
+        // the model's flag, or a target above `requiresApprovalAbove`.
+        guard action.requiresCommitteeApproval || validation.requiresApproval else { return false }
 
         let target: DirectiveTarget?
         if let faction { target = .faction(faction.factionId) }
@@ -2414,6 +2495,12 @@ extension SecurityActionService: BureauActionOwner {
 
         guard passed else {
             lapse("the Standing Committee declined it.")
+            return
+        }
+        // The Committee voted on a named target; if it is gone the item lapses
+        // rather than running against a target the Committee never saw.
+        if parsed.targetKey != nil, character == nil, faction == nil {
+            lapse("approved, but its target is no longer on the board.")
             return
         }
         guard let context = game.modelContext else {

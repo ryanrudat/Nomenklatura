@@ -731,6 +731,9 @@ final class NomenklaturaService {
         return game.characters
             .filter { character in
                 guard character.isActive, character.isAlive, isCadre(character) else { return false }
+                // A Political Clearance Hold keeps the cadre out of the three
+                // held army posts (10.5.3).
+                if MilitaryActionService.shared.isVettingHeld(character.id, postId: post.id, game: game) { return false }
                 guard let currentId = self.postId(heldBy: character, board: board, game: game) else { return true }
                 guard currentId != post.id, let current = NomenklaturaCatalog.post(currentId) else { return false }
                 // Sidelined officials stay sidelined; demotions go through Rotate.
@@ -858,6 +861,10 @@ final class NomenklaturaService {
         guard character.isActive else {
             return NomenklaturaMoveResult(success: false, message: "\(character.name) is not available for appointment.")
         }
+        if MilitaryAction.vettingHeldPostIds.contains(postId),
+           let until = MilitaryActionService.shared.vettingHoldUntil(character.id, game: game) {
+            return NomenklaturaMoveResult(success: false, message: "Political clearance withheld until turn \(until).")
+        }
         let cost = apCost(forAppointingTo: post)
         guard game.actionPoints >= cost else {
             return NomenklaturaMoveResult(success: false, message: "Requires \(cost) action point\(cost == 1 ? "" : "s").")
@@ -919,6 +926,10 @@ final class NomenklaturaService {
         }
         guard character.isActive else {
             return NomenklaturaMoveResult(success: false, message: "\(character.name) cannot be moved while suspended.")
+        }
+        if MilitaryAction.vettingHeldPostIds.contains(postId),
+           let until = MilitaryActionService.shared.vettingHoldUntil(character.id, game: game) {
+            return NomenklaturaMoveResult(success: false, message: "Political clearance withheld until turn \(until).")
         }
         guard game.actionPoints >= BalanceConfig.boardMoveAPCost else {
             return NomenklaturaMoveResult(success: false, message: "Requires \(BalanceConfig.boardMoveAPCost) action point.")
@@ -1041,6 +1052,7 @@ final class NomenklaturaService {
         let rank = character.positionIndex ?? 0
         let open = NomenklaturaCatalog.posts.filter { post in
             guard !post.isSidelining, post.rank > rank, post.rank <= max(rank + 2, 3) else { return false }
+            guard !MilitaryActionService.shared.isVettingHeld(character.id, postId: post.id, game: game) else { return false }
             if case .vacant = occupancy(of: post.id, board: board, game: game) { return true }
             return false
         }
@@ -1260,6 +1272,7 @@ final class NomenklaturaService {
         var pool = game.characters.filter { character in
             character.isActive && character.isAlive && isCadre(character)
                 && character.id != orgHead.id
+                && !MilitaryActionService.shared.isVettingHeld(character.id, postId: post.id, game: game)
                 && postId(heldBy: character, board: board, game: game) == nil
         }
         if pool.isEmpty {

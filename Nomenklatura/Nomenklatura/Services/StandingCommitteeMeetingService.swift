@@ -196,8 +196,11 @@ final class StandingCommitteeMeetingService {
         var votesAgainst: [SCMemberVote] = []
         var abstentions: [SCMemberVote] = []
 
-        // RNG snapshot for ceremonial-vote roll. Threaded through game.rng
-        // so seeded reproductions stay deterministic.
+        // One RNG copy for the whole vote: each member's variance draw and the
+        // ceremonial roll advance it, and it is written back once at the end,
+        // so the stream moves across items in a meeting. (A nested copy in
+        // determineMemberVote used to be overwritten by this write-back, so
+        // every item replayed the same variance per member.)
         var rng = game.rng
         defer { game.rng = rng }
 
@@ -208,7 +211,8 @@ final class StandingCommitteeMeetingService {
                 item: item,
                 playerVote: playerVote,
                 committee: committee,
-                game: game
+                game: game,
+                rng: &rng
             )
 
             // CEREMONIAL ROLE: A character co-opted via "Promote Sideways"
@@ -442,9 +446,15 @@ final class StandingCommitteeMeetingService {
         // relatedLeverId reads `lever:<bureau>.<actionId>:<target>:<turn>`
         // goes back to the bureau that queued it, passed or not, so a carried
         // order executes with no toll and a defeated one closes its books.
+        BureauActionRegistry.ensureRegistered()
         for result in results {
             let leverIds = [result.item.relatedLeverId, result.item.id].compactMap { $0 }
-            guard let owner = leverIds.lazy.compactMap({ BureauActionRegistry.owner(forAgendaItemId: $0) }).first else {
+            guard let leverId = leverIds.first(where: { LeverAgendaId.parse($0) != nil }) else { continue }
+            guard let owner = BureauActionRegistry.owner(forAgendaItemId: leverId) else {
+                // Every owner was just touched, so this fires only for a
+                // bureau with no service: the order was paid for at queue
+                // time and is now dropped. Kept loud.
+                meetingLogger.warning("SC meeting: no bureau owner registered for \(leverId, privacy: .public); the item is not resolved")
                 continue
             }
             owner.resolveAgendaItem(result.item, passed: result.passed, game: game)
@@ -466,11 +476,9 @@ final class StandingCommitteeMeetingService {
         item: CommitteeAgendaItem,
         playerVote: PlayerVote,
         committee: StandingCommittee,
-        game: Game
+        game: Game,
+        rng: inout SeededRNG
     ) -> PlayerVote {
-        var rng = game.rng
-        defer { game.rng = rng }
-
         let voteScore = memberVoteScore(
             member: member,
             item: item,
@@ -488,8 +496,12 @@ final class StandingCommitteeMeetingService {
     }
 
     /// Half-width of the variance `determineMemberVote` adds to the score.
+    /// Tunable so a test can zero it and check `projectVote` against
+    /// `resolveVote` (design §7.8 GridTests #7).
     private func voteVarianceHalfWidth(game: Game) -> Int {
-        game.turnNumber < 5 ? 8 : 6
+        game.turnNumber < 5
+            ? BalanceConfig.scVoteVarianceEarlyHalfWidth
+            : BalanceConfig.scVoteVarianceHalfWidth
     }
 
     private func vote(forScore voteScore: Int) -> PlayerVote {

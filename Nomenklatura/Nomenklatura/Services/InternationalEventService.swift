@@ -613,7 +613,13 @@ class InternationalEventService {
         for country in game.foreignCountries {
             // Check if crisis conditions exist
             if country.diplomaticTension > 70 {
-                let crisisChance = country.diplomaticTension / BalanceConfig.crisisEventChanceDivisor
+                var crisisChance = country.diplomaticTension / BalanceConfig.crisisEventChanceDivisor
+                // A ready army deters a neighbor (10.5.1 fix 8): 1.0 at
+                // readiness 50, 0.85 at 80. Only across a shared border.
+                if country.borderingRegionId != nil {
+                    let deterrence = BalanceConfig.milDeterrenceBase - Double(game.militaryReadiness) / BalanceConfig.milDeterrenceDivisor
+                    crisisChance = Int((Double(crisisChance) * deterrence).rounded())
+                }
                 if Int.random(in: 1...100, using: &rng) <= crisisChance {
                     if let crisis = generateCrisis(with: country, game: game, using: &rng) {
                         events.append(crisis)
@@ -873,35 +879,6 @@ struct InternationalAssessment {
             return "Stable - Normal Cold War tensions"
         }
     }
-}
-
-// MARK: - NPC Diplomatic Action Integration (retired, ruling R18)
-
-extension InternationalEventService {
-
-    /// No NPC executes a diplomatic action (§10.1 rule 8, R18). The evaluator
-    /// and executor that lived here were dead code (they filtered officials on
-    /// a track raw value that does not exist) and would have been a second,
-    /// uncosted NPC diplomacy beside GoalDrivenAgencyService; they are
-    /// deleted. This stub stays only while WorldSimulationService's
-    /// processNPCDiplomacy still calls it; it goes with that caller, its
-    /// converters and NPCDiplomaticActionType.
-    func processNPCDiplomaticActions(game: Game) -> [NPCDiplomaticEvent] {
-        []
-    }
-}
-
-/// Retired with R18; kept until WorldSimulationService's converters go.
-struct NPCDiplomaticEvent: Identifiable, Codable {
-    let id: String
-    let turn: Int
-    let characterId: String
-    let characterName: String
-    let actionType: NPCDiplomaticActionType
-    let targetCountryId: String?
-    let targetCountryName: String?
-    let success: Bool
-    let effects: [String: Int]
 }
 
 // MARK: - DynamicEvent Integration

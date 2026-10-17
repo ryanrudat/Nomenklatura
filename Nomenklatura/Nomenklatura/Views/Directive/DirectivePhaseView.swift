@@ -85,10 +85,17 @@ struct DirectivePhaseView: View {
                         // Directive points indicator
                         directivePointsBar
 
+                        // Every bureau's cards, built once per render: the
+                        // builder runs each service's validateAction, so the
+                        // drafts block and the summaries read this snapshot.
+                        let cardsByBureau = Dictionary(uniqueKeysWithValues: bureaus.map { bureau in
+                            (bureau, BureauTask.directiveTasks(for: bureau, game: game))
+                        })
+
                         // Drafts written on the portals, waiting for a signature
                         let drafts = DirectiveDraftStore.drafts(in: game)
                         if !drafts.isEmpty {
-                            draftsBlock(drafts)
+                            draftsBlock(drafts, cards: cardsByBureau)
                         }
 
                         // Bureau cards grid
@@ -96,8 +103,8 @@ struct DirectivePhaseView: View {
 
                         ForEach(bureaus, id: \.rawValue) { bureau in
                             let headInfo = bureauHead(for: bureau)
-                            let summary = BureauOperationsService.shared.getOperationsSummary(for: bureau, game: game)
-                            let availableTasks = BureauTask.directiveTasks(for: bureau, game: game)
+                            let availableTasks = cardsByBureau[bureau] ?? []
+                            let summary = BureauOperationsService.shared.getOperationsSummary(for: bureau, game: game, tasks: availableTasks)
                             let bureauCrisis = UrgencyAdvisor.isUrgentDirective(
                                 bureauTrack: bureau.rawValue, crises: crises
                             )
@@ -279,7 +286,7 @@ struct DirectivePhaseView: View {
 
     /// Portal drafts awaiting a signature. Sign runs the same flow as a card;
     /// Discard drops the draft. Unsigned drafts clear at turn end.
-    private func draftsBlock(_ drafts: [DirectiveDraft]) -> some View {
+    private func draftsBlock(_ drafts: [DirectiveDraft], cards: [ExpandedCareerTrack: [BureauTask]]) -> some View {
         VStack(spacing: 0) {
             HStack {
                 Rectangle()
@@ -299,7 +306,7 @@ struct DirectivePhaseView: View {
             .padding(.vertical, 8)
 
             ForEach(drafts) { draft in
-                draftRow(draft)
+                draftRow(draft, card: cards[draft.bureau]?.first { $0.actionId == draft.actionId })
             }
 
             Text("UNSIGNED DRAFTS LAPSE AT TURN END")
@@ -317,9 +324,10 @@ struct DirectivePhaseView: View {
         )
     }
 
-    private func draftRow(_ draft: DirectiveDraft) -> some View {
+    /// One draft. `card` is the bureau's card for the drafted action, looked
+    /// up in the render's snapshot (nil when the action is not in force).
+    private func draftRow(_ draft: DirectiveDraft, card: BureauTask?) -> some View {
         let bureauColor = ColdWarTheme.shared.bureauPrimary(for: draft.bureau)
-        let card = draftCard(for: draft)
         let name = card?.name ?? draft.actionId.replacingOccurrences(of: "_", with: " ").capitalized
         let canSign = (card?.canInitiate ?? false) && game.directivePoints > 0
 
@@ -379,6 +387,14 @@ struct DirectivePhaseView: View {
                 guard let card = card, canSign else { return }
                 signingDraft = draft
                 pendingDirectiveTask = card
+                // A draft with no target (the Ledger's, or a portal's
+                // untargeted one) goes through the picker like a card, so it
+                // never signs blind; the picker's row carries the draft's
+                // Committee preference on to the route step.
+                if draft.target == nil, targetPicker(for: card, viaDecree: false) != nil {
+                    beginSigning(card, viaDecree: false)
+                    return
+                }
                 proceedToRoute(card, target: draft.target, viaDecree: false, preferCommittee: draft.viaCommittee)
             } label: {
                 Text("SIGN")
@@ -396,11 +412,6 @@ struct DirectivePhaseView: View {
         .padding(.horizontal, 8)
         .background(bureauColor.opacity(0.04))
         .cornerRadius(4)
-    }
-
-    /// The card a draft signs as: the bureau's card for that action.
-    private func draftCard(for draft: DirectiveDraft) -> BureauTask? {
-        BureauTask.directiveTasks(for: draft.bureau, game: game).first { $0.actionId == draft.actionId }
     }
 
     // MARK: - Expanded Task List
@@ -923,7 +934,8 @@ struct DirectivePhaseView: View {
         let needsVote = BureauTask.requiresCommitteeApproval(
             actionId: task.actionId, category: task.actionCategory, target: target, game: game
         )
-        if needsVote && game.standingCommittee != nil {
+        let offersRoute = BureauTask.offersCommitteeRoute(actionId: task.actionId, category: task.actionCategory)
+        if needsVote && offersRoute && game.standingCommittee != nil {
             if preferCommittee {
                 finalizeDirective(task, target: target, viaCommittee: true)
                 return
@@ -1042,7 +1054,7 @@ struct DirectivePhaseView: View {
             switch action.targetType {
             case .faction: return .faction
             case .segment: return .segment
-            case .department, .none: return nil
+            case .none: return nil
             }
 
         case "military":
@@ -1072,14 +1084,14 @@ struct DirectivePhaseView: View {
             }
 
         case "stateMinistry":
-            guard let action = StateMinistryAction.allActions.first(where: { $0.id == task.actionId }) else { return nil }
-            switch action.targetType {
-            case .ministry: return .post(group: .government)
-            case .official:
-                return .character(title: "SELECT OFFICIAL", track: ExpandedCareerTrack.stateMinistry.rawValue, maxPosition: nil)
-            case .region: return .region
-            case .policy, .sector, .none: return nil
-            }
+            // The bureau's three target kinds (§10.7.1: a region, a ministry
+            // post with Publish or Quiet, a redress issue) come from the
+            // service's own option list; the owner path above normally
+            // answers first, this is the same list when it has not registered.
+            guard let action = StateMinistryAction.action(task.actionId), action.targetKind != .none else { return nil }
+            let options = StateMinistryActionService.shared.targetOptions(for: task.actionId, game: game)
+            if options.isEmpty { return nil }
+            return .options(title: "SELECT TARGET", options)
 
         default:
             return nil
@@ -1136,23 +1148,48 @@ struct DirectivePhaseView: View {
             }
 
         case .detention:
-            return SecurityActionService.shared.getActiveDetentions(for: game)
+            // The trial-referral gate (10.2) has two routes: a live Special
+            // Measures hold, or a prosecution at arrest with enough evidence.
+            let detentions = SecurityActionService.shared.getActiveDetentions(for: game)
                 .filter { $0.outcome == nil }
                 .sorted {
                     if $0.initiatedTurn != $1.initiatedTurn { return $0.initiatedTurn < $1.initiatedTurn }
                     return $0.targetName < $1.targetName
                 }
-                .map { detention in
-                    TargetOption(
-                        id: detention.id.uuidString,
-                        title: detention.targetName,
-                        subtitle: "Held since turn \(detention.initiatedTurn), phase \(detention.phase.rawValue)",
-                        badge: detention.confessionObtained ? "CONFESSED" : "EVIDENCE \(detention.evidenceAccumulated)",
-                        badgeColor: detention.confessionObtained ? theme.approvedGreen : theme.bronzeGold,
-                        icon: "lock.fill",
-                        target: .detention(detention.id)
-                    )
+            let held = Set(detentions.map(\.targetCharacterId))
+            var rows: [TargetOption] = detentions.map { detention in
+                TargetOption(
+                    id: detention.id.uuidString,
+                    title: detention.targetName,
+                    subtitle: "Held since turn \(detention.initiatedTurn), phase \(detention.phase.rawValue)",
+                    badge: detention.confessionObtained ? "CONFESSED" : "EVIDENCE \(detention.evidenceAccumulated)",
+                    badgeColor: detention.confessionObtained ? theme.approvedGreen : theme.bronzeGold,
+                    icon: "lock.fill",
+                    target: .detention(detention.id)
+                )
+            }
+            let arrested = ProsecutionPipelineService.shared.allActive(in: game)
+                .filter { $0.stage == .arrest && $0.evidenceLevel >= BalanceConfig.secTrialReferralEvidenceMin }
+                .filter { !held.contains($0.targetCharacterId.uuidString) }
+                .compactMap { prosecution -> (GameCharacter, ProsecutionState)? in
+                    guard let character = game.characters.first(where: { $0.id == prosecution.targetCharacterId }),
+                          character.isAlive else { return nil }
+                    return (character, prosecution)
                 }
+                .sorted { (order[$0.0.id] ?? Int.max) < (order[$1.0.id] ?? Int.max) }
+            rows += arrested.map { pair in
+                let (character, prosecution) = pair
+                return TargetOption(
+                    id: character.id.uuidString,
+                    title: character.name,
+                    subtitle: "Under arrest since turn \(prosecution.startedTurn)",
+                    badge: "EVIDENCE \(prosecution.evidenceLevel)",
+                    badgeColor: theme.bronzeGold,
+                    icon: "doc.text.magnifyingglass",
+                    target: .character(character.id)
+                )
+            }
+            return rows
 
         case .faction:
             return game.factions
@@ -1348,7 +1385,8 @@ struct DirectivePhaseView: View {
                             VStack(spacing: 2) {
                                 ForEach(rows) { row in
                                     Button {
-                                        proceedToRoute(task, target: row.target, viaDecree: viaDecree)
+                                        proceedToRoute(task, target: row.target, viaDecree: viaDecree,
+                                                       preferCommittee: signingDraft?.viaCommittee ?? false)
                                     } label: {
                                         targetRowLabel(row)
                                     }

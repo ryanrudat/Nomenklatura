@@ -478,7 +478,10 @@ final class NomenklaturaBoardTests: XCTestCase {
         XCTAssertTrue(carried.sustained)
         XCTAssertGreaterThanOrEqual(carried.withYou, NomenklaturaCatalog.majority)
         XCTAssertEqual(carried.withYou + carried.against, NomenklaturaCatalog.totalVotes)
-        XCTAssertEqual(game.standing, min(100, standingBefore + BalanceConfig.plenumReportStandingGain))
+        // The report buys a mandate, not stats (§10.3.2 hook 3).
+        XCTAssertEqual(game.standing, standingBefore, "A carried report moves no standing")
+        XCTAssertEqual(game.intVariable(PartyActionService.plenumMandateKey),
+                       game.turnNumber + BalanceConfig.partyPlenumMandateTurns)
         XCTAssertEqual(board(game).lastPlenum?.carried, true)
 
         rallyCommittee(game, behindYou: false)

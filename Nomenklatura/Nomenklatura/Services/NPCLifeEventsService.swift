@@ -348,6 +348,8 @@ class NPCLifeEventsService {
     private func checkDefection(character: GameCharacter, game: Game, using rng: inout SeededRNG) -> NPCLifeEventResult? {
         // Must be disillusioned (low ideological commitment)
         guard character.isDisillusioned else { return nil }
+        // Hold the Passport (10.2): a held official has no road out.
+        guard !SecurityActionService.shared.isPassportHeld(character, game: game) else { return nil }
 
         // Higher chance for foreign affairs personnel
         let hasForeignAccess = character.positionTrack == "foreignAffairs"

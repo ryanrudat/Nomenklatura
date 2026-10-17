@@ -392,16 +392,36 @@ struct CountryDossierDetailView: View {
 
 // MARK: - Signing a directive from the portal
 
-/// The portal signs an action the way the directive phase does: one price,
-/// 1 directive point, spent in `TurnCoordinator.executeDirective` (R17).
-/// Until the directive plumbing carries a `DirectiveTarget` and the Committee
-/// route, the treaty choice and *Put to the Committee* are staged on the
-/// service, which the next execution consumes.
+/// The portal row has one price, 1 directive point (R17, §10.1 rule 3). In
+/// the directive phase it signs through `TurnCoordinator.executeDirective`,
+/// the one place a DP is spent, with its `DirectiveTarget` and the Committee
+/// route; in any other phase it files a `DirectiveDraft`, which the directive
+/// phase's DRAFTS block signs.
 @MainActor
 enum EmbassyDirectiveSigner {
+    enum Kind {
+        /// Filed for the directive phase; nothing spent yet.
+        case drafted
+        /// Validation refused it; nothing spent.
+        case refused
+        /// Signed: on the Committee's agenda, or a multi-turn action under way.
+        case queued, initiated
+        /// Signed and rolled.
+        case succeeded, failed
+    }
+
     struct Outcome {
-        let succeeded: Bool
+        let kind: Kind
         let message: String
+
+        var title: String {
+            switch kind {
+            case .drafted: return "Draft Filed"
+            case .queued, .initiated: return "Directive Signed"
+            case .succeeded: return "Action Succeeded"
+            case .refused, .failed: return "Action Failed"
+            }
+        }
     }
 
     static func sign(
@@ -412,21 +432,43 @@ enum EmbassyDirectiveSigner {
         game: Game,
         modelContext: ModelContext
     ) -> Outcome {
-        guard game.directivePoints > 0 else {
-            return Outcome(succeeded: false, message: "No directive point is left this turn. The Ministry files the draft for the next directive phase.")
+        let target: DirectiveTarget? = treatyId.map { DirectiveTarget.treaty($0) }
+            ?? country.map { DirectiveTarget.country($0.countryId) }
+        let toCommittee = viaCommittee && action.requiresCommitteeApproval
+
+        guard game.phase == GamePhase.directive.rawValue else {
+            DirectiveDraftStore.add(
+                DirectiveDraft(bureau: .foreignAffairs, actionId: action.id, target: target, viaCommittee: toCommittee, turn: game.turnNumber),
+                game: game
+            )
+            return Outcome(kind: .drafted, message: "\(action.name) is drafted. The Ministry files it for the directive phase, where it signs for 1 DP.")
         }
-        let service = DiplomaticActionService.shared
-        let task = service.directiveTask(for: action, game: game)
-        service.stageDirectiveOptions(treatyId: treatyId, viaCommittee: viaCommittee)
+
+        // The owner registers on first use; the builder reads its availability.
+        _ = DiplomaticActionService.shared
+        guard let task = BureauTask.directiveTasks(for: .foreignAffairs, game: game).first(where: { $0.actionId == action.id }) else {
+            return Outcome(kind: .refused, message: "\(action.name) has no directive card this turn.")
+        }
+
         let result = TurnCoordinator.shared.executeDirective(
             task,
             game: game,
             modelContext: modelContext,
-            targetCountry: country
+            target: target,
+            viaCommittee: toCommittee
         )
-        // Clear anything the coordinator did not consume (a refusal before execution).
-        service.stageDirectiveOptions()
-        return Outcome(succeeded: result.succeeded, message: result.description)
+
+        let kind: Kind
+        if !result.tookEffect {
+            kind = .refused
+        } else if toCommittee {
+            kind = .queued
+        } else if action.executionTurns > 0 {
+            kind = .initiated
+        } else {
+            kind = result.succeeded ? .succeeded : .failed
+        }
+        return Outcome(kind: kind, message: result.description)
     }
 }
 
@@ -439,7 +481,7 @@ struct TreatiesSection: View {
     @State private var withdrawalCandidate: TreatyRow?
     @State private var showingResultAlert = false
     @State private var resultMessage = ""
-    @State private var resultSuccess = false
+    @State private var resultTitle = ""
 
     struct TreatyRow: Identifiable {
         let country: ForeignCountry
@@ -499,7 +541,7 @@ struct TreatiesSection: View {
                         game: game, modelContext: modelContext
                     )
                     resultMessage = outcome.message
-                    resultSuccess = outcome.succeeded
+                    resultTitle = outcome.title
                     showingResultAlert = true
                     withdrawalCandidate = nil
                 }
@@ -510,7 +552,7 @@ struct TreatiesSection: View {
                 Text(action.description)
             }
         }
-        .alert(resultSuccess ? "Action Succeeded" : "Action Failed", isPresented: $showingResultAlert) {
+        .alert(resultTitle, isPresented: $showingResultAlert) {
             Button("OK", role: .cancel) { }
         } message: {
             Text(resultMessage)
@@ -728,7 +770,7 @@ struct DiplomaticActionsSection: View {
     @State private var pendingDirective: PendingDiplomaticDirective?
     @State private var showingResultAlert = false
     @State private var resultMessage = ""
-    @State private var resultSuccess = false
+    @State private var resultTitle = ""
 
     private let actionService = DiplomaticActionService.shared
 
@@ -806,7 +848,11 @@ struct DiplomaticActionsSection: View {
         ) {
             if let pending = pendingDirective {
                 if pending.action.requiresCommitteeApproval {
-                    Button("Put to the Committee (1 DP)") { sign(pending, viaCommittee: true) }
+                    // The motion needs a seated Committee (R21); without one
+                    // the only route is Act now.
+                    if game.standingCommittee != nil {
+                        Button("Put to the Committee (1 DP)") { sign(pending, viaCommittee: true) }
+                    }
                     Button("Act now (1 DP; the Committee notes it)") { sign(pending, viaCommittee: false) }
                 } else {
                     Button("Sign (1 DP)") { sign(pending, viaCommittee: false) }
@@ -818,7 +864,7 @@ struct DiplomaticActionsSection: View {
                 Text(confirmationMessage(for: pending))
             }
         }
-        .alert(resultSuccess ? "Action Succeeded" : "Action Failed", isPresented: $showingResultAlert) {
+        .alert(resultTitle, isPresented: $showingResultAlert) {
             Button("OK", role: .cancel) { }
         } message: {
             Text(resultMessage)
@@ -852,7 +898,7 @@ struct DiplomaticActionsSection: View {
             modelContext: modelContext
         )
         resultMessage = outcome.message
-        resultSuccess = outcome.succeeded
+        resultTitle = outcome.title
         showingResultAlert = true
         pendingDirective = nil
     }

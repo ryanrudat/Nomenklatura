@@ -38,14 +38,20 @@ final class MilitaryActionService: BureauActionOwner {
     /// Validate whether a military action can be signed with this target.
     /// The chance it returns is the one the portal shows, a campaign freezes
     /// and `resolveAction` rolls against (fix 4).
-    /// - Parameter ignoringCooldown: a Committee item that passes re-validates
-    ///   after queuing started the cooldown.
+    /// - Parameters:
+    ///   - ignoringCooldown: a Committee item that passes re-validates after
+    ///     queuing started the cooldown (and after its motion left the agenda).
+    ///   - requireTarget: false lets a targeted action pass with no target
+    ///     yet, so a card or portal row can be drafted before the picker
+    ///     supplies one (R17); a target that is given is always checked.
+    ///     Signing always requires the target (fix 2).
     func validateAction(
         _ action: MilitaryAction,
         targetOfficer: GameCharacter?,
         targetTheater: TheaterCommand? = nil,
         for game: Game,
-        ignoringCooldown: Bool = false
+        ignoringCooldown: Bool = false,
+        requireTarget: Bool = true
     ) -> ActionValidationResult {
         // Check cooldown
         if !ignoringCooldown {
@@ -55,6 +61,16 @@ final class MilitaryActionService: BureauActionOwner {
                 return ActionValidationResult(
                     canExecute: false,
                     reason: "On cooldown (\(remaining) turns remaining)",
+                    successChance: 0,
+                    requiresApproval: false
+                )
+            }
+            // A motion before the Committee holds the action whatever its
+            // target: queuing started the cooldown (R21), whichever path queued it.
+            if pendingCommitteeMotion(for: action.id, game: game) != nil {
+                return ActionValidationResult(
+                    canExecute: false,
+                    reason: "Before the Standing Committee; the vote comes at its next meeting",
                     successChance: 0,
                     requiresApproval: false
                 )
@@ -84,29 +100,44 @@ final class MilitaryActionService: BureauActionOwner {
             )
         }
 
+        // At most `milVettingMaxHolds` holds stand at once (§10.5.3); checked
+        // before the target so a card with no target yet shows it.
+        if action.id == "political_vetting", vettingHolds(in: game).count >= BalanceConfig.milVettingMaxHolds {
+            return ActionValidationResult(
+                canExecute: false,
+                reason: "\(BalanceConfig.milVettingMaxHolds) clearance holds already stand; lift one first",
+                successChance: 0,
+                requiresApproval: false
+            )
+        }
+
         // No target-less officer or cadre actions (fix 2); no exercise
-        // without a command at a line (§10.5.5).
+        // without a command at a line (§10.5.5). A missing target is let
+        // through only when the caller is drafting (`requireTarget: false`).
         switch action.targetType {
         case .officer:
-            guard let target = targetOfficer else {
+            if let target = targetOfficer {
+                if !target.isActive {
+                    return ActionValidationResult(canExecute: false, reason: "\(target.name) is not in active service", successChance: 0, requiresApproval: false)
+                }
+            } else if requireTarget {
                 return ActionValidationResult(canExecute: false, reason: "Select an officer", successChance: 0, requiresApproval: false)
             }
-            if !target.isActive {
-                return ActionValidationResult(canExecute: false, reason: "\(target.name) is not in active service", successChance: 0, requiresApproval: false)
-            }
         case .cadre:
-            guard let target = targetOfficer else {
+            if let target = targetOfficer {
+                if let refusal = vettingTargetRefusal(target, game: game) {
+                    return ActionValidationResult(canExecute: false, reason: refusal, successChance: 0, requiresApproval: false)
+                }
+            } else if requireTarget {
                 return ActionValidationResult(canExecute: false, reason: "Select a cadre", successChance: 0, requiresApproval: false)
             }
-            if let refusal = vettingTargetRefusal(target, game: game) {
-                return ActionValidationResult(canExecute: false, reason: refusal, successChance: 0, requiresApproval: false)
-            }
         case .theater:
-            guard let theater = targetTheater else {
+            if let theater = targetTheater {
+                if theater.neighborCountryId == nil {
+                    return ActionValidationResult(canExecute: false, reason: "The capital's reserve has no line to march to", successChance: 0, requiresApproval: false)
+                }
+            } else if requireTarget {
                 return ActionValidationResult(canExecute: false, reason: "Select a command", successChance: 0, requiresApproval: false)
-            }
-            if theater.neighborCountryId == nil {
-                return ActionValidationResult(canExecute: false, reason: "The capital's reserve has no line to march to", successChance: 0, requiresApproval: false)
             }
         case .none:
             break
@@ -124,27 +155,49 @@ final class MilitaryActionService: BureauActionOwner {
             )
         }
 
-        // Committee approval: the action's flag, a senior promotion target,
-        // or a March exercise (fix 10).
-        var requiresApproval = action.requiresCommitteeApproval
-        if action.successEffects.initiatesPromotion,
-           let target = targetOfficer,
-           (target.positionIndex ?? 0) >= MilitaryAction.seniorPromotionRankThreshold {
-            requiresApproval = true
-        }
-        if action.id == "frontier_exercise", targetTheater?.exerciseNeedsApproval == true {
-            requiresApproval = true
-        }
-
         let successChance = calculateSuccessChance(action, targetOfficer: targetOfficer, targetTheater: targetTheater, for: game)
 
         return ActionValidationResult(
             canExecute: true,
             reason: nil,
             successChance: successChance,
-            requiresApproval: requiresApproval,
+            requiresApproval: requiresApproval(action, targetOfficer: targetOfficer, targetTheater: targetTheater),
             treasuryCost: treasuryCost
         )
+    }
+
+    /// Committee approval (fix 10): the action's flag, a senior Recommend
+    /// target, or a March exercise.
+    private func requiresApproval(_ action: MilitaryAction, targetOfficer: GameCharacter?, targetTheater: TheaterCommand?) -> Bool {
+        if action.requiresCommitteeApproval { return true }
+        if action.successEffects.initiatesPromotion,
+           let target = targetOfficer,
+           (target.positionIndex ?? 0) >= MilitaryAction.seniorPromotionRankThreshold {
+            return true
+        }
+        if action.id == "frontier_exercise", targetTheater?.exerciseNeedsApproval == true {
+            return true
+        }
+        return false
+    }
+
+    /// Whether signing this action with this target needs the Standing
+    /// Committee (R21): the static flag plus the two dynamic cases above.
+    /// `BureauTask.requiresCommitteeApproval`'s military case reads it so a
+    /// March exercise or a senior Recommend is offered *Put to the Committee*.
+    func requiresCommitteeApproval(actionId: String, target: DirectiveTarget?, game: Game) -> Bool {
+        guard let action = MilitaryAction.action(withId: actionId) else { return false }
+        let resolved = resolveTarget(target, game: game)
+        return requiresApproval(action, targetOfficer: resolved.officer, targetTheater: resolved.theater)
+    }
+
+    /// The motion for this action that awaits the Committee's vote, if any
+    /// (any target): a pending `lever:military.<actionId>:…` item.
+    func pendingCommitteeMotion(for actionId: String, game: Game) -> CommitteeAgendaItem? {
+        game.standingCommittee?.pendingAgenda.first { item in
+            guard let leverId = item.relatedLeverId, let parsed = LeverAgendaId.parse(leverId) else { return false }
+            return parsed.bureau == .militaryPolitical && parsed.actionId == actionId
+        }
     }
 
     /// The actions that need political officers in the units: unavailable
@@ -170,12 +223,8 @@ final class MilitaryActionService: BureauActionOwner {
         if let postId = board.post(heldBy: target, in: game)?.id, MilitaryAction.armyCommandPostIds.contains(postId) {
             return "\(target.name) holds an army command; a hold cannot touch a sitting commander"
         }
-        let holds = vettingHolds(in: game)
-        if let until = holds[target.id.uuidString] {
+        if let until = vettingHolds(in: game)[target.id.uuidString] {
             return "A clearance hold already stands on \(target.name) until turn \(until)"
-        }
-        if holds.count >= BalanceConfig.milVettingMaxHolds {
-            return "\(BalanceConfig.milVettingMaxHolds) clearance holds already stand; lift one first"
         }
         return nil
     }
@@ -348,6 +397,14 @@ final class MilitaryActionService: BureauActionOwner {
         /// The action went to the Standing Committee instead of executing;
         /// the directive point and the cooldown are spent (R21).
         var queuedForCommittee: Bool = false
+        /// Validation refused the action before anything was spent, so the
+        /// directive point must not be either (R17). The caller derives
+        /// `tookEffect` from this, never from `succeeded`.
+        var wasRefused: Bool = false
+
+        /// True when the action was validated and ran, rolled or was queued:
+        /// the directive point is spent (R17).
+        var tookEffect: Bool { !wasRefused }
 
         static func refused(_ reason: String) -> ExecutionResult {
             ExecutionResult(
@@ -357,7 +414,8 @@ final class MilitaryActionService: BureauActionOwner {
                 description: reason,
                 effects: MilitaryEffects(),
                 campaignStarted: nil,
-                purgeInitiated: false
+                purgeInitiated: false,
+                wasRefused: true
             )
         }
     }
@@ -366,14 +424,11 @@ final class MilitaryActionService: BureauActionOwner {
     /// once the directive is signed; the treasury is charged at signing,
     /// before the roll.
     /// - Parameters:
-    ///   - targetUnit: deprecated and ignored; `.unit` targets no longer
-    ///     exist. Kept so TurnCoordinator's call compiles until it drops it.
     ///   - viaCommittee: *Put to the Committee* for an approval-flagged
     ///     action; ignored when no approval is needed.
     func executeAction(
         _ action: MilitaryAction,
         targetOfficer: GameCharacter?,
-        targetUnit: String? = nil,
         targetTheater: TheaterCommand?,
         viaCommittee: Bool = false,
         for game: Game,
@@ -557,13 +612,16 @@ final class MilitaryActionService: BureauActionOwner {
             return .refused("\(action.name) is already on the Committee's agenda")
         }
 
+        // Same shape as TurnCoordinator.putToCommittee's item (sponsor and
+        // category), so the motion is scored the same way whichever path
+        // queued it: proposed by the player, a policy question before the vote.
         let subject = targetOfficer?.name ?? targetTheater?.displayName ?? "the whole army"
         var item = CommitteeAgendaItem(
             title: action.name,
             description: "The General Secretary puts \(action.name) (\(subject)) to the Standing Committee. If it carries, the Army Political Department executes it without a toll.",
-            category: .security,
+            category: .policy,
             priority: action.riskLevel == .extreme ? .critical : .important,
-            sponsorId: nil,
+            sponsorId: NomenklaturaService.playerPatron,
             turnSubmitted: game.turnNumber
         )
         item.relatedLeverId = leverId
@@ -589,7 +647,9 @@ final class MilitaryActionService: BureauActionOwner {
     /// The vote came back. On a pass the action is re-validated (the cooldown
     /// it started is ignored) and executed with no bypass cost; the treasury
     /// is charged now. A failed check, a block or a rejection lapses the item,
-    /// and the directive point is not refunded.
+    /// and the directive point is not refunded. The item may have been queued
+    /// by this service or by TurnCoordinator's generic route; either way the
+    /// cooldown stands from the turn it was queued (R21).
     func resolveAgendaItem(_ item: CommitteeAgendaItem, passed: Bool, game: Game) {
         guard let leverId = item.relatedLeverId,
               let parsed = LeverAgendaId.parse(leverId),
@@ -608,6 +668,7 @@ final class MilitaryActionService: BureauActionOwner {
         let subject = targetOfficer?.name ?? targetTheater?.displayName ?? "the army"
 
         guard passed else {
+            ensureCooldown(for: action, from: parsed.turn, game: game)
             recordEvent("The Standing Committee rejected \(action.name) (\(subject)). The motion lapses.", game: game)
             return
         }
@@ -615,6 +676,7 @@ final class MilitaryActionService: BureauActionOwner {
         let validation = validateAction(action, targetOfficer: targetOfficer, targetTheater: targetTheater,
                                         for: game, ignoringCooldown: true)
         guard validation.canExecute else {
+            ensureCooldown(for: action, from: parsed.turn, game: game)
             recordEvent("The Standing Committee carried \(action.name) (\(subject)), but it can no longer be executed: \(validation.reason ?? "circumstances changed"). The motion lapses.", game: game)
             return
         }
@@ -622,10 +684,22 @@ final class MilitaryActionService: BureauActionOwner {
         if validation.treasuryCost > 0 {
             game.applyStat("treasury", change: -validation.treasuryCost)
         }
-        game.recordBureauUse(.militaryPolitical)
+        // The bureau's use was recorded when the motion was queued (the priced
+        // act); the pass itself is not a new directive.
         let result = perform(action, targetOfficer: targetOfficer, targetTheater: targetTheater,
                              successChance: validation.successChance, game: game)
         recordEvent("The Standing Committee carried \(action.name) (\(subject)). \(result.description)", game: game)
+    }
+
+    /// Make the cooldown stand at least from the turn a motion was queued
+    /// (R21: queuing starts it). TurnCoordinator's generic route leaves the
+    /// cooldown to the owner, so a defeated or lapsed motion closes its books here.
+    private func ensureCooldown(for action: MilitaryAction, from queueTurn: Int, game: Game) {
+        var cooldowns = getMilitaryCooldowns(for: game)
+        let availableTurn = queueTurn + action.cooldownTurns
+        guard (cooldowns.cooldowns[action.id] ?? Int.min) < availableTurn else { return }
+        cooldowns.setCooldown(actionId: action.id, availableTurn: availableTurn)
+        saveMilitaryCooldowns(cooldowns, for: game)
     }
 
     // MARK: - Effect Application
@@ -953,13 +1027,11 @@ final class MilitaryActionService: BureauActionOwner {
             recordExercise(turn: game.turnNumber, countryId: countryKey, game: game)
             let answerChance = min(BalanceConfig.milExerciseResponseCap,
                                    BalanceConfig.milExerciseResponseBase + BalanceConfig.milExerciseResponseStep * recent)
-            if Int.random(in: 1...100, using: &rng) <= answerChance {
-                if let neighbor {
-                    neighbor.diplomaticTension = min(100, neighbor.diplomaticTension + BalanceConfig.milExerciseResponseTension)
-                    recordEvent("\(neighbor.name) answers the \(theater.displayName) exercise with maneuvers of its own along the line. Tension rises on both sides of the wire.", game: game)
-                } else {
-                    recordEvent("The neighbor answers the \(theater.displayName) exercise with maneuvers of its own along the line.", game: game)
-                }
+            // The draw is always made (determinism); the answer lands only
+            // when a country stands across the line.
+            if Int.random(in: 1...100, using: &rng) <= answerChance, let neighbor {
+                neighbor.diplomaticTension = min(100, neighbor.diplomaticTension + BalanceConfig.milExerciseResponseTension)
+                recordEvent("\(neighbor.name) answers the \(theater.displayName) exercise with maneuvers of its own along the line. Tension rises on both sides of the wire.", game: game)
             }
         } else {
             // A live-fire accident: the failure effects took readiness and standing.
@@ -1049,13 +1121,40 @@ final class MilitaryActionService: BureauActionOwner {
         vettingHolds(in: game)[characterId.uuidString]
     }
 
-    /// The held cadres with the turn each hold lapses, in cast order.
+    /// The held cadres with the turn each hold lapses, in `castOrder`.
     func activeVettingHolds(in game: Game) -> [(character: GameCharacter, untilTurn: Int)] {
         let holds = vettingHolds(in: game)
         guard !holds.isEmpty else { return [] }
+        let order = NomenklaturaService.shared.castOrder(game)
         return game.characters
             .filter { holds[$0.id.uuidString] != nil }
+            .sorted { (order[$0.id] ?? Int.max) < (order[$1.id] ?? Int.max) }
             .map { ($0, holds[$0.id.uuidString] ?? 0) }
+    }
+
+    /// The cadres a clearance hold can be placed on (§10.5.3): every active
+    /// cadre who holds no army command and is not already held, rank
+    /// descending then `castOrder`. The directive phase's cadre picker.
+    func vettingCandidates(in game: Game) -> [GameCharacter] {
+        let board = NomenklaturaService.shared
+        let order = board.castOrder(game)
+        let holds = vettingHolds(in: game)
+        return game.characters
+            .filter { character in
+                guard character.isAlive, character.isActive, board.isCadre(character),
+                      holds[character.id.uuidString] == nil else { return false }
+                if let postId = board.post(heldBy: character, in: game)?.id,
+                   MilitaryAction.armyCommandPostIds.contains(postId) {
+                    return false
+                }
+                return true
+            }
+            .sorted { lhs, rhs in
+                let lhsRank = lhs.positionIndex ?? 0
+                let rhsRank = rhs.positionIndex ?? 0
+                if lhsRank != rhsRank { return lhsRank > rhsRank }
+                return (order[lhs.id] ?? Int.max) < (order[rhs.id] ?? Int.max)
+            }
     }
 
     private func placeVettingHold(on target: GameCharacter, game: Game) {
@@ -1161,7 +1260,9 @@ final class MilitaryActionService: BureauActionOwner {
     }
 
     /// Complete a campaign and determine outcome. The result reaches the
-    /// player as a GameEvent (fix 6); the caller may discard the return.
+    /// player through `GameEngine.processBureauOperations`, which records
+    /// each completion as a GameEvent and a Journal line (fix 6); nothing is
+    /// recorded here, or the player would see it twice.
     private func completeCampaign(
         _ campaign: inout MilitaryCampaign,
         for game: Game
@@ -1211,9 +1312,6 @@ final class MilitaryActionService: BureauActionOwner {
         if !purgedNames.isEmpty {
             description += " Detained: \(purgedNames.joined(separator: ", ")) — their commands stand vacant."
         }
-
-        // Campaign results reach the player (fix 6).
-        recordEvent(description, game: game)
 
         return CampaignCompletionEvent(
             campaignId: campaign.id,
@@ -1287,6 +1385,10 @@ final class MilitaryActionService: BureauActionOwner {
         }
     }
 
+    /// nil when the action can be signed with this target. With no target
+    /// yet, a targeted action is available when everything but the target
+    /// checks out: the row or card is drafted now and the picker supplies the
+    /// target in the directive phase (R17). A wrong-kind target is a refusal.
     func availability(of actionId: String, target: DirectiveTarget?, game: Game) -> LockReason? {
         guard let action = MilitaryAction.action(withId: actionId) else { return .other("Unknown military action") }
         let cooldowns = getMilitaryCooldowns(for: game)
@@ -1294,7 +1396,8 @@ final class MilitaryActionService: BureauActionOwner {
             return .cooldownActive(turnsRemaining: cooldowns.turnsRemaining(actionId: action.id, currentTurn: game.turnNumber))
         }
         let resolved = resolveTarget(target, game: game)
-        let validation = validateAction(action, targetOfficer: resolved.officer, targetTheater: resolved.theater, for: game)
+        let validation = validateAction(action, targetOfficer: resolved.officer, targetTheater: resolved.theater,
+                                        for: game, requireTarget: target != nil)
         return validation.canExecute ? nil : .other(validation.reason ?? "Unavailable")
     }
 
@@ -1490,6 +1593,28 @@ final class MilitaryActionService: BureauActionOwner {
         if let data = try? JSONEncoder().encode(campaigns),
            let string = String(data: data, encoding: .utf8) {
             game.variables["military_campaigns"] = string
+        }
+    }
+}
+
+// MARK: - DirectiveTargetOptions (§10.5.3, §10.5.5)
+
+extension MilitaryActionService: DirectiveTargetOptions {
+    /// The pickers the directive phase cannot build itself: the clearance
+    /// hold's cadre list (active cadres holding no army command, not already
+    /// held, rank then `castOrder`) and the exercise's commands at a line
+    /// (`.central` hidden, `allCases` order). Every other action returns
+    /// nothing and keeps the directive phase's own officer and theater pickers.
+    func targetOptions(for actionId: String, game: Game) -> [DirectiveTarget] {
+        switch actionId {
+        case "political_vetting":
+            return vettingCandidates(in: game).map { .cadre($0.id) }
+        case "frontier_exercise":
+            return TheaterCommand.allCases
+                .filter { $0.neighborCountryId != nil }
+                .map { .region($0.rawValue) }
+        default:
+            return []
         }
     }
 }

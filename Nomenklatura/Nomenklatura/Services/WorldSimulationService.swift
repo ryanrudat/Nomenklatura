@@ -54,9 +54,7 @@ final class WorldSimulationService {
         // 2. Generate random world events
         events.append(contentsOf: generateWorldEvents(game: game))
 
-        // 3. Process NPC diplomatic actions and add to events
-        let npcDiplomaticEvents = processNPCDiplomacy(game: game)
-        events.append(contentsOf: npcDiplomaticEvents)
+        // 3. (No NPC executes a diplomatic action: ruling R18.)
 
         // 4. Check for economic reforms in foreign countries
         events.append(contentsOf: checkForEconomicReforms(game: game))
@@ -71,100 +69,6 @@ final class WorldSimulationService {
         applyEventEffects(events: events, game: game)
 
         return events
-    }
-
-    // MARK: - NPC Diplomatic Processing
-
-    /// Process NPC diplomatic actions and convert to world events
-    private func processNPCDiplomacy(game: Game) -> [WorldEvent] {
-        // Get NPC diplomatic events from InternationalEventService
-        let npcEvents = InternationalEventService.shared.processNPCDiplomaticActions(game: game)
-
-        // Convert to WorldEvents for consistent handling
-        return npcEvents.compactMap { event in
-            convertNPCEventToWorldEvent(event, game: game)
-        }
-    }
-
-    /// Convert an NPC diplomatic event to a WorldEvent
-    private func convertNPCEventToWorldEvent(_ event: NPCDiplomaticEvent, game: Game) -> WorldEvent? {
-        guard let countryId = event.targetCountryId else { return nil }
-
-        // Map action type to world event type
-        let worldEventType: WorldEventType
-        switch event.actionType {
-        case .proposedTreaty:
-            worldEventType = .treatyProposal
-        case .conductedNegotiations, .strengthenedAlliance:
-            worldEventType = .summitAnnouncement
-        case .expandedTrade:
-            worldEventType = .tradeDispute  // Positive trade news
-        case .defusedCrisis, .respondedToCrisis:
-            worldEventType = .secretNegotiations
-        case .counteredWesternInfluence:
-            worldEventType = .secretNegotiations
-        case .proposedPolicyChange:
-            return nil  // Policy changes don't map to world events
-        case .conductedEspionage:
-            return nil  // Espionage is classified
-        }
-
-        let countryName = event.targetCountryName ?? "foreign nation"
-
-        return WorldEvent(
-            eventType: worldEventType,
-            turnOccurred: event.turn,
-            countryId: countryId,
-            headline: generateNPCEventHeadline(event, countryName: countryName),
-            description: generateNPCEventDescription(event, countryName: countryName),
-            isClassified: event.actionType == .conductedEspionage
-        )
-    }
-
-    /// Generate headline for NPC-initiated world event
-    private func generateNPCEventHeadline(_ event: NPCDiplomaticEvent, countryName: String) -> String {
-        switch event.actionType {
-        case .proposedTreaty:
-            return "\(countryName.uppercased()): TREATY TALKS BEGIN"
-        case .conductedNegotiations:
-            return "DIPLOMATIC PROGRESS WITH \(countryName.uppercased())"
-        case .strengthenedAlliance:
-            return "ALLIANCE WITH \(countryName.uppercased()) STRENGTHENED"
-        case .counteredWesternInfluence:
-            return "WESTERN INFLUENCE IN \(countryName.uppercased()) COUNTERED"
-        case .expandedTrade:
-            return "TRADE AGREEMENT WITH \(countryName.uppercased())"
-        case .defusedCrisis:
-            return "CRISIS WITH \(countryName.uppercased()) RESOLVED"
-        case .respondedToCrisis:
-            return "\(countryName.uppercased()) SITUATION ADDRESSED"
-        case .proposedPolicyChange, .conductedEspionage:
-            return "DIPLOMATIC ACTIVITY"
-        }
-    }
-
-    /// Generate description for NPC-initiated world event
-    private func generateNPCEventDescription(_ event: NPCDiplomaticEvent, countryName: String) -> String {
-        let officialName = event.characterName
-
-        switch event.actionType {
-        case .proposedTreaty:
-            return "\(officialName) has initiated formal treaty negotiations with \(countryName). The discussions are expected to address matters of mutual interest."
-        case .conductedNegotiations:
-            return "Diplomatic talks with \(countryName) continue under the direction of \(officialName). Progress is reported on key issues."
-        case .strengthenedAlliance:
-            return "Consultations led by \(officialName) have resulted in strengthened ties with \(countryName), reinforcing socialist bloc unity."
-        case .counteredWesternInfluence:
-            return "Through diplomatic efforts directed by \(officialName), Western attempts to extend influence over \(countryName) have been successfully countered."
-        case .expandedTrade:
-            return "New trade arrangements with \(countryName), negotiated by \(officialName), will increase economic cooperation between our nations."
-        case .defusedCrisis:
-            return "A diplomatic crisis with \(countryName) has been successfully de-escalated through the intervention of \(officialName)."
-        case .respondedToCrisis:
-            return "The Foreign Ministry, under \(officialName)'s direction, has addressed the recent international incident involving \(countryName)."
-        default:
-            return "Diplomatic activities continue as the Foreign Ministry maintains relations with \(countryName)."
-        }
     }
 
     // MARK: - World Event Generation

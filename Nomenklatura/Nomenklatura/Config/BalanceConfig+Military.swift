@@ -4,11 +4,11 @@
 //
 //  Military-Political bureau tunables for the Year 104 setting
 //  (docs/plans/NEAR_FUTURE_CONTROL_STATE_DESIGN.md §10.5.11). Only the values
-//  this bureau's own code reads live here. The names the design assigns to
-//  other files — `milLoyaltyDrift*` (GameEngine.applyStatDrift, fix 9),
-//  `milDeterrence*` (InternationalEventService, fix 8), the
+//  this bureau's own code reads live here, plus fix 8's deterrence term that
+//  InternationalEventService reads. The names the design assigns to other
+//  files — `milLoyaltyDrift*` (GameEngine.applyStatDrift, fix 9), the
 //  `societySquareForce*` terms and `milRotation*`/`milGarrison*` (P1–P2) — are
-//  declared by their owners when those land; see LANE-NOTES.md.
+//  declared by their owners when those land; see docs/plans/lanes/p0-military.md.
 //
 
 import Foundation
@@ -16,6 +16,12 @@ import Foundation
 extension BalanceConfig {
 
     // MARK: - Military-Political Bureau (Year 104)
+
+    // Readiness deterrence on a bordering country's crisis roll
+    // (InternationalEventService.generateInternationalEvents, 10.5.1 fix 8):
+    // chance × (base − readiness / divisor) = 1.0 at readiness 50, 0.85 at 80.
+    static var milDeterrenceBase: Double = 1.25
+    static var milDeterrenceDivisor: Double = 200
 
     // Political officers slot (`military_commissars`), read by Discipline
     // Order, the Study Drive and the clearance hold.

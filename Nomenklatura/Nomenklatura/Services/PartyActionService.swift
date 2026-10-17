@@ -7,7 +7,9 @@
 //  propaganda actions that leave in P3. One gate prices every surface
 //  (`chargeAndValidate`); the directive point itself is spent only by
 //  TurnCoordinator.executeDirective (ruling R17). No NPC runs a Party action
-//  (R18).
+//  (R18). Until their owners land, the Vet (P4a) and Common Cause (P1, until
+//  `society_state` exists) are locked in `validateAction` rather than
+//  executing only their costs; the Snap Check runs an interim scan (P4a).
 //
 
 import Foundation
@@ -39,9 +41,12 @@ final class PartyActionService: BureauActionOwner {
 
     /// Whether a party action can be signed now with this target. Pure: it
     /// charges nothing. The gate that charges is `chargeAndValidate`.
+    /// `plenumMotion` is the motion a plenum would put; a kind the plenum
+    /// cannot move is refused here, before any charge.
     func validateAction(
         _ action: PartyAction,
         target: DirectiveTarget? = nil,
+        plenumMotion: PlenumMotion? = nil,
         for game: Game
     ) -> ActionValidationResult {
         // Cooldown first (one key shared by the portal and the directive card).
@@ -56,9 +61,32 @@ final class PartyActionService: BureauActionOwner {
             )
         }
 
-        // A plenum is a count of the Central Committee; with no board it is refused.
-        if action.id == Self.plenumActionId, NomenklaturaService.shared.board(in: game) == nil {
-            return refusal("The Central Committee is not seated", action: action)
+        // A plenum is a count of the Central Committee; with no board it is
+        // refused, and so is a motion that is not the General Secretary's to
+        // move (the no-confidence and heir counts have their own paths).
+        if action.id == Self.plenumActionId {
+            if NomenklaturaService.shared.board(in: game) == nil {
+                return refusal("The Central Committee is not seated", action: action)
+            }
+            if let motion = plenumMotion, !Self.plenumCanMove(motion) {
+                return refusal("That motion is not the General Secretary's to move", action: action)
+            }
+        }
+
+        // P4a: §10.3.2 vet_cadre_appraisals — the Vet acts on §5.8's compiler bias through
+        // SocialCreditService.vetNextReview(game:). Until that lands, the action is locked
+        // rather than executing only its backlash; it stays in allActions so the card
+        // count holds. Delete this gate with the P4a hook.
+        if action.id == PartyAction.vetAppraisalsId {
+            return refusal("The Cadre Review is not yet compiled", action: action)
+        }
+
+        // P1: §10.3.2 common_cause_work — the councils act on society through §2's
+        // cofront: timed term and consultation impulse. Until society_state exists
+        // (8.1.1) the seams are no-ops and the action would only cost the player, so
+        // it is locked; the gate lifts by itself when SocietyService writes its state.
+        if action.id == PartyAction.commonCauseId, game.variables["society_state"] == nil {
+            return refusal("No consultative councils are chartered yet", action: action)
         }
 
         // One campaign at a time (the nationwide campaign leaves in P3, which frees Dissolve).
@@ -66,13 +94,18 @@ final class PartyActionService: BureauActionOwner {
             return refusal("A campaign is already in progress", action: action)
         }
 
-        // Faction-scale purges and the Snap Check respect the one-purge lock (R20).
+        // Faction-scale purges and the Snap Check respect the one-purge lock
+        // (R20). An explicit target that a purge holds is refused; a nil target
+        // auto-picks the most hostile faction that no purge holds.
         if action.targetType == .faction {
-            guard let factionId = resolvedFactionId(target, game: game) else {
-                return refusal("There is no rival faction to move against", action: action)
-            }
-            if let lock = factionCampaignLock(factionId: factionId, game: game) {
+            if case .faction(let factionId)? = target,
+               let lock = factionCampaignLock(factionId: factionId, game: game) {
                 return refusal("\(factionName(factionId, game: game)) is already under \(lock)", action: action)
+            }
+            guard resolvedFactionId(target, game: game) != nil else {
+                let anyRival = mostHostileFactionId(in: game) != nil
+                return refusal(anyRival ? "Every rival faction is already under a purge"
+                                        : "There is no rival faction to move against", action: action)
             }
         }
 
@@ -112,14 +145,21 @@ final class PartyActionService: BureauActionOwner {
     func chargeAndValidate(
         _ action: PartyAction,
         target: DirectiveTarget? = nil,
+        plenumMotion: PlenumMotion? = nil,
         game: Game
     ) -> ActionValidationResult {
-        let validation = validateAction(action, target: target, for: game)
+        let validation = validateAction(action, target: target, plenumMotion: plenumMotion, for: game)
         guard validation.canExecute else { return validation }
         if action.treasuryCost > 0 {
             game.applyStat("treasury", change: -action.treasuryCost)
         }
         return validation
+    }
+
+    /// The motion kinds a General Secretary can put to a plenum. The
+    /// no-confidence and heir counts are convened by their own services.
+    static func plenumCanMove(_ motion: PlenumMotion) -> Bool {
+        motion.kind != .noConfidence && motion.kind != .confirmHeir
     }
 
     private func refusal(_ reason: String, action: PartyAction) -> ActionValidationResult {
@@ -224,7 +264,8 @@ final class PartyActionService: BureauActionOwner {
     /// Execute a party action now ("Act now": a Committee-flagged action pays
     /// the bypass cost). `target` is the faction or segment; nil auto-picks.
     /// `plenumMotion` is the motion put to a plenum; without one the plenum
-    /// takes the default motion. Spends no directive point: the caller does (R17).
+    /// takes the motion a portal draft carries, else the default motion.
+    /// Spends no directive point: the caller does (R17).
     func executeAction(
         _ action: PartyAction,
         target: DirectiveTarget? = nil,
@@ -232,7 +273,12 @@ final class PartyActionService: BureauActionOwner {
         for game: Game,
         modelContext: ModelContext
     ) -> ExecutionResult {
-        let validation = chargeAndValidate(action, target: target, game: game)
+        // A portal draft keeps the motion picked on its sheet (§10.3.2); the
+        // directive card passes none, so the draft is read here.
+        let motion = action.id == Self.plenumActionId
+            ? (plenumMotion ?? pendingPlenumMotion(in: game))
+            : nil
+        let validation = chargeAndValidate(action, target: target, plenumMotion: motion, game: game)
         guard validation.canExecute else {
             return .refused(validation.reason ?? "Action cannot be executed")
         }
@@ -245,7 +291,7 @@ final class PartyActionService: BureauActionOwner {
         let result: ExecutionResult
         switch action.id {
         case Self.plenumActionId:
-            result = resolvePlenum(action, motion: plenumMotion, for: game)
+            result = resolvePlenum(action, motion: motion, for: game)
         case PartyAction.commonCauseId:
             let segment = resolvedSegment(target, game: game) ?? .urbanMiddle
             result = resolveCommonCause(segment: segment, successChance: validation.successChance, for: game)
@@ -269,30 +315,20 @@ final class PartyActionService: BureauActionOwner {
         return result
     }
 
-    /// P0-merge: delete once BureauOperationsService.executePartyTask passes a
-    /// `DirectiveTarget` (§10.3.3). The cadre and department parameters are
-    /// ignored; appointments are the board's and departments were labels.
-    func executeAction(
-        _ action: PartyAction,
-        targetCadre: GameCharacter?,
-        targetDepartment: String?,
-        targetFactionId: String? = nil,
-        plenumMotion: PlenumMotion? = nil,
-        for game: Game,
-        modelContext: ModelContext
-    ) -> ExecutionResult {
-        executeAction(
-            action,
-            target: targetFactionId.map { DirectiveTarget.faction($0) },
-            plenumMotion: plenumMotion,
-            for: game,
-            modelContext: modelContext
-        )
+    /// Start the cooldown from `turn` (default: now). Never shortens one that
+    /// is already running further out.
+    private func startCooldown(_ action: PartyAction, from turn: Int? = nil, for game: Game) {
+        var cooldowns = getPartyCooldowns(for: game)
+        let availableTurn = (turn ?? game.turnNumber) + action.cooldownTurns
+        if (cooldowns.cooldowns[action.id] ?? 0) >= availableTurn { return }
+        cooldowns.setCooldown(actionId: action.id, availableTurn: availableTurn)
+        savePartyCooldowns(cooldowns, for: game)
     }
 
-    private func startCooldown(_ action: PartyAction, for game: Game) {
+    /// Lift a running cooldown (a carried vote that could not launch).
+    private func clearCooldown(_ action: PartyAction, for game: Game) {
         var cooldowns = getPartyCooldowns(for: game)
-        cooldowns.setCooldown(actionId: action.id, availableTurn: game.turnNumber + action.cooldownTurns)
+        guard cooldowns.cooldowns.removeValue(forKey: action.id) != nil else { return }
         savePartyCooldowns(cooldowns, for: game)
     }
 
@@ -360,33 +396,48 @@ final class PartyActionService: BureauActionOwner {
     /// A `lever:party.…` agenda item has been voted on (R21). A carried
     /// dissolution launches at once with no bypass cost; the treasury is
     /// charged now and the campaign is refused when it is short.
+    ///
+    /// The cooldown runs from the turn the item was queued (R21). The portal's
+    /// `queueForCommittee` sets it then; `TurnCoordinator.putToCommittee`
+    /// leaves it to this method, so it is set here from the lever id's turn
+    /// whichever way the item came. A carried item that can no longer launch
+    /// lifts the cooldown: the player won the vote and may bring it back.
     func resolveAgendaItem(_ item: CommitteeAgendaItem, passed: Bool, game: Game) {
         guard let parsed = LeverAgendaId.parse(item.relatedLeverId ?? item.id),
               parsed.bureau == bureau,
               let action = PartyAction.action(withId: parsed.actionId) else { return }
         guard passed else {
+            startCooldown(action, from: parsed.turn, for: game)
             logEvent("The Standing Committee declines \(item.title).", game: game, kind: "party_committee", importance: 5)
             return
         }
 
         switch action.id {
         case PartyAction.dissolveFactionId:
-            guard let factionId = parsed.targetKey ?? mostHostileFactionId(in: game) else { return }
+            guard let factionId = parsed.targetKey ?? mostHostileFactionId(in: game, unlocked: true) else {
+                clearCooldown(action, for: game)
+                logEvent("\(item.title) carried, but there is no rival faction left to move against.", game: game, kind: "party_committee", importance: 5)
+                return
+            }
             if let lock = factionCampaignLock(factionId: factionId, game: game) {
+                clearCooldown(action, for: game)
                 logEvent("\(item.title) carried, but \(factionName(factionId, game: game)) is already under \(lock).", game: game, kind: "party_committee", importance: 5)
                 return
             }
             guard getActiveCampaigns(for: game).isEmpty else {
+                clearCooldown(action, for: game)
                 logEvent("\(item.title) carried, but a campaign is already in progress.", game: game, kind: "party_committee", importance: 5)
                 return
             }
             guard game.treasury >= action.treasuryCost else {
+                clearCooldown(action, for: game)
                 logEvent("\(item.title) carried, but the treasury cannot pay for it.", game: game, kind: "party_committee", importance: 5)
                 return
             }
             game.applyStat("treasury", change: -action.treasuryCost)
             let chance = calculateSuccessChance(action, target: .faction(factionId), for: game)
             let result = initiateCampaign(action, targetFactionId: factionId, successChance: chance, for: game)
+            startCooldown(action, from: parsed.turn, for: game)
             logEvent("The Standing Committee carries \(item.title). \(result.description)", game: game, kind: "party_committee", importance: 6)
         default:
             // The plenum has no Committee path; nothing else is Committee-flagged.
@@ -473,6 +524,18 @@ final class PartyActionService: BureauActionOwner {
     /// Standing Committee's vote on items you sponsor).
     func isPlenumMandateLive(in game: Game) -> Bool {
         game.intVariable(Self.plenumMandateKey) > game.turnNumber
+    }
+
+    /// The motion a portal draft of the plenum carries (`DirectiveDraft.variantId`
+    /// is the `PlenumMotion.id` picked on the sheet), if it is still on offer.
+    /// The latest draft wins; nil when no draft names a motion. The directive
+    /// card passes no motion, so `executeAction` and `preview` read this.
+    func pendingPlenumMotion(in game: Game) -> PlenumMotion? {
+        let drafts = DirectiveDraftStore.drafts(in: game)
+        guard let motionId = drafts.last(where: {
+            $0.bureau == bureau && $0.actionId == Self.plenumActionId && $0.variantId != nil
+        })?.variantId else { return nil }
+        return NomenklaturaService.shared.availableMotions(game: game).first { $0.id == motionId }
     }
 
     // MARK: - Common Cause Work
@@ -635,8 +698,6 @@ final class PartyActionService: BureauActionOwner {
     /// of cycle. Owns its draws. Returns `succeeded: true` whenever it ran,
     /// findings or none.
     private func runSnapCheck(factionId: String, successChance: Int, for game: Game) -> ExecutionResult {
-        var rng = game.rng
-        defer { game.rng = rng }
         let board = NomenklaturaService.shared
         let order = board.castOrder(game)
         let holders = game.characters
@@ -646,17 +707,24 @@ final class PartyActionService: BureauActionOwner {
         // P4a: §10.3.2 discipline_snap_check — SocialCreditService.runDigest(holders:detectionBonus:
         // detectionMultiplier:game:using:) replaces this scan; findings then go to files_cdc
         // through SecurityActionService.addEvidence and arrive as a digest document.
-        // Interim: one draw per holder in cast order; a corrupt holder is found on a
-        // roll under his corruption, and the first finding opens a case.
+        // Interim: one draw per holder in cast order (the digest's draw shape); a holder
+        // at or over the corruption threshold is found on a roll under his corruption,
+        // and the first finding without an open case opens one.
+        // The draws are written back before any other service runs (Game.rng's
+        // house pattern), so a seam owner's own draw can never be clobbered.
         let pipeline = ProsecutionPipelineService.shared
         var findings: [GameCharacter] = []
-        for holder in holders where holder.personalityCorrupt >= BalanceConfig.disciplineInspectionCorruptThreshold
-            && !pipeline.hasActive(for: holder.id, in: game) {
+        var rng = game.rng
+        for holder in holders {
             let roll = Int.random(in: 1...100, using: &rng)
-            if roll <= holder.personalityCorrupt {
+            if holder.personalityCorrupt >= BalanceConfig.disciplineInspectionCorruptThreshold,
+               roll <= holder.personalityCorrupt,
+               !pipeline.hasActive(for: holder.id, in: game) {
                 findings.append(holder)
             }
         }
+        game.rng = rng
+
         if let first = findings.first {
             pipeline.initiate(kind: .bureauDirective, target: first, in: game)
             pipeline.updateStage(for: first.id, stage: .investigation,
@@ -739,8 +807,8 @@ final class PartyActionService: BureauActionOwner {
         modelContext: ModelContext
     ) -> ExecutionResult {
         var rng = game.rng
-        defer { game.rng = rng }
         let roll = Int.random(in: 1...100, using: &rng)
+        game.rng = rng
         let succeeded = roll <= successChance
 
         let effects = succeeded ? action.successEffects : action.failureEffects
@@ -784,18 +852,23 @@ final class PartyActionService: BureauActionOwner {
     // MARK: - Targets
 
     /// Most hostile faction toward the player (lowest playerStanding, stable
-    /// tie-break by factionId), excluding the player's own faction. Fallback
-    /// target when the caller supplies no faction for a faction-targeted action.
-    func mostHostileFactionId(in game: Game) -> String? {
+    /// tie-break by factionId), excluding the player's own faction. With
+    /// `unlocked`, factions a faction-scale purge holds (R20) are skipped.
+    /// Fallback target when the caller supplies no faction for a
+    /// faction-targeted action.
+    func mostHostileFactionId(in game: Game, unlocked: Bool = false) -> String? {
         game.factions
             .filter { $0.factionId != game.playerFactionId }
+            .filter { !unlocked || factionCampaignLock(factionId: $0.factionId, game: game) == nil }
             .min(by: { ($0.playerStanding, $0.factionId) < ($1.playerStanding, $1.factionId) })?
             .factionId
     }
 
+    /// The caller's faction, else the most hostile faction no purge holds: a
+    /// locked most-hostile faction must not hide the action from every other.
     private func resolvedFactionId(_ target: DirectiveTarget?, game: Game) -> String? {
         if case .faction(let factionId)? = target { return factionId }
-        return mostHostileFactionId(in: game)
+        return mostHostileFactionId(in: game, unlocked: true)
     }
 
     /// The segment Common Cause acts on: the caller's, or the first channel
@@ -966,10 +1039,12 @@ final class PartyActionService: BureauActionOwner {
         for game: Game,
         modelContext: ModelContext
     ) -> PartyCampaignCompletionEvent {
+        // Roll for success against the stored chance (the chief is already in
+        // it). The draw is written back at once, before the roster hooks and
+        // the seams run, so none of their own draws is clobbered.
         var rng = game.rng
-        defer { game.rng = rng }
-        // Roll for success against the stored chance (the chief is already in it).
         let roll = Int.random(in: 1...100, using: &rng)
+        game.rng = rng
         let succeeded = roll <= campaign.successChance
 
         // Get the original action
@@ -1058,15 +1133,18 @@ final class PartyActionService: BureauActionOwner {
 
         switch action.id {
         case Self.plenumActionId:
-            if let motion = board.defaultMotion(game: game) {
+            // The motion a portal draft carries, else the card's default motion.
+            if let motion = pendingPlenumMotion(in: game) ?? board.defaultMotion(game: game) {
                 if let projected = board.projectedVotes(on: motion, game: game) {
                     preview.estimateDeltas["plenum.projectedVotes"] = Double(projected)
                 }
                 if let carry = board.carryChance(on: motion, game: game) {
                     preview.estimateDeltas["plenum.carryChance"] = Double(carry)
                 }
+                if motion.kind == .endorseReport {
+                    preview.statDeltas["eliteLoyalty"] = BalanceConfig.plenumReportEliteGain
+                }
             }
-            preview.statDeltas["eliteLoyalty"] = BalanceConfig.plenumReportEliteGain
 
         case PartyAction.commonCauseId:
             if let segment = resolvedSegment(target, game: game) {

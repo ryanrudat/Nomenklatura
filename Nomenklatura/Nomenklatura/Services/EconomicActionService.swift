@@ -271,6 +271,10 @@ final class EconomicActionService: BureauActionOwner {
         for game: Game,
         modelContext: ModelContext
     ) -> ExecutionResult {
+        if let reason = missingSectorReason(action, targetSector: targetSector) {
+            return refusal(reason)
+        }
+
         // Validate first
         let validation = validateAction(action, targetSector: targetSector, variantId: variantId, for: game)
 
@@ -323,30 +327,50 @@ final class EconomicActionService: BureauActionOwner {
         )
     }
 
+    /// A sector-picking row run with no sector would pass `validate` (the
+    /// nationalization gate is skipped without one), charge the AP and land
+    /// only its national effects, with its hook a no-op. The portal's sheet
+    /// always picks one; a hand-built harness move must too.
+    private func missingSectorReason(_ action: EconomicAction, targetSector: EconomicSector?) -> String? {
+        guard action.targetType == .sector, action.targetSector == nil, targetSector == nil else { return nil }
+        return "\(action.name) needs a sector"
+    }
+
+    /// Start (or refresh) a row's cooldown from this turn. Variants share
+    /// their parent's key.
+    private func startCooldown(for action: EconomicAction, game: Game) {
+        var cooldowns = getEconomicCooldowns(for: game)
+        cooldowns.setCooldown(actionId: action.id, availableTurn: game.turnNumber + action.cooldownTurns)
+        saveEconomicCooldowns(cooldowns, for: game)
+    }
+
     /// Carry out a validated, paid action: a toggle switches on and resolves
     /// as certain; a certain row applies its success profile; a rolled row
     /// starts its project or resolves at once. Shared by the AP path and a
-    /// passed Committee item.
+    /// passed Committee item. The Committee path passes `startsCooldown`
+    /// false: its cooldown began when the item was queued (ruling R21), and
+    /// restarting it at the vote would stretch it by the wait.
     private func perform(
         _ action: EconomicAction,
         targetSector: EconomicSector?,
         variantId: String?,
         successChance: Int,
+        startsCooldown: Bool = true,
         for game: Game
     ) -> ExecutionResult {
         switch action.resolution {
         case .toggle:
             setToggle(action, on: true, game: game)
-            return resolveCertain(action, targetSector: targetSector, variantId: variantId, for: game)
+            return resolveCertain(action, targetSector: targetSector, variantId: variantId, startsCooldown: startsCooldown, for: game)
         case .certain:
-            return resolveCertain(action, targetSector: targetSector, variantId: variantId, for: game)
+            return resolveCertain(action, targetSector: targetSector, variantId: variantId, startsCooldown: startsCooldown, for: game)
         case .roll:
             // Check if this is a multi-turn project
             if action.executionTurns > 1 && action.successEffects.startsProject {
-                return initiateProject(action, targetSector: targetSector, successChance: successChance, for: game)
+                return initiateProject(action, targetSector: targetSector, successChance: successChance, startsCooldown: startsCooldown, for: game)
             }
             // Immediate resolution
-            return resolveAction(action, targetSector: targetSector, variantId: variantId, successChance: successChance, for: game)
+            return resolveAction(action, targetSector: targetSector, variantId: variantId, successChance: successChance, startsCooldown: startsCooldown, for: game)
         }
     }
 
@@ -355,6 +379,7 @@ final class EconomicActionService: BureauActionOwner {
         _ action: EconomicAction,
         targetSector: EconomicSector?,
         successChance: Int,
+        startsCooldown: Bool,
         for game: Game
     ) -> ExecutionResult {
         // Create project record. The chance is fixed at signing with the
@@ -377,10 +402,9 @@ final class EconomicActionService: BureauActionOwner {
         projects.append(project)
         saveActiveProjects(projects, for: game)
 
-        // Set cooldown
-        var cooldowns = getEconomicCooldowns(for: game)
-        cooldowns.setCooldown(actionId: action.id, availableTurn: game.turnNumber + action.cooldownTurns)
-        saveEconomicCooldowns(cooldowns, for: game)
+        if startsCooldown {
+            startCooldown(for: action, game: game)
+        }
 
         // Apply immediate treasury cost if any
         if action.successEffects.treasuryChange < 0 {
@@ -406,6 +430,7 @@ final class EconomicActionService: BureauActionOwner {
         targetSector: EconomicSector?,
         variantId: String? = nil,
         successChance: Int,
+        startsCooldown: Bool,
         for game: Game
     ) -> ExecutionResult {
         // Roll the validated chance as given: the minister's or chief's
@@ -429,10 +454,9 @@ final class EconomicActionService: BureauActionOwner {
         applyEffects(effects, targetSector: sector, for: game)
         applySectorImpact(action.sectorImpact(succeeded: succeeded), to: sector, game: game)
 
-        // Set cooldown
-        var cooldowns = getEconomicCooldowns(for: game)
-        cooldowns.setCooldown(actionId: action.id, availableTurn: game.turnNumber + action.cooldownTurns)
-        saveEconomicCooldowns(cooldowns, for: game)
+        if startsCooldown {
+            startCooldown(for: action, game: game)
+        }
 
         // Tier D systemic hooks — each rework action wires into a real
         // system instead of ending at the stat trade above. A failed roll
@@ -470,6 +494,7 @@ final class EconomicActionService: BureauActionOwner {
         _ action: EconomicAction,
         targetSector: EconomicSector?,
         variantId: String?,
+        startsCooldown: Bool,
         for game: Game
     ) -> ExecutionResult {
         let sector = action.effectiveSector(picked: targetSector)
@@ -479,9 +504,9 @@ final class EconomicActionService: BureauActionOwner {
         applyEffects(effects, targetSector: sector, for: game)
         applySectorImpact(action.sectorImpact(succeeded: true), to: sector, game: game)
 
-        var cooldowns = getEconomicCooldowns(for: game)
-        cooldowns.setCooldown(actionId: action.id, availableTurn: game.turnNumber + action.cooldownTurns)
-        saveEconomicCooldowns(cooldowns, for: game)
+        if startsCooldown {
+            startCooldown(for: action, game: game)
+        }
 
         var description = generateResultDescription(
             action: action,
@@ -1065,6 +1090,9 @@ final class EconomicActionService: BureauActionOwner {
         guard let committee = game.standingCommittee else {
             return refusal("No Standing Committee is seated.")
         }
+        if let reason = missingSectorReason(action, targetSector: targetSector) {
+            return refusal(reason)
+        }
 
         let validation = validateAction(action, targetSector: targetSector, variantId: variantId, for: game)
         guard validation.canExecute else {
@@ -1084,11 +1112,12 @@ final class EconomicActionService: BureauActionOwner {
 
         // The price: AP now, the cooldown now, the bureau counted as directed.
         game.actionPoints -= action.costAP
-        var cooldowns = getEconomicCooldowns(for: game)
-        cooldowns.setCooldown(actionId: action.id, availableTurn: game.turnNumber + action.cooldownTurns)
-        saveEconomicCooldowns(cooldowns, for: game)
+        startCooldown(for: action, game: game)
         recordUse(action, variantId: variantId, game: game)
 
+        // Sponsored by the player, as every item the player puts to the vote
+        // is: the meeting view names the proposer, the plenum mandate backs
+        // it, and a defeat can be carried to a plenum.
         let variant = action.variant(withId: variantId)
         var title = action.name
         if let variant { title += " — \(variant.name)" }
@@ -1098,7 +1127,7 @@ final class EconomicActionService: BureauActionOwner {
             description: variant?.detail ?? action.description,
             category: .economic,
             priority: .important,
-            sponsorId: nil,
+            sponsorId: NomenklaturaService.playerPatron,
             turnSubmitted: game.turnNumber
         )
         item.relatedLeverId = leverId
@@ -1150,7 +1179,15 @@ final class EconomicActionService: BureauActionOwner {
             game.applyStat("treasury", change: -signing)
         }
 
-        let result = perform(action, targetSector: sector, variantId: variantId, successChance: validation.successChance, for: game)
+        // The cooldown began at queuing; the vote does not restart it.
+        let result = perform(
+            action,
+            targetSector: sector,
+            variantId: variantId,
+            successChance: validation.successChance,
+            startsCooldown: false,
+            for: game
+        )
         recordCommitteeOutcome(
             "The Standing Committee approved \(action.name). \(result.description)",
             importance: 6, game: game
@@ -1192,7 +1229,11 @@ final class EconomicActionService: BureauActionOwner {
             return .other("Unknown economic action")
         }
         let (action, variantId) = resolved
-        let validation = validateAction(action, targetSector: sector(from: target), variantId: variantId, for: game)
+        let pickedSector = sector(from: target)
+        if let reason = missingSectorReason(action, targetSector: pickedSector) {
+            return .other(reason)
+        }
+        let validation = validateAction(action, targetSector: pickedSector, variantId: variantId, for: game)
         if validation.canExecute { return nil }
         let cooldowns = getEconomicCooldowns(for: game)
         if cooldowns.isOnCooldown(actionId: action.id, currentTurn: game.turnNumber) {
@@ -1446,7 +1487,8 @@ final class EconomicActionService: BureauActionOwner {
 
     /// Execute a move the harness chose: through `executeAction` (or
     /// `putToCommittee` when `viaCommittee` is set), or the SDZ route to
-    /// `EconomyService.designatePilotZone`. nil for an unknown move.
+    /// `EconomyService.designatePilotZone`. nil for an unknown move; a
+    /// sector-picking row with no sector is refused by both routes.
     func execute(_ move: BureauMove, game: Game, modelContext: ModelContext) -> ExecutionResult? {
         guard move.bureau == .economicPlanning else { return nil }
         if move.actionId == Self.sdzMoveId {
