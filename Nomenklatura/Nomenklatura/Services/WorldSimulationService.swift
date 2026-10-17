@@ -48,8 +48,8 @@ final class WorldSimulationService {
     func simulateTurn(game: Game) -> [WorldEvent] {
         var events: [WorldEvent] = []
 
-        // 1. Simulate relationship drift for each nation
-        simulateRelationshipDrift(game: game)
+        // 1. (Relationship drift runs once a turn in the international step —
+        //    InternationalEventService.processRelationshipChanges.)
 
         // 2. Generate random world events
         events.append(contentsOf: generateWorldEvents(game: game))
@@ -165,58 +165,6 @@ final class WorldSimulationService {
         default:
             return "Diplomatic activities continue as the Foreign Ministry maintains relations with \(countryName)."
         }
-    }
-
-    // MARK: - Relationship Drift
-
-    /// Natural drift of relationships based on ideology and history
-    private func simulateRelationshipDrift(game: Game) {
-        var rng = game.rng
-        defer { game.rng = rng }
-        for country in game.foreignCountries {
-            var drift: Int = 0
-
-            // Ideological pull
-            drift += calculateIdeologicalPull(country: country)
-
-            // Economic pressure
-            drift += calculateEconomicPressure(country: country, game: game)
-
-            // Random factor (-2 to +2)
-            drift += Int.random(in: -2...2, using: &rng)
-
-            // Apply drift (small amounts)
-            country.modifyRelationship(by: drift)
-        }
-    }
-
-    /// Calculate ideological drift based on bloc alignment
-    private func calculateIdeologicalPull(country: ForeignCountry) -> Int {
-        switch country.politicalBloc {
-        case .socialist:
-            // Allied nations drift slightly toward closer relations
-            return country.relationshipScore < 80 ? 1 : 0
-        case .capitalist:
-            // Capitalist nations drift slightly hostile
-            return country.relationshipScore > -80 ? -1 : 0
-        case .nonAligned:
-            // Non-aligned drift toward neutral (0)
-            if country.relationshipScore > 10 { return -1 }
-            if country.relationshipScore < -10 { return 1 }
-            return 0
-        case .rival:
-            // Rivals drift hostile unless very negative already
-            return country.relationshipScore > -60 ? -1 : 0
-        }
-    }
-
-    /// Calculate economic pressure on relations
-    private func calculateEconomicPressure(country: ForeignCountry, game: Game) -> Int {
-        // High trade volume improves relations slightly
-        if country.tradeVolume > 50 { return 1 }
-        // Very low trade with capitalists increases tension
-        if country.politicalBloc == .capitalist && country.tradeVolume < 10 { return -1 }
-        return 0
     }
 
     // MARK: - World Event Generation
@@ -946,19 +894,28 @@ final class WorldSimulationService {
                     expiresOnTurn: game.turnNumber + 3,
                     isUrgent: false,
                     responseOptions: [
+                        // Routed to TradeService: accepting signs the treaty
+                        // and opens its ledger agreement.
                         EventResponse(
-                            id: "accept_trade_\(country.countryId)",
+                            id: EventResponseRoute.trade(action: "accept", countryId: country.countryId).responseId(),
                             text: "Accept the trade agreement and formalize economic cooperation.",
                             shortText: "Accept",
-                            effects: ["internationalStanding": 3, "treasury": 2],
+                            effects: [
+                                "internationalStanding": 3,
+                                "treasury": 2,
+                                EventResponseRoute.relationshipKey: BalanceConfig.tradeAcceptRelationshipGain,
+                            ],
                             riskLevel: .low,
                             followUpHint: "Trade with \(country.name) will increase."
                         ),
                         EventResponse(
-                            id: "reject_trade_\(country.countryId)",
+                            id: EventResponseRoute.trade(action: "decline", countryId: country.countryId).responseId(),
                             text: "Decline the proposal, maintaining our current trade posture.",
                             shortText: "Decline",
-                            effects: ["internationalStanding": -1],
+                            effects: [
+                                "internationalStanding": -1,
+                                EventResponseRoute.relationshipKey: BalanceConfig.tradeDeclineRelationshipLoss,
+                            ],
                             riskLevel: .low,
                             followUpHint: "\(country.name) may be disappointed."
                         )
@@ -975,7 +932,9 @@ final class WorldSimulationService {
                 && country.economicPower > 60
                 && Double.random(in: 0...1, using: &rng) < BalanceConfig.hostileTradeDisruptionChance
             {
-                let impactEstimate = country.economicPower / 20  // 3-5 range
+                // The disruption lands now (it used to be only a line of
+                // flavor text): treasury loss and lost trade volume.
+                let treasuryLoss = TradeService.shared.applyTradeDisruption(from: country, game: game)
                 var event = DynamicEvent(
                     eventType: .worldNews,
                     priority: .normal,
@@ -990,7 +949,7 @@ final class WorldSimulationService {
                         imposed informal trade barriers against the People's Socialist \
                         Republic. Shipping delays, denied export licenses, and pressure \
                         on third-party trading partners are reducing our trade volume. \
-                        The estimated impact on our treasury is significant.
+                        The treasury has lost \(treasuryLoss) this quarter.
                         """,
                     turnGenerated: game.turnNumber,
                     isUrgent: false,
@@ -998,7 +957,7 @@ final class WorldSimulationService {
                     iconName: "exclamationmark.triangle.fill",
                     accentColor: "red"
                 )
-                event.flavorText = "Treasury impact estimated at -\(impactEstimate) this quarter."
+                event.flavorText = "Treasury: -\(treasuryLoss) this quarter."
                 game.queueDynamicEvent(event)
             }
 

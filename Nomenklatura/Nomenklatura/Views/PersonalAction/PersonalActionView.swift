@@ -291,6 +291,8 @@ struct ActionResultCard: View {
 struct StatChangeTag: View {
     let key: String
     let value: Int
+    /// A rise in this stat is bad news (threat, tension): color it red.
+    var higherIsWorse: Bool = false
     @Environment(\.theme) var theme
 
     private var displayName: String {
@@ -299,7 +301,7 @@ struct StatChangeTag: View {
 
     private var isPositive: Bool {
         // For rivalThreat, negative is good
-        if key == "rivalThreat" {
+        if key == "rivalThreat" || higherIsWorse {
             return value < 0
         }
         return value > 0

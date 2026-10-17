@@ -26,6 +26,11 @@ class InternationalEventService {
         // Process treaty effects
         processTreatyEffects(game: game)
 
+        // Trade: the one per-turn trade model (ledger, hostility gate, income).
+        // Runs before the economy step, so a suspended agreement's commodity
+        // flows stop this very turn.
+        TradeService.shared.processTurn(game: game)
+
         // Check for triggered events
         processTriggeredEvents(game: game)
 
@@ -38,8 +43,12 @@ class InternationalEventService {
 
     // MARK: - Relationship Management
 
-    /// Process natural relationship drift based on conditions
-    private func processRelationshipChanges(game: Game) {
+    /// Natural relationship drift — the one drift pass. (WorldSimulationService
+    /// used to run a second, stronger one every turn, so bloc pull acted twice
+    /// and capitalist powers slid to -80.) Bloc pull toward a resting band and
+    /// trade ties; each country's diplomatic tension eases while we look
+    /// steady. Deterministic: world events supply the variety.
+    func processRelationshipChanges(game: Game) {
         for country in game.foreignCountries {
             var change = 0
 
@@ -67,6 +76,17 @@ class InternationalEventService {
                 if country.relationshipScore > -20 {
                     change -= 1
                 }
+            }
+
+            // Trade ties: heavy commerce warms a relationship; a capitalist
+            // power we barely trade with has nothing to lose by cooling.
+            if country.tradeVolume > BalanceConfig.tradeTiesWarmingVolume
+                && country.relationshipScore < BalanceConfig.tradeTiesWarmingCeiling {
+                change += 1
+            } else if country.politicalBloc == .capitalist
+                        && country.tradeVolume < BalanceConfig.tradeTiesColdVolume
+                        && country.relationshipScore > BalanceConfig.tradeTiesColdFloor {
+                change -= 1
             }
 
             // National stability affects bloc relations
@@ -100,7 +120,9 @@ class InternationalEventService {
             for treaty in country.treaties {
                 switch treaty.type {
                 case .tradeAgreement:
-                    game.applyStat("treasury", change: 2)
+                    // Trade income runs through the treaty's ledger agreement
+                    // (TradeService), behind the hostility gate.
+                    break
 
                 case .aidPackage:
                     if country.politicalBloc == .socialist {
@@ -539,7 +561,7 @@ class InternationalEventService {
             case .mutualDefense:
                 game.applyStat("militaryReadiness", change: 5)
             case .tradeAgreement:
-                country.tradeVolume = min(100, country.tradeVolume + 15)
+                TradeService.shared.treatySigned(treaty, with: country, game: game)
             case .aidPackage:
                 game.applyStat("treasury", change: -30) // Initial cost
             default:
@@ -1261,141 +1283,112 @@ extension InternationalEventService {
         )
     }
 
+    /// Response cards for an international crisis. Each card's id routes it
+    /// back to the country that raised the crisis (DynamicEventResponseService),
+    /// and its tension change is split: most lands on that country's own
+    /// diplomatic tension and relationship — the meters the crisis triggers
+    /// read, so de-escalating actually ends the crisis — and the remainder on
+    /// world tension.
     private func generateCrisisResponses(for crisis: InternationalCrisisEvent, country: ForeignCountry) -> [EventResponse] {
-        var responses: [EventResponse] = []
+        func card(
+            _ action: String,
+            _ text: String,
+            _ shortText: String,
+            tension: Int = 0,
+            worldTensionCap: Int? = nil,
+            effects: [String: Int] = [:],
+            relationship: Int = 0,
+            risk: EventResponse.RiskLevel
+        ) -> EventResponse {
+            var all = effects.merging(crisisTensionEffects(tension, worldTensionCap: worldTensionCap)) { $0 + $1 }
+            if relationship != 0 {
+                all[EventResponseRoute.relationshipKey, default: 0] += relationship
+            }
+            return EventResponse(
+                id: EventResponseRoute.international(action: action, countryId: country.countryId)
+                    .responseId(suffix: crisis.id),
+                text: text,
+                shortText: shortText,
+                effects: all.filter { $0.value != 0 },
+                riskLevel: risk
+            )
+        }
 
         switch crisis.crisisType {
         case .borderIncident:
-            responses = [
-                EventResponse(
-                    id: "escalate_\(crisis.id)",
-                    text: "Reinforce the border and demand apology",
-                    shortText: "Escalate",
-                    effects: ["worldTension": 10, "militaryReadiness": 5],
-                    riskLevel: .high
-                ),
-                EventResponse(
-                    id: "negotiate_\(crisis.id)",
-                    text: "Propose joint investigation",
-                    shortText: "Negotiate",
-                    effects: ["worldTension": -5, "reputation": -3],
-                    riskLevel: .low
-                ),
-                EventResponse(
-                    id: "protest_\(crisis.id)",
-                    text: "Issue formal diplomatic protest",
-                    shortText: "Protest",
-                    effects: ["worldTension": 3],
-                    riskLevel: .medium
-                )
+            return [
+                card("escalate", "Reinforce the border and demand apology", "Escalate",
+                     tension: 10, effects: ["militaryReadiness": 5], risk: .high),
+                card("negotiate", "Propose joint investigation", "Negotiate",
+                     tension: -12, effects: ["reputation": -3], risk: .low),
+                card("protest", "Issue formal diplomatic protest", "Protest",
+                     tension: 3, risk: .medium)
             ]
 
         case .allianceStrain:
-            responses = [
-                EventResponse(
-                    id: "pressure_\(crisis.id)",
-                    text: "Remind them of their obligations",
-                    shortText: "Pressure",
-                    effects: ["patronFavor": 3, "worldTension": 5],
-                    riskLevel: .medium
-                ),
-                EventResponse(
-                    id: "conciliate_\(crisis.id)",
-                    text: "Offer economic concessions",
-                    shortText: "Conciliate",
-                    effects: ["treasury": -15],
-                    riskLevel: .low
-                ),
-                EventResponse(
-                    id: "ignore_\(crisis.id)",
-                    text: "Monitor the situation",
-                    shortText: "Monitor",
-                    effects: ["standing": -3],
-                    riskLevel: .medium
-                )
+            // Strain is a relationship problem (an ally below 30), so these
+            // move the ally's relationship directly.
+            return [
+                card("pressure", "Remind them of their obligations", "Pressure",
+                     tension: 4, effects: ["patronFavor": 3], relationship: -4, risk: .medium),
+                card("conciliate", "Offer economic concessions", "Conciliate",
+                     effects: ["treasury": -15], relationship: 10, risk: .low),
+                card("monitor", "Monitor the situation", "Monitor",
+                     effects: ["standing": -3], relationship: -2, risk: .medium)
             ]
 
         case .superpowerConfrontation:
             // Brinkmanship raises tension but cannot by itself cross the
             // nuclear threshold (95): one click used to end the game from 70+.
             let currentTension = country.game?.worldTension ?? 0
-            let firmTension = max(0, min(25, BalanceConfig.standFirmTensionCeiling - currentTension))
-            responses = [
-                EventResponse(
-                    id: "standFirm_\(crisis.id)",
-                    text: "Stand firm - we will not back down",
-                    shortText: "Stand Firm",
-                    effects: ["worldTension": firmTension, "patronFavor": 10],
-                    riskLevel: .high
-                ),
-                EventResponse(
-                    id: "backChannel_\(crisis.id)",
-                    text: "Open back-channel negotiations",
-                    shortText: "Negotiate",
-                    effects: ["worldTension": -10, "standing": -5],
-                    riskLevel: .medium
-                ),
-                EventResponse(
-                    id: "partialRetreat_\(crisis.id)",
-                    text: "Make limited concessions to de-escalate",
-                    shortText: "Concede",
-                    effects: ["worldTension": -20, "reputation": -15, "patronFavor": -10],
-                    riskLevel: .low
-                )
+            let worldHeadroom = max(0, BalanceConfig.standFirmTensionCeiling - currentTension)
+            return [
+                card("standFirm", "Stand firm - we will not back down", "Stand Firm",
+                     tension: 25, worldTensionCap: worldHeadroom, effects: ["patronFavor": 10], risk: .high),
+                card("backChannel", "Open back-channel negotiations", "Negotiate",
+                     tension: -14, effects: ["standing": -5], risk: .medium),
+                card("partialRetreat", "Make limited concessions to de-escalate", "Concede",
+                     tension: -24, effects: ["reputation": -15, "patronFavor": -10], risk: .low)
             ]
 
         case .proxyWarOpportunity:
-            responses = [
-                EventResponse(
-                    id: "intervene_\(crisis.id)",
-                    text: "Provide military support to revolutionary forces",
-                    shortText: "Intervene",
-                    effects: ["treasury": -25, "worldTension": 15],
-                    riskLevel: .high
-                ),
-                EventResponse(
-                    id: "covert_\(crisis.id)",
-                    text: "Provide covert assistance only",
-                    shortText: "Covert Aid",
-                    effects: ["treasury": -10, "worldTension": 5],
-                    riskLevel: .medium
-                ),
-                EventResponse(
-                    id: "abstain_\(crisis.id)",
-                    text: "Stay out of this conflict",
-                    shortText: "Abstain",
-                    effects: ["standing": -5],
-                    riskLevel: .low
-                )
+            return [
+                card("intervene", "Provide military support to revolutionary forces", "Intervene",
+                     tension: 15, effects: ["treasury": -25], risk: .high),
+                card("covert", "Provide covert assistance only", "Covert Aid",
+                     tension: 5, effects: ["treasury": -10], risk: .medium),
+                card("abstain", "Stay out of this conflict", "Abstain",
+                     effects: ["standing": -5], risk: .low)
             ]
 
         default:
-            responses = [
-                EventResponse(
-                    id: "respond_\(crisis.id)",
-                    text: "Respond firmly through diplomatic channels",
-                    shortText: "Respond",
-                    effects: ["worldTension": 5],
-                    riskLevel: .medium
-                ),
-                EventResponse(
-                    id: "measured_\(crisis.id)",
-                    text: "Take measured, proportional action",
-                    shortText: "Measured",
-                    effects: ["worldTension": 2],
-                    riskLevel: .low
-                ),
-                EventResponse(
-                    id: "wait_\(crisis.id)",
-                    text: "Wait and assess the situation",
-                    shortText: "Wait",
-                    effects: ["patronFavor": -3],
-                    riskLevel: .low
-                )
+            return [
+                card("respond", "Respond firmly through diplomatic channels", "Respond",
+                     tension: 5, risk: .medium),
+                card("measured", "Answer proportionally and open talks", "Measured",
+                     tension: -8, effects: ["standing": -2], risk: .low),
+                card("wait", "Wait and assess the situation", "Wait",
+                     effects: ["patronFavor": -3], risk: .low)
             ]
         }
+    }
 
-        return responses
+    /// Split a crisis response's tension change between the country that
+    /// raised the crisis (its diplomatic tension, and its relationship in the
+    /// opposite direction) and world tension.
+    func crisisTensionEffects(_ tension: Int, worldTensionCap: Int? = nil) -> [String: Int] {
+        guard tension != 0 else { return [:] }
+        let countryPart = Int((Double(tension) * BalanceConfig.crisisResponseCountryTensionShare).rounded())
+        var worldPart = tension - countryPart
+        if let cap = worldTensionCap {
+            worldPart = min(worldPart, cap)
+        }
+        let relationship = -Int((Double(countryPart) * BalanceConfig.crisisResponseRelationshipPerTension).rounded())
+        return [
+            EventResponseRoute.diplomaticTensionKey: countryPart,
+            "worldTension": worldPart,
+            EventResponseRoute.relationshipKey: relationship,
+        ].filter { $0.value != 0 }
     }
 }
 

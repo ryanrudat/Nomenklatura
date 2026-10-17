@@ -230,20 +230,20 @@ class RegionSecessionService {
     /// Impose martial law on a region
     func imposeMartialLaw(on region: Region, game: Game) {
         region.imposeMartialLaw()
-
-        // Consequences
-        game.applyStat("stability", change: -5)
-        game.applyStat("worldTension", change: 10)
-        game.applyStat("reputation", change: -15)
-        game.applyStat("treasury", change: -20)
-
-        // Record
+        game.applyStatEffects(martialLawNationalCosts(for: region))
         game.flags.append("martial_law_\(region.regionId)_\(game.turnNumber)")
+    }
 
-        // International reaction
-        if region.hasDistinctCulture {
-            game.applyStat("worldTension", change: 10)
-        }
+    /// What martial law costs the nation — also what a crisis card offering
+    /// it shows. Occupying a region with its own culture draws more
+    /// international reaction.
+    func martialLawNationalCosts(for region: Region) -> [String: Int] {
+        [
+            "stability": -5,
+            "worldTension": region.hasDistinctCulture ? 20 : 10,
+            "internationalStanding": -15,
+            "treasury": -20,
+        ]
     }
 
     /// Lift martial law from a region
@@ -254,42 +254,113 @@ class RegionSecessionService {
 
     /// Offer concessions to a restless region
     func offerConcessions(to region: Region, game: Game, type: ConcessionType) {
-        switch type {
-        case .economicInvestment:
-            region.infrastructureQuality = min(100, region.infrastructureQuality + 15)
-            region.popularLoyalty = min(100, region.popularLoyalty + 10)
-            region.autonomyDesire = max(0, region.autonomyDesire - 5)
-            game.applyStat("treasury", change: -25)
-
-        case .culturalAutonomy:
-            region.popularLoyalty = min(100, region.popularLoyalty + 15)
-            region.autonomyDesire = max(0, region.autonomyDesire - 10)
-            region.partyControl = max(0, region.partyControl - 5)
+        concessionRegionShift(type).apply(to: region)
+        if type == .culturalAutonomy {
             // May inspire other regions
             for other in game.regions where other.hasDistinctCulture && other.regionId != region.regionId {
                 other.autonomyDesire = min(100, other.autonomyDesire + 3)
             }
+        }
+        game.applyStatEffects(concessionNationalEffects(type))
+        game.flags.append("concession_\(type.rawValue)_\(region.regionId)_\(game.turnNumber)")
+    }
 
-        case .politicalRepresentation:
-            region.popularLoyalty = min(100, region.popularLoyalty + 20)
-            region.autonomyDesire = max(0, region.autonomyDesire - 15)
-            region.partyControl = max(0, region.partyControl - 10)
-            game.applyStat("reputationLoyal", change: -5) // Seen as ideological deviation
+    /// What a concession does to the region itself.
+    func concessionRegionShift(_ type: ConcessionType) -> RegionShift {
+        switch type {
+        case .economicInvestment: return RegionShift(autonomyDesire: -5, popularLoyalty: 10, infrastructureQuality: 15)
+        case .culturalAutonomy: return RegionShift(autonomyDesire: -10, partyControl: -5, popularLoyalty: 15)
+        case .politicalRepresentation: return RegionShift(autonomyDesire: -15, partyControl: -10, popularLoyalty: 20)
+        case .amnesty: return RegionShift(partyControl: -15, popularLoyalty: 25)
+        case .economicExploitation: return RegionShift(autonomyDesire: 15, popularLoyalty: -20)   // harsh extraction
+        }
+    }
 
-        case .amnesty:
-            region.popularLoyalty = min(100, region.popularLoyalty + 25)
-            region.partyControl = max(0, region.partyControl - 15)
-            game.applyStat("standing", change: -5) // Seen as weakness
+    /// What a concession costs (or yields) the nation — also what a crisis
+    /// card offering it shows.
+    func concessionNationalEffects(_ type: ConcessionType) -> [String: Int] {
+        switch type {
+        case .economicInvestment: return ["treasury": -25]
+        case .culturalAutonomy: return [:]
+        case .politicalRepresentation: return ["reputationLoyal": -5]   // seen as ideological deviation
+        case .amnesty: return ["standing": -5]                          // seen as weakness
+        case .economicExploitation: return ["treasury": 20, "internationalStanding": -5]
+        }
+    }
 
-        case .economicExploitation:
-            // Harsh extraction to punish/profit from region
-            region.popularLoyalty = max(0, region.popularLoyalty - 20)
-            region.autonomyDesire = min(100, region.autonomyDesire + 15)
-            game.applyStat("treasury", change: 20)
-            game.applyStat("reputation", change: -5)
+    // MARK: - Crisis Responses
+
+    /// A regional crisis response, routed here by DynamicEventResponseService.
+    /// The response acts on the region that raised the crisis: service calls
+    /// (martial law, concessions) plus the region shift in
+    /// BalanceConfig.regionalResponseShifts. The national side totals exactly
+    /// the card's effects — whatever the service call doesn't apply itself is
+    /// applied flat.
+    func applyCrisisResponse(_ response: RegionalCrisisResponse, to region: Region, cardEffects: [String: Int], game: Game) {
+        guard region.status != .seceded else {
+            game.applyStatEffects(cardEffects)
+            return
         }
 
-        game.flags.append("concession_\(type.rawValue)_\(region.regionId)_\(game.turnNumber)")
+        var remainder = cardEffects
+        for (key, value) in serviceEffects(for: response, region: region) {
+            remainder[key, default: 0] -= value
+        }
+
+        var shiftKey = response.rawValue
+        switch response {
+        case .martialLaw:
+            imposeMartialLaw(on: region, game: game)
+        case .autonomyTalks:
+            offerConcessions(to: region, game: game, type: .culturalAutonomy)
+        case .strikeConcede:
+            offerConcessions(to: region, game: game, type: .economicInvestment)
+        case .infiltrate:
+            var rng = game.rng
+            let roll = Int.random(in: 1...100, using: &rng)
+            game.rng = rng
+            if roll > infiltrationSuccessChance(for: region) {
+                shiftKey = Self.infiltrationFailedKey
+            }
+        default:
+            break
+        }
+
+        BalanceConfig.regionalResponseShifts[shiftKey]?.apply(to: region)
+        game.applyStatEffects(remainder.filter { $0.value != 0 })
+        game.flags.append("regional_response_\(shiftKey)_\(region.regionId)_\(game.turnNumber)")
+    }
+
+    static let infiltrationFailedKey = "infiltrateFailed"
+
+    /// Penetrating a movement's leadership is a gamble; a region the Party
+    /// still holds gives the security organs more to work with.
+    func infiltrationSuccessChance(for region: Region) -> Int {
+        max(10, min(90, BalanceConfig.infiltrationBaseSuccessChance + region.partyControl / 4))
+    }
+
+    /// Everything a response does to the region itself — its service call's
+    /// shift plus its BalanceConfig shift — as the card prints it.
+    /// `failed` selects the infiltration backfire.
+    func regionShift(for response: RegionalCrisisResponse, failed: Bool = false) -> RegionShift {
+        let key = failed && response == .infiltrate ? Self.infiltrationFailedKey : response.rawValue
+        let table = BalanceConfig.regionalResponseShifts[key] ?? RegionShift()
+        switch response {
+        case .martialLaw: return RegionShift.martialLawOccupation.merged(with: table)
+        case .autonomyTalks: return concessionRegionShift(.culturalAutonomy).merged(with: table)
+        case .strikeConcede: return concessionRegionShift(.economicInvestment).merged(with: table)
+        default: return table
+        }
+    }
+
+    /// The national effects a response's service call applies by itself.
+    func serviceEffects(for response: RegionalCrisisResponse, region: Region) -> [String: Int] {
+        switch response {
+        case .martialLaw: return martialLawNationalCosts(for: region)
+        case .autonomyTalks: return concessionNationalEffects(.culturalAutonomy)
+        case .strikeConcede: return concessionNationalEffects(.economicInvestment)
+        default: return [:]
+        }
     }
 
     /// Replace regional governor
@@ -593,6 +664,20 @@ enum ConcessionType: String, Codable, CaseIterable {
     }
 }
 
+/// A response to a regional crisis card. The raw value travels in the
+/// response id (EventResponseRoute.regional) and keys
+/// BalanceConfig.regionalResponseShifts.
+enum RegionalCrisisResponse: String, CaseIterable {
+    // Labor strike
+    case strikeTalks, strikeSuppress, strikeConcede
+    // Demonstration
+    case disperse, dialogue, wait
+    // Secession movement
+    case martialLaw, autonomyTalks, infiltrate
+    // Everything else
+    case investigate, crackdown, contain
+}
+
 struct RegionalCrisisEvent: Identifiable, Codable {
     var id: String
     var regionId: String
@@ -706,103 +791,93 @@ extension RegionSecessionService {
         switch crisis.eventType {
         case .laborStrike:
             return [
-                EventResponse(
-                    id: "negotiate_\(crisis.id)",
-                    text: "Negotiate with strike leaders",
-                    shortText: "Negotiate",
-                    effects: ["treasury": -10, "stability": -5],
-                    riskLevel: .medium
-                ),
-                EventResponse(
-                    id: "suppress_\(crisis.id)",
-                    text: "Send security forces to end the strike",
-                    shortText: "Suppress",
-                    effects: ["stability": -5, "standing": -5],
-                    riskLevel: .high
-                ),
-                EventResponse(
-                    id: "concede_\(crisis.id)",
-                    text: "Meet worker demands",
-                    shortText: "Concede",
-                    effects: ["treasury": -20, "standing": -5],
-                    riskLevel: .low
-                )
+                response(.strikeTalks, crisis: crisis, region: region,
+                         text: "Negotiate with strike leaders", shortText: "Negotiate",
+                         effects: ["treasury": -10, "stability": -5], riskLevel: .medium),
+                response(.strikeSuppress, crisis: crisis, region: region,
+                         text: "Send security forces to end the strike", shortText: "Suppress",
+                         effects: ["stability": -5, "standing": -5], riskLevel: .high),
+                response(.strikeConcede, crisis: crisis, region: region,
+                         text: "Meet worker demands", shortText: "Concede",
+                         effects: ["standing": -5], riskLevel: .low)
             ]
 
         case .demonstration:
             return [
-                EventResponse(
-                    id: "disperse_\(crisis.id)",
-                    text: "Order militia to disperse the crowds",
-                    shortText: "Disperse",
-                    effects: ["stability": -8, "internationalStanding": -5],
-                    riskLevel: .high
-                ),
-                EventResponse(
-                    id: "dialog_\(crisis.id)",
-                    text: "Send Party representatives to dialogue",
-                    shortText: "Dialogue",
-                    effects: ["standing": -3],
-                    riskLevel: .medium
-                ),
-                EventResponse(
-                    id: "ignore_\(crisis.id)",
-                    text: "Wait and observe",
-                    shortText: "Wait",
-                    effects: ["patronFavor": -5],
-                    riskLevel: .low
-                )
+                response(.disperse, crisis: crisis, region: region,
+                         text: "Order militia to disperse the crowds", shortText: "Disperse",
+                         effects: ["stability": -8, "internationalStanding": -5], riskLevel: .high),
+                response(.dialogue, crisis: crisis, region: region,
+                         text: "Send Party representatives to dialogue", shortText: "Dialogue",
+                         effects: ["standing": -3], riskLevel: .medium),
+                response(.wait, crisis: crisis, region: region,
+                         text: "Wait and observe", shortText: "Wait",
+                         effects: ["patronFavor": -5], riskLevel: .low)
             ]
 
         case .secessionMovement:
             return [
-                EventResponse(
-                    id: "martial_\(crisis.id)",
-                    text: "Declare martial law immediately",
-                    shortText: "Martial Law",
-                    effects: ["stability": -10, "internationalStanding": -15],
-                    riskLevel: .high
-                ),
-                EventResponse(
-                    id: "negotiate_\(crisis.id)",
-                    text: "Open negotiations on autonomy",
-                    shortText: "Negotiate",
-                    effects: ["eliteLoyalty": -10, "standing": -10],
-                    riskLevel: .medium
-                ),
-                EventResponse(
-                    id: "infiltrate_\(crisis.id)",
-                    text: "Infiltrate and arrest leadership",
-                    shortText: "Infiltrate",
-                    effects: ["patronFavor": 5, "stability": -5],
-                    riskLevel: .high
-                )
+                response(.martialLaw, crisis: crisis, region: region,
+                         text: "Declare martial law immediately", shortText: "Martial Law",
+                         effects: [:], riskLevel: .high),
+                response(.autonomyTalks, crisis: crisis, region: region,
+                         text: "Open negotiations on autonomy", shortText: "Negotiate",
+                         effects: ["eliteLoyalty": -10, "standing": -10], riskLevel: .medium),
+                response(.infiltrate, crisis: crisis, region: region,
+                         text: "Infiltrate and arrest leadership", shortText: "Infiltrate",
+                         effects: ["patronFavor": 5, "stability": -5], riskLevel: .high)
             ]
 
         default:
             return [
-                EventResponse(
-                    id: "investigate_\(crisis.id)",
-                    text: "Order full investigation",
-                    shortText: "Investigate",
-                    effects: ["treasury": -5],
-                    riskLevel: .low
-                ),
-                EventResponse(
-                    id: "crackdown_\(crisis.id)",
-                    text: "Launch security crackdown",
-                    shortText: "Crackdown",
-                    effects: ["stability": -5, "patronFavor": 3],
-                    riskLevel: .high
-                ),
-                EventResponse(
-                    id: "contain_\(crisis.id)",
-                    text: "Contain and manage quietly",
-                    shortText: "Contain",
-                    effects: ["standing": -3],
-                    riskLevel: .medium
-                )
+                response(.investigate, crisis: crisis, region: region,
+                         text: "Order full investigation", shortText: "Investigate",
+                         effects: ["treasury": -5], riskLevel: .low),
+                response(.crackdown, crisis: crisis, region: region,
+                         text: "Launch security crackdown", shortText: "Crackdown",
+                         effects: ["stability": -5, "patronFavor": 3], riskLevel: .high),
+                response(.contain, crisis: crisis, region: region,
+                         text: "Contain and manage quietly", shortText: "Contain",
+                         effects: ["standing": -3], riskLevel: .medium)
             ]
+        }
+    }
+
+    /// One regional response card. Its id routes it back to this region
+    /// (DynamicEventResponseService); its effects are the full national
+    /// cost — the response's own plus whatever its service call applies.
+    private func response(
+        _ kind: RegionalCrisisResponse,
+        crisis: RegionalCrisisEvent,
+        region: Region,
+        text: String,
+        shortText: String,
+        effects: [String: Int],
+        riskLevel: EventResponse.RiskLevel
+    ) -> EventResponse {
+        EventResponse(
+            id: EventResponseRoute.regional(action: kind.rawValue, regionId: region.regionId)
+                .responseId(suffix: crisis.id),
+            text: text,
+            shortText: shortText,
+            effects: effects.merging(serviceEffects(for: kind, region: region)) { $0 + $1 },
+            riskLevel: riskLevel,
+            followUpHint: regionHint(for: kind, region: region)
+        )
+    }
+
+    /// The card's statement of what the response does to the region — the
+    /// same numbers applyCrisisResponse applies.
+    func regionHint(for kind: RegionalCrisisResponse, region: Region) -> String {
+        switch kind {
+        case .infiltrate:
+            let chance = infiltrationSuccessChance(for: region)
+            return "\(region.name), \(chance)% chance: \(regionShift(for: kind).summary). "
+                + "If it fails: \(regionShift(for: kind, failed: true).summary)."
+        case .autonomyTalks:
+            return "\(region.name): \(regionShift(for: kind).summary). Other autonomous regions: autonomy +3."
+        default:
+            return "\(region.name): \(regionShift(for: kind).summary)."
         }
     }
 }

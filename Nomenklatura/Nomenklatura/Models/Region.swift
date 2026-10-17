@@ -401,11 +401,13 @@ final class Region {
     }
 
     func imposeMartialLaw() {
+        // The martial-law minimum (BalanceConfig.martialLawMinTurns) counts
+        // from the day the army goes in, not from when the crisis began.
+        if status != .martial {
+            turnsInCurrentStatus = 0
+        }
         status = .martial
-        militaryPresence = min(100, militaryPresence + 30)
-        partyControl = min(100, partyControl + 20)
-        popularLoyalty = max(0, popularLoyalty - 15)
-        autonomyDesire = min(100, autonomyDesire + 10)
+        RegionShift.martialLawOccupation.apply(to: self)
     }
 
     func liftMartialLaw() {
@@ -419,6 +421,54 @@ final class Region {
             }
             militaryPresence = max(0, militaryPresence - 20)
         }
+    }
+}
+
+// MARK: - Region Shift
+
+/// A change to one region's political meters, clamped to 0...100 — what a
+/// crisis response, concession or occupation does to the region.
+struct RegionShift {
+    var autonomyDesire = 0
+    var secessionProgress = 0
+    var partyControl = 0
+    var popularLoyalty = 0
+    var militaryPresence = 0
+    var infrastructureQuality = 0
+
+    /// The army takes the region (Region.imposeMartialLaw).
+    static let martialLawOccupation = RegionShift(autonomyDesire: 10, partyControl: 20, popularLoyalty: -15, militaryPresence: 30)
+
+    func apply(to region: Region) {
+        func clamp(_ value: Int) -> Int { max(0, min(100, value)) }
+        region.autonomyDesire = clamp(region.autonomyDesire + autonomyDesire)
+        region.secessionProgress = clamp(region.secessionProgress + secessionProgress)
+        region.partyControl = clamp(region.partyControl + partyControl)
+        region.popularLoyalty = clamp(region.popularLoyalty + popularLoyalty)
+        region.militaryPresence = clamp(region.militaryPresence + militaryPresence)
+        region.infrastructureQuality = clamp(region.infrastructureQuality + infrastructureQuality)
+    }
+
+    func merged(with other: RegionShift) -> RegionShift {
+        RegionShift(
+            autonomyDesire: autonomyDesire + other.autonomyDesire,
+            secessionProgress: secessionProgress + other.secessionProgress,
+            partyControl: partyControl + other.partyControl,
+            popularLoyalty: popularLoyalty + other.popularLoyalty,
+            militaryPresence: militaryPresence + other.militaryPresence,
+            infrastructureQuality: infrastructureQuality + other.infrastructureQuality
+        )
+    }
+
+    /// "secession −10, party control +20, loyalty −15" — for a response card.
+    var summary: String {
+        let parts: [(String, Int)] = [
+            ("secession", secessionProgress), ("autonomy", autonomyDesire),
+            ("party control", partyControl), ("loyalty", popularLoyalty),
+            ("troops", militaryPresence), ("infrastructure", infrastructureQuality),
+        ]
+        let shown = parts.filter { $0.1 != 0 }.map { "\($0.0) \($0.1 > 0 ? "+" : "−")\(abs($0.1))" }
+        return shown.isEmpty ? "no change" : shown.joined(separator: ", ")
     }
 }
 

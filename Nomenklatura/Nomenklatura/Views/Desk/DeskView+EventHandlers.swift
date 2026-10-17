@@ -74,6 +74,8 @@ extension DeskView {
                 handlePositionOfferResponse(response: response, event: event)
             }
 
+            // Effects and flags routed to the region or country the event is
+            // about, then the board's responses — the same call the sim harness makes.
             TurnCoordinator.shared.applyDynamicEventResponse(response, game: game)
 
             if response.id == "note" || response.id == "acknowledge" ||

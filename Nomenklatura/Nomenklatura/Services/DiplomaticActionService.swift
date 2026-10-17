@@ -315,6 +315,7 @@ class DiplomaticActionService {
             // Cascade immediate ripple effects to allies, trade, world tension
             DiplomaticRippleService.shared.processRipples(
                 relationshipChange: effects.relationshipChange,
+                blocRelationshipChange: effects.blocRelationshipChange,
                 tensionChange: effects.tensionChange,
                 targetCountry: country,
                 wasHostile: effects.relationshipChange < 0,
@@ -404,13 +405,8 @@ class DiplomaticActionService {
             country.espionageActivity = max(0, min(100, country.espionageActivity))
         }
 
-        // Apply bloc-wide relationship changes
-        if effects.blocRelationshipChange != 0, let targetCountry = targetCountry {
-            let bloc = targetCountry.politicalBloc
-            for country in game.foreignCountries where country.politicalBloc == bloc && country.countryId != targetCountry.countryId {
-                country.modifyRelationship(by: effects.blocRelationshipChange)
-            }
-        }
+        // (Bloc-wide reactions, including blocRelationshipChange, are applied
+        // once, by DiplomaticRippleService.)
 
         // Apply treasury cost/gain and player stats through unified stat pipeline.
         game.applyStat("treasury", change: -effects.treasuryCost)
@@ -494,6 +490,7 @@ class DiplomaticActionService {
             isSecret: false
         )
         country.addTreaty(treaty)
+        TradeService.shared.treatySigned(treaty, with: country, game: game)
     }
 
     // MARK: - Result Description

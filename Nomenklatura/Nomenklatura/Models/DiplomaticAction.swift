@@ -91,7 +91,7 @@ enum DiplomaticRiskLevel: String, Codable {
 struct DiplomaticEffects: Codable {
     // Relationship changes
     var relationshipChange: Int = 0         // Target country relationship
-    var blocRelationshipChange: Int = 0     // Entire bloc relationship
+    var blocRelationshipChange: Int = 0     // Target's bloc partners (DiplomaticRippleService; 0 = they follow 30% of relationshipChange)
     var tensionChange: Int = 0              // Diplomatic tension
 
     // Resource costs/gains
@@ -414,7 +414,7 @@ extension DiplomaticAction {
             requiresCommitteeApproval: true,
             successEffects: DiplomaticEffects(
                 relationshipChange: 25,
-                blocRelationshipChange: -10,
+                blocRelationshipChange: 5,      // the ally's bloc partners are reassured
                 tensionChange: 15,
                 standingChange: 10,
                 triggersTreaty: .mutualDefense
@@ -530,7 +530,7 @@ extension DiplomaticAction {
             canBeDecree: true,
             successEffects: DiplomaticEffects(
                 relationshipChange: -40,
-                blocRelationshipChange: 5,
+                blocRelationshipChange: -10,    // the target's bloc closes ranks
                 tensionChange: 35,
                 createsFlag: "sanctions_active"
             ),

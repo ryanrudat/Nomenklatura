@@ -63,15 +63,10 @@ final class TurnCoordinator {
     /// you still have them). DeskView and the simulation harness both call
     /// this; their own bookkeeping (journal, cooldowns) stays with them.
     func applyDynamicEventResponse(_ response: EventResponse, game: Game) {
-        for (key, value) in response.effects {
-            game.applyStat(key, change: value)
-        }
-        if let flag = response.setsFlag, !game.flags.contains(flag) {
-            game.flags.append(flag)
-        }
-        if let flag = response.removesFlag {
-            game.flags.removeAll { $0 == flag }
-        }
+        // Effects and flags — routed to the region or country the event is
+        // about when the response names one (DynamicEventResponseService) —
+        // then the board's own responses (plenum leaks, sweeps, lobbying).
+        DynamicEventResponseService.shared.apply(response, game: game)
         NomenklaturaService.shared.handleEventResponse(response, game: game)
     }
 

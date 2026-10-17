@@ -1339,6 +1339,17 @@ extension Game {
         "wealth": "personalWealth",
     ]
 
+    /// Apply a set of stat effects (a response card, a service's costs) in
+    /// sorted-key order, so clamping at a bound resolves the same way on
+    /// every launch regardless of dictionary hashing.
+    func applyStatEffects(_ effects: [String: Int]) {
+        for key in effects.keys.sorted() {
+            if let change = effects[key], change != 0 {
+                applyStat(key, change: change)
+            }
+        }
+    }
+
     func applyStat(_ key: String, change: Int) {
         if let alias = Game.statKeyAliases[key] {
             applyStat(alias, change: change)
@@ -2266,30 +2277,8 @@ extension Game {
         activeTradeAgreements.reduce(0) { $0 + $1.netEconomicImpact }
     }
 
-    /// Process trade agreements for turn.
-    /// Auto-suspends agreements with hostile partners (relationshipScore < -50) —
-    /// this replaces the player-driven embargo system removed 2026-05.
-    func processTradeAgreements() {
-        // Lookup table keyed by countryId so we don't pay O(n*m) per agreement.
-        let countryById = Dictionary(uniqueKeysWithValues: foreignCountries.map { ($0.countryId, $0) })
-        for agreement in tradeAgreements {
-            if agreement.isActive {
-                if let partner = countryById[agreement.partnerCountryId],
-                   partner.relationshipScore < -50 {
-                    agreement.suspend()
-                    continue
-                }
-                agreement.processTurn()
-                agreement.checkExpiration(currentTurn: turnNumber)
-
-                // Apply effects
-                applyStat("treasury", change: agreement.treasuryEffect)
-                applyStat("industrialOutput", change: agreement.industrialEffect)
-                applyStat("foodSupply", change: agreement.foodEffect)
-            }
-        }
-        updatedAt = Date()
-    }
+    // (Per-turn trade processing — expiry, the hostility gate and income —
+    // lives in TradeService.processTurn.)
 
     // MARK: - Trade Policy
 
