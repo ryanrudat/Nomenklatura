@@ -638,6 +638,18 @@ class GameEngine {
             return GameEndCheck(gameOver: true, result: storedStatus, reason: storedReason)
         }
 
+        // A removal staged by the plenum, the committee or a successful coup
+        // (Game.stageRemoval). Like every other personal loss it may pass to a
+        // designated heir.
+        if let removal = game.variables[Game.pendingRemovalKey] {
+            return GameEndCheck(
+                gameOver: true,
+                result: .lost,
+                reason: removal,
+                allowsHeirSuccession: hasImmediateHeirSuccessionPath(game: game)
+            )
+        }
+
         // Check loss conditions first
         if let lossResult = checkLossConditions(game: game) {
             return lossResult
@@ -672,9 +684,13 @@ class GameEngine {
 
         // LOSS: Patron turns on you (purge)
         // Threshold lowered to 10 (from 15) to give more margin
-        // Early game protection applies - patron wouldn't act this fast
-        if !earlyGameProtection && game.patronFavor < BalanceConfig.patronPurgeLossThreshold {
-            let patronName = game.patron?.name ?? "Your patron"
+        // Early game protection applies - patron wouldn't act this fast.
+        // A patron can only send men at dawn while alive, free, and holding a
+        // working post: a dead, jailed or sidelined patron commands no one.
+        if !earlyGameProtection && game.patronFavor < BalanceConfig.patronPurgeLossThreshold,
+           let patron = game.patron,
+           NomenklaturaService.shared.holdsWorkingPost(patron, in: game) {
+            let patronName = patron.name
             return GameEndCheck(
                 gameOver: true,
                 result: .lost,
@@ -942,7 +958,11 @@ class GameEngine {
         // Track consecutive supreme leader turns for Absolute Power Victory
         runStep("trackPowerConsolidation") {
             game.updatePowerConsolidation()
-            if game.powerConsolidationScore >= BalanceConfig.absolutePowerScoreThreshold {
+            // Absolute Power needs the same Supreme gate as the tier (term
+            // limits abolished) and a secure Central Committee behind it.
+            if game.powerConsolidationScore >= BalanceConfig.absolutePowerScoreThreshold
+                && game.termLimitsAbolished
+                && Self.chairmanshipCeiling(game: game) ?? .supremeChairman == .supremeChairman {
                 game.setIntVariable("consecutive_supreme_leader_turns", game.intVariable("consecutive_supreme_leader_turns") + 1)
             } else {
                 game.setIntVariable("consecutive_supreme_leader_turns", 0)
@@ -1442,6 +1462,18 @@ class GameEngine {
 
     /// Resolve the official chairmanship tier from the score, applying the Supreme
     /// gate and edge hysteresis so the tier doesn't flicker at band boundaries.
+    /// The highest tier the Central Committee's projected count supports
+    /// (nil when no board is seated — legacy saves and bare test games).
+    static func chairmanshipCeiling(game: Game) -> ChairmanshipTier? {
+        guard let projection = NomenklaturaService.shared.projection(game: game) else { return nil }
+        switch projection.band {
+        case .lost: return .firstAmongEquals
+        case .contested: return .paramountChairman
+        case .working: return .theCore
+        case .secure: return .supremeChairman
+        }
+    }
+
     private func resolveOfficialTier(game: Game, current: ChairmanshipTier) -> ChairmanshipTier {
         let score = game.powerConsolidationScore
         var raw = ChairmanshipTier.from(score: score)
@@ -1450,6 +1482,15 @@ class GameEngine {
         // term limits — not just a high number. Otherwise cap at The Core.
         if raw == .supremeChairman && !game.termLimitsAbolished {
             raw = .theCore
+        }
+
+        // Central Committee gate: authority rests on the votes behind it. A
+        // leader without a majority cannot rule as The Core, and only a secure
+        // Central Committee supports a Supreme Chairman. A lost majority
+        // demotes at once (no hysteresis — the plenum does not wait).
+        if let ceiling = Self.chairmanshipCeiling(game: game) {
+            if raw > ceiling { raw = ceiling }
+            if current > ceiling { return ceiling }
         }
 
         if raw == current { return current }
@@ -1944,14 +1985,21 @@ class GameEngine {
     }
 
     private func simulateNPCActions(game: Game) {
-        var rng = game.rng
-        defer { game.rng = rng }
-
-        // Rivals always scheming
+        // Rivals always scheming — but only from a working post. A rival you
+        // have sidelined to an honorary chair or an embassy, or dismissed,
+        // has no machine to scheme with, and the threat fades.
+        // (The RNG copy is scoped to this roll: a function-wide copy written
+        // back by `defer` used to erase every draw the nested NPC systems
+        // below made.)
         if let rival = game.primaryRival, rival.isAlive {
-            // Rival threat naturally increases if not addressed
-            let threatIncrease = Int.random(in: BalanceConfig.rivalThreatGrowthRange, using: &rng)
-            game.applyStat("rivalThreat", change: threatIncrease)
+            if NomenklaturaService.shared.holdsWorkingPost(rival, in: game) {
+                var rng = game.rng
+                let threatIncrease = Int.random(in: BalanceConfig.rivalThreatGrowthRange, using: &rng)
+                game.rng = rng
+                game.applyStat("rivalThreat", change: threatIncrease)
+            } else {
+                game.applyStat("rivalThreat", change: BalanceConfig.sidelinedRivalThreatDecay)
+            }
         }
 
         // Patron favor decays only when neglected (no interaction in 3+ turns)
@@ -2046,8 +2094,9 @@ class GameEngine {
         // Credible peers: alive, not the patron, senior (positionIndex >= 5), with
         // real ambition — the figures who could actually replace you.
         let candidates = game.characters.filter { character in
-            character.isAlive
+            character.isActive                       // not in custody or exile
                 && !character.isPatron
+                && !character.hasCeremonialRole(in: game)   // the velvet coffin is no base
                 && (character.positionIndex ?? 0) >= 5
                 && character.personalityAmbitious >= 45
         }
@@ -2153,9 +2202,26 @@ class GameEngine {
     /// Power abhors a vacuum: if the principal rival has been removed (purged,
     /// co-opted, or dead) a new contender rises after a short interregnum.
     private func processRivalEmergence(game: Game) {
-        if game.primaryRival != nil {
-            game.setIntVariable("rival_vacuum_since_turn", 0)
-            return
+        if let rival = game.primaryRival {
+            // A rival without a working post — sidelined to an honorary chair
+            // or an embassy, or dismissed — is no longer a contender. The
+            // field reopens, and in a few turns someone else rises.
+            if NomenklaturaService.shared.board(in: game) != nil,
+               !NomenklaturaService.shared.holdsWorkingPost(rival, in: game) {
+                rival.isRival = false
+                game.invalidateCharacterRoleCaches()
+                let event = GameEvent(
+                    turnNumber: game.turnNumber,
+                    eventType: .narrative,
+                    summary: "With \(rival.name) out of the running, the question of who comes after you is open again. Someone will step into the gap."
+                )
+                event.importance = 6
+                event.game = game
+                game.events.append(event)
+            } else {
+                game.setIntVariable("rival_vacuum_since_turn", 0)
+                return
+            }
         }
         let since = game.intVariable("rival_vacuum_since_turn")
         if since == 0 {

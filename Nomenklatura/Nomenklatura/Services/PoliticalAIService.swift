@@ -699,7 +699,10 @@ class PoliticalAIService {
         let factionPrefs = getFactionPolicyPreferences(factionId: faction.factionId)
 
         // Find a policy they want that isn't currently active
-        for (slotId, pref) in factionPrefs {
+        // Sorted: Dictionary order varies per process launch; the first unmet
+        // preference wins, so order must be stable.
+        for slotId in factionPrefs.keys.sorted() {
+            guard let pref = factionPrefs[slotId] else { continue }
             guard let slot = game.policySlot(withId: slotId) else { continue }
             guard slot.currentOptionId != pref.desiredOptionId else { continue }
 

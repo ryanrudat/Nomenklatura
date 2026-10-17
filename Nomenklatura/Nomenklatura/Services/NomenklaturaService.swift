@@ -408,6 +408,22 @@ final class NomenklaturaService {
         return holder(of: post.id, in: game)
     }
 
+    /// True when the character sits in a vote-bearing (non-sidelining) post —
+    /// or, with no board seated (legacy saves, bare test games), whenever they
+    /// hold any rank at all.
+    func holdsWorkingPost(_ character: GameCharacter, in game: Game) -> Bool {
+        guard let board = board(in: game) else { return character.positionIndex != nil }
+        guard let postId = postId(heldBy: character, board: board, game: game),
+              let post = NomenklaturaCatalog.post(postId) else { return false }
+        return !post.isSidelining
+    }
+
+    /// Whether an honorary seat or embassy is free (true without a board).
+    func hasVacantSideliningPost(in game: Game) -> Bool {
+        guard board(in: game) != nil else { return true }
+        return !vacantPosts(in: game, includeSidelining: true).filter(\.isSidelining).isEmpty
+    }
+
     /// The post a character holds (or holds while suspended).
     func postId(heldBy character: GameCharacter, board: NomenklaturaBoard, game: Game) -> String? {
         let key = character.id.uuidString
@@ -530,7 +546,7 @@ final class NomenklaturaService {
             if patronId == Self.playerPatron {
                 score += BalanceConfig.ccPlayerClientBonus
             } else if let patron = game.characters.first(where: { $0.id.uuidString == patronId }),
-                      patron.isAlive, patron.id != character.id {
+                      patron.isActive, patron.id != character.id {
                 score += Double(patron.disposition - 50) / 3
                 if patron.isRival { score -= BalanceConfig.ccRivalClientPenalty }
             }
@@ -558,6 +574,11 @@ final class NomenklaturaService {
     func voteShare(for post: PostDefinition, board: NomenklaturaBoard, game: Game) -> PostVoteShare {
         let weight = Double(post.ccVotes)
         guard weight > 0 else { return PostVoteShare() }
+        // A seceded region's delegation is gone from the party: its votes can
+        // no longer be with you (the majority is still 76 of 150).
+        if isRegionLost(post, game: game) {
+            return PostVoteShare(withYou: 0, undecided: 0, against: weight)
+        }
         let mood = eliteMood(game)
         guard case .held(let holder) = occupancy(of: post.id, board: board, game: game) else {
             return share(weight: weight, alignment: 0, mood: mood, stance: .undecided)
@@ -1010,6 +1031,15 @@ final class NomenklaturaService {
             }
         }
 
+        // 1b. A purged, jailed, exiled, retired or dead patron no longer
+        //     commands a tail: their clients are on their own.
+        let removed = Set(game.characters
+            .filter { !$0.isAlive || Self.removalStatuses.contains($0.currentStatus) }
+            .map { $0.id.uuidString })
+        for (client, patron) in board.patronOf where patron != Self.playerPatron && removed.contains(patron) {
+            board.patronOf[client] = nil
+        }
+
         // 2. Holders: grip, entrenchment, appointment debt.
         let held: [(post: PostDefinition, holder: GameCharacter)] = NomenklaturaCatalog.posts.compactMap { post in
             if case .held(let holder) = occupancy(of: post.id, board: board, game: game) { return (post, holder) }
@@ -1031,7 +1061,7 @@ final class NomenklaturaService {
             }
             board.assignments[post.id] = assignment
 
-            if isBaron {
+            if isBaron && !isRegionLost(post, game: game) {
                 entrench(holder, in: post, game: game)
                 if tenure == BalanceConfig.boardBaronTenureTurns {
                     logEvent("\(holder.name) has held the post of \(post.title) for \(tenure) turns. The machine there now answers to them before it answers to you.",
@@ -1042,6 +1072,11 @@ final class NomenklaturaService {
             let patron = board.patronOf[holder.id.uuidString]
             let baseless = tails[holder.id.uuidString, default: 0] == 0 && (patron == nil || patron == Self.playerPatron)
             decayDebt(of: holder, baseless: baseless, game: game)
+
+            // Fear fades without fresh terror.
+            if holder.fearLevel > 0 {
+                holder.fearLevel = max(0, holder.fearLevel - BalanceConfig.boardFearDecayPerTurn)
+            }
         }
 
         // 3. The heir's chair: a relationship only lasts while they sit in it
@@ -1063,6 +1098,24 @@ final class NomenklaturaService {
 
         save(board, in: game)
         syncRegionGovernors(game: game, board: board)
+    }
+
+    /// Repression buys compliance, not affection. A purge, arrest or trial
+    /// that once raised elite loyalty (the Central Committee's mood) now
+    /// frightens the people who vote — stanceScore weighs fear — and feeds
+    /// the apparatus's resentment. `intensity` is the old elite-loyalty gain.
+    func applyRepressionFear(intensity: Int, game: Game) {
+        guard intensity > 0 else { return }
+        let fear = max(1, intensity / BalanceConfig.boardRepressionFearDivisor)
+        if let board = board(in: game) {
+            for post in NomenklaturaCatalog.posts where post.ccVotes > 0 {
+                if case .held(let holder) = occupancy(of: post.id, board: board, game: game) {
+                    holder.fearLevel = min(100, holder.fearLevel + fear)
+                }
+            }
+        }
+        game.setIntVariable("elite_resentment",
+                            min(100, game.intVariable("elite_resentment") + max(1, intensity / BalanceConfig.boardRepressionResentmentDivisor)))
     }
 
     /// Debt is short; ambition is long. A cadre with no tail and no other
@@ -1137,6 +1190,10 @@ final class NomenklaturaService {
         for post in NomenklaturaCatalog.posts(in: .regions) {
             guard let regionId = post.regionId,
                   let region = game.regions.first(where: { $0.regionId == regionId }) else { continue }
+            if region.status == .seceded {
+                if region.governorData != nil { region.governor = nil }
+                continue
+            }
             guard case .held(let holder) = occupancy(of: post.id, board: board, game: game),
                   let assignment = board.assignments[post.id] else {
                 if region.governorData != nil { region.governor = nil }
@@ -1156,6 +1213,12 @@ final class NomenklaturaService {
     }
 
     // MARK: - Helpers
+
+    /// True for a regional committee whose region has seceded.
+    func isRegionLost(_ post: PostDefinition, game: Game) -> Bool {
+        guard let regionId = post.regionId else { return false }
+        return game.regions.first { $0.regionId == regionId }?.status == .seceded
+    }
 
     func eliteMood(_ game: Game) -> Double {
         Double(clamp(game.eliteLoyalty, 0, 100)) / 100
@@ -1233,6 +1296,16 @@ final class NomenklaturaService {
     /// knows whom to court.
     private func nameHeir(_ character: GameCharacter, board: inout NomenklaturaBoard, game: Game) {
         endHeir(board: &board, game: game)
+        // Re-seating someone who was already named restores their claim but
+        // pays no second dividend (otherwise rotating the chair farmed elite loyalty).
+        if let previous = game.successorRelationships.first(where: {
+            $0.protegeId == character.id && $0.mentorshipType == MentorshipType.designated.rawValue
+        }) {
+            previous.isActive = true
+            previous.lastMentoringTurn = game.turnNumber
+            board.heirRelationshipId = previous.id.uuidString
+            return
+        }
         let relationship = SuccessionRelationship(
             mentorId: game.id,
             protegeId: character.id,
@@ -1248,6 +1321,30 @@ final class NomenklaturaService {
         game.successorRelationships.append(relationship)
         board.heirRelationshipId = relationship.id.uuidString
         game.applyStat("eliteLoyalty", change: BalanceConfig.boardHeirEliteGain)
+    }
+
+    /// The heir has taken your place: they are you now. They leave the board,
+    /// the committee and every candidate pool so they can neither hold a post
+    /// nor be named heir — and inherit — a second time.
+    func heirAssumedLeadership(_ heir: GameCharacter, game: Game) {
+        if var board = board(in: game) {
+            vacatePost(heldBy: heir, board: &board, game: game)
+            endHeir(board: &board, game: game)
+            board.patronOf[heir.id.uuidString] = nil
+            save(board, in: game)
+            syncRegionGovernors(game: game, board: board)
+        }
+        for relationship in game.successorRelationships where relationship.protegeId == heir.id {
+            relationship.deactivate()
+        }
+        if let committee = game.standingCommittee {
+            committee.fullMemberIds.removeAll { $0 == heir.templateId }
+            committee.candidateMemberIds.removeAll { $0 == heir.templateId }
+        }
+        heir.markRemovedFromPosition(reason: .retired, turn: game.turnNumber)
+        heir.canReturnFlag = false
+        heir.returnProbability = 0
+        heir.statusDetails = "Succeeded to the General Secretaryship"
     }
 
     private func endHeir(board: inout NomenklaturaBoard, game: Game) {

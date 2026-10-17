@@ -2866,8 +2866,11 @@ enum CooptPath: String, CaseIterable, Identifiable {
         case .bribe:
             return character.personalityCorrupt >= 60
         case .promoteSideways:
+            // Needs somewhere dignified to put them: a free honorary seat or
+            // embassy on the nomenklatura board.
             return character.personalityAmbitious >= 60
                 && (character.positionIndex ?? 0) >= 4
+                && NomenklaturaService.shared.hasVacantSideliningPost(in: game)
         case .guaranteeSafety:
             return character.personalityParanoid >= 60
         case .ideologicalAppeal:

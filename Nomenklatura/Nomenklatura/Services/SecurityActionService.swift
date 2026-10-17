@@ -495,7 +495,10 @@ final class SecurityActionService {
         if effects.stabilityChange != 0 {
             game.applyStat("stability", change: effects.stabilityChange)
         }
-        if effects.eliteLoyaltyChange != 0 {
+        if effects.eliteLoyaltyChange > 0 {
+            // Repression frightens the voting elite; it does not endear.
+            NomenklaturaService.shared.applyRepressionFear(intensity: effects.eliteLoyaltyChange, game: game)
+        } else if effects.eliteLoyaltyChange < 0 {
             game.applyStat("eliteLoyalty", change: effects.eliteLoyaltyChange)
         }
         if effects.popularSupportChange != 0 {
@@ -737,7 +740,7 @@ final class SecurityActionService {
         #endif
 
         // Effects on game state
-        game.applyStat("eliteLoyalty", change: 10)  // Fear increases loyalty
+        NomenklaturaService.shared.applyRepressionFear(intensity: 10, game: game)  // Fear, not loyalty
         game.applyStat("internationalStanding", change: -5)
         game.applyStat("stability", change: -3)
     }

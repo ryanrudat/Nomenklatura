@@ -564,7 +564,10 @@ final class StandingCommitteeService {
             guard let character = game.characters.first(where: { $0.templateId == id }) else { return false }
             switch character.currentStatus {
             case .active, .detained, .underInvestigation, .rehabilitated:
-                return true
+                // A seat rides on a working post: an official dismissed, or
+                // sidelined to an honorary chair or embassy, leaves the
+                // committee too (a suspended holder keeps both until replaced).
+                return NomenklaturaService.shared.holdsWorkingPost(character, in: game)
             default:
                 return false
             }

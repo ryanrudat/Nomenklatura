@@ -1345,8 +1345,9 @@ class CharacterAgencyService {
             reciprocal.grudgeLevel = min(100, reciprocal.grudgeLevel + 20)
 
         case .spreadRumors:
-            // Target's disposition suffers as their reputation is damaged
-            target.disposition = max(-100, target.disposition - 10)
+            // The feud lives in the NPC relationship. (GameCharacter.disposition
+            // is the target's attitude toward the PLAYER — it feeds the board's
+            // stance score — so NPC feuds must not write it.)
             relationship.disposition = max(-100, relationship.disposition - 10)
 
         case .seekProtection:
@@ -1388,8 +1389,7 @@ class CharacterAgencyService {
             reciprocal.disposition = min(100, reciprocal.disposition + 5)
 
         case .sabotageProject:
-            // Sabotage damages target's standing
-            target.disposition = max(-100, target.disposition - 15)
+            // Sabotage damages the relationship (not the target's attitude to the player)
             relationship.disposition = max(-100, relationship.disposition - 20)
             let reciprocal = getOrCreateNPCRelationship(from: target, to: actor, game: game)
             reciprocal.grudgeLevel = min(100, reciprocal.grudgeLevel + 30)
@@ -1448,8 +1448,6 @@ class CharacterAgencyService {
             reciprocal.fear = min(100, reciprocal.fear + 30)
             reciprocal.disposition = max(-100, reciprocal.disposition - 25)
             target.fearLevel = min(100, target.fearLevel + 20)
-            // Investigation damages standing
-            target.disposition = max(-100, target.disposition - 10)
 
         case .conductSurveillance:
             // Surveillance builds intel but creates suspicion if discovered

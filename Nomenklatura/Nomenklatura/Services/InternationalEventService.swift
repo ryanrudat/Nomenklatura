@@ -1316,12 +1316,16 @@ extension InternationalEventService {
             ]
 
         case .superpowerConfrontation:
+            // Brinkmanship raises tension but cannot by itself cross the
+            // nuclear threshold (95): one click used to end the game from 70+.
+            let currentTension = country.game?.worldTension ?? 0
+            let firmTension = max(0, min(25, BalanceConfig.standFirmTensionCeiling - currentTension))
             responses = [
                 EventResponse(
                     id: "standFirm_\(crisis.id)",
                     text: "Stand firm - we will not back down",
                     shortText: "Stand Firm",
-                    effects: ["worldTension": 25, "patronFavor": 10],
+                    effects: ["worldTension": firmTension, "patronFavor": 10],
                     riskLevel: .high
                 ),
                 EventResponse(

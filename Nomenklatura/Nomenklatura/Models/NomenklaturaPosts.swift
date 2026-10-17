@@ -251,13 +251,13 @@ enum NomenklaturaCatalog {
 
     private static let honorary: [PostDefinition] = [
         PostDefinition(id: "presidium_chair", title: "Chairman of the Presidium of the People's Congress", group: .honorary,
-                       track: "shared", rank: 7, ccVotes: 0, regionId: nil, powers: [],
+                       track: "shared", rank: 3, ccVotes: 0, regionId: nil, powers: [],
                        summary: "Head of state in name. Signs whatever is put on the desk."),
         PostDefinition(id: "presidium_vice_chair", title: "Vice-Chairman of the Presidium of the People's Congress", group: .honorary,
-                       track: "shared", rank: 7, ccVotes: 0, regionId: nil, powers: [],
+                       track: "shared", rank: 3, ccVotes: 0, regionId: nil, powers: [],
                        summary: "Ribbons, receptions, and no telephone that matters."),
         PostDefinition(id: "advisory_council", title: "Chairman of the Central Advisory Council", group: .honorary,
-                       track: "shared", rank: 7, ccVotes: 0, regionId: nil, powers: [],
+                       track: "shared", rank: 3, ccVotes: 0, regionId: nil, powers: [],
                        summary: "Where former leaders go to be consulted, and ignored."),
     ]
 

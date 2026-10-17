@@ -519,8 +519,14 @@ struct DocumentOptionCardView: View {
         .buttonStyle(.plain)
     }
 
-    private func formatStatName(_ key: String) -> String {
+    private func formatStatName(_ rawKey: String) -> String {
+        // Show the stat the effect actually moves ("security" → stability).
+        let key = Game.statKeyAliases[rawKey] ?? rawKey
         switch key {
+        case "internationalStanding": return "INTL"
+        case "network": return "NET"
+        case "reputationLoyal": return "LOYAL"
+        case "personalWealth": return "WEALTH"
         case "stability": return "STAB"
         case "popularSupport": return "POP"
         case "standing": return "STAND"

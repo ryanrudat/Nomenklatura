@@ -320,7 +320,9 @@ final class ShowTrialService {
 
         // Intimidation from trial
         trialCopy.intimidationGained = calculateIntimidation(trial: trial)
-        game.applyStat("eliteLoyalty", change: trialCopy.intimidationGained / BalanceConfig.intimidationToEliteLoyaltyDivisor)  // Fear breeds compliance
+        // Fear breeds compliance — in the people who vote, not in the elite's mood
+        NomenklaturaService.shared.applyRepressionFear(
+            intensity: trialCopy.intimidationGained / BalanceConfig.intimidationToEliteLoyaltyDivisor, game: game)
 
         // Martyr effect
         if trial.confessionType == .resisted || trial.confessionType == .recanted {

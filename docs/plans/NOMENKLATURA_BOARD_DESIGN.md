@@ -589,3 +589,33 @@ rebalance remain phase 3.
    sixth tab?
 5. **Central Committee as 150 weighted votes behind 39 named holders**
    (recommended), not 150 individually simulated members.
+
+## Engine sync pass (2026-10-17, after phase 2)
+
+A three-way audit (turn pipeline, power engines, state engines) found the
+other engines ignoring the board. Fixed so far:
+
+- **One loyalty number.** Standing Committee member votes, the no-confidence
+  trigger and vote, and members' votes on the player's own policy proposals
+  all use `stanceScore`, the same number the Central Committee projection and
+  plenum use. The plenum now exposes the members who actually voted to remove
+  you. NPC policy proposals no longer receive the player's tier-weighted vote
+  automatically.
+- **Authority rests on votes.** The official tier is capped by the CC band:
+  Lost → First Among Equals, Contested → Paramount, Working → The Core,
+  Secure → Supreme. Consolidation's elite term is half elite mood, half CC
+  votes. Absolute Power requires term limits abolished and a secure CC.
+- **Repression buys fear, not loyalty.** Security actions and show trials that
+  used to raise elite loyalty now add fear to every vote-bearing holder
+  (decays 1/turn) plus elite resentment.
+- **Sidelined means powerless.** Honorary posts are rank 3, not 7. A rival with
+  no working post stops counting as the rival (a new one emerges after the
+  usual delay) and their threat stops growing. The patron-purge loss needs a
+  patron who is alive, free and holds a working post. A Standing Committee
+  seat requires a working post. Promote Sideways needs a free honorary seat or
+  embassy.
+- **Removals keep the structure consistent.** Clients of a removed patron
+  lose that patron. A seceded region's delegation is lost to you and its
+  baron stops entrenching. An heir who succeeds leaves the board and cannot
+  inherit again. Plenum, committee and coup removals are staged
+  (`Game.stageRemoval`) so heir succession applies, as §7 intended.

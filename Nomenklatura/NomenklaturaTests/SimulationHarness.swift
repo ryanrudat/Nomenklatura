@@ -112,6 +112,7 @@ struct DoNothingStrategy: PlayerStrategy {
 enum BoardMove {
     case appoint(GameCharacter, postId: String)
     case dismiss(GameCharacter)
+    case kickUpstairs(GameCharacter, postId: String)
 }
 
 /// Chaotic but engaged: always signs something, spends everything, picks
@@ -214,7 +215,8 @@ struct GreedyStrategy: PlayerStrategy {
     private func score(_ effects: [String: Int]?, game: Game) -> Double {
         guard let effects else { return 0 }
         return effects.reduce(0) { acc, kv in
-            acc + Double(kv.value) * weight(for: kv.key, game: game)
+            // Score the stat the effect really moves (the UI shows the same).
+            acc + Double(kv.value) * weight(for: Game.statKeyAliases[kv.key] ?? kv.key, game: game)
         }
     }
 
@@ -305,10 +307,22 @@ struct GreedyStrategy: PlayerStrategy {
             }
         }
 
-        // 2. Break a corrupt regional machine before its padded books bring
+        guard game.actionPoints >= BalanceConfig.boardMoveAPCost else { return nil }
+
+        // 2. A dangerous rival schemes from a working post; send them to an
+        //    honorary chair or an embassy (the threat then fades).
+        if game.rivalThreat >= 60, let rival = game.primaryRival,
+           service.holdsWorkingPost(rival, in: game),
+           let seat = service.vacantPosts(in: game, includeSidelining: true)
+               .filter(\.isSidelining)
+               .sorted(by: { ($0.isHonorary ? 0 : 1, $0.id) < ($1.isHonorary ? 0 : 1, $1.id) })
+               .first {
+            return .kickUpstairs(rival, postId: seat.id)
+        }
+
+        // 3. Break a corrupt regional machine before its padded books bring
         //    the region down (the BARON badge and the governor's corruption
         //    are both on screen).
-        guard game.actionPoints >= BalanceConfig.boardMoveAPCost else { return nil }
         for post in NomenklaturaCatalog.posts(in: .regions) {
             if case .held(let holder) = service.occupancy(of: post.id, board: board, game: game),
                service.isBaron(postId: post.id, board: board, game: game),
@@ -666,6 +680,8 @@ final class SimulationRunner {
                     outcome = NomenklaturaService.shared.appoint(character, to: postId, game: game)
                 case .dismiss(let character):
                     outcome = NomenklaturaService.shared.dismiss(character, game: game)
+                case .kickUpstairs(let character, let postId):
+                    outcome = NomenklaturaService.shared.kickUpstairs(character, to: postId, game: game)
                 }
                 if trace { print("TRACE t\(game.turnNumber) board: \(outcome.message)") }
                 boardMoves += 1

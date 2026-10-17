@@ -360,6 +360,12 @@ final class Region {
             break
         }
 
+        // With nothing pushing it, a separatist movement loses steam (it used
+        // to freeze at its high-water mark in unrest, crisis and rebellion).
+        if change == 0 && status != .seceded {
+            change = -1
+        }
+
         secessionProgress = max(0, min(100, secessionProgress + change))
 
         // Update status based on progress

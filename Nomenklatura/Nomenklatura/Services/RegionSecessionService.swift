@@ -26,8 +26,10 @@ class RegionSecessionService {
             // Update secession progress based on conditions
             region.updateSecessionProgress(nationalStability: nationalStability, currentTurn: game.turnNumber)
 
-            // Apply governor effects
-            region.applyGovernorEffects()
+            // Apply governor effects (a seceded region has no secretary of ours)
+            if region.status != .seceded {
+                region.applyGovernorEffects()
+            }
 
             // Check for status transitions
             updateRegionStatus(region: region, game: game)
@@ -49,8 +51,22 @@ class RegionSecessionService {
     private func updateRegionStatus(region: Region, game: Game) {
         let previousStatus = region.status
 
-        // Don't update if seceded or martial
-        guard region.status != .seceded && region.status != .martial else { return }
+        // Martial law is an emergency, not a permanent state: once the
+        // separatist movement is broken and the army has held the region a
+        // while, it is lifted (the region re-enters normal status updates
+        // next turn). It used to last forever, counting as a crisis region
+        // and capping extraction for the rest of the game.
+        if region.status == .martial {
+            if region.secessionProgress == 0
+                && region.turnsInCurrentStatus >= BalanceConfig.martialLawMinTurns {
+                liftMartialLaw(from: region, game: game)
+                region.turnsInCurrentStatus = 0
+            }
+            return
+        }
+
+        // Don't update if seceded
+        guard region.status != .seceded else { return }
 
         // Calculate instability factors
         let instabilityScore = calculateInstabilityScore(region: region, game: game)

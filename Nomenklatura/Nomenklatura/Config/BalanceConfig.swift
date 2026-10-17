@@ -1116,6 +1116,10 @@ struct BalanceConfig {
     /// (tuned 2026-07: 60 → 50 — de-escalation reachable for a merely-stable state)
     static var deescalationStabilityFloor: Int = 30
 
+    /// "Stand Firm" in a superpower confrontation raises world tension at
+    /// most to this level (the nuclear-war loss fires at 95).
+    static var standFirmTensionCeiling: Int = 90
+
     /// World tension never eases below this on its own — the Cold War floor.
     static var worldTensionNaturalFloor: Int = 20
 
@@ -1258,6 +1262,10 @@ struct BalanceConfig {
 
     /// Instability score at which a region enters unrest status
     static var regionUnrestInstabilityThreshold: Int = 40
+
+    /// Minimum turns under martial law before it lifts (once secession
+    /// progress is gone) — RegionSecessionService.
+    static var martialLawMinTurns: Int = 6
 
     /// Turns a region must spend in its current status before it can recover
     /// one step when conditions improve (RegionSecessionService).
@@ -2089,6 +2097,18 @@ struct BalanceConfig {
     /// Grudge and disposition hit when dismissed outright.
     static var boardDismissalGrudge: Int = -25
     static var boardDismissalDispositionHit: Int = -15
+    /// Repression's old elite-loyalty gain ÷ this = fear added to every
+    /// vote-bearing holder (SecurityActionService, ShowTrialService).
+    static var boardRepressionFearDivisor: Int = 3
+    /// Repression's old elite-loyalty gain ÷ this = elite resentment added.
+    static var boardRepressionResentmentDivisor: Int = 10
+    /// Per-turn fade of a holder's fear.
+    static var boardFearDecayPerTurn: Int = 1
+
+    /// Per-turn rival threat change while the rival holds no working post
+    /// (sidelined or dismissed) — GameEngine.simulateNPCActions.
+    static var sidelinedRivalThreatDecay: Int = -2
+
     /// Elite resentment added by dismissing an official of rank 5+.
     static var boardSeniorDismissalResentment: Int = 2
 

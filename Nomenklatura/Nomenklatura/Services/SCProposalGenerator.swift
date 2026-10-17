@@ -261,7 +261,10 @@ struct SCProposalGenerator {
         }
 
         // Look for faction with 2+ SC members who might coordinate
-        for (factionId, factionMemberList) in factionMembers where factionMemberList.count >= 2 {
+        // Sorted: Dictionary order varies per process launch, and this loop
+        // draws RNG per entry and returns early — order decides the outcome.
+        for factionId in factionMembers.keys.sorted() {
+            guard let factionMemberList = factionMembers[factionId], factionMemberList.count >= 2 else { continue }
             guard let faction = game.factions.first(where: { $0.factionId == factionId }) else { continue }
 
             // 10% chance if faction has multiple SC members

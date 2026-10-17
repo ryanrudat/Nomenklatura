@@ -339,7 +339,10 @@ extension Game {
             }
         }
 
-        return candidatesByCharacterId.values.sorted { $0.heirScore > $1.heirScore }
+        // Ties broken by character id: Dictionary order varies per launch.
+        return candidatesByCharacterId.values.sorted {
+            $0.heirScore != $1.heirScore ? $0.heirScore > $1.heirScore : $0.characterId.uuidString < $1.characterId.uuidString
+        }
     }
 
     /// Resolve the actual successor the live game should use if continuation is possible.

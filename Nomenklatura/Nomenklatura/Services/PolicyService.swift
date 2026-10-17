@@ -114,7 +114,7 @@ class PolicyService {
 
         if !asDecree {
             // Simulate Standing Committee vote
-            voteResult = simulateVote(game: game, slot: slot, newOption: newOption)
+            voteResult = simulateVote(game: game, slot: slot, newOption: newOption, byPlayer: byPlayer)
 
             // Check if vote passed
             if voteResult!.inFavor <= voteResult!.against {
@@ -192,7 +192,8 @@ class PolicyService {
     private func simulateVote(
         game: Game,
         slot: PolicySlot,
-        newOption: PolicyOption
+        newOption: PolicyOption,
+        byPlayer: Bool
     ) -> PolicyChangeRecord.VoteResult {
         // Get Standing Committee members
         guard let committee = game.standingCommittee else {
@@ -210,8 +211,19 @@ class PolicyService {
         let factionStandings = getFactionStandings(game: game)
 
         for memberId in memberIds {
-            // Find the character
-            guard let character = game.characters.first(where: { $0.templateId == memberId }) else {
+            // Find the character — members in custody or exile do not vote
+            guard let character = game.characters.first(where: { $0.templateId == memberId && $0.isActive }) else {
+                continue
+            }
+            // Same rules as the meeting tally: candidate members advise but
+            // do not vote; the velvet coffin abstains most of the time.
+            if committee.candidateMemberIds.contains(memberId) && memberId != committee.chairId {
+                abstained += 1
+                continue
+            }
+            if character.hasCeremonialRole(in: game),
+               Double.random(in: 0..<1, using: &rng) >= BalanceConfig.ceremonialVoteWeight {
+                abstained += 1
                 continue
             }
 
@@ -220,6 +232,7 @@ class PolicyService {
                 character: character,
                 newOption: newOption,
                 factionStandings: factionStandings,
+                byPlayer: byPlayer,
                 game: game,
                 using: &rng
             )
@@ -235,7 +248,9 @@ class PolicyService {
         // Vote weight scales with chairmanship tier, mirroring
         // StandingCommitteeMeetingService.resolveVote — committee deference
         // applies to policy votes too.
-        let gsVote = determineGSVote(game: game, newOption: newOption)
+        // The chair votes for their own proposals; NPC proposals no longer
+        // receive the player's tier-weighted vote automatically.
+        let gsVote: Vote = byPlayer ? determineGSVote(game: game, newOption: newOption) : .abstain
         let gsWeight = max(1, game.chairmanshipTier.voteWeight)
         switch gsVote {
         case .inFavor: inFavor += gsWeight
@@ -261,10 +276,17 @@ class PolicyService {
         character: GameCharacter,
         newOption: PolicyOption,
         factionStandings: [String: Int],
+        byPlayer: Bool,
         game: Game,
         using rng: inout SeededRNG
     ) -> Vote {
         var support = 0
+
+        // On the chair's own proposals, members vote their stance toward the
+        // chair — the board's stance score, as in meetings and the plenum.
+        if byPlayer, let board = NomenklaturaService.shared.board(in: game) {
+            support += (NomenklaturaService.shared.stanceScore(of: character, board: board, game: game) - 50) / 2
+        }
 
         // Check if their faction benefits
         if let factionId = character.factionId {

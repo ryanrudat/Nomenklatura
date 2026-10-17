@@ -1325,7 +1325,25 @@ extension Game {
 // MARK: - Stat Modifications
 
 extension Game {
+    /// Effect keys used by documents, NPC events and interactions that name a
+    /// concept rather than a stat. Each maps onto the stat it plainly means;
+    /// before this table they fell through `default:` and were silently
+    /// dropped (131 effect values, some of them paid for with real costs).
+    static let statKeyAliases: [String: String] = [
+        "security": "stability",            // internal order
+        "military": "militaryLoyalty",
+        "diplomatic": "internationalStanding",
+        "bureaucracy": "eliteLoyalty",      // the apparatus's satisfaction
+        "partyOrthodoxy": "reputationLoyal",
+        "influence": "network",
+        "wealth": "personalWealth",
+    ]
+
     func applyStat(_ key: String, change: Int) {
+        if let alias = Game.statKeyAliases[key] {
+            applyStat(alias, change: change)
+            return
+        }
         let oldValue: Int
         let newValue: Int
 
@@ -1437,6 +1455,9 @@ extension Game {
             internationalStanding = clampStat(internationalStanding + change)
             newValue = internationalStanding
         default:
+            #if DEBUG
+            print("[applyStat] Unknown stat key '\(key)' (change \(change)) — effect dropped. Add it to Game.statKeyAliases or handle it.")
+            #endif
             oldValue = 0
             newValue = 0
         }
@@ -1823,7 +1844,7 @@ extension Game {
     }
 
     /// Process succession to heir after a personal defeat removes the current ruler.
-    func processSuccessionToHeir(storyTransition: String? = nil) -> Bool {
+    @MainActor func processSuccessionToHeir(storyTransition: String? = nil) -> Bool {
         guard let heir = designatedHeir,
               heir.status == CharacterStatus.active.rawValue,
               let relationship = currentHeirRelationship else {
@@ -1858,6 +1879,13 @@ extension Game {
         if dynastySuccessions == 1 {
             awardBadge("dynasty_founder", circumstance: "Your heir \(heir.name) continues your legacy")
         }
+
+        // The removal that triggered this succession is spent.
+        variables.removeValue(forKey: Game.pendingRemovalKey)
+
+        // The heir is the player now: off the board, the committee and the
+        // candidate pools, so they cannot inherit a second time.
+        NomenklaturaService.shared.heirAssumedLeadership(heir, game: self)
 
         // Clear heir (need to designate new one)
         designatedHeirId = nil
@@ -1920,12 +1948,19 @@ extension Game {
 
 extension Game {
     /// Calculate current power consolidation score based on game state
-    func calculatePowerConsolidation() -> Int {
+    @MainActor func calculatePowerConsolidation() -> Int {
         var score = 0
 
         // Base from stats
         score += standing / 4           // Max 25
-        score += eliteLoyalty / 5       // Max 20
+        // Elite backing (max 20): with the nomenklatura board seated, half
+        // comes from the elite's mood and half from the Central Committee
+        // votes actually with you; otherwise from mood alone.
+        if let projection = NomenklaturaService.shared.projection(game: self) {
+            score += eliteLoyalty / 10 + projection.withYou * 10 / NomenklaturaCatalog.totalVotes
+        } else {
+            score += eliteLoyalty / 5
+        }
         score += network / 5            // Max 20
 
         // Position power
@@ -1957,14 +1992,14 @@ extension Game {
     }
 
     /// Whether player has enough power to modify a law
-    func canModifyLaw(_ law: Law, to newState: LawState) -> Bool {
+    @MainActor func canModifyLaw(_ law: Law, to newState: LawState) -> Bool {
         let requirements = LawChangeRequirement.requirements(for: law, toState: newState, game: self)
         let currentPower = calculatePowerConsolidation()
         return currentPower >= requirements.powerRequired
     }
 
     /// Whether player can force a law change (decree vs vote)
-    func canForceLawChange(_ law: Law, to newState: LawState) -> Bool {
+    @MainActor func canForceLawChange(_ law: Law, to newState: LawState) -> Bool {
         let requirements = LawChangeRequirement.requirements(for: law, toState: newState, game: self)
         guard requirements.canBeForced else { return false }
         let currentPower = calculatePowerConsolidation()
@@ -1972,7 +2007,7 @@ extension Game {
     }
 
     /// Update power consolidation score
-    func updatePowerConsolidation() {
+    @MainActor func updatePowerConsolidation() {
         powerConsolidationScore = calculatePowerConsolidation()
         updatedAt = Date()
     }
@@ -3533,4 +3568,20 @@ extension Game {
             variables["rng_seed"] = String(newValue.currentState)
         }
     }
+}
+
+// MARK: - Staged Removal
+
+extension Game {
+    static let pendingRemovalKey = "pending_removal_reason"
+
+    /// End the player's tenure by a political act (plenum vote, committee
+    /// verdict, successful coup) WITHOUT writing the final status directly:
+    /// the next end-of-game check turns it into a loss that a designated heir
+    /// can still inherit, through the same path as every other personal loss.
+    func stageRemoval(reason: String) {
+        variables[Game.pendingRemovalKey] = reason
+    }
+
+    var hasStagedRemoval: Bool { variables[Game.pendingRemovalKey] != nil }
 }

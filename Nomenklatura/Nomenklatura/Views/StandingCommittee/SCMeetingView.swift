@@ -536,7 +536,7 @@ struct SCMeetingView: View {
 
             if result.passed {
                 proceedButton(text: "FACE THE PLENUM", color: theme.sovietRed) {
-                    let plotters = noConfidenceCheck?.hostileMembers ?? []
+                    let plotters = result.removalVoters
                     if let verdict = NomenklaturaService.shared.resolveNoConfidencePlenum(plotters: plotters, game: game) {
                         plenumResult = verdict
                         withAnimation(.easeInOut(duration: 0.3)) {
@@ -544,8 +544,7 @@ struct SCMeetingView: View {
                         }
                     } else {
                         // No Central Committee to appeal to: the committee's verdict stands.
-                        game.status = GameStatus.lost.rawValue
-                        game.endReason = "The Standing Committee voted to remove you from office."
+                        game.stageRemoval(reason: "The Standing Committee voted to remove you from office.")
                         withAnimation(.easeInOut(duration: 0.3)) {
                             meetingPhase = .closing
                         }
@@ -592,9 +591,8 @@ struct SCMeetingView: View {
 
             if !result.sustained {
                 proceedButton(text: "CONTINUE", color: theme.sovietRed) {
-                    // Game over triggered in ContentView
-                    game.status = GameStatus.lost.rawValue
-                    game.endReason = "A plenum of the Central Committee relieved you of your duties."
+                    // Staged: ContentView's end check ends the run — or passes it to an heir.
+                    game.stageRemoval(reason: "A plenum of the Central Committee relieved you of your duties.")
                     withAnimation(.easeInOut(duration: 0.3)) {
                         meetingPhase = .closing
                     }

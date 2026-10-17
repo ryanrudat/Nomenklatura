@@ -1667,7 +1667,8 @@ class EconomyService {
         print("[Economy] Processing regional economies for \(game.regions.count) regions")
         #endif
 
-        for region in game.regions {
+        // A seceded region no longer contributes to (or drains) the national economy.
+        for region in game.regions where region.status != .seceded {
             // 1. Process this region's economy
             processRegionEconomy(region: region, game: game)
 

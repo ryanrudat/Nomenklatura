@@ -91,7 +91,7 @@ final class NomenklaturaBoardTests: XCTestCase {
         let mitchell = character("brenner", in: game)
 
         XCTAssertEqual(service.holder(of: "advisory_council", in: game)?.id, mitchell.id)
-        XCTAssertEqual(mitchell.positionIndex, 7, "No NPC holds the General Secretary's rank")
+        XCTAssertEqual(mitchell.positionIndex, 3, "Honorary office carries prestige, not rank")
         XCTAssertFalse(game.characters.contains { $0.positionIndex == 8 })
         XCTAssertTrue(mitchell.hasCeremonialRole(in: game))
 

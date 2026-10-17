@@ -439,6 +439,16 @@ struct GameView: View {
         case .standingCommittee:
             // Standing Committee meeting phase
             SCMeetingView(game: game) {
+                // A plenum or committee removal is resolved before any more
+                // orders are signed — through the same heir path as other losses.
+                if game.hasStagedRemoval {
+                    let endCheck = GameEngine.shared.checkGameEndConditions(game: game, ladder: campaignConfig.ladder)
+                    if endCheck.gameOver {
+                        if trySuccessionRecovery(from: endCheck, requiresEndTurnProcessing: true) { return }
+                        endGame(result: endCheck.result ?? .lost, reason: endCheck.reason ?? "Your journey has ended.", victoryType: endCheck.victoryType)
+                        return
+                    }
+                }
                 transitionToDirectivePhase()
             }
 
@@ -489,6 +499,11 @@ struct GameView: View {
             TurnCoordinator.shared.advanceAfterDecision(game: game, ladder: campaignConfig.ladder)
         }
         if case .gameEnded(let endCheck) = advance {
+            // Same heir path as the other loss checks: a personal loss caused
+            // by the day's decision can still pass to a designated heir.
+            if trySuccessionRecovery(from: endCheck, requiresEndTurnProcessing: true) {
+                return
+            }
             endGame(result: endCheck.result ?? .lost, reason: endCheck.reason ?? "Your journey has ended.", victoryType: endCheck.victoryType)
         }
     }
@@ -508,7 +523,7 @@ struct GameView: View {
             if trySuccessionRecovery(from: endCheck, requiresEndTurnProcessing: true) {
                 return
             }
-            endGame(result: endCheck.result ?? .lost, reason: endCheck.reason ?? "Your journey has ended.")
+            endGame(result: endCheck.result ?? .lost, reason: endCheck.reason ?? "Your journey has ended.", victoryType: endCheck.victoryType)
         }
     }
 
@@ -657,6 +672,9 @@ struct GameView: View {
     private func endGame(result: GameStatus, reason: String, victoryType: VictoryType? = nil) {
         game.status = result.rawValue
         game.endReason = reason
+        // A finished game has no turn in flight: clear the pipeline sentinel so
+        // relaunch recovery never tries to resume it.
+        GameEngine.shared.completeTurnPipeline(game: game)
         gameOverReason = reason
         gameOverVictoryType = victoryType
 

@@ -317,9 +317,9 @@ final class ConspiracyService {
 
         if attack > defense {
             if game.militaryLoyalty < BalanceConfig.coupFatalMilitaryLoyaltyThreshold {
-                // The garrison does not answer. The run ends here.
-                game.status = GameStatus.lost.rawValue
-                game.endReason = "Soldiers in the corridors before dawn. The men who came for you carried a typed resolution with \(members.count) signatures — and the garrison commander's was among them."
+                // The garrison does not answer. Staged so a designated heir can
+                // still inherit — the end check after the pipeline resolves it.
+                game.stageRemoval(reason: "Soldiers in the corridors before dawn. The men who came for you carried a typed resolution with \(members.count) signatures — and the garrison commander's was among them.")
                 logEvent(game, importance: 10, "The conspiracy struck. The military did not answer the Chairman's call.")
             } else {
                 // The coup fails to take the building but wounds the throne.

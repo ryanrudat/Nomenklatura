@@ -313,11 +313,11 @@ final class StandingCommitteeMeetingService {
         }
 
         let members = committee.memberIds.compactMap { memberId in
-            game.characters.first { $0.templateId == memberId && $0.isAlive }
+            game.characters.first { $0.templateId == memberId && $0.isActive }
         }
 
-        // Count hostile members (disposition < 25 toward player)
-        let hostileMembers = members.filter { $0.disposition < BalanceConfig.noConfidenceHostileDispositionThreshold }
+        // Count hostile members (board stance "against"; legacy: low disposition)
+        let hostileMembers = members.filter { isHostileToChair($0, game: game) }
         let votingMembers = members.filter { committee.fullMemberIds.contains($0.templateId) }
         let threshold = (votingMembers.count / 2) + 1
 
@@ -337,35 +337,31 @@ final class StandingCommitteeMeetingService {
         var rng = game.rng
         defer { game.rng = rng }
         guard let committee = game.standingCommittee else {
-            return NoConfidenceResult(passed: false, votesFor: 0, votesAgainst: 0, narrative: "")
+            return NoConfidenceResult(passed: false, votesFor: 0, votesAgainst: 0, narrative: "", removalVoters: [])
         }
 
         let members = committee.fullMemberIds.compactMap { memberId in
-            game.characters.first { $0.templateId == memberId && $0.isAlive }
+            game.characters.first { $0.templateId == memberId && $0.isActive }
         }
+        let seated = NomenklaturaService.shared.board(in: game)
 
         var votesForRemoval = 0
         var votesAgainstRemoval = 0
+        var removalVoters: [GameCharacter] = []
 
         for member in members {
-            let dispositionToPlayer = member.disposition
-
-            // Hostile members vote for removal
-            // Loyal members defend player
-            // Paranoid/cautious members may abstain or follow the majority
-            var voteScore = dispositionToPlayer
-
-            // Loyal personality bonus for player
-            voteScore += member.personalityLoyal / 4
-
-            // Same faction as player = more likely to defend
-            if member.factionId == game.playerFactionId {
-                voteScore += BalanceConfig.noConfidenceSameFactionBonus
-            }
-
-            // Ambitious members may see opportunity in removal
-            if member.personalityAmbitious > BalanceConfig.noConfidenceAmbitionThreshold {
-                voteScore -= BalanceConfig.noConfidenceAmbitionPenalty
+            var voteScore: Int
+            if let seated {
+                // The board's stance score: the same loyalty the plenum counts.
+                voteScore = NomenklaturaService.shared.stanceScore(of: member, board: seated, game: game)
+            } else {
+                voteScore = member.disposition + member.personalityLoyal / 4
+                if member.factionId == game.playerFactionId {
+                    voteScore += BalanceConfig.noConfidenceSameFactionBonus
+                }
+                if member.personalityAmbitious > BalanceConfig.noConfidenceAmbitionThreshold {
+                    voteScore -= BalanceConfig.noConfidenceAmbitionPenalty
+                }
             }
 
             // Random variance
@@ -375,6 +371,7 @@ final class StandingCommitteeMeetingService {
                 votesAgainstRemoval += 1  // Defend player
             } else {
                 votesForRemoval += 1      // Remove player
+                removalVoters.append(member)
             }
         }
 
@@ -391,7 +388,8 @@ final class StandingCommitteeMeetingService {
             passed: passed,
             votesFor: votesForRemoval,
             votesAgainst: votesAgainstRemoval,
-            narrative: narrative
+            narrative: narrative,
+            removalVoters: removalVoters
         )
     }
 
@@ -462,14 +460,17 @@ final class StandingCommitteeMeetingService {
         defer { game.rng = rng }
         var voteScore = 50  // Neutral starting point
 
-        // Disposition toward player affects alignment with player's vote
-        // Members who dislike the player actively oppose their preferred outcome
-        let dispositionBonus = (member.disposition - 50) / 2
+        // Alignment with the chair. With the nomenklatura board seated this is
+        // the board's stance score — disposition, appointment debt, fear,
+        // grudge, patron, faction, loyalty, rivalry — the same number the
+        // Central Committee projection uses, so a client you appointed backs
+        // you here too. Without a board, the legacy personal terms apply.
+        let alignment = chairAlignment(of: member, committee: committee, playerVote: playerVote, game: game)
         switch playerVote {
         case .for:
-            voteScore += dispositionBonus
+            voteScore += alignment
         case .against:
-            voteScore -= dispositionBonus
+            voteScore -= alignment
         case .abstain:
             break
         }
@@ -502,35 +503,9 @@ final class StandingCommitteeMeetingService {
             break
         }
 
-        // Ambitious members may oppose to position themselves as alternatives
-        // audit-tuning: ambitious members should be pragmatic, not reflexively against the chair
-        if member.personalityAmbitious > 65 && member.disposition < 30 {
-            voteScore -= 12
-        }
-
-        // Loyal personality: follow the chair's lead (only if chair voted)
-        if member.templateId != committee.chairId && playerVote != .abstain {
-            let loyaltyInfluence = max(0, member.personalityLoyal - 40) / 5
-            switch playerVote {
-            case .for: voteScore += loyaltyInfluence
-            case .against: voteScore -= loyaltyInfluence  // Follow chair either way
-            case .abstain: break
-            }
-        }
-
         // Paranoid members hedge — wider abstention range
         if member.personalityParanoid > 60 {
             voteScore = max(30, min(70, voteScore))
-        }
-
-        // Grudge against player: oppose their vote
-        if member.grudgeLevel < -40 {
-            let grudgePenalty = abs(member.grudgeLevel) / 5
-            switch playerVote {
-            case .for: voteScore -= grudgePenalty
-            case .against: voteScore += grudgePenalty
-            case .abstain: break
-            }
         }
 
         // Random variance — wider for early game uncertainty
@@ -545,6 +520,32 @@ final class StandingCommitteeMeetingService {
         } else {
             return .abstain
         }
+    }
+
+    /// How strongly a member follows the chair's vote (signed; negative =
+    /// works against it). Board stance when seated; legacy terms otherwise.
+    private func chairAlignment(of member: GameCharacter, committee: StandingCommittee,
+                                playerVote: PlayerVote, game: Game) -> Int {
+        let board = NomenklaturaService.shared
+        if let seated = board.board(in: game) {
+            return (board.stanceScore(of: member, board: seated, game: game) - 50) * 3 / 4
+        }
+        var alignment = (member.disposition - 50) / 2
+        if member.personalityAmbitious > 65 && member.disposition < 30 { alignment -= 12 }
+        if member.templateId != committee.chairId && playerVote != .abstain {
+            alignment += max(0, member.personalityLoyal - 40) / 5
+        }
+        if member.grudgeLevel < -40 { alignment -= abs(member.grudgeLevel) / 5 }
+        return alignment
+    }
+
+    /// Hostile = the board stance score at or below "against" (legacy: low disposition).
+    private func isHostileToChair(_ member: GameCharacter, game: Game) -> Bool {
+        let board = NomenklaturaService.shared
+        if let seated = board.board(in: game) {
+            return board.stanceScore(of: member, board: seated, game: game) <= BalanceConfig.ccAgainstThreshold
+        }
+        return member.disposition < BalanceConfig.noConfidenceHostileDispositionThreshold
     }
 
     private func determineAtmosphere(results: [SCMeetingVoteResult], game: Game) -> CommitteeMeeting.MeetingAtmosphere {
@@ -643,4 +644,7 @@ struct NoConfidenceResult {
     let votesFor: Int
     let votesAgainst: Int
     let narrative: String
+    /// The full members who actually voted to remove you — the plotters the
+    /// plenum exposes if it backs you.
+    let removalVoters: [GameCharacter]
 }

@@ -608,7 +608,7 @@ final class BureauOperationsService {
         }
 
         if execution.operationInitiated && task.networkCost > 0 {
-            game.network -= task.networkCost
+            game.applyStat("network", change: -task.networkCost)  // clamped (the task may already have lowered network)
             return execution.withNetworkCostApplied(task.networkCost)
         }
 

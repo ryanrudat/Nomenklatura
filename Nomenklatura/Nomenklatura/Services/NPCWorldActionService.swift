@@ -529,10 +529,8 @@ class NPCWorldActionService {
     private func applyWorldActionEffects(event: NPCWorldActionResult, game: Game) {
         switch event.eventType {
         case .grudgeAttack:
-            // Attacked character loses disposition
-            if let target = event.targetCharacter {
-                target.disposition = max(-100, target.disposition - 10)
-            }
+            // (The attack's damage lives in the NPC relationship below; the
+            // target's disposition is their attitude to the player.)
             // Attacker's grudge is reduced (vented)
             if let attacker = event.involvedCharacters.first,
                let target = event.targetCharacter,
