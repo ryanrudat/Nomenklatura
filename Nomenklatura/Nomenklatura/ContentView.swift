@@ -187,6 +187,7 @@ enum ActiveSheet: String, Identifiable {
     case military
     case party
     case ministry
+    case heirHandover   // Retire and hand power to the heir (confirmation plenum)
 
     var id: String { rawValue }
 }
@@ -329,6 +330,11 @@ struct GameView: View {
                 PartyPortalView(game: game)
             case .ministry:
                 StateMinistryPortalView(game: game)
+            case .heirHandover:
+                HeirHandoverSheet(game: game) { outcome in
+                    activeSheet = nil
+                    handleHandover(outcome)
+                }
             }
         }
         .overlay {
@@ -365,6 +371,11 @@ struct GameView: View {
         .alert("Retire with Honor?", isPresented: $showRetirementOffer) {
             Button("Retire — Survival Victory") {
                 endGame(result: .won, reason: VictoryType.survival.epitaph, victoryType: .survival)
+            }
+            if let heir = SuccessionHandoverService.shared.handoverHeir(game: game) {
+                Button("Hand Power to \(heir.name) and Continue") {
+                    activeSheet = .heirHandover
+                }
             }
             Button("Rule On", role: .cancel) {
                 game.setIntVariable("retirement_declined_turn", game.turnNumber)
@@ -588,6 +599,31 @@ struct GameView: View {
         }
 
         return false
+    }
+
+    /// The confirmation plenum's verdict on a voluntary handover.
+    private func handleHandover(_ outcome: HandoverOutcome) {
+        switch outcome {
+        case .confirmed(let heir, let predecessor, let withYou, let against):
+            currentOutcome = nil
+            selectedTab = .desk
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.82)) {
+                successionNotification = SuccessionNotificationData(
+                    heirName: heir.name,
+                    relationshipName: "Designated heir",
+                    sourceLabel: "Confirmed by the plenum, \(withYou) to \(against)",
+                    reason: "\(predecessor.name) retires to the Central Advisory Council."
+                )
+            }
+        case .rejected(let heir, let withYou, let against):
+            endGame(
+                result: .won,
+                reason: "\(VictoryType.survival.epitaph) But the Central Committee would not accept \(heir.name) as your successor (\(withYou) to \(against)), and the line ends with you.",
+                victoryType: .survival
+            )
+        case .unavailable:
+            break
+        }
     }
 
     private func completeHeirSuccession(after reason: String) -> Bool {

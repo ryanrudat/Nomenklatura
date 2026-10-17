@@ -1418,6 +1418,44 @@ final class NomenklaturaService {
         game.applyStat("eliteLoyalty", change: BalanceConfig.boardHeirEliteGain)
     }
 
+    /// A voluntary handover (SuccessionHandoverService): the retiring leader
+    /// takes the Advisory Council seat — the incumbent elder steps aside — and
+    /// keeps the network you built (your clients now owe the Predecessor); the
+    /// heir's own clients become yours. Call before `heirAssumedLeadership`,
+    /// which retires the heir's character and would orphan their tail.
+    func installPredecessor(_ predecessor: GameCharacter, heir: GameCharacter, game: Game) {
+        guard var board = ensureBoard(game: game) else { return }
+        let seatId = Self.predecessorSeatId
+        if let incumbentId = board.assignments[seatId]?.holderId,
+           let incumbent = game.characters.first(where: { $0.id.uuidString == incumbentId }),
+           incumbent.id != predecessor.id {
+            vacatePost(heldBy: incumbent, board: &board, game: game)
+            if incumbent.isAlive {
+                incumbent.markRemovedFromPosition(reason: .retired, turn: game.turnNumber)
+                incumbent.canReturnFlag = false
+                incumbent.returnProbability = 0
+                incumbent.statusDetails = "Stepped aside for a new elder"
+            }
+        }
+        if let seat = NomenklaturaCatalog.post(seatId) {
+            seatSidelined(predecessor, in: seat, board: &board, game: game)
+        }
+        let predecessorKey = predecessor.id.uuidString
+        let heirKey = heir.id.uuidString
+        for (client, patron) in board.patronOf {
+            if patron == Self.playerPatron {
+                board.patronOf[client] = predecessorKey
+            } else if patron == heirKey {
+                board.patronOf[client] = Self.playerPatron
+            }
+        }
+        board.patronOf[predecessorKey] = nil
+        save(board, in: game)
+        syncRegionGovernors(game: game, board: board)
+    }
+
+    static let predecessorSeatId = "advisory_council"
+
     /// The heir has taken your place: they are you now. They leave the board,
     /// the committee and every candidate pool so they can neither hold a post
     /// nor be named heir — and inherit — a second time.

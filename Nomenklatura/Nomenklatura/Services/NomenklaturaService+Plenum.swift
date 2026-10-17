@@ -30,6 +30,9 @@ enum PlenumMotionKind: String, Codable {
     case censure
     /// The Standing Committee's motion to relieve you — referred to the plenum.
     case noConfidence
+    /// Confirm your designated heir as General Secretary when you hand over
+    /// power (SuccessionHandoverService). Counted as support for the heir.
+    case confirmHeir
 }
 
 struct PlenumMotion: Identifiable, Equatable {
@@ -306,7 +309,7 @@ extension NomenklaturaService {
     func projectedVotes(on motion: PlenumMotion, board: NomenklaturaBoard, game: Game) -> Int {
         let withYou = tally(board: board, game: game, floorShare: eliteMood(game)) { holder in
             let score = Double(stanceScore(of: holder, board: board, game: game))
-                + motionModifier(for: holder, motion: motion, board: board)
+                + motionModifier(for: holder, motion: motion, board: board, game: game)
             if score >= Double(BalanceConfig.ccWithYouThreshold) { return 1 }
             if score <= Double(BalanceConfig.ccAgainstThreshold) { return 0 }
             return 0.5
@@ -332,7 +335,7 @@ extension NomenklaturaService {
                 weight: weight,
                 alignment: board.assignments[post.id]?.alignment ?? 0,
                 score: Double(stanceScore(of: holder, board: board, game: game))
-                    + motionModifier(for: holder, motion: motion, board: board)
+                    + motionModifier(for: holder, motion: motion, board: board, game: game)
             )
         }
     }
@@ -375,9 +378,18 @@ extension NomenklaturaService {
         return carried * 100 / samples
     }
 
-    private func motionModifier(for holder: GameCharacter, motion: PlenumMotion, board: NomenklaturaBoard) -> Double {
+    private func motionModifier(for holder: GameCharacter, motion: PlenumMotion, board: NomenklaturaBoard, game: Game) -> Double {
         let key = holder.id.uuidString
         switch motion.kind {
+        case .confirmHeir:
+            // Support for the heir: your endorsement carries part of each
+            // holder's stance toward you, plus their own ties to the heir.
+            // score = stance + modifier = 50 + w·(stance − 50) + affinity.
+            guard let heirId = motion.targetIds.first,
+                  let heir = game.characters.first(where: { $0.id.uuidString == heirId }) else { return 0 }
+            let stance = Double(stanceScore(of: holder, board: board, game: game))
+            let weight = BalanceConfig.handoverEndorsementWeight
+            return (weight - 1) * (stance - 50) + heirAffinity(of: holder, toward: heir, board: board, game: game)
         case .endorseReport:
             return BalanceConfig.plenumReportBonus
         case .passBlockedPolicy:
@@ -392,11 +404,34 @@ extension NomenklaturaService {
         }
     }
 
+    /// A holder's own tie to the heir, independent of you.
+    private func heirAffinity(of holder: GameCharacter, toward heir: GameCharacter,
+                              board: NomenklaturaBoard, game: Game) -> Double {
+        if holder.id == heir.id { return 100 }
+        var affinity = 0.0
+        let key = holder.id.uuidString
+        if board.patronOf[key] == heir.id.uuidString { affinity += BalanceConfig.handoverHeirClientBonus }
+        if let faction = holder.factionId, faction == heir.factionId { affinity += BalanceConfig.handoverHeirFactionBonus }
+        if let patronId = board.patronOf[key], patronId != Self.playerPatron,
+           game.characters.first(where: { $0.id.uuidString == patronId })?.isRival == true {
+            affinity -= BalanceConfig.handoverRivalClientPenalty
+        }
+        if holder.isRival { affinity -= BalanceConfig.handoverRivalPenalty }
+        // NPCRelationship grudge runs 0–100, positive = grudge.
+        if let relationship = game.npcRelationships.first(where: {
+            $0.sourceCharacterId == holder.templateId && $0.targetCharacterId == heir.templateId
+        }) {
+            affinity -= Double(relationship.grudgeLevel) / 5
+        }
+        return affinity
+    }
+
     /// Convene a plenum on one of your motions and live with the count.
     /// Returns nil when there is no board (no cast to vote).
     @discardableResult
     func convenePlenum(motion: PlenumMotion, game: Game) -> PlenumResult? {
-        guard motion.kind != .noConfidence, var board = ensureBoard(game: game) else { return nil }
+        guard motion.kind != .noConfidence, motion.kind != .confirmHeir,
+              var board = ensureBoard(game: game) else { return nil }
         let (withYou, against) = castVotes(on: motion, board: board, game: game)
         let carried = withYou >= NomenklaturaCatalog.majority
         let targets = motion.targetIds.compactMap { id in game.characters.first { $0.id.uuidString == id } }

@@ -62,6 +62,10 @@ protocol PlayerStrategy {
     /// executed through NomenklaturaService exactly as the board UI does.
     func nextBoardMove(game: Game, rng: inout SeededRNG) -> BoardMove?
 
+    /// The turn-40 retirement offer: rule on, retire (Survival win), or hand
+    /// power to the heir (SuccessionHandoverService).
+    func retirementChoice(game: Game, rng: inout SeededRNG) -> RetirementChoice
+
     /// A named rival scheme is on the Desk with a deadline (RivalMoveCard in
     /// the UI). Return one of the affordable counter options to authorize it
     /// (costs are charged exactly like RivalMoveCounterSheet), or nil to
@@ -92,6 +96,17 @@ extension PlayerStrategy {
 
     /// Default: leave the nomenklatura board alone.
     func nextBoardMove(game: Game, rng: inout SeededRNG) -> BoardMove? { nil }
+
+    /// Default: decline the turn-40 retirement offer and rule on (keeps the
+    /// balance tests measuring one reign).
+    func retirementChoice(game: Game, rng: inout SeededRNG) -> RetirementChoice { .ruleOn }
+}
+
+/// The answer to the retirement offer (ContentView's "Retire with Honor?").
+enum RetirementChoice {
+    case ruleOn
+    case retire
+    case handOver
 }
 
 /// The catatonic Chairman: signs nothing, orders nothing, lets every
@@ -892,7 +907,27 @@ final class SimulationRunner {
                 return result
             }
 
-            _ = TurnCoordinator.shared.advanceToNextTurn(game: game, ladder: ladder)
+            let nextTurn = TurnCoordinator.shared.advanceToNextTurn(game: game, ladder: ladder)
+            if nextTurn.retirementOfferAvailable {
+                switch strategy.retirementChoice(game: game, rng: &strategyRNG) {
+                case .ruleOn:
+                    game.setIntVariable("retirement_declined_turn", game.turnNumber)
+                case .retire:
+                    result.turnsPlayed = game.turnNumber
+                    result.endReason = VictoryType.survival.epitaph
+                    result.endStatus = "won"
+                    collectBoardLog(&result, game: game)
+                    return result
+                case .handOver:
+                    if case .rejected = SuccessionHandoverService.shared.performHandover(game: game) {
+                        result.turnsPlayed = game.turnNumber
+                        result.endReason = VictoryType.survival.epitaph
+                        result.endStatus = "won"
+                        collectBoardLog(&result, game: game)
+                        return result
+                    }
+                }
+            }
         }
 
         collectBoardLog(&result, game: game)

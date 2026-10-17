@@ -97,6 +97,12 @@ struct GameOverView: View {
                                 .stroke(theme.borderTan, lineWidth: 1)
                         )
 
+                        // The dynasty, when power passed on at least once
+                        if SuccessionHandoverService.shared
+                            .epilogueChapters(game: game, finalEnding: endReason).count >= 2 {
+                            DynastyCard(game: game, endReason: endReason)
+                        }
+
                         // Victory scoring breakdown (only for wins)
                         if isVictory {
                             VictoryScoringCard(game: game, victoryType: victoryType)
@@ -354,6 +360,78 @@ extension Array {
 }
 
 // MARK: - Preview
+
+// MARK: - Dynasty Card
+
+/// Every ruler of the line, and History's Judgment on them. The judgment is
+/// written from the record; with AI enabled it is replaced by an AI-written
+/// verdict when one arrives (the screen never waits for it).
+struct DynastyCard: View {
+    let game: Game
+    let endReason: String
+    @Environment(\.theme) var theme
+    @State private var aiJudgment: String?
+
+    private var chapters: [DynastyChapter] {
+        SuccessionHandoverService.shared.epilogueChapters(game: game, finalEnding: endReason)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("THE DYNASTY")
+                .font(theme.labelFont)
+                .tracking(2)
+                .foregroundColor(theme.inkBlack)
+            Rectangle().fill(theme.borderTan).frame(height: 1)
+
+            ForEach(Array(chapters.enumerated()), id: \.offset) { index, chapter in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(romanNumeral(index + 1)). \(chapter.name)")
+                        .font(theme.headerFont)
+                        .foregroundColor(theme.inkBlack)
+                    Text("Turns \(chapter.startTurn)–\(chapter.endTurn) · \(chapter.turnsRuled) turns\(chapter.ccWithYou.map { " · Central Committee \($0) of \(NomenklaturaCatalog.totalVotes)" } ?? "")")
+                        .font(theme.tagFont)
+                        .foregroundColor(theme.inkGray)
+                    Text(chapter.ending)
+                        .font(theme.bodyFontSmall)
+                        .foregroundColor(theme.inkBlack)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Rectangle().fill(theme.borderTan).frame(height: 1)
+            Text("HISTORY'S JUDGMENT")
+                .font(theme.labelFont)
+                .tracking(1.5)
+                .foregroundColor(theme.inkGray)
+            Text(aiJudgment ?? SuccessionHandoverService.shared.templateJudgment(chapters: chapters))
+                .font(theme.bodyFont)
+                .foregroundColor(theme.inkBlack)
+                .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.parchmentDark)
+        .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 1))
+        .task { await loadAIJudgment() }
+    }
+
+    private func loadAIJudgment() async {
+        guard Secrets.isAIEnabled, Secrets.userAIEnabled else { return }
+        let prompt = SuccessionHandoverService.shared.judgmentPrompt(chapters: chapters)
+        guard let response = try? await ClaudeClient.shared.generateScenario(prompt: prompt) else { return }
+        let text = response.content.compactMap(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty && text.count < 1500 {
+            aiJudgment = text
+        }
+    }
+
+    private func romanNumeral(_ number: Int) -> String {
+        let numerals = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
+        return number >= 1 && number <= numerals.count ? numerals[number - 1] : "\(number)"
+    }
+}
 
 #Preview {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)

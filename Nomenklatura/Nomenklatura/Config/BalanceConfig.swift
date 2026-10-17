@@ -2351,4 +2351,22 @@ struct BalanceConfig {
     /// patron is named, and the fear the naming leaves.
     static var implicationTailChance: Int = 75
     static var implicationFear: Int = 10
+
+    // MARK: - Heir Handover (SuccessionHandoverService)
+
+    /// Share of each holder's stance toward you that carries over to your heir
+    /// in the confirmation plenum (your endorsement).
+    static var handoverEndorsementWeight: Double = 0.6
+    /// Confirmation bonus from the heir's own clients.
+    static var handoverHeirClientBonus: Double = 20
+    /// Confirmation bonus from the heir's faction.
+    static var handoverHeirFactionBonus: Double = 10
+    /// Confirmation penalty for clients of the principal rival.
+    static var handoverRivalClientPenalty: Double = 20
+    /// Confirmation penalty for the principal rival themself.
+    static var handoverRivalPenalty: Double = 25
+    /// The retired leader's starting disposition toward their heir.
+    static var handoverPredecessorDisposition: Int = 70
+    /// Standing and network carried into the new reign on a voluntary handover.
+    static var handoverInheritanceMultiplier: Double = 0.85
 }

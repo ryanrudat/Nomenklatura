@@ -1,8 +1,23 @@
 # Retire and Continue as the Heir — Design (2026-10-17)
 
-Status: APPROVED, NOT BUILT. Build after board phase 3 is merged into
-`chore/health-pass-2026-05`, because it reuses the phase 3 plenum and touches
-the same board code. Paths are relative to `Nomenklatura/Nomenklatura/`.
+Status: BUILT (2026-10-17) on `chore/health-pass-2026-05`, after board phase 3
+and the crisis-responses work were merged. Paths are relative to
+`Nomenklatura/Nomenklatura/`.
+
+As built:
+- `Services/SuccessionHandoverService.swift`: the dynasty record, the
+  confirmation vote (`PlenumMotionKind.confirmHeir` in
+  `NomenklaturaService+Plenum.swift`) and the handover itself.
+- `NomenklaturaService.installPredecessor`: seats the retiring leader and
+  moves the patronage networks.
+- `Views/Desk/HeirHandoverSheet.swift`: the confirmation screen, opened from
+  the retirement alert in `ContentView`.
+- `DynastyCard` in `Views/GameOver/GameOverView.swift`: the epilogue.
+- Tests: `NomenklaturaTests/HeirHandoverTests.swift`.
+- Deviation from the harness section below: every simulated strategy answers
+  the offer with "rule on" (including greedy), so the balance tests still
+  measure a single reign. The `retirementChoice` hook exists for a future
+  multi-reign probe.
 
 ## Why
 

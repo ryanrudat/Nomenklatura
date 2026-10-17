@@ -1894,6 +1894,10 @@ extension Game {
         // The removal that triggered this succession is spent.
         variables.removeValue(forKey: Game.pendingRemovalKey)
 
+        // The dynasty record: the fallen ruler's chapter closes, the heir's opens.
+        SuccessionHandoverService.shared.closeChapter(
+            game: self, ending: "Fell from power; \(heir.name) took over the line", successorName: heir.name)
+
         // The heir is the player now: off the board, the committee and the
         // candidate pools, so they cannot inherit a second time.
         NomenklaturaService.shared.heirAssumedLeadership(heir, game: self)
