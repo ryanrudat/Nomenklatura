@@ -2,27 +2,29 @@
 //  DiplomaticAction.swift
 //  Nomenklatura
 //
-//  Position-gated diplomatic actions following CCP-style hierarchy.
-//  18 actions across 4 tiers from departmental to supreme authority.
+//  The Foreign Affairs bureau's actions (design §10.6): what the Ministry of
+//  Foreign Affairs can be directed to do to one country or one treaty, each
+//  at one price (1 directive point, R17). Fifteen actions: the fourteen
+//  survivors of the Year 104 review and the rare-earth squeeze that replaced
+//  nuclear posturing. Ids are logic keys; the harness pins the fourteen.
 //
 
 import Foundation
 
 // MARK: - Action Category
 
-/// Tier of diplomatic action based on authority level
+/// The authority tier an action was authored at. The General Secretary is
+/// always Position 8, so the tier no longer gates anything or adds to the
+/// odds (its bonus is folded into each base chance, §10.1 rule 5); it
+/// survives as a grouping for the portal and the result text.
 enum DiplomaticActionCategory: String, Codable, CaseIterable {
-    case observer       // Position 1-2: Read briefings, attend events
-    case analyst        // Position 2-3: Draft cables, recommend responses
-    case departmental   // Position 3-4: Propose exchanges, lobby policies
+    case departmental   // Position 3-4: Propose exchanges, lodge protests
     case senior         // Position 4-5: Negotiate, sponsor treaties
     case executive      // Position 5-6: Direct authority, manage operations
-    case supreme        // Position 7-8: War, sanctions, nuclear decisions
+    case supreme        // Position 7-8: Measures, operations, treaty withdrawal
 
     var displayName: String {
         switch self {
-        case .observer: return "Observer"
-        case .analyst: return "Analyst"
         case .departmental: return "Departmental"
         case .senior: return "Senior Official"
         case .executive: return "Executive"
@@ -30,10 +32,10 @@ enum DiplomaticActionCategory: String, Codable, CaseIterable {
         }
     }
 
+    /// The tier's floor. Kept for the legacy card builders' filter
+    /// (`DirectivePhaseView`, the harness mirror); the odds no longer read it.
     var minimumPositionIndex: Int {
         switch self {
-        case .observer: return 1
-        case .analyst: return 2
         case .departmental: return 3
         case .senior: return 4
         case .executive: return 5
@@ -43,8 +45,6 @@ enum DiplomaticActionCategory: String, Codable, CaseIterable {
 
     var color: String {
         switch self {
-        case .observer: return "808080"     // Gray
-        case .analyst: return "607D8B"      // Blue-gray
         case .departmental: return "1976D2" // Blue
         case .senior: return "7B1FA2"       // Purple
         case .executive: return "C62828"    // Red
@@ -119,8 +119,10 @@ struct DiplomaticAction: Identifiable, Codable {
     let description: String
     let detailedDescription: String
 
-    // Requirements
+    // Grouping
     let category: DiplomaticActionCategory
+    /// The tier floor, for the legacy card builders' filter only (see
+    /// `DiplomaticActionCategory.minimumPositionIndex`).
     let minimumPositionIndex: Int
     let targetType: DiplomaticTargetType
 
@@ -129,13 +131,16 @@ struct DiplomaticAction: Identifiable, Codable {
     let executionTurns: Int                 // Turns to complete (0 = immediate)
 
     // Success/Failure
-    let baseSuccessChance: Int              // 0-100 base chance
+    /// The chance before the shared modifiers, with the Position-8 tier bonus
+    /// already folded in (§10.1 rule 5). The Minister's competence scales it
+    /// inside the 5–95 clamp, so a base above 95 is a way of saying "fails
+    /// only on a bad Minister", never a certainty.
+    let baseSuccessChance: Int
     let riskLevel: DiplomaticRiskLevel
 
-    // Approval requirements
-    let requiresCommitteeApproval: Bool     // Needs Standing Committee vote
-    let canBeDecree: Bool                   // GS can bypass committee
-    let canBeOverridden: Bool               // Higher authority can cancel
+    /// Needs the Standing Committee: *Put to the Committee* (a vote, R21) or
+    /// *Act now* at the tiered bypass price.
+    let requiresCommitteeApproval: Bool
 
     // Effects
     let successEffects: DiplomaticEffects
@@ -144,9 +149,6 @@ struct DiplomaticAction: Identifiable, Codable {
     // UI
     let iconName: String
     let actionVerb: String                  // "Request", "Propose", "Declare"
-
-    // Track requirement (nil = any track can use)
-    let requiredTrack: String?
 
     init(
         id: String,
@@ -161,13 +163,10 @@ struct DiplomaticAction: Identifiable, Codable {
         baseSuccessChance: Int = 80,
         riskLevel: DiplomaticRiskLevel = .low,
         requiresCommitteeApproval: Bool = false,
-        canBeDecree: Bool = false,
-        canBeOverridden: Bool = true,
         successEffects: DiplomaticEffects = DiplomaticEffects(),
         failureEffects: DiplomaticEffects = DiplomaticEffects(),
         iconName: String = "globe",
-        actionVerb: String = "Execute",
-        requiredTrack: String? = nil
+        actionVerb: String = "Execute"
     ) {
         self.id = id
         self.name = name
@@ -181,25 +180,26 @@ struct DiplomaticAction: Identifiable, Codable {
         self.baseSuccessChance = baseSuccessChance
         self.riskLevel = riskLevel
         self.requiresCommitteeApproval = requiresCommitteeApproval
-        self.canBeDecree = canBeDecree
-        self.canBeOverridden = canBeOverridden
         self.successEffects = successEffects
         self.failureEffects = failureEffects
         self.iconName = iconName
         self.actionVerb = actionVerb
-        self.requiredTrack = requiredTrack
     }
 }
 
 // MARK: - Action Execution Record
 
-/// Record of a diplomatic action being executed
+/// Record of a diplomatic action being executed. Every executed action
+/// writes one (immediate ones complete at once), so the newspaper reads one
+/// store of the player's diplomacy (10.6.6 item 6).
 struct DiplomaticActionRecord: Codable, Identifiable {
     let id: String
     let actionId: String
     let actionName: String
     let targetCountryId: String?
     let targetBlocId: String?
+    /// The treaty a withdrawal was aimed at (item 7).
+    var targetTreatyId: String? = nil
     let initiatedTurn: Int
     let completionTurn: Int
     let initiatedBy: String                 // Character ID or "player"
@@ -221,6 +221,7 @@ struct DiplomaticActionRecord: Codable, Identifiable {
         actionName: String,
         targetCountryId: String? = nil,
         targetBlocId: String? = nil,
+        targetTreatyId: String? = nil,
         initiatedTurn: Int,
         completionTurn: Int,
         initiatedBy: String
@@ -230,6 +231,7 @@ struct DiplomaticActionRecord: Codable, Identifiable {
         self.actionName = actionName
         self.targetCountryId = targetCountryId
         self.targetBlocId = targetBlocId
+        self.targetTreatyId = targetTreatyId
         self.initiatedTurn = initiatedTurn
         self.completionTurn = completionTurn
         self.initiatedBy = initiatedBy
@@ -290,7 +292,29 @@ struct ActionCooldownTracker: Codable {
 
 extension DiplomaticAction {
 
-    /// All available diplomatic actions organized by tier
+    /// The fourteen ids that survive the Year 104 review unchanged. The
+    /// harness's legacy strategies see only these (§10.1, 10.6.7), so their
+    /// acceptance windows hold while the bureau grows.
+    static let legacyIds: [String] = [
+        "propose_cultural_exchange",
+        "recommend_protest",
+        "negotiate_trade",
+        "expand_embassy",
+        "authorize_backchannel",
+        "propose_defense_pact",
+        "negotiate_aid",
+        "expel_diplomats",
+        "summit_diplomacy",
+        "declare_sanctions",
+        "lift_sanctions",
+        "authorize_intervention",
+        "withdraw_forces",
+        "abrogate_treaty"
+    ]
+
+    /// All diplomatic actions, in tier order. Base chances carry the folded
+    /// Position-8 tier bonus (+25 departmental, +20 senior, +15 executive,
+    /// +5 supreme), so the odds before the Minister are what they were.
     static let allActions: [DiplomaticAction] = [
         // === TIER 3: DEPARTMENTAL ===
 
@@ -303,7 +327,7 @@ extension DiplomaticAction {
             targetType: .country,
             cooldownTurns: 5,
             executionTurns: 2,
-            baseSuccessChance: 70,
+            baseSuccessChance: 95,
             riskLevel: .low,
             requiresCommitteeApproval: true,
             successEffects: DiplomaticEffects(relationshipChange: 8, treasuryCost: 5, standingChange: 3),
@@ -313,27 +337,13 @@ extension DiplomaticAction {
         ),
 
         DiplomaticAction(
-            id: "meet_foreign_official",
-            name: "Meet Foreign Official",
-            description: "Arrange a meeting with a foreign diplomatic official.",
-            category: .departmental,
-            targetType: .country,
-            cooldownTurns: 2,
-            baseSuccessChance: 75,
-            riskLevel: .low,
-            successEffects: DiplomaticEffects(relationshipChange: 3, networkChange: 2),
-            iconName: "person.2.fill",
-            actionVerb: "Arrange"
-        ),
-
-        DiplomaticAction(
             id: "recommend_protest",
             name: "Recommend Diplomatic Protest",
             description: "Recommend that the Foreign Ministry issue a diplomatic protest.",
             category: .departmental,
             targetType: .country,
             cooldownTurns: 2,
-            baseSuccessChance: 80,
+            baseSuccessChance: 105,
             riskLevel: .moderate,
             successEffects: DiplomaticEffects(tensionChange: 5, standingChange: 2),
             iconName: "exclamationmark.bubble.fill",
@@ -351,7 +361,7 @@ extension DiplomaticAction {
             targetType: .country,
             cooldownTurns: 5,
             executionTurns: 3,
-            baseSuccessChance: 65,
+            baseSuccessChance: 85,
             riskLevel: .moderate,
             requiresCommitteeApproval: true,
             successEffects: DiplomaticEffects(
@@ -372,7 +382,7 @@ extension DiplomaticAction {
             category: .senior,
             targetType: .country,
             cooldownTurns: 10,
-            baseSuccessChance: 85,
+            baseSuccessChance: 105,
             riskLevel: .low,
             successEffects: DiplomaticEffects(
                 relationshipChange: 5,
@@ -390,7 +400,7 @@ extension DiplomaticAction {
             category: .senior,
             targetType: .country,
             cooldownTurns: 5,
-            baseSuccessChance: 70,
+            baseSuccessChance: 90,
             riskLevel: .high,
             successEffects: DiplomaticEffects(relationshipChange: 5, intelligenceChange: 8),
             failureEffects: DiplomaticEffects(relationshipChange: -10, tensionChange: 10),
@@ -409,7 +419,7 @@ extension DiplomaticAction {
             targetType: .country,
             cooldownTurns: 15,
             executionTurns: 5,
-            baseSuccessChance: 50,
+            baseSuccessChance: 65,
             riskLevel: .high,
             requiresCommitteeApproval: true,
             successEffects: DiplomaticEffects(
@@ -425,32 +435,6 @@ extension DiplomaticAction {
         ),
 
         DiplomaticAction(
-            id: "issue_ultimatum",
-            name: "Issue Diplomatic Ultimatum",
-            description: "Issue an ultimatum demanding specific concessions from a nation.",
-            category: .executive,
-            targetType: .country,
-            cooldownTurns: 10,
-            executionTurns: 1,
-            baseSuccessChance: 40,
-            riskLevel: .extreme,
-            requiresCommitteeApproval: true,
-            canBeDecree: true,
-            successEffects: DiplomaticEffects(
-                relationshipChange: -20,
-                tensionChange: 30,
-                standingChange: 10
-            ),
-            failureEffects: DiplomaticEffects(
-                relationshipChange: -30,
-                tensionChange: 40,
-                standingChange: -10
-            ),
-            iconName: "exclamationmark.triangle.fill",
-            actionVerb: "Issue"
-        ),
-
-        DiplomaticAction(
             id: "negotiate_aid",
             name: "Negotiate Aid Package",
             description: "Negotiate foreign aid to give or receive from another nation.",
@@ -458,7 +442,7 @@ extension DiplomaticAction {
             targetType: .country,
             cooldownTurns: 8,
             executionTurns: 2,
-            baseSuccessChance: 70,
+            baseSuccessChance: 85,
             riskLevel: .moderate,
             requiresCommitteeApproval: true,
             successEffects: DiplomaticEffects(
@@ -478,7 +462,7 @@ extension DiplomaticAction {
             category: .executive,
             targetType: .country,
             cooldownTurns: 8,
-            baseSuccessChance: 100,
+            baseSuccessChance: 115,
             riskLevel: .high,
             successEffects: DiplomaticEffects(
                 relationshipChange: -25,
@@ -500,9 +484,8 @@ extension DiplomaticAction {
             targetType: .country,
             cooldownTurns: 20,
             executionTurns: 3,
-            baseSuccessChance: 60,
+            baseSuccessChance: 65,
             riskLevel: .extreme,
-            canBeDecree: true,
             successEffects: DiplomaticEffects(
                 relationshipChange: 30,
                 tensionChange: -20,
@@ -524,10 +507,9 @@ extension DiplomaticAction {
             category: .supreme,
             targetType: .country,
             cooldownTurns: 15,
-            baseSuccessChance: 100,
+            baseSuccessChance: 105,
             riskLevel: .extreme,
             requiresCommitteeApproval: true,
-            canBeDecree: true,
             successEffects: DiplomaticEffects(
                 relationshipChange: -40,
                 blocRelationshipChange: -10,    // the target's bloc closes ranks
@@ -546,9 +528,8 @@ extension DiplomaticAction {
             category: .supreme,
             targetType: .country,
             cooldownTurns: 3,
-            baseSuccessChance: 100,
+            baseSuccessChance: 105,
             riskLevel: .minimal,
-            canBeDecree: true,
             successEffects: DiplomaticEffects(
                 relationshipChange: 10,
                 tensionChange: -15
@@ -566,10 +547,9 @@ extension DiplomaticAction {
             targetType: .country,
             cooldownTurns: 25,
             executionTurns: 5,
-            baseSuccessChance: 50,
+            baseSuccessChance: 55,
             riskLevel: .extreme,
             requiresCommitteeApproval: true,
-            canBeDecree: true,
             successEffects: DiplomaticEffects(
                 relationshipChange: -50,
                 tensionChange: 50,
@@ -595,9 +575,8 @@ extension DiplomaticAction {
             category: .supreme,
             targetType: .country,
             cooldownTurns: 5,
-            baseSuccessChance: 100,
+            baseSuccessChance: 105,
             riskLevel: .low,
-            canBeDecree: true,
             successEffects: DiplomaticEffects(
                 relationshipChange: 5,
                 tensionChange: -10,
@@ -607,45 +586,31 @@ extension DiplomaticAction {
             actionVerb: "Withdraw"
         ),
 
+        // REPLACE (10.6.3): the +50-tension nuclear lever becomes an export
+        // measure aimed at the Concord's leading state. Its gates and odds are
+        // in DiplomaticActionService; its §6 ties (the freeze, the leverage,
+        // the Brechtland reprisal) land in P5.
         DiplomaticAction(
-            id: "nuclear_posturing",
-            name: "Nuclear Posturing",
-            description: "Signal nuclear readiness as a diplomatic threat.",
-            detailedDescription: "Order increased nuclear readiness or make public statements about nuclear capability. Extreme escalation risk.",
+            id: "rare_earth_squeeze",
+            name: "Withhold Rare-Earth Licenses",
+            description: "Hold Ulmark's concentrate at the port until the Concord reconsiders its next Denial Roll listing.",
+            detailedDescription: "The export licenses for Ulmark's rare-earth concentrate are suspended. The Maritime Union's fabs feel the shortfall within the quarter, and Brechtland answers for the Concord by holding our machine-tool deliveries. The measure buys time against the next export-control step, not a reversal, and every use teaches the Concord to diversify its supply. Requires Standing Committee approval.",
             category: .supreme,
             targetType: .country,
-            cooldownTurns: 30,
-            baseSuccessChance: 80,
-            riskLevel: .extreme,
-            canBeDecree: true,
-            successEffects: DiplomaticEffects(
-                relationshipChange: -30,
-                tensionChange: 50,
-                standingChange: -5,
-                createsFlag: "nuclear_alert"
-            ),
-            iconName: "bolt.trianglebadge.exclamationmark.fill",
-            actionVerb: "Order"
-        ),
-
-        DiplomaticAction(
-            id: "recognize_government",
-            name: "Recognize New Government",
-            description: "Formally recognize a new or rival government in a country.",
-            category: .supreme,
-            targetType: .country,
-            cooldownTurns: 20,
-            baseSuccessChance: 100,
+            cooldownTurns: BalanceConfig.concordRareEarthCooldown,
+            baseSuccessChance: BalanceConfig.concordRareEarthBaseChance,
             riskLevel: .high,
             requiresCommitteeApproval: true,
-            canBeDecree: true,
             successEffects: DiplomaticEffects(
-                relationshipChange: 40,
-                blocRelationshipChange: -15,
-                tensionChange: 20
+                relationshipChange: -10,
+                tensionChange: 10
             ),
-            iconName: "flag.fill",
-            actionVerb: "Recognize"
+            failureEffects: DiplomaticEffects(
+                relationshipChange: -15,
+                tensionChange: 15
+            ),
+            iconName: "shippingbox.fill",
+            actionVerb: "Withhold"
         ),
 
         DiplomaticAction(
@@ -655,9 +620,8 @@ extension DiplomaticAction {
             category: .supreme,
             targetType: .treaty,
             cooldownTurns: 15,
-            baseSuccessChance: 100,
+            baseSuccessChance: 105,
             riskLevel: .high,
-            canBeDecree: true,
             successEffects: DiplomaticEffects(
                 relationshipChange: -35,
                 blocRelationshipChange: -10,
@@ -667,16 +631,6 @@ extension DiplomaticAction {
             actionVerb: "Abrogate"
         )
     ]
-
-    /// Get actions available at a specific position level
-    static func availableActions(forPositionIndex positionIndex: Int) -> [DiplomaticAction] {
-        allActions.filter { $0.minimumPositionIndex <= positionIndex }
-    }
-
-    /// Get actions by category
-    static func actions(inCategory category: DiplomaticActionCategory) -> [DiplomaticAction] {
-        allActions.filter { $0.category == category }
-    }
 
     /// Get a specific action by ID
     static func action(withId id: String) -> DiplomaticAction? {
