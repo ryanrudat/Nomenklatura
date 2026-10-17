@@ -687,5 +687,5 @@ struct StatChange: Identifiable {
         print("Continue tapped")
     }
     .modelContainer(container)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

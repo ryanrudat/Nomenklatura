@@ -1034,5 +1034,5 @@ struct CountrySelectionSheet: View {
 
     EmbassyPortalView(game: game)
         .modelContainer(container)
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
 }

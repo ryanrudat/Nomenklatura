@@ -40,7 +40,7 @@ protocol CampaignTheme {
     var warningAmber: Color { get }
     var dangerRed: Color { get }
 
-    // Document / 1950s aesthetic palette (was FiftiesColors)
+    // Document aesthetic palette (was RepublicColors)
     var agedPaper: Color { get }
     var freshPaper: Color { get }
     var cardstock: Color { get }
@@ -96,9 +96,9 @@ struct ShadowToken {
     let y: CGFloat
 }
 
-// MARK: - the long frost between the blocs Theme (Zimograd Brutalist)
+// MARK: - Republic Theme (Brutalist Bureaucratic)
 
-struct ColdWarTheme: CampaignTheme {
+struct RepublicTheme: CampaignTheme {
     let id = RepublicContent.campaignId
 
     // Colors - Document/Light Mode (Stitch-refined)
@@ -137,7 +137,7 @@ struct ColdWarTheme: CampaignTheme {
     let warningAmber = Color(hex: "D97706")    // Amber-600, warning state
     let dangerRed = Color(hex: "DC2626")       // Red-600, danger/error state
 
-    // Document / 1950s aesthetic (matches former FiftiesColors values)
+    // Document aesthetic (matches former RepublicColors values)
     let agedPaper = Color(hex: "F5ECD7")       // Yellowed paper
     let freshPaper = Color(hex: "F8F5EC")      // Clean paper
     let cardstock = Color(hex: "EDE8D9")       // Heavier card stock
@@ -228,25 +228,29 @@ struct ColdWarTheme: CampaignTheme {
     }
 }
 
+/// The first edition's name for the theme, kept for files the engine lane
+/// still owns; new code says `RepublicTheme`.
+typealias ColdWarTheme = RepublicTheme
+
 // MARK: - Static Theme Accessor
 //
-// `ColdWarTheme.shared` is the single static instance used by code that
+// `RepublicTheme.shared` is the single static instance used by code that
 // can't access the @Environment(\.theme) injection (e.g., enum cases,
 // model-layer code, deprecated wrappers like StitchColors). View code
 // should still prefer @Environment(\.theme).
 
-extension ColdWarTheme {
-    static let shared = ColdWarTheme()
+extension RepublicTheme {
+    static let shared = RepublicTheme()
 }
 
 // MARK: - Bureau Helpers (replaces deprecated BureauColors struct)
 //
 // Per-bureau color + identity helpers. Previously lived in
-// `struct BureauColors` in FiftiesStyleComponents.swift; migrated here so
-// the call sites use `ColdWarTheme.shared.bureauX(for:)` consistently
+// `struct BureauColors` in RepublicStyleComponents.swift; migrated here so
+// the call sites use `RepublicTheme.shared.bureauX(for:)` consistently
 // with the rest of the theme system. Logic preserved exactly.
 
-extension ColdWarTheme {
+extension RepublicTheme {
     /// Primary color for a bureau (main accent/header).
     func bureauPrimary(for bureau: ExpandedCareerTrack) -> Color {
         switch bureau {
@@ -321,12 +325,12 @@ extension ColdWarTheme {
 class ThemeManager: ObservableObject {
     static let shared = ThemeManager()
 
-    @Published var currentTheme: CampaignTheme = ColdWarTheme()
+    @Published var currentTheme: CampaignTheme = RepublicTheme()
 
     func setTheme(for campaignId: String) {
         switch campaignId {
         case RepublicContent.campaignId, "coldwar":
-            currentTheme = ColdWarTheme()
+            currentTheme = RepublicTheme()
         // Future campaigns:
         // case "crown":
         //     currentTheme = MedievalTheme()
@@ -335,7 +339,7 @@ class ThemeManager: ObservableObject {
         // case "party":
         //     currentTheme = InterwarTheme()
         default:
-            currentTheme = ColdWarTheme()
+            currentTheme = RepublicTheme()
         }
     }
 }
@@ -424,7 +428,7 @@ extension Color {
 // MARK: - Environment Key for Theme
 
 struct ThemeKey: EnvironmentKey {
-    static let defaultValue: CampaignTheme = ColdWarTheme()
+    static let defaultValue: CampaignTheme = RepublicTheme()
 }
 
 extension EnvironmentValues {

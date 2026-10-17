@@ -194,5 +194,5 @@ struct ActionCardView: View {
     }
     .padding()
     .background(Color(hex: "1A1A1A"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

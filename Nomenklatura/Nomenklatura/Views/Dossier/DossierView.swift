@@ -1940,5 +1940,5 @@ struct MenuOptionRow: View {
 
     return DossierView(game: game)
         .modelContainer(container)
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
 }

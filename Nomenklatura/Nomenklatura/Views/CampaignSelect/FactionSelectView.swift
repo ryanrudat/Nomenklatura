@@ -335,5 +335,5 @@ struct PlayerFactionCardView: View {
             print("Back pressed")
         }
     )
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

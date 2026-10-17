@@ -423,5 +423,5 @@ struct RivalMoveCounterSheet: View {
         onDismiss: { print("dismissed") }
     )
     .modelContainer(container)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

@@ -147,5 +147,5 @@ struct NavBarItem: View {
             BottomNavBar(selectedTab: .constant(.desk))
         }
     }
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

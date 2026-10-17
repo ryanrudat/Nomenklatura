@@ -498,7 +498,7 @@ struct ConfirmDecisionButton: View {
         print("Decision made: \(outcome.outcomeText)")
     }
     .modelContainer(container)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }
 
 // MARK: - Rival Counter Presentation

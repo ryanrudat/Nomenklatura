@@ -80,5 +80,5 @@ private struct PaperclipShape: Shape {
     }
     .padding(40)
     .background(Color(hex: "F5F0E1"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

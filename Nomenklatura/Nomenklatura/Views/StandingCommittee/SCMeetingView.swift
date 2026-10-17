@@ -1237,5 +1237,5 @@ struct SCMeetingView: View {
         print("Meeting complete")
     }
     .modelContainer(container)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

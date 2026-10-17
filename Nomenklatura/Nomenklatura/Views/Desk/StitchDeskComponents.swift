@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-// MARK: - Stitch Status Bar (1950s Government Office Style)
+// MARK: - Stitch Status Bar (Government Office Style)
 
 struct StitchStatusBar: View {
     let date: String
@@ -21,7 +21,7 @@ struct StitchStatusBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            // Congress button - 1950s style
+            // Congress button - Republic style
             if let onCongressTap = onCongressTap {
                 Button(action: onCongressTap) {
                     VStack(spacing: 1) {
@@ -31,13 +31,13 @@ struct StitchStatusBar: View {
                             .font(.system(size: 7, weight: .bold, design: .monospaced))
                             .tracking(0.5)
                     }
-                    .foregroundColor(ColdWarTheme.shared.leatherBrown)
+                    .foregroundColor(RepublicTheme.shared.leatherBrown)
                     .frame(width: 48, height: 32)
-                    .background(ColdWarTheme.shared.cardstock)
+                    .background(RepublicTheme.shared.cardstock)
                     .cornerRadius(3)
                     .overlay(
                         RoundedRectangle(cornerRadius: 3)
-                            .stroke(ColdWarTheme.shared.leatherBrown.opacity(0.3), lineWidth: 1)
+                            .stroke(RepublicTheme.shared.leatherBrown.opacity(0.3), lineWidth: 1)
                     )
                 }
                 .buttonStyle(.plain)
@@ -47,11 +47,11 @@ struct StitchStatusBar: View {
             HStack(spacing: 6) {
                 Image(systemName: "calendar")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(ColdWarTheme.shared.inkGray)
+                    .foregroundColor(RepublicTheme.shared.inkGray)
                 Text(date.uppercased())
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                     .tracking(1)
-                    .foregroundColor(ColdWarTheme.shared.inkBlack)
+                    .foregroundColor(RepublicTheme.shared.inkBlack)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -64,7 +64,7 @@ struct StitchStatusBar: View {
             } label: {
                 ZStack {
                     RoundedRectangle(cornerRadius: 2)
-                        .stroke(ColdWarTheme.shared.sovietRed, lineWidth: 1.5)
+                        .stroke(RepublicTheme.shared.sovietRed, lineWidth: 1.5)
                         .frame(width: 60, height: 20)
 
                     HStack(spacing: 3) {
@@ -74,13 +74,13 @@ struct StitchStatusBar: View {
                         Image(systemName: "arrow.right")
                             .font(.system(size: 7, weight: .bold))
                     }
-                    .foregroundColor(ColdWarTheme.shared.sovietRed)
+                    .foregroundColor(RepublicTheme.shared.sovietRed)
                 }
                 .rotationEffect(.degrees(-2))
             }
             .buttonStyle(.plain)
 
-            // World button - 1950s style
+            // World button - Republic style
             if let onWorldTap = onWorldTap {
                 Button(action: onWorldTap) {
                     VStack(spacing: 1) {
@@ -90,13 +90,13 @@ struct StitchStatusBar: View {
                             .font(.system(size: 7, weight: .bold, design: .monospaced))
                             .tracking(0.5)
                     }
-                    .foregroundColor(ColdWarTheme.shared.leatherBrown)
+                    .foregroundColor(RepublicTheme.shared.leatherBrown)
                     .frame(width: 44, height: 32)
-                    .background(ColdWarTheme.shared.cardstock)
+                    .background(RepublicTheme.shared.cardstock)
                     .cornerRadius(3)
                     .overlay(
                         RoundedRectangle(cornerRadius: 3)
-                            .stroke(ColdWarTheme.shared.leatherBrown.opacity(0.3), lineWidth: 1)
+                            .stroke(RepublicTheme.shared.leatherBrown.opacity(0.3), lineWidth: 1)
                     )
                 }
                 .buttonStyle(.plain)
@@ -107,15 +107,15 @@ struct StitchStatusBar: View {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: "bell.fill")
                         .font(.system(size: 14))
-                        .foregroundColor(ColdWarTheme.shared.leatherBrown)
+                        .foregroundColor(RepublicTheme.shared.leatherBrown)
 
                     if hasNotifications {
                         Circle()
-                            .fill(ColdWarTheme.shared.urgentRed)
+                            .fill(RepublicTheme.shared.urgentRed)
                             .frame(width: 7, height: 7)
                             .overlay(
                                 Circle()
-                                    .stroke(ColdWarTheme.shared.agedPaper, lineWidth: 1)
+                                    .stroke(RepublicTheme.shared.agedPaper, lineWidth: 1)
                             )
                             .offset(x: 2, y: -2)
                     }
@@ -128,7 +128,7 @@ struct StitchStatusBar: View {
                 Button(action: onSettingsTap) {
                     Image(systemName: "gear")
                         .font(.system(size: 14))
-                        .foregroundColor(ColdWarTheme.shared.leatherBrown)
+                        .foregroundColor(RepublicTheme.shared.leatherBrown)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Settings")
@@ -138,7 +138,7 @@ struct StitchStatusBar: View {
         .padding(.vertical, 10)
         .background(
             ZStack {
-                ColdWarTheme.shared.agedPaper
+                RepublicTheme.shared.agedPaper
                 // Subtle paper grain
                 Canvas { context, size in
                     for _ in 0..<15 {
@@ -148,20 +148,20 @@ struct StitchStatusBar: View {
                         var path = Path()
                         path.move(to: CGPoint(x: x, y: y))
                         path.addLine(to: CGPoint(x: x + length, y: y))
-                        context.stroke(path, with: .color(ColdWarTheme.shared.inkBlack.opacity(0.03)), lineWidth: 0.5)
+                        context.stroke(path, with: .color(RepublicTheme.shared.inkBlack.opacity(0.03)), lineWidth: 0.5)
                     }
                 }
             }
         )
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(ColdWarTheme.shared.leatherBrown.opacity(0.2))
+                .fill(RepublicTheme.shared.leatherBrown.opacity(0.2))
                 .frame(height: 1)
         }
     }
 }
 
-// MARK: - Player ID Card (1950s Government Badge Style)
+// MARK: - Player ID Card (Government Badge Style)
 
 struct PlayerIDCard: View {
     let playerName: String
@@ -174,7 +174,7 @@ struct PlayerIDCard: View {
             // "OFFICIAL" watermark - period style
             Text("OFFICIAL")
                 .font(.system(size: 36, weight: .black, design: .serif))
-                .foregroundColor(ColdWarTheme.shared.inkBlack.opacity(0.04))
+                .foregroundColor(RepublicTheme.shared.inkBlack.opacity(0.04))
                 .rotationEffect(.degrees(-15))
                 .offset(x: 50, y: 5)
 
@@ -229,12 +229,12 @@ struct PlayerIDCard: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(playerName)
                                 .font(.system(size: 18, weight: .bold, design: .serif))
-                                .foregroundColor(ColdWarTheme.shared.inkBlack)
+                                .foregroundColor(RepublicTheme.shared.inkBlack)
 
                             Text(title.uppercased())
                                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                                 .tracking(1)
-                                .foregroundColor(ColdWarTheme.shared.inkGray)
+                                .foregroundColor(RepublicTheme.shared.inkGray)
                         }
 
                         Spacer()
@@ -249,17 +249,17 @@ struct PlayerIDCard: View {
                     HStack(spacing: 8) {
                         Text("CLEARANCE:")
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundColor(ColdWarTheme.shared.inkGray)
+                            .foregroundColor(RepublicTheme.shared.inkGray)
 
                         Text("LEVEL \(clearanceLevel)")
                             .font(.system(size: 10, weight: .black, design: .monospaced))
-                            .foregroundColor(ColdWarTheme.shared.inkBlack)
+                            .foregroundColor(RepublicTheme.shared.inkBlack)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(ColdWarTheme.shared.agedPaper)
+                            .background(RepublicTheme.shared.agedPaper)
                             .overlay(
                                 Rectangle()
-                                    .stroke(ColdWarTheme.shared.leatherBrown.opacity(0.3), lineWidth: 1)
+                                    .stroke(RepublicTheme.shared.leatherBrown.opacity(0.3), lineWidth: 1)
                             )
                     }
                 }
@@ -270,7 +270,7 @@ struct PlayerIDCard: View {
         .background(
             ZStack {
                 // Manila folder color
-                ColdWarTheme.shared.manillaFolder
+                RepublicTheme.shared.manillaFolder
 
                 // Paper texture
                 Canvas { context, size in
@@ -281,7 +281,7 @@ struct PlayerIDCard: View {
                         var path = Path()
                         path.move(to: CGPoint(x: x, y: y))
                         path.addLine(to: CGPoint(x: x + length, y: y))
-                        context.stroke(path, with: .color(ColdWarTheme.shared.leatherBrown.opacity(0.08)), lineWidth: 0.5)
+                        context.stroke(path, with: .color(RepublicTheme.shared.leatherBrown.opacity(0.08)), lineWidth: 0.5)
                     }
                 }
             }
@@ -289,7 +289,7 @@ struct PlayerIDCard: View {
         .cornerRadius(3)
         .overlay(
             RoundedRectangle(cornerRadius: 3)
-                .stroke(ColdWarTheme.shared.leatherBrown.opacity(0.25), lineWidth: 1)
+                .stroke(RepublicTheme.shared.leatherBrown.opacity(0.25), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.15), radius: 5, x: 1, y: 3)
     }
@@ -324,14 +324,14 @@ struct PersonalStatsWidgetRow: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
-                FiftiesStatWidget(
+                StatWidget(
                     icon: "star.fill",
                     value: "\(standing)",
                     label: "STANDING",
                     status: standing < 25 ? .critical : (standing < 40 ? .negative : (standing >= 70 ? .positive : .neutral)),
                     onTap: onStandingTap
                 )
-                FiftiesStatWidget(
+                StatWidget(
                     icon: "person.3.sequence.fill",
                     value: "\(network)",
                     label: "NETWORK",
@@ -340,14 +340,14 @@ struct PersonalStatsWidgetRow: View {
                 )
             }
             HStack(spacing: 10) {
-                FiftiesStatWidget(
+                StatWidget(
                     icon: "hand.thumbsup.fill",
                     value: "\(patronFavor)",
                     label: "PATRON",
                     status: patronFavor < 30 ? .critical : (patronFavor < 50 ? .negative : (patronFavor >= 70 ? .positive : .neutral)),
                     onTap: onPatronTap
                 )
-                FiftiesStatWidget(
+                StatWidget(
                     icon: "exclamationmark.triangle.fill",
                     value: "\(rivalThreat)",
                     label: "RIVAL",
@@ -369,21 +369,21 @@ struct StatsWidgetRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            FiftiesStatWidget(
+            StatWidget(
                 icon: "dollarsign.circle",
                 value: formatTreasury(treasury),
                 label: "TREASURY",
                 status: treasury < 100 ? .critical : (treasury < 300 ? .negative : .neutral),
                 onTap: onTap
             )
-            FiftiesStatWidget(
+            StatWidget(
                 icon: "building.columns",
                 value: "\(stability)%",
                 label: "STABILITY",
                 status: stability < 30 ? .critical : (stability < 50 ? .negative : .neutral),
                 onTap: onTap
             )
-            FiftiesStatWidget(
+            StatWidget(
                 icon: "person.3",
                 value: "\(loyalty)%",
                 label: "LOYALTY",
@@ -402,7 +402,7 @@ struct StatsWidgetRow: View {
     }
 }
 
-struct FiftiesStatWidget: View {
+struct StatWidget: View {
     let icon: String
     let value: String
     let label: String
@@ -416,8 +416,8 @@ struct FiftiesStatWidget: View {
             switch self {
             case .positive: return Color(hex: "28A745")
             case .negative: return Color(hex: "CC7000")
-            case .neutral: return ColdWarTheme.shared.inkGray
-            case .critical: return ColdWarTheme.shared.urgentRed
+            case .neutral: return RepublicTheme.shared.inkGray
+            case .critical: return RepublicTheme.shared.urgentRed
             }
         }
     }
@@ -430,7 +430,7 @@ struct FiftiesStatWidget: View {
                 // Icon in circle
                 ZStack {
                     Circle()
-                        .fill(ColdWarTheme.shared.agedPaper)
+                        .fill(RepublicTheme.shared.agedPaper)
                         .frame(width: 32, height: 32)
 
                     Circle()
@@ -439,19 +439,19 @@ struct FiftiesStatWidget: View {
 
                     Image(systemName: icon)
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(ColdWarTheme.shared.leatherBrown)
+                        .foregroundColor(RepublicTheme.shared.leatherBrown)
                 }
 
                 // Value - typewriter style
                 Text(value)
                     .font(.system(size: 15, weight: .bold, design: .monospaced))
-                    .foregroundColor(status == .critical ? ColdWarTheme.shared.urgentRed : ColdWarTheme.shared.inkBlack)
+                    .foregroundColor(status == .critical ? RepublicTheme.shared.urgentRed : RepublicTheme.shared.inkBlack)
 
                 // Label
                 Text(label)
                     .font(.system(size: 8, weight: .bold, design: .monospaced))
                     .tracking(1)
-                    .foregroundColor(ColdWarTheme.shared.inkGray)
+                    .foregroundColor(RepublicTheme.shared.inkGray)
 
                 // Status indicator bar
                 Rectangle()
@@ -464,7 +464,7 @@ struct FiftiesStatWidget: View {
             .padding(.horizontal, 6)
             .background(
                 ZStack {
-                    ColdWarTheme.shared.agedPaper
+                    RepublicTheme.shared.agedPaper
 
                     // Subtle texture
                     Canvas { context, size in
@@ -475,7 +475,7 @@ struct FiftiesStatWidget: View {
                             var path = Path()
                             path.move(to: CGPoint(x: x, y: y))
                             path.addLine(to: CGPoint(x: x + length, y: y))
-                            context.stroke(path, with: .color(ColdWarTheme.shared.inkBlack.opacity(0.02)), lineWidth: 0.5)
+                            context.stroke(path, with: .color(RepublicTheme.shared.inkBlack.opacity(0.02)), lineWidth: 0.5)
                         }
                     }
                 }
@@ -483,7 +483,7 @@ struct FiftiesStatWidget: View {
             .cornerRadius(3)
             .overlay(
                 RoundedRectangle(cornerRadius: 3)
-                    .stroke(ColdWarTheme.shared.leatherBrown.opacity(0.15), lineWidth: 1)
+                    .stroke(RepublicTheme.shared.leatherBrown.opacity(0.15), lineWidth: 1)
             )
             .shadow(color: .black.opacity(0.08), radius: 2, x: 0, y: 1)
         }
@@ -507,19 +507,19 @@ struct NewspaperPreviewCard: View {
                 Text(masthead.uppercased())
                     .font(.custom("Georgia-Bold", size: 22))
                     .tracking(-1)
-                    .foregroundColor(ColdWarTheme.shared.inkBlack)
+                    .foregroundColor(RepublicTheme.shared.inkBlack)
 
                 Spacer()
 
                 Text("SPECIAL EDITION")
                     .font(.system(size: 9, weight: .bold))
                     .tracking(1)
-                    .foregroundColor(ColdWarTheme.shared.inkLight)
+                    .foregroundColor(RepublicTheme.shared.inkLight)
             }
             .padding(.bottom, 8)
 
             Rectangle()
-                .fill(ColdWarTheme.shared.inkBlack)
+                .fill(RepublicTheme.shared.inkBlack)
                 .frame(height: 2)
                 .padding(.bottom, 12)
 
@@ -529,7 +529,7 @@ struct NewspaperPreviewCard: View {
                 Rectangle()
                     .fill(
                         LinearGradient(
-                            colors: [ColdWarTheme.shared.inkBlack.opacity(0.2), ColdWarTheme.shared.inkBlack.opacity(0.4)],
+                            colors: [RepublicTheme.shared.inkBlack.opacity(0.2), RepublicTheme.shared.inkBlack.opacity(0.4)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -543,7 +543,7 @@ struct NewspaperPreviewCard: View {
                             HStack(spacing: 2) {
                                 ForEach(0..<8, id: \.self) { _ in
                                     Capsule()
-                                        .fill(ColdWarTheme.shared.inkBlack.opacity(0.5))
+                                        .fill(RepublicTheme.shared.inkBlack.opacity(0.5))
                                         .frame(width: CGFloat.random(in: 6...10), height: CGFloat.random(in: 20...35))
                                 }
                             }
@@ -558,12 +558,12 @@ struct NewspaperPreviewCard: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(headline.uppercased())
                         .font(.system(size: 16, weight: .bold))
-                        .foregroundColor(ColdWarTheme.shared.inkBlack)
+                        .foregroundColor(RepublicTheme.shared.inkBlack)
                         .lineLimit(2)
 
                     Text(brief)
                         .font(.custom("Georgia", size: 12))
-                        .foregroundColor(ColdWarTheme.shared.inkGray)
+                        .foregroundColor(RepublicTheme.shared.inkGray)
                         .lineLimit(3)
                         .lineSpacing(2)
 
@@ -576,7 +576,7 @@ struct NewspaperPreviewCard: View {
                             .foregroundColor(.white)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
-                            .background(ColdWarTheme.shared.inkBlack)
+                            .background(RepublicTheme.shared.inkBlack)
                             .cornerRadius(2)
                     }
                     .buttonStyle(.plain)
@@ -588,7 +588,7 @@ struct NewspaperPreviewCard: View {
         .cornerRadius(4)
         .overlay(
             RoundedRectangle(cornerRadius: 4)
-                .stroke(ColdWarTheme.shared.inkBlack.opacity(0.15), lineWidth: 1)
+                .stroke(RepublicTheme.shared.inkBlack.opacity(0.15), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.12), radius: 6, x: 0, y: 3)
         .rotationEffect(.degrees(1))
@@ -601,16 +601,16 @@ struct PendingActionsHeader: View {
     var body: some View {
         HStack(spacing: 12) {
             Rectangle()
-                .fill(ColdWarTheme.shared.inkBlack.opacity(0.2))
+                .fill(RepublicTheme.shared.inkBlack.opacity(0.2))
                 .frame(height: 1)
 
             Text("PENDING ACTIONS")
                 .font(.system(size: 11, weight: .bold))
                 .tracking(3)
-                .foregroundColor(ColdWarTheme.shared.inkLight)
+                .foregroundColor(RepublicTheme.shared.inkLight)
 
             Rectangle()
-                .fill(ColdWarTheme.shared.inkBlack.opacity(0.2))
+                .fill(RepublicTheme.shared.inkBlack.opacity(0.2))
                 .frame(height: 1)
         }
     }
@@ -632,13 +632,13 @@ struct PendingActionCard: View {
                 Text(category.uppercased())
                     .font(.system(size: 9, weight: .bold))
                     .tracking(0.5)
-                    .foregroundColor(isUrgent ? ColdWarTheme.shared.stampRed : ColdWarTheme.shared.inkGray)
+                    .foregroundColor(isUrgent ? RepublicTheme.shared.stampRed : RepublicTheme.shared.inkGray)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(isUrgent ? ColdWarTheme.shared.stampRed.opacity(0.1) : ColdWarTheme.shared.inkBlack.opacity(0.05))
+                    .background(isUrgent ? RepublicTheme.shared.stampRed.opacity(0.1) : RepublicTheme.shared.inkBlack.opacity(0.05))
                     .overlay(
                         RoundedRectangle(cornerRadius: 2)
-                            .stroke(isUrgent ? ColdWarTheme.shared.stampRed.opacity(0.2) : ColdWarTheme.shared.inkBlack.opacity(0.1), lineWidth: 1)
+                            .stroke(isUrgent ? RepublicTheme.shared.stampRed.opacity(0.2) : RepublicTheme.shared.inkBlack.opacity(0.1), lineWidth: 1)
                     )
 
                 Spacer()
@@ -646,7 +646,7 @@ struct PendingActionCard: View {
                 if isUrgent {
                     Image(systemName: "lock.fill")
                         .font(.system(size: 14))
-                        .foregroundColor(ColdWarTheme.shared.inkLight)
+                        .foregroundColor(RepublicTheme.shared.inkLight)
                 }
             }
             .padding(.bottom, 8)
@@ -654,20 +654,20 @@ struct PendingActionCard: View {
             // Title
             Text(title)
                 .font(.system(size: 15, weight: .bold))
-                .foregroundColor(ColdWarTheme.shared.inkBlack)
+                .foregroundColor(RepublicTheme.shared.inkBlack)
                 .padding(.bottom, 4)
 
             // Description
             Text(description)
                 .font(.system(size: 12))
-                .foregroundColor(ColdWarTheme.shared.inkGray)
+                .foregroundColor(RepublicTheme.shared.inkGray)
                 .lineSpacing(2)
                 .padding(.bottom, 12)
 
             // Actions
             if let approve = onApprove, let deny = onDeny {
                 Rectangle()
-                    .fill(ColdWarTheme.shared.inkBlack.opacity(0.1))
+                    .fill(RepublicTheme.shared.inkBlack.opacity(0.1))
                     .frame(height: 1)
                     .padding(.bottom, 12)
 
@@ -675,10 +675,10 @@ struct PendingActionCard: View {
                     Button(action: deny) {
                         Text("DENY")
                             .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(ColdWarTheme.shared.inkBlack)
+                            .foregroundColor(RepublicTheme.shared.inkBlack)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
-                            .background(ColdWarTheme.shared.inkBlack.opacity(0.08))
+                            .background(RepublicTheme.shared.inkBlack.opacity(0.08))
                             .cornerRadius(2)
                     }
                     .buttonStyle(.plain)
@@ -693,7 +693,7 @@ struct PendingActionCard: View {
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
-                        .background(ColdWarTheme.shared.inkBlack)
+                        .background(RepublicTheme.shared.inkBlack)
                         .cornerRadius(2)
                         .shadow(color: .black.opacity(0.15), radius: 2, x: 0, y: 1)
                     }
@@ -707,22 +707,22 @@ struct PendingActionCard: View {
                         Image(systemName: "arrow.right")
                             .font(.system(size: 10, weight: .bold))
                     }
-                    .foregroundColor(ColdWarTheme.shared.inkBlack)
+                    .foregroundColor(RepublicTheme.shared.inkBlack)
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(16)
-        .background(ColdWarTheme.shared.parchment)
+        .background(RepublicTheme.shared.parchment)
         .cornerRadius(4)
         .overlay(
             RoundedRectangle(cornerRadius: 4)
-                .stroke(ColdWarTheme.shared.inkBlack.opacity(0.1), lineWidth: 1)
+                .stroke(RepublicTheme.shared.inkBlack.opacity(0.1), lineWidth: 1)
         )
         .overlay(alignment: .leading) {
             if isUrgent {
                 Rectangle()
-                    .fill(ColdWarTheme.shared.stampRed)
+                    .fill(RepublicTheme.shared.stampRed)
                     .frame(width: 4)
                     .cornerRadius(4, corners: [.topLeft, .bottomLeft])
             }
@@ -741,12 +741,12 @@ struct StickyNoteFAB: View {
             VStack(spacing: 4) {
                 Image(systemName: "note.text")
                     .font(.system(size: 22))
-                    .foregroundColor(ColdWarTheme.shared.inkBlack.opacity(0.8))
+                    .foregroundColor(RepublicTheme.shared.inkBlack.opacity(0.8))
 
                 Text("NOTES")
                     .font(.system(size: 7, weight: .bold))
                     .tracking(1)
-                    .foregroundColor(ColdWarTheme.shared.inkBlack.opacity(0.6))
+                    .foregroundColor(RepublicTheme.shared.inkBlack.opacity(0.6))
             }
             .frame(width: 52, height: 64)
             .background(
@@ -759,7 +759,7 @@ struct StickyNoteFAB: View {
             .clipShape(StickyNoteShape())
             .overlay(
                 StickyNoteShape()
-                    .stroke(ColdWarTheme.shared.inkBlack.opacity(0.15), lineWidth: 1)
+                    .stroke(RepublicTheme.shared.inkBlack.opacity(0.15), lineWidth: 1)
             )
             .shadow(color: .black.opacity(0.2), radius: 4, x: 0, y: 2)
         }
@@ -864,18 +864,18 @@ struct StitchBottomTabBar: View {
                         ZStack {
                             if selectedTab == tab {
                                 Circle()
-                                    .fill(ColdWarTheme.shared.inkGray)
+                                    .fill(RepublicTheme.shared.inkGray)
                                     .frame(width: 40, height: 40)
                             }
 
                             Image(systemName: tab.icon)
                                 .font(.system(size: 22))
-                                .foregroundColor(selectedTab == tab ? .white : ColdWarTheme.shared.inkLight)
+                                .foregroundColor(selectedTab == tab ? .white : RepublicTheme.shared.inkLight)
                         }
 
                         Text(tab.rawValue)
                             .font(.system(size: 10, weight: selectedTab == tab ? .bold : .medium))
-                            .foregroundColor(selectedTab == tab ? ColdWarTheme.shared.schemeText : ColdWarTheme.shared.inkLight)
+                            .foregroundColor(selectedTab == tab ? RepublicTheme.shared.schemeText : RepublicTheme.shared.inkLight)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -888,7 +888,7 @@ struct StitchBottomTabBar: View {
         .background(Color(hex: "1C1917"))
         .overlay(alignment: .top) {
             Rectangle()
-                .fill(ColdWarTheme.shared.inkBlack.opacity(0.3))
+                .fill(RepublicTheme.shared.inkBlack.opacity(0.3))
                 .frame(height: 1)
         }
         .shadow(color: .black.opacity(0.4), radius: 10, x: 0, y: -4)
@@ -922,11 +922,11 @@ struct EndTurnConfirmationSheet: View {
                     Text("END TURN \(game.turnNumber)")
                         .font(.system(size: 14, weight: .black, design: .monospaced))
                         .tracking(1)
-                        .foregroundColor(ColdWarTheme.shared.inkBlack)
+                        .foregroundColor(RepublicTheme.shared.inkBlack)
 
                     Text("Proceed to personal actions?")
                         .font(.system(size: 12, design: .serif))
-                        .foregroundColor(ColdWarTheme.shared.inkGray)
+                        .foregroundColor(RepublicTheme.shared.inkGray)
                 }
 
                 Spacer()
@@ -935,11 +935,11 @@ struct EndTurnConfirmationSheet: View {
                 if hasUrgentItems {
                     Image(systemName: hasCriticalItems ? "exclamationmark.triangle.fill" : "exclamationmark.circle.fill")
                         .font(.system(size: 24))
-                        .foregroundColor(hasCriticalItems ? ColdWarTheme.shared.urgentRed : .orange)
+                        .foregroundColor(hasCriticalItems ? RepublicTheme.shared.urgentRed : .orange)
                 }
             }
             .padding()
-            .background(ColdWarTheme.shared.cardstock)
+            .background(RepublicTheme.shared.cardstock)
 
             Divider()
 
@@ -949,20 +949,20 @@ struct EndTurnConfirmationSheet: View {
                     HStack(spacing: 6) {
                         Image(systemName: "signature")
                             .font(.system(size: 12))
-                            .foregroundColor(ColdWarTheme.shared.urgentRed)
+                            .foregroundColor(RepublicTheme.shared.urgentRed)
                         Text("THE DAY'S DECISION — UNSIGNED")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .tracking(1)
-                            .foregroundColor(ColdWarTheme.shared.urgentRed)
+                            .foregroundColor(RepublicTheme.shared.urgentRed)
                     }
 
                     Text("The matter raised by \(presenter) will go unanswered. The apparatus notes indecision at the top. (Standing \u{2212}3, Patron Favor \u{2212}2)")
                         .font(.system(size: 11, design: .serif))
-                        .foregroundColor(ColdWarTheme.shared.inkBlack)
+                        .foregroundColor(RepublicTheme.shared.inkBlack)
                 }
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(ColdWarTheme.shared.urgentRed.opacity(0.08))
+                .background(RepublicTheme.shared.urgentRed.opacity(0.08))
 
                 Divider()
             }
@@ -973,46 +973,46 @@ struct EndTurnConfirmationSheet: View {
                     HStack(spacing: 6) {
                         Image(systemName: "doc.text.fill")
                             .font(.system(size: 12))
-                            .foregroundColor(ColdWarTheme.shared.urgentRed)
+                            .foregroundColor(RepublicTheme.shared.urgentRed)
                         Text("UNRESOLVED DOCUMENTS")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .tracking(1)
-                            .foregroundColor(ColdWarTheme.shared.urgentRed)
+                            .foregroundColor(RepublicTheme.shared.urgentRed)
                     }
 
                     Text("Failing to act on these documents will have consequences:")
                         .font(.system(size: 11, design: .serif))
-                        .foregroundColor(ColdWarTheme.shared.inkGray)
+                        .foregroundColor(RepublicTheme.shared.inkGray)
 
                     // List pending documents
                     ForEach(pendingDocuments.prefix(4), id: \.id) { doc in
                         HStack(spacing: 8) {
                             Circle()
-                                .fill(doc.urgencyEnum >= .urgent ? ColdWarTheme.shared.urgentRed : ColdWarTheme.shared.leatherBrown)
+                                .fill(doc.urgencyEnum >= .urgent ? RepublicTheme.shared.urgentRed : RepublicTheme.shared.leatherBrown)
                                 .frame(width: 6, height: 6)
 
                             Text(doc.title)
                                 .font(.system(size: 11, weight: .medium, design: .serif))
-                                .foregroundColor(ColdWarTheme.shared.inkBlack)
+                                .foregroundColor(RepublicTheme.shared.inkBlack)
                                 .lineLimit(1)
 
                             Spacer()
 
                             Text(doc.urgencyEnum.rawValue.uppercased())
                                 .font(.system(size: 8, weight: .bold, design: .monospaced))
-                                .foregroundColor(doc.urgencyEnum >= .urgent ? ColdWarTheme.shared.urgentRed : ColdWarTheme.shared.inkGray)
+                                .foregroundColor(doc.urgencyEnum >= .urgent ? RepublicTheme.shared.urgentRed : RepublicTheme.shared.inkGray)
                         }
                     }
 
                     if pendingDocuments.count > 4 {
                         Text("...and \(pendingDocuments.count - 4) more")
                             .font(.system(size: 10, design: .serif))
-                            .foregroundColor(ColdWarTheme.shared.inkGray)
+                            .foregroundColor(RepublicTheme.shared.inkGray)
                             .italic()
                     }
                 }
                 .padding()
-                .background(ColdWarTheme.shared.agedPaper.opacity(0.5))
+                .background(RepublicTheme.shared.agedPaper.opacity(0.5))
             } else if unsignedDecisionPresenter == nil {
                 VStack(spacing: 8) {
                     Image(systemName: "checkmark.circle.fill")
@@ -1021,7 +1021,7 @@ struct EndTurnConfirmationSheet: View {
 
                     Text("All documents processed")
                         .font(.system(size: 12, weight: .medium, design: .serif))
-                        .foregroundColor(ColdWarTheme.shared.inkGray)
+                        .foregroundColor(RepublicTheme.shared.inkGray)
                 }
                 .padding(.vertical, 24)
             }
@@ -1036,12 +1036,12 @@ struct EndTurnConfirmationSheet: View {
                     Text("RETURN TO DESK")
                         .font(.system(size: 11, weight: .bold, design: .monospaced))
                         .tracking(1)
-                        .foregroundColor(ColdWarTheme.shared.leatherBrown)
+                        .foregroundColor(RepublicTheme.shared.leatherBrown)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
                             RoundedRectangle(cornerRadius: 3)
-                                .stroke(ColdWarTheme.shared.leatherBrown, lineWidth: 1.5)
+                                .stroke(RepublicTheme.shared.leatherBrown, lineWidth: 1.5)
                         )
                 }
                 .buttonStyle(.plain)
@@ -1061,15 +1061,15 @@ struct EndTurnConfirmationSheet: View {
                     .padding(.vertical, 14)
                     .background(
                         RoundedRectangle(cornerRadius: 3)
-                            .fill(hasUrgentItems ? ColdWarTheme.shared.urgentRed : ColdWarTheme.shared.leatherBrown)
+                            .fill(hasUrgentItems ? RepublicTheme.shared.urgentRed : RepublicTheme.shared.leatherBrown)
                     )
                 }
                 .buttonStyle(.plain)
             }
             .padding()
-            .background(ColdWarTheme.shared.cardstock)
+            .background(RepublicTheme.shared.cardstock)
         }
-        .background(ColdWarTheme.shared.agedPaper)
+        .background(RepublicTheme.shared.agedPaper)
     }
 }
 

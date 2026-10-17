@@ -399,7 +399,7 @@ struct NarrativeContinueButton: View {
     }
     .padding()
     .background(Color(hex: "F4F1E8"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }
 
 #Preview("Tension Builder") {
@@ -418,7 +418,7 @@ struct NarrativeContinueButton: View {
     }
     .padding()
     .background(Color(hex: "F4F1E8"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }
 
 #Preview("Character Moment") {
@@ -436,5 +436,5 @@ struct NarrativeContinueButton: View {
     }
     .padding()
     .background(Color(hex: "F4F1E8"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

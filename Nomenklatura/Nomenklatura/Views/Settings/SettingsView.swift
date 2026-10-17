@@ -484,5 +484,5 @@ private struct SettingsDivider: View {
     let container = try! ModelContainer(for: Game.self, configurations: config)
     return SettingsView()
         .modelContainer(container)
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
 }

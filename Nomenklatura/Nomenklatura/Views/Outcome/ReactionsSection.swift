@@ -805,6 +805,6 @@ private struct ReactionsPreviewContainer: View {
         }
         .background(Color(hex: "F4F1E8"))
         .modelContainer(container)
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
     }
 }

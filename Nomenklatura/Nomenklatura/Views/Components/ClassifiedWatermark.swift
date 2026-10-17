@@ -71,5 +71,5 @@ extension View {
     .background(Color(hex: "1E1B15"))
     .foregroundColor(Color(hex: "D4C8A8"))
     .classifiedWatermark(opacity: 0.08)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

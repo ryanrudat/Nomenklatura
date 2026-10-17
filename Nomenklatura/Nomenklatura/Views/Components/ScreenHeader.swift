@@ -265,7 +265,7 @@ struct SectionDivider: View {
         Spacer()
     }
     .background(Color(hex: "F4F1E8"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }
 
 #Preview("Stamps and Dividers") {
@@ -297,5 +297,5 @@ struct SectionDivider: View {
             .padding(.horizontal)
             .background(Color(hex: "1A1A1A"))
     }
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

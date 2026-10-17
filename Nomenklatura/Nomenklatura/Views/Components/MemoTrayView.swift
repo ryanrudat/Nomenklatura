@@ -302,5 +302,5 @@ struct MemoNoteRow: View {
             onTap: {}
         )
     }
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

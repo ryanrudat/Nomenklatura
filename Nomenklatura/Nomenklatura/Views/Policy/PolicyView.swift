@@ -574,5 +574,5 @@ struct ProposalTemplateCard: View {
 
     return PolicyView(game: game)
         .modelContainer(container)
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
 }

@@ -266,7 +266,7 @@ struct BriefingPaperView: View {
             HStack(alignment: .top, spacing: 14) {
                 // Character portrait with photo corners
                 if !scenario.presenterName.isEmpty {
-                    FiftiesDossierPhoto(
+                    RepublicDossierPhoto(
                         name: scenario.presenterName,
                         imageName: portraitImageName,
                         title: nil,
@@ -425,5 +425,5 @@ struct BriefingPaperView: View {
     return BriefingPaperView(scenario: scenario, turnNumber: 14)
         .padding()
         .background(Color(hex: "F4F1E8"))
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
 }

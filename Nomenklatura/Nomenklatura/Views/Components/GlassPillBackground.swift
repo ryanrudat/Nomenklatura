@@ -84,5 +84,5 @@ extension View {
     .background(
         LinearGradient(colors: [Color(hex: "F5F0E1"), Color(hex: "E8D4A8")], startPoint: .top, endPoint: .bottom)
     )
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

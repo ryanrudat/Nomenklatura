@@ -23,7 +23,7 @@ struct BureauCommandCard: View {
     @Environment(\.theme) var theme
 
     private var bureauColor: Color {
-        ColdWarTheme.shared.bureauPrimary(for: bureau)
+        RepublicTheme.shared.bureauPrimary(for: bureau)
     }
 
     var body: some View {

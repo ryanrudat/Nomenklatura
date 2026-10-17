@@ -361,7 +361,7 @@ extension View {
             onDismissAll: { print("Dismiss all!") }
         )
     }
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }
 
 #Preview("Single Alert") {
@@ -382,5 +382,5 @@ extension View {
             onDismiss: { }
         )
     }
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

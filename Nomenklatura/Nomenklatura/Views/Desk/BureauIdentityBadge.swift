@@ -31,33 +31,33 @@ struct BureauIdentityBadge: View {
     }
 
     private var bureauPrimaryColor: Color {
-        guard let bureau = committedBureau else { return ColdWarTheme.shared.leatherBrown }
-        return ColdWarTheme.shared.bureauPrimary(for: bureau)
+        guard let bureau = committedBureau else { return RepublicTheme.shared.leatherBrown }
+        return RepublicTheme.shared.bureauPrimary(for: bureau)
     }
 
     private var bureauAccentColor: Color {
-        guard let bureau = committedBureau else { return ColdWarTheme.shared.bronzeGold }
-        return ColdWarTheme.shared.bureauAccent(for: bureau)
+        guard let bureau = committedBureau else { return RepublicTheme.shared.bronzeGold }
+        return RepublicTheme.shared.bureauAccent(for: bureau)
     }
 
     private var bureauTitle: String {
         guard let bureau = committedBureau else { return "GOVERNMENT BUREAU" }
-        return ColdWarTheme.shared.bureauHeaderTitle(for: bureau)
+        return RepublicTheme.shared.bureauHeaderTitle(for: bureau)
     }
 
     private var bureauSubtitle: String {
         guard let bureau = committedBureau else { return "Official" }
-        return ColdWarTheme.shared.bureauSubtitle(for: bureau)
+        return RepublicTheme.shared.bureauSubtitle(for: bureau)
     }
 
     private var bureauCode: String {
         guard let bureau = committedBureau else { return "GOV" }
-        return ColdWarTheme.shared.bureauCode(for: bureau)
+        return RepublicTheme.shared.bureauCode(for: bureau)
     }
 
     private var bureauIcon: String {
         guard let bureau = committedBureau else { return "building.columns" }
-        return ColdWarTheme.shared.bureauIcon(for: bureau)
+        return RepublicTheme.shared.bureauIcon(for: bureau)
     }
 
     private var playerRankTitle: String {
@@ -106,12 +106,12 @@ struct BureauIdentityBadge: View {
                             // Bureau subtitle
                             Text(bureauSubtitle)
                                 .font(.system(size: 9, design: .serif))
-                                .foregroundColor(ColdWarTheme.shared.inkGray)
+                                .foregroundColor(RepublicTheme.shared.inkGray)
 
                             // Player rank
                             Text(playerRankTitle)
                                 .font(.system(size: 8, weight: .medium, design: .monospaced))
-                                .foregroundColor(ColdWarTheme.shared.inkBlack)
+                                .foregroundColor(RepublicTheme.shared.inkBlack)
                         }
 
                         Spacer()
@@ -127,14 +127,14 @@ struct BureauIdentityBadge: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background(ColdWarTheme.shared.manillaFolder)
+                    .background(RepublicTheme.shared.manillaFolder)
 
                     // Bottom accent stripe (thinner)
                     Rectangle()
                         .fill(bureauPrimaryColor.opacity(0.3))
                         .frame(height: 2)
                 }
-                .background(ColdWarTheme.shared.manillaFolder)
+                .background(RepublicTheme.shared.manillaFolder)
                 .cornerRadius(4)
                 .shadow(color: .black.opacity(0.12), radius: 3, x: 0, y: 2)
                 .overlay(
@@ -211,7 +211,7 @@ struct BureauIdentityBadge: View {
             Text("OFFICIAL")
                 .font(.system(size: 6, weight: .bold, design: .monospaced))
                 .tracking(0.5)
-                .foregroundColor(ColdWarTheme.shared.inkGray)
+                .foregroundColor(RepublicTheme.shared.inkGray)
 
             // Clearance level
             HStack(spacing: 2) {
@@ -220,7 +220,7 @@ struct BureauIdentityBadge: View {
                 Text("\(clearanceLevel)")
                     .font(.system(size: 7, weight: .bold, design: .monospaced))
             }
-            .foregroundColor(ColdWarTheme.shared.carbonCopy)
+            .foregroundColor(RepublicTheme.shared.carbonCopy)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -256,32 +256,32 @@ struct BureauIdentityBadgeCompact: View {
         if isCorebureau, let bureau = committedBureau {
             HStack(spacing: 8) {
                 // Icon
-                Image(systemName: ColdWarTheme.shared.bureauIcon(for: bureau))
+                Image(systemName: RepublicTheme.shared.bureauIcon(for: bureau))
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(ColdWarTheme.shared.bureauPrimary(for: bureau))
+                    .foregroundColor(RepublicTheme.shared.bureauPrimary(for: bureau))
 
                 // Code
-                Text(ColdWarTheme.shared.bureauCode(for: bureau))
+                Text(RepublicTheme.shared.bureauCode(for: bureau))
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundColor(ColdWarTheme.shared.bureauPrimary(for: bureau))
+                    .foregroundColor(RepublicTheme.shared.bureauPrimary(for: bureau))
 
                 // Separator
                 Rectangle()
-                    .fill(ColdWarTheme.shared.bureauPrimary(for: bureau).opacity(0.3))
+                    .fill(RepublicTheme.shared.bureauPrimary(for: bureau).opacity(0.3))
                     .frame(width: 1, height: 14)
 
                 // Subtitle
-                Text(ColdWarTheme.shared.bureauSubtitle(for: bureau))
+                Text(RepublicTheme.shared.bureauSubtitle(for: bureau))
                     .font(.system(size: 9, design: .serif))
-                    .foregroundColor(ColdWarTheme.shared.inkGray)
+                    .foregroundColor(RepublicTheme.shared.inkGray)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(ColdWarTheme.shared.manillaFolder)
+            .background(RepublicTheme.shared.manillaFolder)
             .cornerRadius(3)
             .overlay(
                 RoundedRectangle(cornerRadius: 3)
-                    .stroke(ColdWarTheme.shared.bureauPrimary(for: bureau).opacity(0.2), lineWidth: 1)
+                    .stroke(RepublicTheme.shared.bureauPrimary(for: bureau).opacity(0.2), lineWidth: 1)
             )
         }
     }

@@ -102,5 +102,5 @@ extension View {
     }
     .padding()
     .background(Color.gray.opacity(0.1))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

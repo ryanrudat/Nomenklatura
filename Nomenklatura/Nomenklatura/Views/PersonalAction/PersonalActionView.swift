@@ -473,5 +473,5 @@ struct PassTurnButton: View {
         print("Completed")
     }
     .modelContainer(container)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

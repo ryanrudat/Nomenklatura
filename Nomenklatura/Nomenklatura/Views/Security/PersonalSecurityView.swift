@@ -848,7 +848,7 @@ struct NetworkContactCard: View {
     return ScrollView {
         PersonalSecurityView(game: game)
     }
-    .background(ColdWarTheme().parchment)
+    .background(RepublicTheme().parchment)
     .modelContainer(container)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

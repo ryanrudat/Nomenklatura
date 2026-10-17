@@ -361,5 +361,5 @@ struct CompactPlanSummary: View {
     }
     .padding()
     .modelContainer(container)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

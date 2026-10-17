@@ -432,5 +432,5 @@ struct CharacterQuickInfoSheet: View {
         }
         .padding()
     }
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

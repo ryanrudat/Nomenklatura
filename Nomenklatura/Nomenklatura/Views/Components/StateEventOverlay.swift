@@ -145,5 +145,5 @@ struct StateEventOverlay: View {
         ),
         onAcknowledge: {}
     )
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

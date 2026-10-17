@@ -453,5 +453,5 @@ struct SnapshotLoadingView: View {
     ) {
         print("Loading complete")
     }
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

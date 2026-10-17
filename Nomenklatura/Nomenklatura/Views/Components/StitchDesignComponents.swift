@@ -12,7 +12,7 @@ import SwiftUI
 //
 // The former `enum StitchColors` deprecated wrapper has been deleted
 // (all call sites migrated to the canonical theme). Use
-// `@Environment(\.theme)` in view bodies, or `ColdWarTheme.shared.X`
+// `@Environment(\.theme)` in view bodies, or `RepublicTheme.shared.X`
 // elsewhere.
 
 // MARK: - Circular Stat Gauge (Stitch Dossier Style)
@@ -29,9 +29,9 @@ struct CircularStatGauge: View {
 
     private var strokeColor: Color {
         if showDanger && value < 40 {
-            return ColdWarTheme.shared.stampRed
+            return RepublicTheme.shared.stampRed
         }
-        return ColdWarTheme.shared.inkBlack
+        return RepublicTheme.shared.inkBlack
     }
 
     var body: some View {
@@ -40,20 +40,20 @@ struct CircularStatGauge: View {
             Text(label.uppercased())
                 .font(.system(size: 10, weight: .bold))
                 .tracking(1)
-                .foregroundColor(ColdWarTheme.shared.inkBlack)
+                .foregroundColor(RepublicTheme.shared.inkBlack)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(ColdWarTheme.shared.parchment)
+                .background(RepublicTheme.shared.parchment)
                 .overlay(
                     Rectangle()
-                        .stroke(ColdWarTheme.shared.inkBlack, lineWidth: 1)
+                        .stroke(RepublicTheme.shared.inkBlack, lineWidth: 1)
                 )
 
             // Circular gauge
             ZStack {
                 // Background track
                 Circle()
-                    .stroke(ColdWarTheme.shared.inkBlack.opacity(0.1), lineWidth: 4)
+                    .stroke(RepublicTheme.shared.inkBlack.opacity(0.1), lineWidth: 4)
 
                 // Progress arc
                 Circle()
@@ -65,15 +65,15 @@ struct CircularStatGauge: View {
                 // Value text
                 Text("\(value)%")
                     .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(ColdWarTheme.shared.inkBlack)
+                    .foregroundColor(RepublicTheme.shared.inkBlack)
             }
             .frame(width: 48, height: 48)
         }
         .padding(12)
-        .background(ColdWarTheme.shared.paperGray)
+        .background(RepublicTheme.shared.paperGray)
         .overlay(
             Rectangle()
-                .stroke(ColdWarTheme.shared.inkBlack, lineWidth: 1)
+                .stroke(RepublicTheme.shared.inkBlack, lineWidth: 1)
         )
     }
 }
@@ -86,10 +86,10 @@ struct RedactedText: View {
     var body: some View {
         Text(text)
             .font(.system(size: 14))
-            .foregroundColor(ColdWarTheme.shared.inkBlack)
+            .foregroundColor(RepublicTheme.shared.inkBlack)
             .padding(.horizontal, 4)
             .padding(.vertical, 2)
-            .background(ColdWarTheme.shared.inkBlack.opacity(0.9))
+            .background(RepublicTheme.shared.inkBlack.opacity(0.9))
             .cornerRadius(2)
     }
 }
@@ -98,10 +98,10 @@ struct RedactedText: View {
 struct RedactedModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .foregroundColor(ColdWarTheme.shared.inkBlack)
+            .foregroundColor(RepublicTheme.shared.inkBlack)
             .padding(.horizontal, 4)
             .padding(.vertical, 2)
-            .background(ColdWarTheme.shared.inkBlack.opacity(0.9))
+            .background(RepublicTheme.shared.inkBlack.opacity(0.9))
             .cornerRadius(2)
     }
 }
@@ -122,9 +122,9 @@ struct ClassificationStamp: View {
 
         var color: Color {
             switch self {
-            case .confidential: return ColdWarTheme.shared.inkGray
-            case .secret: return ColdWarTheme.shared.sovietRed
-            case .topSecret: return ColdWarTheme.shared.stampRed
+            case .confidential: return RepublicTheme.shared.inkGray
+            case .secret: return RepublicTheme.shared.sovietRed
+            case .topSecret: return RepublicTheme.shared.stampRed
             }
         }
     }
@@ -167,7 +167,7 @@ struct PaperCard<Content: View>: View {
             if hasClip {
                 Image(systemName: "paperclip")
                     .font(.system(size: 32))
-                    .foregroundColor(ColdWarTheme.shared.inkLight)
+                    .foregroundColor(RepublicTheme.shared.inkLight)
                     .rotationEffect(.degrees(15))
                     .offset(x: 80, y: -8)
             }
@@ -177,10 +177,10 @@ struct PaperCard<Content: View>: View {
                 content
             }
             .padding(16)
-            .background(ColdWarTheme.shared.parchmentDark)
+            .background(RepublicTheme.shared.parchmentDark)
             .overlay(
                 Rectangle()
-                    .stroke(ColdWarTheme.shared.inkBlack.opacity(0.2), lineWidth: 1)
+                    .stroke(RepublicTheme.shared.inkBlack.opacity(0.2), lineWidth: 1)
             )
             .shadow(color: .black.opacity(0.1), radius: 4, x: 0, y: 2)
         }
@@ -234,16 +234,16 @@ struct IndustrialButton: View {
 
     private var backgroundColor: Color {
         switch style {
-        case .primary: return ColdWarTheme.shared.inkBlack
-        case .secondary: return ColdWarTheme.shared.parchment
-        case .danger: return ColdWarTheme.shared.stampRed
+        case .primary: return RepublicTheme.shared.inkBlack
+        case .secondary: return RepublicTheme.shared.parchment
+        case .danger: return RepublicTheme.shared.stampRed
         }
     }
 
     private var foregroundColor: Color {
         switch style {
-        case .primary: return ColdWarTheme.shared.schemeText
-        case .secondary: return ColdWarTheme.shared.inkBlack
+        case .primary: return RepublicTheme.shared.schemeText
+        case .secondary: return RepublicTheme.shared.inkBlack
         case .danger: return .white
         }
     }
@@ -251,7 +251,7 @@ struct IndustrialButton: View {
     private var borderColor: Color {
         switch style {
         case .primary: return .clear
-        case .secondary: return ColdWarTheme.shared.inkBlack.opacity(0.3)
+        case .secondary: return RepublicTheme.shared.inkBlack.opacity(0.3)
         case .danger: return .clear
         }
     }
@@ -273,9 +273,9 @@ struct RiskAssessmentBar: View {
 
     private var riskColor: Color {
         switch risk {
-        case 0..<0.33: return ColdWarTheme.shared.successGreen
-        case 0.33..<0.66: return ColdWarTheme.shared.warningAmber
-        default: return ColdWarTheme.shared.dangerRed
+        case 0..<0.33: return RepublicTheme.shared.successGreen
+        case 0.33..<0.66: return RepublicTheme.shared.warningAmber
+        default: return RepublicTheme.shared.dangerRed
         }
     }
 
@@ -285,7 +285,7 @@ struct RiskAssessmentBar: View {
                 Text(label)
                     .font(.system(size: 10, weight: .bold))
                     .tracking(1)
-                    .foregroundColor(ColdWarTheme.shared.inkGray)
+                    .foregroundColor(RepublicTheme.shared.inkGray)
                 Spacer()
                 Text(riskLevel)
                     .font(.system(size: 10, weight: .bold))
@@ -298,7 +298,7 @@ struct RiskAssessmentBar: View {
                 ForEach(0..<3, id: \.self) { index in
                     let isActive = Double(index) / 3.0 < risk
                     Rectangle()
-                        .fill(isActive ? segmentColor(for: index) : ColdWarTheme.shared.inkBlack.opacity(0.15))
+                        .fill(isActive ? segmentColor(for: index) : RepublicTheme.shared.inkBlack.opacity(0.15))
                         .frame(height: 8)
                         .cornerRadius(index == 0 ? 2 : (index == 2 ? 2 : 0), corners: cornerSet(for: index))
                 }
@@ -308,17 +308,17 @@ struct RiskAssessmentBar: View {
             Text("Failure probability: \(Int(risk * 100))%")
                 .font(.system(size: 10))
                 .italic()
-                .foregroundColor(ColdWarTheme.shared.inkLight)
+                .foregroundColor(RepublicTheme.shared.inkLight)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 
     private func segmentColor(for index: Int) -> Color {
         switch index {
-        case 0: return ColdWarTheme.shared.inkBlack.opacity(0.3)
-        case 1: return ColdWarTheme.shared.inkBlack.opacity(0.3)
-        case 2: return ColdWarTheme.shared.dangerRed
-        default: return ColdWarTheme.shared.inkBlack.opacity(0.3)
+        case 0: return RepublicTheme.shared.inkBlack.opacity(0.3)
+        case 1: return RepublicTheme.shared.inkBlack.opacity(0.3)
+        case 2: return RepublicTheme.shared.dangerRed
+        default: return RepublicTheme.shared.inkBlack.opacity(0.3)
         }
     }
 
@@ -360,11 +360,11 @@ struct SeverityBadge: View {
 
         var color: Color {
             switch self {
-            case .minor: return ColdWarTheme.shared.inkLight
-            case .moderate: return ColdWarTheme.shared.warningAmber
-            case .significant: return ColdWarTheme.shared.accentGold
+            case .minor: return RepublicTheme.shared.inkLight
+            case .moderate: return RepublicTheme.shared.warningAmber
+            case .significant: return RepublicTheme.shared.accentGold
             case .major: return Color.orange
-            case .critical: return ColdWarTheme.shared.stampRed
+            case .critical: return RepublicTheme.shared.stampRed
             }
         }
     }
@@ -400,7 +400,7 @@ struct OutcomeChip: View {
             Text(text.uppercased())
                 .font(.system(size: 11, weight: .bold))
         }
-        .foregroundColor(isPositive ? ColdWarTheme.shared.successGreen : ColdWarTheme.shared.dangerRed)
+        .foregroundColor(isPositive ? RepublicTheme.shared.successGreen : RepublicTheme.shared.dangerRed)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(
@@ -424,7 +424,7 @@ struct FileHeader: View {
             Text("FILE #\(fileNumber)")
                 .font(.system(size: 16, weight: .black))
                 .tracking(2)
-                .foregroundColor(ColdWarTheme.shared.inkBlack)
+                .foregroundColor(RepublicTheme.shared.inkBlack)
 
             Spacer()
 
@@ -444,7 +444,7 @@ struct FileHeader: View {
         .padding(.bottom, 8)
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(ColdWarTheme.shared.inkBlack.opacity(0.2))
+                .fill(RepublicTheme.shared.inkBlack.opacity(0.2))
                 .frame(height: 1)
         }
     }
@@ -482,7 +482,7 @@ struct DossierPhotoFrame<Content: View>: View {
                     .foregroundColor(.white)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(ColdWarTheme.shared.stampRed)
+                    .background(RepublicTheme.shared.stampRed)
                     .rotationEffect(.degrees(-5))
                     .offset(x: 8, y: 8)
             }
@@ -508,11 +508,11 @@ struct StitchTabBar: View {
                         Text(tab.uppercased())
                             .font(.system(size: 11, weight: .black))
                             .tracking(1)
-                            .foregroundColor(index == selectedIndex ? ColdWarTheme.shared.inkBlack : ColdWarTheme.shared.inkLight)
+                            .foregroundColor(index == selectedIndex ? RepublicTheme.shared.inkBlack : RepublicTheme.shared.inkLight)
                             .padding(.vertical, 12)
 
                         Rectangle()
-                            .fill(index == selectedIndex ? ColdWarTheme.shared.inkBlack : Color.clear)
+                            .fill(index == selectedIndex ? RepublicTheme.shared.inkBlack : Color.clear)
                             .frame(height: 3)
                     }
                     .frame(maxWidth: .infinity)
@@ -520,10 +520,10 @@ struct StitchTabBar: View {
                 .buttonStyle(.plain)
             }
         }
-        .background(ColdWarTheme.shared.parchment)
+        .background(RepublicTheme.shared.parchment)
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(ColdWarTheme.shared.inkBlack.opacity(0.15))
+                .fill(RepublicTheme.shared.inkBlack.opacity(0.15))
                 .frame(height: 2)
         }
     }
@@ -538,7 +538,7 @@ struct StitchTabBar: View {
         CircularStatGauge(label: "Skill", value: 92, maxValue: 100)
     }
     .padding()
-    .background(ColdWarTheme.shared.parchment)
+    .background(RepublicTheme.shared.parchment)
 }
 
 #Preview("Classification Stamps") {
@@ -548,7 +548,7 @@ struct StitchTabBar: View {
         ClassificationStamp(level: .topSecret, rotation: 15)
     }
     .padding()
-    .background(ColdWarTheme.shared.parchment)
+    .background(RepublicTheme.shared.parchment)
 }
 
 #Preview("Buttons") {
@@ -558,7 +558,7 @@ struct StitchTabBar: View {
         IndustrialButton("Denounce", icon: "exclamationmark.triangle", style: .danger) {}
     }
     .padding()
-    .background(ColdWarTheme.shared.parchment)
+    .background(RepublicTheme.shared.parchment)
 }
 
 #Preview("Risk Bar") {
@@ -568,7 +568,7 @@ struct StitchTabBar: View {
         RiskAssessmentBar(risk: 0.75)
     }
     .padding()
-    .background(ColdWarTheme.shared.parchment)
+    .background(RepublicTheme.shared.parchment)
 }
 
 #Preview("Severity Badges") {
@@ -578,7 +578,7 @@ struct StitchTabBar: View {
         SeverityBadge(level: .critical)
     }
     .padding()
-    .background(ColdWarTheme.shared.parchment)
+    .background(RepublicTheme.shared.parchment)
 }
 
 #Preview("Outcome Chips") {
@@ -587,7 +587,7 @@ struct StitchTabBar: View {
         OutcomeChip(icon: "exclamationmark.triangle", text: "-15 Stability", isPositive: false)
     }
     .padding()
-    .background(ColdWarTheme.shared.parchment)
+    .background(RepublicTheme.shared.parchment)
 }
 
 #Preview("Tab Bar") {

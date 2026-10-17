@@ -117,5 +117,5 @@ struct CrisisResponseBanner: View {
     }
     .background(Color(hex: "F5F0E1"))
     .modelContainer(container)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

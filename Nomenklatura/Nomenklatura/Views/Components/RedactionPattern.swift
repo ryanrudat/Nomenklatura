@@ -94,5 +94,5 @@ enum RedactionReveal {
     }
     .padding()
     .background(Color(hex: "F5F0E1"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

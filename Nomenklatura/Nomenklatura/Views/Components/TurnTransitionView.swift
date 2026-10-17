@@ -450,5 +450,5 @@ extension Color {
     ) {
         print("Transition complete")
     }
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

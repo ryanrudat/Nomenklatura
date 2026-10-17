@@ -450,5 +450,5 @@ struct DynastyCard: View {
         onMainMenu: {}
     )
     .modelContainer(container)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

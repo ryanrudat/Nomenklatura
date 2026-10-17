@@ -898,5 +898,5 @@ struct EnhancedCountryDetailSheet: View {
 
     SituationMapView(game: game)
         .modelContainer(container)
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
 }

@@ -555,5 +555,5 @@ private struct CrisisOptionCard: View {
 
     return CrisisResponsePanel(game: game)
         .modelContainer(container)
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
 }

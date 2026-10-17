@@ -90,5 +90,5 @@ private struct TeletypeCycleWidthKey: PreferenceKey {
     }
     .padding(40)
     .background(Color(hex: "14120F"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

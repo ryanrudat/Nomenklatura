@@ -209,5 +209,5 @@ struct CampaignCardView: View {
     CampaignSelectView { campaignId in
         print("Selected: \(campaignId)")
     }
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

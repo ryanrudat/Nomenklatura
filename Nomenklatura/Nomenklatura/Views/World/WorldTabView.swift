@@ -819,5 +819,5 @@ struct ForeignEconomyRow: View {
 
     WorldTabView(game: game)
         .modelContainer(container)
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
 }

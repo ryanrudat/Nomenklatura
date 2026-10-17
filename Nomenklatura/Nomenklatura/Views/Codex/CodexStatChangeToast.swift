@@ -149,5 +149,5 @@ struct CodexStatChangeToast: View {
             onDismiss: {}
         )
     }
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

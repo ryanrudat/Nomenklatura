@@ -152,10 +152,10 @@ struct PersonalStatsBar: View {
     }
     .padding()
     .background(Color(hex: "F4F1E8"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }
 
 #Preview("Personal Stats Bar") {
     PersonalStatsBar(standing: 47, patronFavor: 62, network: 31, rivalThreat: 55)
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
 }
