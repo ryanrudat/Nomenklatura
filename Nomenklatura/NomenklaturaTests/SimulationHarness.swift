@@ -75,13 +75,64 @@ protocol PlayerStrategy {
     /// A dynamic event popup (DynamicEventView in the UI). The popup is
     /// always presented and consumed — like the UI, the player cannot refuse
     /// to see it — but responding is optional. Return one of the event's
-    /// response options to act on it, or nil to dismiss it silently.
+    /// response options to act on it, or nil to dismiss it. A dismissal
+    /// applies the event's `defaultResponseId` when it has one (§7.4.4).
     func respondToDynamicEvent(_ event: DynamicEvent, game: Game, rng: inout SeededRNG) -> EventResponse?
 
     /// A country-targeted directive needs a target (the country picker
     /// DirectivePhaseView shows). Return the country to target, or nil to
     /// close the picker without executing.
     func pickDirectiveTargetCountry(for task: BureauTask, countries: [ForeignCountry], game: Game, rng: inout SeededRNG) -> ForeignCountry?
+
+    // MARK: Control state (design §7.8, §8.4, §10.1; every default is nil)
+
+    /// Whether the directive list shows the new bureau cards (§10.1). The
+    /// legacy strategies see only `SimulationRunner.legacyDirectiveIds`, so
+    /// their windows stay comparable; the control strategies set this true.
+    var seesNewDirectives: Bool { get }
+
+    /// §2.10: the Society screen's levers. Loops until nil, unaffordable or
+    /// `SimulationRunner.harnessControlMovesPerHook`.
+    func nextSocietyMove(game: Game, rng: inout SeededRNG) -> SocietyMove?
+
+    /// §3.9: the surveillance umbrella's orders, rollouts, dials and laws.
+    func nextSurveillanceMove(game: Game, rng: inout SeededRNG) -> SurveillanceMove?
+
+    /// §6.3: levers over the four champions.
+    func nextFirmMove(game: Game, rng: inout SeededRNG) -> FirmMove?
+
+    /// §6.6: the overseas layer.
+    func nextOverseasMove(game: Game, rng: inout SeededRNG) -> OverseasMove?
+
+    /// §7.8: every other Grid lever — §4's directive bundle and levers, §5's
+    /// levers, all laws and policy slots, region interventions. Pick from
+    /// `available`, which carries each lever's price and preview.
+    func nextGridLever(available: [GridLever], game: Game, rng: inout SeededRNG) -> GridLever?
+
+    /// §1.5: a sector focus, asked once per sector in `allCases` order. Return
+    /// a focusId from `options` to switch (Game.setSectorFocus charges the
+    /// retooling), or nil to keep the current one.
+    func chooseSectorFocus(sector: EconomicSector, options: [SectorFocus], game: Game, rng: inout SeededRNG) -> String?
+
+    /// §1.5: an emergency decree from the available ones, or nil.
+    func chooseEmergencyDecree(available: [EmergencyDecree], game: Game, rng: inout SeededRNG) -> EmergencyDecree?
+
+    /// §1.5: the National Compute Program toggle (true on, false off, nil no change).
+    func computeProgramDecision(game: Game, rng: inout SeededRNG) -> Bool?
+
+    /// §10.1: one bureau's move, asked once per bureau in the fixed order
+    /// Economic Planning, Security, Party, Military-Political, State Ministry.
+    /// Pick from `available`. Foreign Affairs stays on `nextDirective`.
+    func nextBureauMove(bureau: ExpandedCareerTrack, available: [BureauMove], game: Game, rng: inout SeededRNG) -> BureauMove?
+
+    /// §5.15: the faction the Discipline Campaign directive is aimed at.
+    /// nil lets the service auto-pick, as the card does without a choice.
+    func pickDirectiveTargetFaction(for task: BureauTask, factions: [GameFaction], game: Game, rng: inout SeededRNG) -> GameFaction?
+
+    /// §7.8: a Crisis Panel case, asked once per active case after the
+    /// scenario decision. Return one of `options` to execute it through
+    /// CrisisResponseService, or nil to leave the case open.
+    func respondToCrisis(_ crisis: CrisisType, options: [CrisisResponseOption], game: Game, rng: inout SeededRNG) -> CrisisResponseOption?
 }
 
 extension PlayerStrategy {
@@ -100,6 +151,21 @@ extension PlayerStrategy {
     /// Default: decline the turn-40 retirement offer and rule on (keeps the
     /// balance tests measuring one reign).
     func retirementChoice(game: Game, rng: inout SeededRNG) -> RetirementChoice { .ruleOn }
+
+    // Control state: every legacy strategy keeps these nil, so the legacy
+    // windows stay comparable (§8.4).
+    var seesNewDirectives: Bool { false }
+    func nextSocietyMove(game: Game, rng: inout SeededRNG) -> SocietyMove? { nil }
+    func nextSurveillanceMove(game: Game, rng: inout SeededRNG) -> SurveillanceMove? { nil }
+    func nextFirmMove(game: Game, rng: inout SeededRNG) -> FirmMove? { nil }
+    func nextOverseasMove(game: Game, rng: inout SeededRNG) -> OverseasMove? { nil }
+    func nextGridLever(available: [GridLever], game: Game, rng: inout SeededRNG) -> GridLever? { nil }
+    func chooseSectorFocus(sector: EconomicSector, options: [SectorFocus], game: Game, rng: inout SeededRNG) -> String? { nil }
+    func chooseEmergencyDecree(available: [EmergencyDecree], game: Game, rng: inout SeededRNG) -> EmergencyDecree? { nil }
+    func computeProgramDecision(game: Game, rng: inout SeededRNG) -> Bool? { nil }
+    func nextBureauMove(bureau: ExpandedCareerTrack, available: [BureauMove], game: Game, rng: inout SeededRNG) -> BureauMove? { nil }
+    func pickDirectiveTargetFaction(for task: BureauTask, factions: [GameFaction], game: Game, rng: inout SeededRNG) -> GameFaction? { nil }
+    func respondToCrisis(_ crisis: CrisisType, options: [CrisisResponseOption], game: Game, rng: inout SeededRNG) -> CrisisResponseOption? { nil }
 }
 
 /// The answer to the retirement offer (ContentView's "Retire with Honor?").
@@ -107,6 +173,61 @@ enum RetirementChoice {
     case ruleOn
     case retire
     case handOver
+}
+
+// MARK: - Control-state moves (placeholders)
+
+/// Moves for the §2–§6 hooks. The owners' apply functions arrive with P1–P5
+/// (SocietyService.apply, SurveillanceService.execute, TechFirmService); until
+/// then the runner records a move and executes nothing, so the hooks have
+/// their final shape and the legacy strategies (every hook nil) are untouched.
+/// P1, P2 and P5 replace these with the app target's types and delete them.
+enum SocietyMove: Equatable {                                               // §2.10
+    case welfare(Int)
+    case benefit(SegmentId)
+    case survey
+    case assessment
+    case portal(Int)
+    case equalHearing(Bool)
+}
+
+enum SurveillanceMove: Equatable {                                          // §3.9
+    case rollout(LayerId, decree: Bool)
+    case mothball(LayerId)
+    case swapPriority(add: String, drop: String)
+    case order(String, zoneId: String?, segment: SegmentId?, decree: Bool)
+    case setQuota(String)                       // P2: §3.4 ReportQuota
+    case setHandling(String)                    // P2: §3.4 FlagHandling
+    case demeanorScreening
+    case setPolicy(slotId: String, optionId: String, decree: Bool)
+    case proposeLaw(lawId: String, state: LawState)
+    case audit
+    case harden
+    case releaseReview
+    case periphery(delta: Int, decree: Bool)
+}
+
+enum FirmMove: Equatable {                                                  // §6.3
+    case dataOrder(String)
+    case goldenShare(String)
+    case partyCell(String)
+    case audit(String)
+    case correction(String, settlement: String, decree: Bool)              // P5: §6.3 CorrectionSettlement
+    case cooptTitle(String)
+    case cooptSeat(String)
+    case detainFounder(String, decree: Bool)
+    case releaseFounder(String)
+    case exitBan(String)
+    case endUsePledge
+}
+
+enum OverseasMove: Equatable {                                              // §6.6
+    case familyPressure(exileId: String)
+    case circular(exileId: String)
+    case openStation(countryId: String)
+    case persuade(exileId: String)
+    case stationReview
+    case influenceOp(countryId: String)
 }
 
 /// The catatonic Chairman: signs nothing, orders nothing, lets every
@@ -589,6 +710,37 @@ struct PatronageStrategy: PlayerStrategy {
 
 // MARK: - Simulation Result
 
+/// One turn's spending and penalties (design §7.8, §8.4 runner change 6).
+struct SimulationTurnLedger {
+    let turn: Int
+    /// Action points spent wherever the runner spends them: crisis answers,
+    /// rival counters, Economic bureau moves, board moves, personal actions.
+    var apSpent: Int = 0
+    /// General-pool directive points spent on directives and bureau moves.
+    var generalDPSpent: Int = 0
+    /// Grid points spent on Grid orders. Placeholder: Grid points arrive with
+    /// P1's GridOrderService, and nothing spends them yet.
+    var gridDPSpent: Int = 0
+    /// Bureaus (track raw values) whose chief acted on neglect this turn.
+    var neglectPenalties: [String] = []
+    /// Bureaus (track raw values) the runner directed this turn.
+    var bureausDirected: Set<String> = []
+    /// What the control step did, hook by hook (placeholder hooks record the
+    /// move without executing it).
+    var controlMoves: [String] = []
+
+    /// Run `body` and book the AP and general DP it spent.
+    @discardableResult
+    mutating func charging<T>(_ game: Game, _ body: () -> T) -> T {
+        let ap = game.actionPoints
+        let dp = game.directivePoints
+        let value = body()
+        apSpent += max(0, ap - game.actionPoints)
+        generalDPSpent += max(0, dp - game.directivePoints)
+        return value
+    }
+}
+
 struct SimulationResult {
     let strategyName: String
     let seed: UInt64
@@ -600,11 +752,20 @@ struct SimulationResult {
     var curves: [String: [Int]] = [:]
     /// The Central Committee's story: plenums called, leaked, answered, voted.
     var boardLog: [String] = []
+    /// Per-turn AP, DP and Grid-point spending, bureau neglect penalties and
+    /// control-step moves (one entry per turn played, the last one partial
+    /// when the game ended before the pipeline ran).
+    var ledgers: [SimulationTurnLedger] = []
 
     /// Distinct sectors that fell into sector crisis (output ≤ 15) during the run.
     var sectorCrisisFlags: Int = 0
 
     var survivedToEnd: Bool { endReason == nil }
+
+    var totalAPSpent: Int { ledgers.reduce(0) { $0 + $1.apSpent } }
+    var totalGeneralDPSpent: Int { ledgers.reduce(0) { $0 + $1.generalDPSpent } }
+    var totalGridDPSpent: Int { ledgers.reduce(0) { $0 + $1.gridDPSpent } }
+    var neglectPenaltyCount: Int { ledgers.reduce(0) { $0 + $1.neglectPenalties.count } }
 
     func csv() -> String {
         let stats = curves.keys.sorted()
@@ -612,6 +773,15 @@ struct SimulationResult {
         for i in 0..<turnsPlayed {
             let row = stats.map { curves[$0].map { $0.indices.contains(i) ? String($0[i]) : "" } ?? "" }
             lines.append("\(i + 1)," + row.joined(separator: ","))
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// One line a turn: AP, general DP, Grid DP and the bureaus whose chief acted.
+    func ledgerSummary() -> String {
+        var lines = ["turn,ap,dp,gridDP,neglect"]
+        for ledger in ledgers {
+            lines.append("\(ledger.turn),\(ledger.apSpent),\(ledger.generalDPSpent),\(ledger.gridDPSpent),\(ledger.neglectPenalties.joined(separator: "|"))")
         }
         return lines.joined(separator: "\n")
     }
@@ -635,6 +805,34 @@ final class SimulationRunner {
         "treasury", "stability", "popularSupport", "militaryLoyalty",
         "eliteLoyalty", "foodSupply", "industrialOutput", "internationalStanding",
         "standing", "patronFavor", "rivalThreat", "network", "worldTension"
+    ]
+
+    /// Moves a control hook may make in one turn (§8.4). A test-target
+    /// constant, not a BalanceConfig tunable.
+    static let harnessControlMovesPerHook = 3
+
+    /// The directive cards the legacy strategies (Greedy, Patronage, Random,
+    /// DoNothing) see (§10.1; §8.4 runner change 5): today's four `sec_*`
+    /// tasks and `dir_<id>` for the 14 surviving diplomatic ids, with the
+    /// rare-earth squeeze (10.6.3) in place of nuclear posturing. Strategies
+    /// whose `seesNewDirectives` is true see the whole list.
+    static let legacyDirectiveIds: Set<String> = {
+        let security = ["sec_open_investigation", "sec_request_surveillance", "sec_issue_detention", "sec_launch_purge"]
+        let diplomatic = [
+            "propose_cultural_exchange", "recommend_protest", "negotiate_trade", "expand_embassy",
+            "authorize_backchannel", "propose_defense_pact", "negotiate_aid", "expel_diplomats",
+            "summit_diplomacy", "declare_sanctions", "lift_sanctions", "authorize_intervention",
+            "withdraw_forces", "abrogate_treaty",
+            "rare_earth_squeeze"
+        ]
+        return Set(security + diplomatic.map { "dir_\($0)" })
+    }()
+
+    /// The bureaus `nextBureauMove` is asked about, in its fixed order (§10.1):
+    /// Economic Planning (AP), then the DP bureaus. Foreign Affairs stays on
+    /// `nextDirective`.
+    static let bureauMoveOrder: [ExpandedCareerTrack] = [
+        .economicPlanning, .securityServices, .partyApparatus, .militaryPolitical, .stateMinistry
     ]
 
     private let container: ModelContainer
@@ -700,17 +898,29 @@ final class SimulationRunner {
             }
             snapshot("turn-start")
 
+            // This turn's books: what was spent and which chiefs acted.
+            var ledger = SimulationTurnLedger(turn: game.turnNumber)
+            func closeLedger() { result.ledgers.append(ledger) }
+
             // Dynamic event popups: the UI presents and consumes every queued
             // event (DynamicEventView); the player picks a response or just
             // dismisses. Mirrors DeskView.handleDynamicEventDismissed minus
             // journal/position-offer bookkeeping the sim doesn't model.
             while let event = game.popNextDynamicEvent() {
-                let response = strategy.respondToDynamicEvent(event, game: game, rng: &strategyRNG)
+                var response = strategy.respondToDynamicEvent(event, game: game, rng: &strategyRNG)
+                var viaDefault = false
+                // A nil answer applies the event's default (§7.4.4): what a
+                // dismissal does to a climax in the UI.
+                if response == nil, let defaultId = event.defaultResponseId,
+                   let fallback = event.responseOptions?.first(where: { $0.id == defaultId }) {
+                    response = fallback
+                    viaDefault = true
+                }
                 if let response {
                     // The same path DeskView.handleDynamicEventDismissed uses.
                     TurnCoordinator.shared.applyDynamicEventResponse(response, game: game)
                     if trace {
-                        print("TRACE t\(game.turnNumber) event: \(event.title) -> \(response.id) effects=\(response.effects)")
+                        print("TRACE t\(game.turnNumber) event: \(event.title) -> \(response.id)\(viaDefault ? " (default)" : "") effects=\(response.effects)")
                     }
                 } else if trace {
                     print("TRACE t\(game.turnNumber) event: \(event.title) -> dismissed")
@@ -737,16 +947,18 @@ final class SimulationRunner {
                 guard let option = strategy.counterRivalMove(move, affordable: affordable, game: game, rng: &strategyRNG) else {
                     continue
                 }
-                if option.cost.actionPoints > 0 {
-                    game.actionPoints = max(0, game.actionPoints - option.cost.actionPoints)
+                ledger.charging(game) {
+                    if option.cost.actionPoints > 0 {
+                        game.actionPoints = max(0, game.actionPoints - option.cost.actionPoints)
+                    }
+                    if option.cost.network > 0 {
+                        game.applyStat("network", change: -option.cost.network)
+                    }
+                    if option.cost.treasury > 0 {
+                        game.applyStat("treasury", change: -option.cost.treasury)
+                    }
+                    RivalMoveGenerator.shared.resolve(move: move, with: option, in: game)
                 }
-                if option.cost.network > 0 {
-                    game.applyStat("network", change: -option.cost.network)
-                }
-                if option.cost.treasury > 0 {
-                    game.applyStat("treasury", change: -option.cost.treasury)
-                }
-                RivalMoveGenerator.shared.resolve(move: move, with: option, in: game)
                 if trace {
                     print("TRACE t\(game.turnNumber) counter: \(move.rivalName)/\(move.kind.rawValue) with \(option.label)")
                 }
@@ -787,34 +999,58 @@ final class SimulationRunner {
             }
             snapshot("after-scenario")
 
+            // Crisis Panel cases (CrisisResponseView): one answer per active
+            // case, after the scenario and before the Standing Committee
+            // (§7.8 runner change 3), executed through CrisisResponseService
+            // exactly as the panel does.
+            for crisis in CrisisResponseService.shared.activeCrises(in: game) {
+                let options = CrisisResponseService.shared.availableOptions(for: crisis, in: game)
+                guard !options.isEmpty,
+                      let option = strategy.respondToCrisis(crisis, options: options, game: game, rng: &strategyRNG) else {
+                    continue
+                }
+                let outcome = ledger.charging(game) {
+                    CrisisResponseService.shared.executeOption(option, in: game)
+                }
+                if trace {
+                    print("TRACE t\(game.turnNumber) crisis: \(crisis.rawValue) -> \(option.id) success=\(outcome.success) changes=\(outcome.statChanges)")
+                }
+            }
+            snapshot("after-crises")
+
             // Standing Committee (when due) then directive phase.
             var advance = TurnCoordinator.shared.advanceAfterDecision(game: game, ladder: ladder)
             if case .enteredStandingCommittee = advance {
-                let agenda = StandingCommitteeMeetingService.shared.generateStateBasedAgenda(game: game)
-                for item in agenda {
-                    _ = StandingCommitteeMeetingService.shared.resolveVote(
-                        item: item,
-                        playerVote: strategy.voteOn(item: item, game: game, rng: &strategyRNG),
-                        game: game
-                    )
-                }
+                let results = holdStandingCommitteeMeeting(strategy: strategy, game: game, rng: &strategyRNG, trace: trace)
+                StandingCommitteeMeetingService.shared.completeMeeting(results: results, game: game)
                 advance = TurnCoordinator.shared.beginDirectivePhase(game: game)
             }
             if case .gameEnded(let check) = advance {
+                closeLedger()
                 finish(&result, game: game, check: check)
                 return result
             }
+
+            // The control step (§7.8 runner change 2): the Grid's hooks, the
+            // §1.5 hooks, then one nextBureauMove per bureau, before the
+            // directives.
+            runControlStep(strategy: strategy, game: game, rng: &strategyRNG, ledger: &ledger, trace: trace)
+            snapshot("after-control")
 
             // Directive phase: spend directive points per the strategy.
             // The surface mirrors DirectivePhaseView: core-bureau tasks from
             // BureauOperationsService plus the Foreign Affairs list generated
             // from DiplomaticAction (availableTasksForBureau does the same).
+            // P0-merge: BureauTask.directiveTasks replaces both builders.
             var attemptedDirectives: Set<String> = []
             while game.directivePoints > 0 {
                 let coreTasks = ExpandedCareerTrack.allCases
                     .flatMap { BureauOperationsService.shared.getAvailableTasks(for: $0, game: game) }
+                // The legacy strategies see only today's cards (§10.1), so
+                // the new bureau cards never move their windows.
                 let available = (coreTasks + Self.diplomaticDirectiveTasks(game: game))
                     .filter { $0.isAvailable && !attemptedDirectives.contains($0.id) }
+                    .filter { strategy.seesNewDirectives || Self.legacyDirectiveIds.contains($0.id) }
                 guard !available.isEmpty,
                       let task = strategy.nextDirective(available: available, game: game, rng: &strategyRNG) else {
                     break
@@ -835,40 +1071,55 @@ final class SimulationRunner {
                     )
                     if targetCountry == nil { continue }  // picker closed
                 }
-                if trace {
-                    print("TRACE t\(game.turnNumber) directive: \(task.name) [\(task.actionCategory)] target=\(targetCountry?.name ?? "-")")
+                // The Discipline Campaign's faction (§5.15). The answer is
+                // recorded here and travels as DirectiveTarget.faction once
+                // executeDirective takes one target; until then the service
+                // auto-picks, as it does for the card today.
+                // P0-merge: new signature
+                var targetFaction: GameFaction?
+                if task.actionId == "launch_anti_corruption_campaign" {
+                    let factions = game.factions.sorted { $0.factionId < $1.factionId }
+                    targetFaction = strategy.pickDirectiveTargetFaction(for: task, factions: factions, game: game, rng: &strategyRNG)
                 }
-                let outcome = TurnCoordinator.shared.executeDirective(
-                    task,
-                    game: game,
-                    modelContext: context,
-                    targetCountry: targetCountry
-                )
+                if trace {
+                    print("TRACE t\(game.turnNumber) directive: \(task.name) [\(task.actionCategory)] target=\(targetCountry?.name ?? targetFaction?.factionId ?? "-")")
+                }
+                let outcome = ledger.charging(game) {
+                    TurnCoordinator.shared.executeDirective(
+                        task,
+                        game: game,
+                        modelContext: context,
+                        targetCountry: targetCountry
+                    )
+                }
                 // A refused directive spends nothing; the attempted-guard
                 // stops re-picking it, so trying another is loop-safe.
                 if !outcome.operationInitiated { continue }
+                if let track = task.bureau { ledger.bureausDirected.insert(track.rawValue) }
             }
             snapshot("after-directives")
 
             // Personal action phase.
             let personalAdvance = TurnCoordinator.shared.beginPersonalActionPhase(game: game, ladder: ladder)
             if case .gameEnded(let check) = personalAdvance {
+                closeLedger()
                 finish(&result, game: game, check: check)
                 return result
             }
             var boardMoves = 0
             while game.actionPoints > 0, boardMoves < 2,
                   let move = strategy.nextBoardMove(game: game, rng: &strategyRNG) {
-                let outcome: NomenklaturaMoveResult
-                switch move {
-                case .appoint(let character, let postId):
-                    outcome = NomenklaturaService.shared.appoint(character, to: postId, game: game)
-                case .rotate(let character, let postId):
-                    outcome = NomenklaturaService.shared.rotate(character, to: postId, game: game)
-                case .dismiss(let character):
-                    outcome = NomenklaturaService.shared.dismiss(character, game: game)
-                case .kickUpstairs(let character, let postId):
-                    outcome = NomenklaturaService.shared.kickUpstairs(character, to: postId, game: game)
+                let outcome: NomenklaturaMoveResult = ledger.charging(game) {
+                    switch move {
+                    case .appoint(let character, let postId):
+                        return NomenklaturaService.shared.appoint(character, to: postId, game: game)
+                    case .rotate(let character, let postId):
+                        return NomenklaturaService.shared.rotate(character, to: postId, game: game)
+                    case .dismiss(let character):
+                        return NomenklaturaService.shared.dismiss(character, game: game)
+                    case .kickUpstairs(let character, let postId):
+                        return NomenklaturaService.shared.kickUpstairs(character, to: postId, game: game)
+                    }
                 }
                 if trace { print("TRACE t\(game.turnNumber) board: \(outcome.message)") }
                 boardMoves += 1
@@ -887,9 +1138,11 @@ final class SimulationRunner {
                     break
                 }
                 let apBefore = game.actionPoints
-                let result = GameEngine.shared.executeAction(action, game: game, ladder: ladder)
+                let actionResult = ledger.charging(game) {
+                    GameEngine.shared.executeAction(action, game: game, ladder: ladder)
+                }
                 if trace {
-                    print("TRACE t\(game.turnNumber) action: \(action.id) risk=\(action.riskLevel.rawValue) discovered=\(result.wasDiscovered) effects=\(action.effects)")
+                    print("TRACE t\(game.turnNumber) action: \(action.id) risk=\(action.riskLevel.rawValue) discovered=\(actionResult.wasDiscovered) effects=\(action.effects)")
                 }
                 if game.actionPoints >= apBefore { break }  // nothing spent; avoid spinning
             }
@@ -897,7 +1150,9 @@ final class SimulationRunner {
 
             // Ending the turn: neglect penalties, then the full pipeline.
             TurnCoordinator.shared.applyEndOfTurnNeglectPenalties(game: game, unresolvedScenario: unresolvedScenario)
+            let neglectBefore = game.bureauNeglectTurns
             await GameEngine.shared.endTurnUpdatesWithContext(game: game, ladder: ladder, context: context)
+            recordNeglectPenalties(before: neglectBefore, game: game, into: &ledger)
             snapshot("after-pipeline")
             if let plan = NomenklaturaService.shared.board(in: game)?.scheduledPlenum, plan.calledTurn == game.turnNumber {
                 let lead = plan.organizerIds.first.flatMap { id in game.characters.first { $0.id.uuidString == id }?.name } ?? "?"
@@ -906,6 +1161,7 @@ final class SimulationRunner {
 
             recordStats(game, into: &result)
             recordSectorCrises(game, into: &result)
+            closeLedger()
             observe?(game)
             result.turnsPlayed = game.turnNumber
 
@@ -942,6 +1198,334 @@ final class SimulationRunner {
         return result
     }
 
+    // MARK: - Standing Committee
+
+    /// The Standing Committee session as SCMeetingView runs it: the agenda is
+    /// the committee's pending items plus the state-based ones (prepareAgenda),
+    /// each item is voted through resolveVote, and the caller hands the
+    /// results to completeMeeting so laws and lever items resolve and
+    /// lastMeetingTurn advances (§7.8 runner change 1). The no-confidence
+    /// challenge the view can raise after the votes is not simulated.
+    private func holdStandingCommitteeMeeting(strategy: PlayerStrategy, game: Game, rng: inout SeededRNG, trace: Bool) -> [SCMeetingVoteResult] {
+        let service = StandingCommitteeMeetingService.shared
+        guard let committee = game.standingCommittee else { return [] }
+
+        // Combine existing pending agenda with state-based items that don't
+        // duplicate them (SCMeetingView.prepareAgenda).
+        var items = committee.pendingAgenda
+        let existingTitles = Set(items.map { $0.title })
+        for item in service.generateStateBasedAgenda(game: game) where !existingTitles.contains(item.title) {
+            items.append(item)
+        }
+        if items.isEmpty {
+            items.append(CommitteeAgendaItem(
+                title: "Quarterly Status Report",
+                description: "The Secretariat presents the regular quarterly report on Party affairs, economic indicators, and administrative matters for committee review.",
+                category: .policy,
+                priority: .routine,
+                sponsorId: committee.secretaryId ?? committee.chairId,
+                turnSubmitted: game.turnNumber,
+                effects: ["stability": 2]
+            ))
+        }
+        items.sort { Self.priorityValue($0.priority) > Self.priorityValue($1.priority) }
+
+        var results: [SCMeetingVoteResult] = []
+        for item in items {
+            let vote = strategy.voteOn(item: item, game: game, rng: &rng)
+            let result = service.resolveVote(item: item, playerVote: vote, game: game)
+            if trace {
+                print("TRACE t\(game.turnNumber) committee: \(item.title) you=\(vote.rawValue) -> \(result.passed ? "passed" : "defeated") \(result.votesFor.count)-\(result.votesAgainst.count)")
+            }
+            results.append(result)
+        }
+        return results
+    }
+
+    private static func priorityValue(_ priority: CommitteeAgendaItem.AgendaPriority) -> Int {
+        switch priority {
+        case .routine: return 1
+        case .important: return 2
+        case .urgent: return 3
+        case .critical: return 4
+        }
+    }
+
+    // MARK: - The control step
+
+    /// The control hooks in §8.4's fixed order, each looping until nil,
+    /// unaffordable or `harnessControlMovesPerHook`. The §2–§6 hooks have no
+    /// owner yet, so their moves are recorded and nothing executes; the §1.5
+    /// hooks run through Game.setSectorFocus and EmergencyDecreeService; the
+    /// bureau moves run through the UI's execution paths.
+    private func runControlStep(strategy: PlayerStrategy, game: Game, rng: inout SeededRNG, ledger: inout SimulationTurnLedger, trace: Bool) {
+        let cap = Self.harnessControlMovesPerHook
+        func record(_ hook: String, _ move: String) {
+            ledger.controlMoves.append("\(hook): \(move)")
+            if trace { print("TRACE t\(game.turnNumber) control \(hook): \(move)") }
+        }
+
+        var made = 0
+        while made < cap, let move = strategy.nextSocietyMove(game: game, rng: &rng) {
+            record("society", String(describing: move))        // P1: §2.10 SocietyService.apply
+            made += 1
+        }
+        made = 0
+        while made < cap, let move = strategy.nextSurveillanceMove(game: game, rng: &rng) {
+            record("surveillance", String(describing: move))   // P2: §3.9 SurveillanceService.execute
+            made += 1
+        }
+        made = 0
+        while made < cap, let move = strategy.nextFirmMove(game: game, rng: &rng) {
+            record("firm", String(describing: move))           // P5: §6.3 TechFirmService
+            made += 1
+        }
+        made = 0
+        while made < cap, let move = strategy.nextOverseasMove(game: game, rng: &rng) {
+            record("overseas", String(describing: move))       // P5: §6.6 TechFirmService
+            made += 1
+        }
+        made = 0
+        while made < cap, let lever = strategy.nextGridLever(available: [], game: game, rng: &rng) {
+            record("grid", lever.id)                           // P1: §7.1.7 GridOrderService.availableLevers / sign
+            made += 1
+        }
+
+        // §1.5 focuses: Game.setSectorFocus is the UI's path (SectorDetailView)
+        // and charges the retooling.
+        for sector in EconomicSector.allCases {
+            let options = SectorFocus.allFocuses[sector] ?? []
+            guard !options.isEmpty,
+                  let focusId = strategy.chooseSectorFocus(sector: sector, options: options, game: game, rng: &rng),
+                  options.contains(where: { $0.focusId == focusId }),
+                  game.sectorFocuses[sector.rawValue] != focusId else { continue }
+            game.setSectorFocus(focusId, for: sector)
+            record("focus", "\(sector.rawValue) -> \(focusId)")
+        }
+
+        // §1.5 emergency decrees: EmergencyDecreeService.apply, the panel's path.
+        made = 0
+        while made < cap {
+            let available = EmergencyDecreeService.shared.decreesWithAvailability(in: game)
+                .filter { $0.available }
+                .map { $0.decree }
+            guard !available.isEmpty,
+                  let decree = strategy.chooseEmergencyDecree(available: available, game: game, rng: &rng),
+                  EmergencyDecreeService.shared.apply(decree, to: game) else { break }
+            record("decree", decree.rawValue)
+            made += 1
+        }
+
+        // §1.5 Compute Program. P6: national_compute_program toggle (§1.5)
+        if let on = strategy.computeProgramDecision(game: game, rng: &rng) {
+            record("compute", on ? "on" : "off")
+        }
+
+        // The bureaus (§10.1): once per bureau, in the fixed order.
+        for bureau in Self.bureauMoveOrder {
+            made = 0
+            while made < cap {
+                let available = bureauMoves(for: bureau, game: game)
+                guard !available.isEmpty,
+                      let move = strategy.nextBureauMove(bureau: bureau, available: available, game: game, rng: &rng) else { break }
+                let executed = ledger.charging(game) { executeBureauMove(move, game: game) }
+                record("bureau", "\(bureau.rawValue).\(move.actionId)\(move.variantId.map { "/\($0)" } ?? "")\(executed ? "" : " (refused)")")
+                guard executed else { break }   // refused or unaffordable ends the bureau's turn
+                ledger.bureausDirected.insert(bureau.rawValue)
+                made += 1
+            }
+        }
+    }
+
+    /// The moves a strategy may pick from for one bureau. A registered
+    /// `BureauActionOwner` prices availability; without one, Economic
+    /// Planning's rows pass the cheap checks of `validateAction` (cooldown,
+    /// AP, treasury, the project cap; the Tier D gates wait for execution,
+    /// since `validateAction` itself seeds the reform laws), and the DP
+    /// bureaus' cards carry their own `isAvailable`.
+    private func bureauMoves(for bureau: ExpandedCareerTrack, game: Game) -> [BureauMove] {
+        let owner = BureauActionRegistry.owner(for: bureau)
+        if bureau == .economicPlanning {
+            let service = EconomicActionService.shared
+            let cooldowns = service.getEconomicCooldowns(for: game)
+            let activeProjects = service.getActiveProjects(for: game).count
+            var moves: [BureauMove] = []
+            for action in EconomicAction.allActions {
+                let sectors: [EconomicSector?] = action.targetType == .sector && action.targetSector == nil
+                    ? EconomicSector.allCases
+                    : [nil]
+                let variantIds: [String?] = [nil] + action.variants.map { $0.id }
+                for variantId in variantIds {
+                    for sector in sectors {
+                        let target = sector.map { DirectiveTarget.sector($0.rawValue) }
+                        if let owner {
+                            guard owner.availability(of: action.id, target: target, game: game) == nil else { continue }
+                        } else {
+                            guard !cooldowns.isOnCooldown(actionId: action.id, currentTurn: game.turnNumber),
+                                  game.actionPoints >= action.costAP else { continue }
+                            let effects = action.variant(withId: variantId)?.successEffects ?? action.successEffects
+                            if effects.treasuryChange < 0, game.treasury < abs(effects.treasuryChange) { continue }
+                            if action.successEffects.startsProject, activeProjects >= 3 { continue }
+                        }
+                        moves.append(BureauMove(bureau: bureau, actionId: action.id, variantId: variantId, target: target))
+                    }
+                }
+            }
+            return moves
+        }
+        return Self.bureauDirectiveTasks(for: bureau, game: game)
+            .filter { task in
+                if let owner { return owner.availability(of: task.actionId, target: nil, game: game) == nil }
+                return task.isAvailable
+            }
+            .map { BureauMove(bureau: bureau, actionId: $0.actionId) }
+    }
+
+    /// Execute a bureau move the UI's way: Economic Planning through
+    /// EconomicActionService.executeAction (AP, at once), the DP bureaus
+    /// through TurnCoordinator.executeDirective. Returns false when refused.
+    private func executeBureauMove(_ move: BureauMove, game: Game) -> Bool {
+        if move.bureau == .economicPlanning {
+            guard let action = EconomicAction.allActions.first(where: { $0.id == move.actionId }) else { return false }
+            var sector: EconomicSector?
+            if case .sector(let raw)? = move.target { sector = EconomicSector(rawValue: raw) }
+            let apBefore = game.actionPoints
+            let result = EconomicActionService.shared.executeAction(
+                action,
+                targetSector: sector,
+                variantId: move.variantId,
+                for: game,
+                modelContext: context
+            )
+            return result.succeeded || result.roll > 0 || result.projectStarted != nil || game.actionPoints < apBefore
+        }
+
+        guard let task = Self.bureauDirectiveTasks(for: move.bureau, game: game)
+            .first(where: { $0.actionId == move.actionId }) else { return false }
+        // P0-merge: new signature — executeDirective takes one DirectiveTarget.
+        // Until then the targets the old parameters can carry are mapped
+        // (characters and countries) and the rest (.faction, .segment,
+        // .region, .post, .issue, .treaty, .detention) fall back to each
+        // service's auto-pick; viaCommittee (R21's Put to the Committee)
+        // waits on the same change.
+        var character: GameCharacter?
+        var country: ForeignCountry?
+        switch move.target {
+        case .character(let id)?, .cadre(let id)?:
+            character = game.characters.first { $0.id == id }
+        case .country(let id)?:
+            country = game.foreignCountries.first { $0.countryId == id }
+        default:
+            break
+        }
+        let outcome = TurnCoordinator.shared.executeDirective(
+            task,
+            game: game,
+            modelContext: context,
+            targetCountry: country,
+            targetOfficer: character,
+            targetOfficial: character,
+            targetCharacter: character
+        )
+        return outcome.operationInitiated
+    }
+
+    /// Directive cards for a bureau, as DirectivePhaseView builds them
+    /// (generateDirectiveTasks): Security's BureauTasks from
+    /// BureauOperationsService, and `dir_<id>` cards from the Party,
+    /// Military and State Ministry action lists (the view has no Party cards
+    /// yet; 10.3.3 adds them). Foreign Affairs has its own mirror below.
+    /// P0-merge: BureauTask.directiveTasks replaces this mirror.
+    static func bureauDirectiveTasks(for bureau: ExpandedCareerTrack, game: Game) -> [BureauTask] {
+        let positionIndex = game.currentPositionIndex
+        func cards<T>(
+            _ actions: [T], category: String,
+            minPosition: (T) -> Int, id: (T) -> String, name: (T) -> String, description: (T) -> String,
+            iconName: (T) -> String, cooldown: (T) -> Int, executionTurns: (T) -> Int, risk: (T) -> BureauRiskLevel
+        ) -> [BureauTask] {
+            actions
+                .filter { minPosition($0) <= positionIndex }
+                .map { action in
+                    let execTurns = executionTurns(action)
+                    return BureauTask(
+                        id: "dir_\(id(action))",
+                        bureauTrack: bureau.rawValue,
+                        name: name(action),
+                        briefDescription: description(action),
+                        iconName: iconName(action),
+                        actionId: id(action),
+                        actionCategory: category,
+                        minimumPosition: minPosition(action),
+                        cooldownTurns: cooldown(action),
+                        estimatedDuration: execTurns > 1 ? execTurns : nil,
+                        riskLevel: risk(action),
+                        potentialEffects: []
+                    )
+                }
+        }
+
+        switch bureau {
+        case .securityServices:
+            return BureauOperationsService.shared.getAvailableTasks(for: bureau, game: game)
+        case .partyApparatus:
+            return cards(
+                PartyAction.allActions, category: "party",
+                minPosition: { $0.minimumPositionIndex }, id: { $0.id },
+                name: { $0.name }, description: { $0.description }, iconName: { $0.iconName },
+                cooldown: { $0.cooldownTurns }, executionTurns: { $0.executionTurns },
+                risk: { bureauRisk($0.riskLevel) }
+            )
+        case .militaryPolitical:
+            return cards(
+                MilitaryAction.allActions, category: "military",
+                minPosition: { $0.minimumPositionIndex }, id: { $0.id },
+                name: { $0.name }, description: { $0.description }, iconName: { $0.iconName },
+                cooldown: { $0.cooldownTurns }, executionTurns: { $0.executionTurns },
+                risk: { bureauRisk($0.riskLevel) }
+            )
+        case .stateMinistry:
+            return cards(
+                StateMinistryAction.allActions, category: "stateMinistry",
+                minPosition: { $0.category.minimumPositionIndex }, id: { $0.id },
+                name: { $0.name }, description: { $0.description }, iconName: { $0.iconName },
+                cooldown: { $0.cooldownTurns }, executionTurns: { $0.executionTurns },
+                risk: { bureauRisk($0.riskLevel) }
+            )
+        case .foreignAffairs:
+            return diplomaticDirectiveTasks(game: game)
+        case .economicPlanning, .shared, .regional:
+            return []
+        }
+    }
+
+    // The risk mappings DirectivePhaseView.mapRisk applies to the bureau cards.
+    private static func bureauRisk(_ risk: PartyRiskLevel) -> BureauRiskLevel {
+        switch risk {
+        case .routine: return .minimal
+        case .moderate: return .moderate
+        case .significant, .major: return .high
+        case .extreme: return .critical
+        }
+    }
+
+    private static func bureauRisk(_ risk: MilitaryRiskLevel) -> BureauRiskLevel {
+        switch risk {
+        case .routine: return .minimal
+        case .moderate: return .moderate
+        case .significant, .major: return .high
+        case .extreme: return .critical
+        }
+    }
+
+    private static func bureauRisk(_ risk: MinistryRiskLevel) -> BureauRiskLevel {
+        switch risk {
+        case .routine: return .minimal
+        case .moderate: return .moderate
+        case .significant, .major: return .high
+        case .extreme: return .critical
+        }
+    }
+
     private static let boardLogKinds: Set<String> = ["plenum", "plenum_gambit_leaked", "plenum_gambit_answer", "sidelined"]
 
     private func collectBoardLog(_ result: inout SimulationResult, game: Game) {
@@ -956,6 +1540,7 @@ final class SimulationRunner {
 
     /// Foreign Affairs directive tasks, generated exactly the way
     /// DirectivePhaseView.generateDiplomaticTasks builds them for the UI.
+    /// P0-merge: BureauTask.directiveTasks replaces this mirror.
     static func diplomaticDirectiveTasks(game: Game) -> [BureauTask] {
         let positionIndex = game.currentPositionIndex
         return DiplomaticAction.allActions
@@ -984,6 +1569,24 @@ final class SimulationRunner {
                     potentialEffects: []
                 )
             }
+    }
+
+    // MARK: - Recording
+
+    /// Which chiefs acted on neglect this turn (§8.4 runner change 6). The
+    /// chief acts when a bureau's counter reaches `bureauNeglectThreshold`
+    /// and resets it, so a counter one short of the threshold that is now
+    /// zero means a penalty, unless the runner directed that bureau this
+    /// turn (a directive also resets the counter).
+    private func recordNeglectPenalties(before: [String: Int], game: Game, into ledger: inout SimulationTurnLedger) {
+        let after = game.bureauNeglectTurns
+        let threshold = BalanceConfig.bureauNeglectThreshold
+        for track in ExpandedCareerTrack.allCases {
+            let key = track.rawValue
+            guard (before[key] ?? 0) + 1 >= threshold, (after[key] ?? 0) == 0,
+                  !ledger.bureausDirected.contains(key) else { continue }
+            ledger.neglectPenalties.append(key)
+        }
     }
 
     private func recordStats(_ game: Game, into result: inout SimulationResult) {
@@ -1037,4 +1640,3 @@ final class SimulationRunner {
         }
     }
 }
-
