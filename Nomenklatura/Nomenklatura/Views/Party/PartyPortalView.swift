@@ -2,13 +2,12 @@
 //  PartyPortalView.swift
 //  Nomenklatura
 //
-//  Party Apparatus Bureau Portal - CCP organizational operations
-//  Modeled on Organization Dept, Propaganda Dept, United Front, Central Party School
-//
-//  Three sections:
+//  Party Apparatus Bureau Portal: the Party's machine for governing its own
+//  governors (design §10.3). Three sections:
 //  - Overview: Party situation and organs
-//  - Campaigns: Active ideological campaigns
-//  - Actions: Execute party actions based on position
+//  - Campaigns: the running dissolution or campaign
+//  - Actions: the bureau's actions, grouped by organ, plus the APPOINTMENTS
+//    link to Dossier → BOARD. Every action costs 1 DP on every surface (R17).
 //
 
 import SwiftUI
@@ -243,10 +242,10 @@ struct PartyPositionBanner: View {
         }
     }
 
-    private var ccpEquivalent: String {
+    private var rankTitle: String {
         guard hasAuthority else { return "No Party Apparatus Authority" }
         // Player is General Secretary — all categories are available
-        return PartyActionCategory.allCases.last?.ccpEquivalent ?? "Grassroots Party Member"
+        return PartyActionCategory.allCases.last?.rankTitle ?? "Grassroots Party Member"
     }
 
     private var headerText: String {
@@ -279,7 +278,7 @@ struct PartyPositionBanner: View {
                         .foregroundColor(theme.inkLight)
                 }
 
-                Text(ccpEquivalent)
+                Text(rankTitle)
                     .font(.system(size: 9))
                     .foregroundColor(theme.inkGray)
             }
@@ -483,12 +482,23 @@ struct PartyOrganRow: View {
         case .propagandaDept:
             return game.popularSupport >= 50 ? "Effective" : "Struggling"
         case .unitedFrontDept:
-            return game.internationalStanding >= 50 ? "Engaged" : "Isolated"
+            // The councils Common Cause has seated (§10.3.4's organ row).
+            let seated = PartyActionService.shared.commonCauseLedger(for: game).values.filter(\.active).count
+            return seated == 0 ? "No councils" : "\(seated) council\(seated == 1 ? "" : "s") seated"
         case .centralPartySchool:
             return game.eliteLoyalty >= 50 ? "Training" : "Undermined"
         case .disciplineInspection:
             return game.stability >= 50 ? "Vigilant" : "Compromised"
-        case .secretariat, .generalOffice:
+        case .secretariat:
+            // A carried report's Committee mandate, else the plenum's cooldown.
+            let mandateUntil = game.intVariable(PartyActionService.plenumMandateKey)
+            if mandateUntil > game.turnNumber {
+                return "Mandate: \(mandateUntil - game.turnNumber)t"
+            }
+            let cooldowns = PartyActionService.shared.getPartyCooldowns(for: game)
+            let remaining = cooldowns.turnsRemaining(actionId: PartyActionService.plenumActionId, currentTurn: game.turnNumber)
+            return remaining > 0 ? "Plenum in \(remaining)t" : "Plenum available"
+        case .generalOffice:
             return game.standing >= 50 ? "Functioning" : "Disrupted"
         }
     }
@@ -678,11 +688,13 @@ struct PartyActionsSection: View {
         return PartyAction.allActions
     }
 
-    private var groupedActions: [(PartyActionCategory, [PartyAction])] {
-        let grouped = Dictionary(grouping: availableActions) { $0.category }
-        return PartyActionCategory.allCases.compactMap { category in
-            guard let actions = grouped[category], !actions.isEmpty else { return nil }
-            return (category, actions)
+    /// Grouped by the organ that runs each action: rank tiers are cosmetic
+    /// for a General Secretary (§10.3.4).
+    private var groupedActions: [(PartyOrgan, [PartyAction])] {
+        let grouped = Dictionary(grouping: availableActions) { $0.organ }
+        return PartyOrgan.allCases.compactMap { organ in
+            guard let actions = grouped[organ], !actions.isEmpty else { return nil }
+            return (organ, actions)
         }
     }
 
@@ -698,16 +710,21 @@ struct PartyActionsSection: View {
                     requiredTrack: "Party Apparatus",
                     accentColor: Color(hex: "#CC0000")
                 )
-            } else if groupedActions.isEmpty {
-                NoPartyActionsView()
             } else {
-                ForEach(groupedActions, id: \.0) { category, actions in
-                    PartyActionCategorySection(
-                        category: category,
-                        actions: actions,
-                        game: game,
-                        modelContext: modelContext
-                    )
+                // Appointments are the board's: a link, not an action (§10.3.2).
+                PartyAppointmentsLinkCard(game: game)
+
+                if groupedActions.isEmpty {
+                    NoPartyActionsView()
+                } else {
+                    ForEach(groupedActions, id: \.0) { organ, actions in
+                        PartyOrganActionSection(
+                            organ: organ,
+                            actions: actions,
+                            game: game,
+                            modelContext: modelContext
+                        )
+                    }
                 }
             }
         }
@@ -742,8 +759,88 @@ struct NoPartyActionsView: View {
     }
 }
 
-struct PartyActionCategorySection: View {
-    let category: PartyActionCategory
+// MARK: - Appointments Link Card
+
+/// APPOINTMENTS: a link to Dossier → BOARD's candidate cards for a vacant
+/// post. Picking a card runs the board's Appoint with its own AP and
+/// committee rules; the Party has no appointment action of its own.
+struct PartyAppointmentsLinkCard: View {
+    @Bindable var game: Game
+    @Environment(\.theme) var theme
+    @State private var showingBoard = false
+
+    private var vacancies: Int {
+        NomenklaturaService.shared.vacantPosts(in: game).count
+    }
+
+    var body: some View {
+        Button {
+            showingBoard = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "person.crop.rectangle.badge.checkmark")
+                    .font(.system(size: 16))
+                    .foregroundColor(Color(hex: "#CC0000"))
+                    .frame(width: 24)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("APPOINTMENTS")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1)
+                        .foregroundColor(theme.inkGray)
+
+                    Text("The board owns appointments. Fill a vacant post from its candidate cards on Dossier → BOARD.")
+                        .font(.system(size: 10))
+                        .foregroundColor(theme.inkBlack)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("\(vacancies)")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(vacancies > 0 ? Color(hex: "#CC0000") : theme.inkGray)
+                    Text("VACANT")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundColor(theme.inkLight)
+                }
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9))
+                    .foregroundColor(theme.inkLight)
+            }
+            .padding(12)
+            .background(theme.parchmentDark)
+            .cornerRadius(8)
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(theme.borderTan, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .sheet(isPresented: $showingBoard) {
+            NavigationStack {
+                ScrollView {
+                    NomenklaturaBoardView(game: game)
+                        .padding(.horizontal, 15)
+                        .padding(.bottom, 40)
+                }
+                .background(theme.parchment)
+                .navigationTitle("The Board")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showingBoard = false }
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct PartyOrganActionSection: View {
+    let organ: PartyOrgan
     let actions: [PartyAction]
     @Bindable var game: Game
     let modelContext: ModelContext
@@ -752,16 +849,16 @@ struct PartyActionCategorySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(category.displayName.uppercased())
+                Image(systemName: organ.iconName)
+                    .font(.system(size: 11))
+                    .foregroundColor(Color(hex: "#CC0000"))
+
+                Text(organ.displayName.uppercased())
                     .font(.system(size: 10, weight: .bold))
                     .tracking(1)
                     .foregroundColor(theme.inkGray)
 
                 Spacer()
-
-                Text(category.ccpEquivalent)
-                    .font(.system(size: 9))
-                    .foregroundColor(theme.inkLight)
             }
 
             ForEach(actions, id: \.id) { action in
@@ -773,12 +870,8 @@ struct PartyActionCategorySection: View {
         .cornerRadius(8)
         .overlay(
             RoundedRectangle(cornerRadius: 8)
-                .stroke(categoryBorderColor(category), lineWidth: 1)
+                .stroke(Color(hex: "#CC0000").opacity(0.35), lineWidth: 1)
         )
-    }
-
-    private func categoryBorderColor(_ category: PartyActionCategory) -> Color {
-        Color(hex: category.color).opacity(0.5)
     }
 }
 
@@ -788,44 +881,74 @@ struct PartyActionRow: View {
     let modelContext: ModelContext
     @Environment(\.theme) var theme
     @State private var showingConfirmation = false
-    @State private var showingCadrePicker = false
     @State private var showingFactionPicker = false
+    @State private var showingSegmentPicker = false
     @State private var showingMotionPicker = false
-    @State private var selectedCadre: GameCharacter?
     @State private var selectedFaction: GameFaction?
+    @State private var selectedSegment: SegmentId?
     @State private var selectedMotion: PlenumMotion?
+    /// Put to the Committee (R21) instead of acting now.
+    @State private var committeePath = false
     @State private var lastResult: PartyActionService.ExecutionResult?
 
     private let actionService = PartyActionService.shared
 
     private var isPlenum: Bool { action.id == PartyActionService.plenumActionId }
 
-    /// Validation preview — once a cadre is picked this includes the target's
-    /// difficulty modifier, so the confirmation chance matches the real roll.
+    /// A Committee-flagged action other than the plenum offers Put to the
+    /// Committee; the plenum is the Standing Committee overruled (R21).
+    private var offersCommitteePath: Bool {
+        action.requiresCommitteeApproval && !isPlenum
+    }
+
+    private var currentTarget: DirectiveTarget? {
+        if let faction = selectedFaction { return .faction(faction.factionId) }
+        if let segment = selectedSegment { return .segment(segment) }
+        return nil
+    }
+
+    /// Validation preview against the chosen target, so the confirmation
+    /// chance matches the chance the service will roll.
     private var validation: ActionValidationResult {
-        actionService.validateAction(action, targetCadre: selectedCadre, for: game)
+        actionService.validateAction(action, target: currentTarget, for: game)
     }
 
     private var hasSelectedTarget: Bool {
-        selectedCadre != nil || selectedFaction != nil || selectedMotion != nil
+        selectedFaction != nil || selectedSegment != nil || selectedMotion != nil
     }
 
-    /// Confirmation copy — surfaces the chosen target so the player sees
-    /// exactly whom or what they are about to move against.
+    /// The one price every surface shows (R17): 1 DP plus the one-off treasury.
+    private var priceLabel: String {
+        action.treasuryCost > 0 ? "1 DP + \(action.treasuryCost) treasury" : "1 DP"
+    }
+
+    /// Confirmation copy — surfaces the chosen target and the four costs so
+    /// the player sees exactly whom or what they are about to move against,
+    /// and what it costs the regime.
     private var confirmationDescription: String {
         var description = action.detailedDescription
-        if let cadre = selectedCadre {
-            description += "\n\nTarget: \(cadre.name)"
-        } else if let faction = selectedFaction {
+        if committeePath {
+            description += "\n\nPut to the Standing Committee: the item is voted at its next meeting and launches only if it carries. The cooldown starts now; the treasury is charged if it passes."
+        }
+        if let faction = selectedFaction {
             description += "\n\nTarget: \(faction.name)"
+        } else if let segment = selectedSegment {
+            description += "\n\nTarget: \(segment.displayName) — \(PartyActionService.commonCauseChannelName(segment))"
         } else if let motion = selectedMotion {
             let projected = NomenklaturaService.shared.projectedVotes(on: motion, game: game) ?? 0
             description += "\n\nMotion: \(motion.title). Projected \(projected) of \(NomenklaturaCatalog.totalVotes) with you; \(NomenklaturaCatalog.majority) carry it."
         }
+        description += "\n\nPrice: \(priceLabel)."
+        if !action.rollsDice {
+            description += " No roll: it takes effect when signed."
+        }
+        let costs = action.fourCosts
+        description += "\n\nFiscal: \(costs.fiscal)\nInformational: \(costs.informational)\nAgent: \(costs.agent)\nBacklash: \(costs.backlash)\nOverused: \(costs.overused)"
         return description
     }
 
-    /// For the plenum there is no roll — the chance is the count's.
+    /// For the plenum there is no roll — the chance is the count's. The other
+    /// no-roll actions show 100.
     private var confirmationChance: Int {
         guard isPlenum, let motion = selectedMotion,
               let chance = NomenklaturaService.shared.carryChance(on: motion, game: game) else {
@@ -856,16 +979,33 @@ struct PartyActionRow: View {
                 Spacer()
 
                 if validation.canExecute {
-                    Button(action: { beginActionFlow() }) {
-                        Text(action.actionVerb)
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(Color(hex: "#CC0000"))
-                            .cornerRadius(4)
+                    HStack(spacing: 6) {
+                        if offersCommitteePath {
+                            Button(action: { beginActionFlow(viaCommittee: true) }) {
+                                Text("TO COMMITTEE")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundColor(Color(hex: "#CC0000"))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 6)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .stroke(Color(hex: "#CC0000").opacity(0.6), lineWidth: 1)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        Button(action: { beginActionFlow(viaCommittee: false) }) {
+                            Text(action.actionVerb)
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Color(hex: "#CC0000"))
+                                .cornerRadius(4)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 } else {
                     Text(validation.reason ?? "Unavailable")
                         .font(.system(size: 8))
@@ -877,12 +1017,20 @@ struct PartyActionRow: View {
 
             if validation.canExecute {
                 HStack(spacing: 16) {
+                    Text(priceLabel)
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(theme.inkBlack)
+
                     if isPlenum, let projection = NomenklaturaService.shared.projection(game: game) {
                         Text("CC with you: \(projection.withYou)/\(NomenklaturaCatalog.totalVotes)")
                             .font(.system(size: 9))
                             .foregroundColor(theme.inkGray)
-                    } else {
+                    } else if action.rollsDice {
                         Text("Success: \(validation.successChance)%")
+                            .font(.system(size: 9))
+                            .foregroundColor(theme.inkGray)
+                    } else {
+                        Text("No roll")
                             .font(.system(size: 9))
                             .foregroundColor(theme.inkGray)
                     }
@@ -915,22 +1063,6 @@ struct PartyActionRow: View {
         .padding(10)
         .background(theme.parchment)
         .cornerRadius(6)
-        .sheet(isPresented: $showingCadrePicker) {
-            PartyCadreSelectionSheet(
-                action: action,
-                game: game,
-                onSelect: { cadre in
-                    selectedCadre = cadre
-                    showingCadrePicker = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                        showingConfirmation = true
-                    }
-                },
-                onCancel: {
-                    showingCadrePicker = false
-                }
-            )
-        }
         .sheet(isPresented: $showingFactionPicker) {
             PartyFactionSelectionSheet(
                 action: action,
@@ -944,6 +1076,23 @@ struct PartyActionRow: View {
                 },
                 onCancel: {
                     showingFactionPicker = false
+                    committeePath = false
+                }
+            )
+        }
+        .sheet(isPresented: $showingSegmentPicker) {
+            PartySegmentSelectionSheet(
+                action: action,
+                game: game,
+                onSelect: { segment in
+                    selectedSegment = segment
+                    showingSegmentPicker = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        showingConfirmation = true
+                    }
+                },
+                onCancel: {
+                    showingSegmentPicker = false
                 }
             )
         }
@@ -965,62 +1114,71 @@ struct PartyActionRow: View {
         }
         .sheet(isPresented: $showingConfirmation) {
             ActionConfirmationSheet(
-                title: action.name,
+                title: committeePath ? "\(action.name) — To the Committee" : action.name,
                 description: confirmationDescription,
                 successChance: confirmationChance,
                 riskLevel: action.riskLevel.displayName,
                 riskColor: riskColor(action.riskLevel),
                 accentColor: Color(hex: "#CC0000"),
-                actionVerb: action.actionVerb,
+                actionVerb: committeePath ? "QUEUE" : action.actionVerb,
                 onConfirm: {
                     executeAction()
                     showingConfirmation = false
                 },
                 onCancel: {
                     showingConfirmation = false
-                    selectedCadre = nil
-                    selectedFaction = nil
-                    selectedMotion = nil
+                    clearSelection()
                 }
             )
-            .presentationDetents([.height(hasSelectedTarget ? 420 : 380)])
+            .presentationDetents([.height(hasSelectedTarget ? 520 : 480)])
             .presentationDragIndicator(.hidden)
             .presentationBackground(Color.clear)
         }
     }
 
-    /// Entry point for the action button: character- and faction-targeted
+    /// Entry point for the action buttons: faction- and segment-targeted
     /// actions route through a picker first (tap action → picker → confirm);
-    /// everything else goes straight to confirmation.
-    private func beginActionFlow() {
+    /// the plenum picks its motion; everything else goes straight to confirmation.
+    private func beginActionFlow(viaCommittee: Bool) {
+        committeePath = viaCommittee
         // A plenum needs a motion before it needs a confirmation.
         if isPlenum && NomenklaturaService.shared.board(in: game) != nil {
             showingMotionPicker = true
             return
         }
         switch action.targetType {
-        case .character:
-            showingCadrePicker = true
         case .faction:
             showingFactionPicker = true
+        case .segment:
+            showingSegmentPicker = true
         default:
             showingConfirmation = true
         }
     }
 
     private func executeAction() {
-        lastResult = actionService.executeAction(
-            action,
-            targetCadre: selectedCadre,
-            targetDepartment: nil,
-            targetFactionId: selectedFaction?.factionId,
-            plenumMotion: selectedMotion,
-            for: game,
-            modelContext: modelContext
-        )
-        selectedCadre = nil
+        // P0-merge: draft via DirectiveDraftStore — the portal drafts and the
+        // directive phase signs (R17); the DP is spent only in
+        // TurnCoordinator.executeDirective. Nothing is charged here.
+        if committeePath {
+            lastResult = actionService.queueForCommittee(action, target: currentTarget, game: game)
+        } else {
+            lastResult = actionService.executeAction(
+                action,
+                target: currentTarget,
+                plenumMotion: selectedMotion,
+                for: game,
+                modelContext: modelContext
+            )
+        }
+        clearSelection()
+    }
+
+    private func clearSelection() {
         selectedFaction = nil
+        selectedSegment = nil
         selectedMotion = nil
+        committeePath = false
     }
 
     private func riskColor(_ risk: PartyRiskLevel) -> Color {
@@ -1034,24 +1192,22 @@ struct PartyActionRow: View {
     }
 }
 
-// MARK: - Cadre Selection Sheet
+// MARK: - Segment Selection Sheet
 
-/// Cadre picker for character-targeted party actions (e.g. Approve Senior
-/// Appointments). Mirrors SecurityPortalView's TargetSelectionSheet; the
-/// candidate list comes from PartyActionService.eligibleAppointmentTargets so
-/// the picker shows exactly what the service will accept, and each row
-/// previews the success chance including that cadre's difficulty modifier.
-struct PartyCadreSelectionSheet: View {
+/// Segment picker for Common Cause Work. Lists the six segments a channel
+/// reaches (no periphery channel), with the post that runs each channel, its
+/// holder and whether a council already sits.
+struct PartySegmentSelectionSheet: View {
     let action: PartyAction
     let game: Game
-    let onSelect: (GameCharacter) -> Void
+    let onSelect: (SegmentId) -> Void
     let onCancel: () -> Void
     @Environment(\.theme) var theme
 
-    private var eligibleTargets: [GameCharacter] {
-        PartyActionService.shared
-            .eligibleAppointmentTargets(for: game)
-            .sorted { ($0.positionIndex ?? 0) > ($1.positionIndex ?? 0) }
+    private let service = PartyActionService.shared
+
+    private var councils: [String: PartyActionService.CommonCauseCouncil] {
+        service.commonCauseLedger(for: game)
     }
 
     var body: some View {
@@ -1067,80 +1223,83 @@ struct PartyCadreSelectionSheet: View {
                         .font(theme.headerFont)
                         .foregroundColor(theme.inkBlack)
 
-                    Text("Select a cadre for senior appointment")
+                    Text("Choose whose leaders to seat. At most \(BalanceConfig.partyCommonCauseMaxActive) councils sit at once; a repeat refreshes a council that already sits.")
                         .font(theme.tagFont)
                         .foregroundColor(theme.inkGray)
+                        .multilineTextAlignment(.center)
                 }
                 .padding()
                 .frame(maxWidth: .infinity)
                 .background(theme.parchmentDark)
 
-                // Candidates list
-                if eligibleTargets.isEmpty {
-                    VStack(spacing: 12) {
-                        Image(systemName: "person.slash")
-                            .font(.system(size: 32))
-                            .foregroundColor(theme.inkLight)
-
-                        Text("No Eligible Cadres")
-                            .font(theme.bodyFont)
-                            .foregroundColor(theme.inkBlack)
-
-                        Text("No cadres currently hold a promotable position.")
-                            .font(theme.tagFont)
-                            .foregroundColor(theme.inkGray)
-                            .multilineTextAlignment(.center)
-                    }
-                    .padding(40)
-
-                    Spacer()
-                } else {
-                    List(eligibleTargets, id: \.id) { cadre in
-                        Button {
-                            onSelect(cadre)
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(cadre.name)
-                                        .font(theme.bodyFont)
-                                        .foregroundColor(theme.inkBlack)
-
-                                    Text("Position \(cadre.positionIndex ?? 0) - \(cadre.positionTrack ?? "Unknown")")
-                                        .font(theme.tagFont)
-                                        .foregroundColor(theme.inkGray)
-                                }
-
-                                Spacer()
-
-                                // Per-cadre success preview (includes target
-                                // difficulty modifier)
-                                let chance = PartyActionService.shared.calculateSuccessChance(
-                                    action, targetCadre: cadre, for: game
-                                )
-                                Text("\(chance)%")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundColor(partySuccessChanceColor(chance))
-
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 9))
-                                    .foregroundColor(theme.inkLight)
-                            }
-                            .padding(.vertical, 4)
-                        }
-                    }
-                    .listStyle(.plain)
+                List(PartyActionService.commonCauseSegments, id: \.self) { segment in
+                    segmentRow(segment)
                 }
+                .listStyle(.plain)
             }
-            .navigationTitle("Select Cadre")
+            .navigationTitle("Select Segment")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        onCancel()
-                    }
+                    Button("Cancel") { onCancel() }
                 }
             }
         }
+    }
+
+    private func segmentRow(_ segment: SegmentId) -> some View {
+        let holder = service.commonCauseChannelHolder(for: segment, game: game)
+        let council = councils[segment.rawValue]
+        let sitting = council?.active == true
+        return Button {
+            onSelect(segment)
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(segment.displayName)
+                        .font(theme.bodyFont)
+                        .foregroundColor(theme.inkBlack)
+
+                    Text(PartyActionService.commonCauseChannelName(segment).capitalizedFirst)
+                        .font(theme.tagFont)
+                        .foregroundColor(theme.inkGray)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text(holder.map { "Run through \($0.name)" } ?? "Channel's post vacant")
+                        .font(theme.tagFont)
+                        .foregroundColor(holder == nil ? .orange : theme.inkGray)
+                }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 2) {
+                    if sitting, let council {
+                        Text("SITTING")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundColor(Color(hex: "#CC0000"))
+                        Text("\(max(0, council.untilTurn - game.turnNumber))t left")
+                            .font(.system(size: 9))
+                            .foregroundColor(theme.inkGray)
+                    } else {
+                        Text(String(format: "e %.2f", service.commonCauseEfficacy(for: segment, game: game)))
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundColor(theme.inkGray)
+                    }
+                }
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9))
+                    .foregroundColor(theme.inkLight)
+            }
+            .padding(.vertical, 4)
+        }
+    }
+}
+
+private extension String {
+    var capitalizedFirst: String {
+        guard let first = first else { return self }
+        return first.uppercased() + dropFirst()
     }
 }
 
@@ -1243,9 +1402,10 @@ struct PlenumMotionSelectionSheet: View {
 
 // MARK: - Faction Selection Sheet
 
-/// Faction picker for faction-targeted party actions (e.g. Purge Faction).
-/// Lists every faction except the player's own, most hostile first — the same
-/// ordering the service's auto-select fallback uses.
+/// Faction picker for faction-targeted party actions (the Snap Check, Dissolve
+/// a Faction). Lists every faction except the player's own, most hostile
+/// first — the same ordering the service's auto-select fallback uses. A
+/// faction already under a faction-scale purge is shown locked (R20).
 struct PartyFactionSelectionSheet: View {
     let action: PartyAction
     let game: Game
@@ -1301,6 +1461,7 @@ struct PartyFactionSelectionSheet: View {
                     Spacer()
                 } else {
                     List(eligibleFactions, id: \.id) { faction in
+                        let lock = PartyActionService.shared.factionCampaignLock(factionId: faction.factionId, game: game)
                         Button {
                             onSelect(faction)
                         } label: {
@@ -1317,16 +1478,23 @@ struct PartyFactionSelectionSheet: View {
                                     Text("Power \(faction.power) — Standing \(faction.playerStanding)")
                                         .font(theme.tagFont)
                                         .foregroundColor(theme.inkGray)
+
+                                    if let lock {
+                                        Text("Under \(lock)")
+                                            .font(theme.tagFont)
+                                            .foregroundColor(.orange)
+                                    }
                                 }
 
                                 Spacer()
 
-                                Image(systemName: "chevron.right")
+                                Image(systemName: lock == nil ? "chevron.right" : "lock.fill")
                                     .font(.system(size: 9))
                                     .foregroundColor(theme.inkLight)
                             }
                             .padding(.vertical, 4)
                         }
+                        .disabled(lock != nil)
                     }
                     .listStyle(.plain)
                 }
@@ -1349,16 +1517,5 @@ struct PartyFactionSelectionSheet: View {
         case 35..<60: return .orange
         default: return .red
         }
-    }
-}
-
-/// Shared success-chance tint for party target pickers (matches
-/// ActionConfirmationSheet's thresholds).
-private func partySuccessChanceColor(_ chance: Int) -> Color {
-    switch chance {
-    case 70...: return .green
-    case 50..<70: return .blue
-    case 30..<50: return .orange
-    default: return .red
     }
 }

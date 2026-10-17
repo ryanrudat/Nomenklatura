@@ -549,19 +549,26 @@ final class NomenklaturaBoardTests: XCTestCase {
         let report = try XCTUnwrap(service.availableMotions(game: game).first { $0.kind == .endorseReport })
 
         let result = PartyActionService.shared.executeAction(
-            action, targetCadre: nil, targetDepartment: nil, plenumMotion: report,
+            action, plenumMotion: report,
             for: game, modelContext: container.mainContext
         )
         XCTAssertTrue(result.succeeded)
+        XCTAssertTrue(result.tookEffect)
         XCTAssertEqual(result.roll, board(game).lastPlenum?.withYou, "The plenum's 'roll' is the count")
         XCTAssertEqual(board(game).lastPlenum?.title, report.title)
+        // The report buys a mandate, not stats (§10.3.2 hook 3).
+        XCTAssertEqual(game.intVariable(PartyActionService.plenumMandateKey),
+                       game.turnNumber + BalanceConfig.partyPlenumMandateTurns,
+                       "A carried report sets plenum_mandate_until")
+        XCTAssertTrue(PartyActionService.shared.isPlenumMandateLive(in: game))
 
         // The directive path (no motion chosen) still holds a real vote.
         let cooled = PartyActionService.shared.executeAction(
-            action, targetCadre: nil, targetDepartment: nil,
+            action,
             for: game, modelContext: container.mainContext
         )
         XCTAssertFalse(cooled.succeeded, "On cooldown after the first plenum")
+        XCTAssertFalse(cooled.tookEffect, "A refusal spends nothing")
     }
 
     func testNoConfidenceGoesToThePlenumAndExposesThePlotters() throws {
