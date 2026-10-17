@@ -6,7 +6,13 @@
 //  factional resentment, and regime weakness coalesce into an actual plot
 //  against the Chairman — one that forms silently, recruits over turns,
 //  leaks through your network, offers a dramatic decision when exposed,
-//  and climaxes in a coup attempt resolved against your real defenses.
+//  and climaxes in a coup attempt resolved against your real defenses —
+//  or, when the plotters count enough Central Committee votes, in a plenum
+//  (NomenklaturaService.conspiracyPlenumRoute), where your defense is your
+//  majority instead. On the board a plot recruits through patronage (the
+//  instigator's clients and those already against you first), its strength
+//  is the votes its members command, and a sidelined official with a tail
+//  can still lead or join one.
 //
 //  Deliberately schema-free: the single active conspiracy is JSON-encoded
 //  into game.variables["active_conspiracy"] (the RivalMove/prosecution
@@ -150,7 +156,16 @@ final class ConspiracyService {
         // Climax: the plot moves when it is strong or has waited long enough.
         let turnsActive = game.turnNumber - conspiracy.formedTurn
         if turnsActive >= BalanceConfig.conspiracyClimaxMaxTurns || (strength(of: conspiracy, in: game) >= BalanceConfig.conspiracyEarlyClimaxStrength && turnsActive >= BalanceConfig.conspiracyEarlyClimaxMinTurns) {
-            resolveCoupAttempt(conspiracy, game: game, using: &rng)
+            // Plotters who count the votes take them to a plenum, not the
+            // barracks. (The plenum draws on game.rng: hand it the live stream.)
+            let members = conspiracy.memberIds.compactMap { character($0, in: game) }.filter(\.isActive)
+            game.rng = rng
+            let plenum = NomenklaturaService.shared.conspiracyPlenumRoute(
+                members: members, forewarned: conspiracy.watchBonus, game: game)
+            rng = game.rng
+            if plenum == nil {
+                resolveCoupAttempt(conspiracy, game: game, using: &rng)
+            }
             save(nil, in: game)
             return
         }
@@ -170,19 +185,7 @@ final class ConspiracyService {
             || game.flags.contains(ChairmanHealthService.publicIllnessFlag)
         guard weakness, game.turnNumber > BalanceConfig.conspiracyFormationGraceTurns else { return }
 
-        // Embittered returnees qualify on the rank they USED to hold — the
-        // networks of a purged deputy don't vanish with the title — and for
-        // them a deep enough grudge substitutes for ambition. Revenge loop.
-        let candidates = game.characters.filter { c in
-            guard c.isActive && !c.isPatron else { return false }
-            let seniority = max(c.positionIndex ?? 0,
-                                c.isEmbitteredReturnee ? (c.previousPositionIndex ?? 0) : 0)
-            let driven = c.personalityAmbitious >= 50
-                || (c.isEmbitteredReturnee && c.grudgeMagnitude >= 50)
-            let aggrieved = c.disposition <= -20 || c.grudgeLevel <= -40
-                || (c.isRival && c.disposition <= 10)
-            return seniority >= BalanceConfig.conspiracyInstigatorMinSeniority && driven && aggrieved
-        }
+        let candidates = instigatorCandidates(game: game)
 
         var formationChance = BalanceConfig.conspiracyFormationBaseChance
         if candidates.contains(where: { $0.isEmbitteredReturnee }) { formationChance += BalanceConfig.conspiracyReturneeFormationBonus }
@@ -200,21 +203,60 @@ final class ConspiracyService {
         // Formation is silent. The Chairman learns of it the hard way.
     }
 
-    private func recruitCandidate(for instigator: GameCharacter, conspiracy: Conspiracy, game: Game, using rng: inout SeededRNG) -> GameCharacter? {
+    /// Who could start a plot: credible, driven and aggrieved. Embittered
+    /// returnees qualify on the rank they USED to hold — the networks of a
+    /// purged deputy don't vanish with the title — and for them a deep
+    /// enough grudge substitutes for ambition (the revenge loop). A sidelined
+    /// official keeps a voice through patronage: an honorary chair or an
+    /// embassy with a tail of clients behind it still counts, and a rival
+    /// you sidelined nurses the grievance.
+    /// Internal (not private) so the board tests can pin it.
+    func instigatorCandidates(game: Game) -> [GameCharacter] {
+        let service = NomenklaturaService.shared
+        return game.characters.filter { c in
+            guard c.isActive && !c.isPatron else { return false }
+            let seniority = max(c.positionIndex ?? 0,
+                                c.isEmbitteredReturnee ? (c.previousPositionIndex ?? 0) : 0)
+            let sidelinedVoice = service.hasSidelinedVoice(c, in: game)
+            let driven = c.personalityAmbitious >= 50
+                || (c.isEmbitteredReturnee && c.grudgeMagnitude >= 50)
+            let aggrieved = c.disposition <= -20 || c.grudgeLevel <= -40
+                || (c.isRival && c.disposition <= 10)
+                || (sidelinedVoice && wasSidelinedRival(c, in: game) && c.disposition <= 10)
+            return (seniority >= BalanceConfig.conspiracyInstigatorMinSeniority || sidelinedVoice) && driven && aggrieved
+        }
+    }
+
+    /// Internal (not private) so the board tests can drive it directly.
+    func recruitCandidate(for instigator: GameCharacter, conspiracy: Conspiracy, game: Game, using rng: inout SeededRNG) -> GameCharacter? {
+        let service = NomenklaturaService.shared
+        let board = service.board(in: game)
+        let instigatorKey = instigator.id.uuidString
+        // On the board a plot recruits through patronage: the instigator's
+        // own clients, and the holders already voting against you.
+        func isClient(_ c: GameCharacter) -> Bool { board?.patronOf[c.id.uuidString] == instigatorKey }
+        func isAgainstYou(_ c: GameCharacter) -> Bool {
+            guard let board, service.holdsWorkingPost(c, in: game) else { return false }
+            return service.stance(forScore: service.stanceScore(of: c, board: board, game: game)) == .against
+        }
         let pool = game.characters.filter { c in
-            guard c.isActive && !c.isPatron
+            guard c.isActive && !c.isPatron && service.isPoliticalActor(c)
                     && !conspiracy.memberIds.contains(c.templateId)
                     && c.fearLevel <= BalanceConfig.npcHighFearThreshold else { return false }   // the terrified do not conspire
             let seniority = max(c.positionIndex ?? 0,
                                 c.isEmbitteredReturnee ? (c.previousPositionIndex ?? 0) : 0)
-            guard seniority >= 4 else { return false }
-            return (c.disposition < 25 && c.grudgeLevel < -20)
+            guard seniority >= 4 || isClient(c) || service.hasSidelinedVoice(c, in: game) else { return false }
+            return isClient(c) || isAgainstYou(c)
+                || (c.disposition < 25 && c.grudgeLevel < -20)
                 || (c.factionId != nil && c.factionId == instigator.factionId && c.disposition < 35)
                 || c.isEmbitteredReturnee   // the returned need no other reason
         }
+        // The instigator's people and your open opponents are asked first.
+        let firstAsked = pool.filter { isClient($0) || isAgainstYou($0) }
+        let asked = firstAsked.isEmpty ? pool : firstAsked
         // The returned conspire first — weight embittered returnees triple.
-        var weighted = pool
-        for c in pool where c.isEmbitteredReturnee {
+        var weighted = asked
+        for c in asked where c.isEmbitteredReturnee {
             weighted.append(c)
             weighted.append(c)
         }
@@ -356,8 +398,17 @@ final class ConspiracyService {
 
     // MARK: - Helpers
 
-    private func strength(of conspiracy: Conspiracy, in game: Game) -> Int {
-        conspiracy.memberIds.compactMap { character($0, in: game) }
+    /// Internal (not private) so the board tests can pin it.
+    func strength(of conspiracy: Conspiracy, in game: Game) -> Int {
+        // On the board a plot is as strong as the votes its members command:
+        // their own delegations plus their clients'.
+        let service = NomenklaturaService.shared
+        if let board = service.board(in: game) {
+            return conspiracy.memberIds.compactMap { character($0, in: game) }
+                .reduce(0) { $0 + service.commandedVotes(of: $1, board: board, game: game) }
+                + conspiracy.memberIds.count * BalanceConfig.conspiracyStrengthPerMember
+        }
+        return conspiracy.memberIds.compactMap { character($0, in: game) }
             .reduce(0) { total, member in
                 // Returnees plot with the residual networks of the rank they
                 // held before the fall (slightly decayed) — a purged deputy
@@ -370,6 +421,11 @@ final class ConspiracyService {
 
     private func character(_ templateId: String, in game: Game) -> GameCharacter? {
         game.characters.first { $0.templateId == templateId }
+    }
+
+    /// A former principal rival you sent to an honorary chair or an embassy.
+    private func wasSidelinedRival(_ character: GameCharacter, in game: Game) -> Bool {
+        !character.isRival && game.flags.contains("rival_designated_\(character.id.uuidString)")
     }
 
     /// Stage the full-screen Constructivist overlay for the next briefing.
