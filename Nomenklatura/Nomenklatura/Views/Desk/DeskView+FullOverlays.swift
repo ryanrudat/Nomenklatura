@@ -211,7 +211,8 @@ extension DeskView {
             }
         } else if event.eventType == .characterSummons || event.priority >= .urgent {
             SummonsOverlayView(event: event, game: game) {
-                handleDynamicEventDismissed(event.responseOptions?.first)
+                // One button: a climax's default answer (§7.4.4), else the first option.
+                handleDynamicEventDismissed(DynamicEventResponseService.shared.defaultResponse(for: event) ?? event.responseOptions?.first)
             }
         } else {
             DynamicEventView(

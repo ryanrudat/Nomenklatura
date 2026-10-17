@@ -3563,6 +3563,31 @@ extension Game {
             variables["rng_seed"] = String(newValue.currentState)
         }
     }
+
+    /// A generator for texture that must never move the pipeline's stream:
+    /// newspapers, samizdat, Grid texture (design §8.2.7). Seeded from the
+    /// saved seed, the turn and a hash of `salt`, so the same save, turn and
+    /// salt give the same draws while `rng` is neither advanced nor written.
+    /// Callers hold the result locally and never assign it back. The saved
+    /// seed moves with every pipeline draw, so derive once at a fixed point
+    /// in the turn (or cache by turn) rather than on every view refresh.
+    func derivedRNG(salt: String) -> SeededRNG {
+        // A game that has not drawn yet has no saved seed; the per-game
+        // replay seed is persisted, unlike `hashValue`, so it stands in.
+        let base = variables["rng_seed"] ?? replaySeed
+        return SeededRNG(seed: Self.fnv1a("\(base)|\(turnNumber)|\(salt)"))
+    }
+
+    /// 64-bit FNV-1a over UTF-8. Stable across launches and platforms, which
+    /// `Hasher` is not (its seed changes per process).
+    static func fnv1a(_ string: String) -> UInt64 {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in string.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x0000_0100_0000_01b3
+        }
+        return hash
+    }
 }
 
 // MARK: - Staged Removal

@@ -64,8 +64,12 @@ final class TurnCoordinator {
     /// this; their own bookkeeping (journal, cooldowns) stays with them.
     func applyDynamicEventResponse(_ response: EventResponse, game: Game) {
         // Effects and flags — routed to the region or country the event is
-        // about when the response names one (DynamicEventResponseService) —
+        // about when the response names one, and to the registered owner of
+        // a control-state route (society:, srv:, firm:, abroad:, tw_) through
+        // ControlRouteHandlers (DynamicEventResponseService; design §8.3) —
         // then the board's own responses (plenum leaks, sweeps, lobbying).
+        // A dismissal with no answer reaches here through
+        // DynamicEventResponseService.applyDefaultResponse (§7.4.4).
         DynamicEventResponseService.shared.apply(response, game: game)
         NomenklaturaService.shared.handleEventResponse(response, game: game)
     }
