@@ -15,6 +15,12 @@ class EconomyService {
 
     static let shared = EconomyService()
 
+    /// This turn's pull on national industrial output: the sector focuses,
+    /// the industry share and the major industrial regions. It shifts where
+    /// the figure settles (settleIndustrialOutput) instead of adding to it
+    /// every turn, which pinned it at 100 by turn 8 in every game.
+    private var industrialPull = 0
+
     // MARK: - Economic Report
 
     struct EconomicReport {
@@ -240,14 +246,18 @@ class EconomyService {
             projectedValue: max(0, min(100, game.stability + stabilityDelta))
         ))
 
-        // Industrial — small drift from sector focus stability; we surface
-        // current value only since the recipe sim is too involved.
+        // Industrial — the drift toward what the industrial sectors produce,
+        // using last turn's focus/share/regional pull.
+        let industrialDelta = driftStep(
+            from: game.industrialOutput,
+            to: industrialOutputTarget(game: game, pull: game.intVariable(Self.industrialPullKey))
+        )
         stats.append(ForecastStatLine(
             key: "industrialOutput",
             label: "Industrial",
-            projectedDelta: 0,
+            projectedDelta: industrialDelta,
             currentValue: game.industrialOutput,
-            projectedValue: game.industrialOutput
+            projectedValue: max(0, min(100, game.industrialOutput + industrialDelta))
         ))
 
         // Top contributors from the breakdown — sort by absolute magnitude,
@@ -789,6 +799,7 @@ class EconomyService {
         // income-minus-expense figure, which is a different, much larger model
         // that the turn never applies to treasury. (Economy audit 2026-06.)
         let treasuryBefore = game.treasury
+        industrialPull = 0
 
         // 1. Calculate GDP growth based on policies, treasury, and economic system
         let gdpChange = calculateGDPGrowth(game: game)
@@ -867,6 +878,10 @@ class EconomyService {
         // 8. Process regional economies (interoperability with national economy)
         processRegionalEconomies(game: game)
 
+        // 8b. National industrial output settles toward what the industrial
+        // sectors produce, shifted by this turn's focus, share and regional pull.
+        settleIndustrialOutput(game: game)
+
         // 9. Advance Five-Year Plan (every 4 turns = 1 year)
         if game.turnNumber % BalanceConfig.turnsPerPlanYear == 0 {
             game.advanceFiveYearPlanYear()
@@ -941,7 +956,7 @@ class EconomyService {
         // Industry sector affects industrial output and GDP
         let industryEffect = (game.industryShare - 45) / 15  // Baseline is 45%
         if industryEffect != 0 {
-            game.applyStat("industrialOutput", change: industryEffect)
+            applyNationalEffect("industrialOutput", change: industryEffect, game: game)
         }
 
         // Services sector affects popular support (consumer goods availability)
@@ -1756,6 +1771,43 @@ class EconomyService {
         }
     }
 
+    /// A per-turn sector or regional effect on a national stat. Industrial
+    /// output is a reading of the industrial sectors, not a stock, so its
+    /// effects collect into the turn's pull (settleIndustrialOutput).
+    private func applyNationalEffect(_ stat: String, change: Int, game: Game) {
+        if stat == "industrialOutput" {
+            industrialPull += change
+        } else {
+            game.applyStat(stat, change: change)
+        }
+    }
+
+    /// The sectors national industrial output reads (primary or secondary effect).
+    static let industrialSectors: [EconomicSector] = [.heavyIndustry, .energy, .mining, .transport]
+
+    /// Where national industrial output settles: the industrial sectors' mean
+    /// output, shifted by the turn's pull. Pure, so the forecast can show it.
+    func industrialOutputTarget(game: Game, pull: Int) -> Int {
+        let outputs = Self.industrialSectors.map { game.sectorPerformance(for: $0).actualOutput }
+        let reading = outputs.reduce(0, +) / max(1, outputs.count)
+        return max(0, min(100, reading + pull * BalanceConfig.industrialPullScale))
+    }
+
+    /// One turn's move of national industrial output toward its target.
+    /// Events and decrees still move the figure directly; the drift then
+    /// brings it back toward what the economy actually produces.
+    private func settleIndustrialOutput(game: Game) {
+        game.setIntVariable(Self.industrialPullKey, industrialPull)
+        let target = industrialOutputTarget(game: game, pull: industrialPull)
+        let step = driftStep(from: game.industrialOutput, to: target)
+        if step != 0 {
+            game.applyStat("industrialOutput", change: step)
+        }
+        industrialPull = 0
+    }
+
+    static let industrialPullKey = "industrial_pull"
+
     /// Apply sector output to national economic indicators, shaped by the active focus
     private func applySectorToNationalEconomy(game: Game, sector: EconomicSector, performance: SectorPerformance, focus: SectorFocus? = nil) {
         let output = performance.actualOutput
@@ -1765,25 +1817,25 @@ class EconomyService {
             for (stat, change) in focus.effects {
                 if change > 0 {
                     if output >= 70 {
-                        game.applyStat(stat, change: change)
+                        applyNationalEffect(stat, change: change, game: game)
                     } else if output >= 50 {
-                        game.applyStat(stat, change: max(1, change / 2))
+                        applyNationalEffect(stat, change: max(1, change / 2), game: game)
                     }
                 } else if change < 0 {
-                    game.applyStat(stat, change: change)
+                    applyNationalEffect(stat, change: change, game: game)
                 }
             }
         } else {
             if output >= 70 {
-                game.applyStat(sector.primaryEffect, change: 1)
+                applyNationalEffect(sector.primaryEffect, change: 1, game: game)
             } else if output <= 30 {
-                game.applyStat(sector.primaryEffect, change: -1)
+                applyNationalEffect(sector.primaryEffect, change: -1, game: game)
             }
 
             if output >= 85 {
-                game.applyStat(sector.secondaryEffect, change: 1)
+                applyNationalEffect(sector.secondaryEffect, change: 1, game: game)
             } else if output <= 20 {
-                game.applyStat(sector.secondaryEffect, change: -1)
+                applyNationalEffect(sector.secondaryEffect, change: -1, game: game)
             }
         }
 
@@ -1906,9 +1958,9 @@ class EconomyService {
         if contribution >= 15 {
             // Major economic region
             if region.industrialCapacity >= 70 {
-                game.applyStat("industrialOutput", change: 1)
+                applyNationalEffect("industrialOutput", change: 1, game: game)
             } else if region.industrialCapacity <= 30 {
-                game.applyStat("industrialOutput", change: -1)
+                applyNationalEffect("industrialOutput", change: -1, game: game)
             }
 
             if region.agriculturalOutput >= 70 {

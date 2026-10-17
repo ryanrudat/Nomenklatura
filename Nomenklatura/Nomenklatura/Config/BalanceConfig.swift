@@ -338,6 +338,10 @@ struct BalanceConfig {
     /// Turns of sector dynamics run at game creation so the inherited economy
     /// starts at its steady state (GameBootstrapService).
     static var sectorSettleTurns: Int = 30
+    /// National industrial output settles at the industrial sectors' mean
+    /// output plus (this turn's focus/share/regional pull × this). The pull
+    /// used to be added every turn and pinned the figure at 100 by turn 8.
+    static var industrialPullScale: Int = 1
     /// A focus's production modifier × this = its production target shift.
     static var sectorFocusProductionScale: Int = 2
     /// (investment − 50) ÷ this = production target shift.

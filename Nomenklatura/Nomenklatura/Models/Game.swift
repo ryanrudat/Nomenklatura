@@ -3239,11 +3239,13 @@ extension Game {
     func initializePlanTargets() {
         var targets = FiveYearPlanTargets()
 
-        // Set targets based on current state + ambitious growth
-        targets.gdpTarget = gdpIndex + 25  // Aim for 25% growth over 5 years
-        targets.industrialTarget = industrialOutput + 15
-        targets.agricultureTarget = foodSupply + 10
-        targets.treasuryTarget = max(60, treasury + 10)
+        // Set targets based on current state + ambitious growth, capped
+        // below each stat's ceiling (an industrial target of 115 on a 0-100
+        // stat could never be met).
+        targets.gdpTarget = min(190, gdpIndex + 25)  // Aim for 25% growth over 5 years
+        targets.industrialTarget = min(90, industrialOutput + 15)
+        targets.agricultureTarget = min(90, foodSupply + 10)
+        targets.treasuryTarget = min(90, max(60, treasury + 10))
 
         // Track starting values
         targets.startingGDP = gdpIndex
