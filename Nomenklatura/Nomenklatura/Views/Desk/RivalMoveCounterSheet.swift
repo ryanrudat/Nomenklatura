@@ -394,9 +394,9 @@ struct RivalMoveCounterSheet: View {
 
     let move = RivalMove(
         rivalCharacterId: UUID(),
-        rivalName: "Volkov",
+        rivalName: "Volkar",
         kind: .factionWhisperCampaign,
-        headline: "Minister Volkov is scheduling private meetings.",
+        headline: "Minister Volkar is scheduling private meetings.",
         body: "Three senior Politburo members are listed on his calendar tonight.",
         createdTurn: game.turnNumber,
         deadlineTurn: game.turnNumber + 2,

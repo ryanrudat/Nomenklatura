@@ -1050,11 +1050,11 @@ class DocumentQueueService: ObservableObject {
         let location = getRandomLocation(for: game, using: &rng)
 
         let subjects = [
-            ("Marcus Kadesk", "Factory Worker", "Textile Mill #7, \(location.cityName)"),
+            ("Mattis Kadesk", "Factory Worker", "Textile Mill #7, \(location.cityName)"),
             ("Dr. Anna Kovarn", "Physician", "\(location.cityName) City Hospital"),
             ("John Petresk", "Teacher", "Secondary School #12, \(location.shortName)"),
-            ("Ellen Morrison", "Secretary", "Trade Ministry, \(location.shortName) Office"),
-            ("Samuel Valesk", "Engineer", "Power Station #3, \(location.cityName)")
+            ("Ellen Marrane", "Secretary", "Trade Ministry, \(location.shortName) Office"),
+            ("Samel Valesk", "Engineer", "Power Station #3, \(location.cityName)")
         ]
 
         let (name, job, workplace) = subjects.randomElement(using: &rng)!
@@ -1142,8 +1142,8 @@ class DocumentQueueService: ObservableObject {
         let targets = [
             ("Deputy Minister Kovarn", "meeting privately with foreign diplomats"),
             ("Colonel Andrew Petresk", "making unauthorized phone calls"),
-            ("Factory Director Morrison", "falsifying production reports"),
-            ("Professor Whitmore", "contacting local academics")
+            ("Factory Director Marrane", "falsifying production reports"),
+            ("Professor Vitmar", "contacting local academics")
         ]
 
         let (target, activity) = targets.randomElement(using: &rng)!
@@ -1168,7 +1168,7 @@ class DocumentQueueService: ObservableObject {
             .withTemplateId("surveillance_\(UUID().uuidString.prefix(6))")
             .ofType(.intelligence)
             .titled("Surveillance Report: \(target)")
-            .from("Agent Starling", title: "Field Operations")
+            .from("Agent Starlund", title: "Field Operations")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(.priority)
             .inCategory(.security)
@@ -1213,8 +1213,8 @@ class DocumentQueueService: ObservableObject {
 
         let suspects = [
             ("Ellen Vance", "Secretary", "Suspicion of espionage"),
-            ("Dr. Paul Orvar", "Researcher", "Unauthorized foreign contacts"),
-            ("Mary Anderson", "Journalist", "Anti-state propaganda")
+            ("Dr. Pavo Orvar", "Researcher", "Unauthorized foreign contacts"),
+            ("Mary Andresk", "Journalist", "Anti-state propaganda")
         ]
 
         let (name, position, charge) = suspects.randomElement(using: &rng)!
@@ -1309,7 +1309,7 @@ class DocumentQueueService: ObservableObject {
             ("Unauthorized Photographs", "A visitor was observed photographing building exteriors near the loading dock.", "maintenance worker"),
             ("After-Hours Access", "An employee badge was used to access the building at 3:47 AM last Tuesday.", "junior clerk"),
             ("Missing Documents", "Three copies of the quarterly production report cannot be located.", "filing department"),
-            ("Suspicious Inquiry", "A telephone caller asked detailed questions about shift schedules.", "unknown")
+            ("Suspicious Inquiry", "A secure line caller asked detailed questions about shift schedules.", "unknown")
         ]
 
         let concern = concerns.randomElement(using: &rng)!
@@ -1835,7 +1835,7 @@ class DocumentQueueService: ObservableObject {
         var rng = game.rng
         defer { game.rng = rng }
 
-        let items = ["paper", "typewriter ribbons", "filing folders", "ink", "carbon paper"]
+        let items = ["paper", "terminal ribbons", "filing folders", "ink", "carbon paper"]
         let item = items.randomElement(using: &rng)!
 
         let body = """
@@ -2122,13 +2122,13 @@ class DocumentQueueService: ObservableObject {
 
         Comrade,
 
-        I am writing to you directly because I am desperate. I am the director of Tractor Factory #12 in \(industrialLoc.cityName), \(industrialLoc.shortName).
+        I am writing to you directly because I am desperate. I am the director of Fab Line #12 in \(industrialLoc.cityName), \(industrialLoc.shortName).
 
-        My factory has been assigned a quota of 500 tractors per quarter. Last quarter we produced 340. The quarter before, 380.
+        My factory has been assigned a quota of 500 harvesters per quarter. Last quarter we produced 340. The quarter before, 380.
 
         The problem is not laziness. Our machinery is 40 years old. We have requested modernization funds for three years. Denied each time.
 
-        I have 2,000 workers. They are trying. But you cannot build new tractors with broken machines.
+        I have 2,000 workers. They are trying. But you cannot build new harvesters with broken machines.
 
         If we miss quota again, I will be arrested as a wrecker. My family will suffer.
 
@@ -2137,14 +2137,14 @@ class DocumentQueueService: ObservableObject {
         I have a wife and two daughters. They are 10 and 14. The older one wants to be an engineer like her father.
 
         With desperate hope,
-        Director Eugene Morrison
+        Director Eugene Marrane
         """
 
         return DeskDocument.builder()
             .withTemplateId("appeal_\(UUID().uuidString.prefix(6))")
             .ofType(.letter)
-            .titled("Personal Appeal: Dir. Morrison")
-            .from("Eugene Morrison", title: "Director, Tractor Factory #12, \(industrialLoc.cityName)")
+            .titled("Personal Appeal: Dir. Marrane")
+            .from("Eugene Marrane", title: "Director, Fab Line #12, \(industrialLoc.cityName)")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(.routine)
             .inCategory(.economic)
@@ -2190,7 +2190,7 @@ class DocumentQueueService: ObservableObject {
                 archetype: .governance
             )
             .withConsequenceIfIgnored(
-                "Director Morrison was arrested three months later. His daughters are now in a state orphanage.",
+                "Director Marrane was arrested three months later. His daughters are now in a state orphanage.",
                 effects: ["stability": -5]
             )
             .build()
@@ -2883,7 +2883,7 @@ class DocumentQueueService: ObservableObject {
     /// Generate realistic participant names for training programs
     private func generateParticipantList(count: Int, targetGroup: String, using rng: inout SeededRNG) -> [String] {
         let surnames = [
-            "Petrov", "Ivanov", "Sokolov", "Volkov", "Kozlov", "Novikov", "Morozov",
+            "Petrane", "Ivanov", "Sokolov", "Volkar", "Kozlov", "Novikov", "Morozov",
             "Pavlov", "Semenov", "Golubev", "Vinogradov", "Bogdanov", "Voronov",
             "Fedorov", "Mikhailov", "Belyaev", "Tarasov", "Belov", "Komarov", "Orlov",
             "Kiselev", "Makarov", "Andreev", "Kovalev", "Ilyin", "Gusev", "Titov",
@@ -3002,9 +3002,9 @@ class DocumentQueueService: ObservableObject {
         }
 
         let transfers = [
-            ("Lt. Col. Nikolai Petrov", "Regional Command", "General Staff", "merit-based advancement"),
-            ("Director Elena Mikhailova", "Industrial Bureau", "Central Plan Office", "restructuring"),
-            ("Commissar Alexei Volkov", "District Party Office", "Central Committee Staff", "career development")
+            ("Lt. Col. Nikolai Petrane", "Regional Command", "General Staff", "merit-based advancement"),
+            ("Director Elsi Mikhailova", "Industrial Bureau", "Central Plan Office", "restructuring"),
+            ("Commissar Alexei Volkar", "District Party Office", "Central Committee Staff", "career development")
         ]
 
         let (name, from, to, reason) = transfers.randomElement(using: &rng)!
@@ -3379,7 +3379,7 @@ class DocumentQueueService: ObservableObject {
         let body = """
         CRISIS ALERT - IMMEDIATE
 
-        Workers at Steel Mill #7 have stopped production. They are demanding:
+        Workers at Fab #7 have stopped production. They are demanding:
         1. Increased rations
         2. Reduced quotas
         3. Investigation of safety conditions
@@ -3404,7 +3404,7 @@ class DocumentQueueService: ObservableObject {
         return DeskDocument.builder()
             .withTemplateId("crisis_strike_\(UUID().uuidString.prefix(6))")
             .ofType(.report)
-            .titled("CRISIS: Worker Unrest - Steel Mill #7")
+            .titled("CRISIS: Worker Unrest - Fab #7")
             .from("Regional Command", title: "Crisis Center")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(.critical)

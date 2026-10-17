@@ -561,7 +561,7 @@ class DynamicEventTriggerService {
 
         Those who were arrested have completed their 'reeducation.' Some have returned to their studies—silent, compliant. But intelligence reports suggest others have gone underground, forming cells that spread seditious literature.
 
-        Your name appears in their samizdat pamphlets. Not prominently—not yet. But the seeds of resentment have been planted.
+        Your name appears in their underground feed pamphlets. Not prominently—not yet. But the seeds of resentment have been planted.
 
         The security services await your instructions.
         """
@@ -924,7 +924,7 @@ class DynamicEventTriggerService {
         case "food":
             return ("FOOD CRISIS DEEPENING", "The harvest reports are grim. Bread lines grow longer by the day. There have been incidents—scuffles, even looting.\n\nThe people's patience is running out.")
         case "military":
-            return ("MILITARY DISCONTENT", "Troubling reports from the barracks. Officers grumbling about civilian interference. Talk of \"restoring order.\"\n\nMarshal Anderson has requested an urgent meeting.")
+            return ("MILITARY DISCONTENT", "Troubling reports from the barracks. Officers grumbling about civilian interference. Talk of \"restoring order.\"\n\nMarshal Andresk has requested an urgent meeting.")
         default:
             return ("CRISIS DEVELOPING", "The situation is deteriorating. Immediate action is required.")
         }
@@ -974,7 +974,7 @@ class DynamicEventTriggerService {
         switch type {
         case .rivalPlotting:
             title = "Whispers in the Corridor"
-            text = "You pass \(rivalName) speaking quietly with Marshal Anderson. They fall silent as you approach.\n\n\"Comrade,\" \(rivalName) nods. Their smile doesn't reach their eyes.\n\nYou continue walking, but you can feel their gaze on your back."
+            text = "You pass \(rivalName) speaking quietly with Marshal Andresk. They fall silent as you approach.\n\n\"Comrade,\" \(rivalName) nods. Their smile doesn't reach their eyes.\n\nYou continue walking, but you can feel their gaze on your back."
         case .patronDistant:
             title = "A Cooling Wind"
             text = "\(patronName) passes you in the ministry hallway without a word. Not even a nod of acknowledgment.\n\nPerhaps they were distracted. Perhaps not."
@@ -1524,7 +1524,7 @@ class DynamicEventTriggerService {
                     eventType: .urgentInterruption,
                     priority: .urgent,
                     title: "DIPLOMATIC CRISIS: World tension at critical levels",
-                    briefText: "An urgent briefing arrives from the Foreign Ministry. World tension has reached \(worldTension)/100 — the international situation is extremely dangerous.\n\nMilitary attaches report increased troop movements along borders. Radio intercepts suggest Concord powers are raising their readiness levels. The Zimograd ambassador has requested an emergency consultation.\n\nThe People's Congress expects a response to the deteriorating situation.",
+                    briefText: "An urgent briefing arrives from the Foreign Ministry. World tension has reached \(worldTension)/100 — the international situation is extremely dangerous.\n\nMilitary attaches report increased troop movements along borders. Broadcast intercepts suggest Concord powers are raising their readiness levels. The Zimograd ambassador has requested an emergency consultation.\n\nThe People's Congress expects a response to the deteriorating situation.",
                     turnGenerated: game.turnNumber,
                     isUrgent: true,
                     responseOptions: [

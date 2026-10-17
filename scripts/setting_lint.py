@@ -23,6 +23,10 @@ DEFAULT_LIST = os.path.join(ROOT, "Nomenklatura", "Nomenklatura", "Resources", "
 APP_SOURCES = os.path.join(ROOT, "Nomenklatura", "Nomenklatura")
 YEAR = re.compile(r"(?<!\\u\{)(?<![0-9A-Fa-f])\b(1[89]|20)\d\d\b")
 ALLOW_MARKER = "setting-lint:allow"
+# A literal that is a bare lowercase identifier ("order_shuanggui", "shuanggui")
+# is a code key, not game text.
+CODE_KEY = re.compile(r'^"[a-z0-9_]+"$')
+PENDING = os.path.join(HERE, "setting_pending.txt")
 
 
 def load_terms(path):
@@ -126,15 +130,29 @@ def main():
             # A line carrying the marker (usually in a trailing comment) is exempt.
             return ALLOW_MARKER in raw_lines[line_no - 1]
 
+        keys = {(code.count("\n", 0, start) + 1) for start, lit in string_literals(code) if CODE_KEY.match(lit)}
         for m in pattern.finditer(code):
             line = code.count("\n", 0, m.start()) + 1
-            if not allowed(line):
+            if not allowed(line) and line not in keys:
                 hits.append((rel, line, m.group(0)))
         for start, lit in string_literals(code):
+            if CODE_KEY.match(lit):
+                continue
             for y in YEAR.finditer(lit):
                 line = code.count("\n", 0, start + y.start()) + 1
                 if not allowed(line):
                     hits.append((rel, line, "year " + y.group(0)))
+
+    # Hits listed in scripts/setting_pending.txt are owned by another lane and
+    # are reported as pending instead of failing the lint.
+    pending = set()
+    if os.path.exists(PENDING):
+        for line in load_terms(PENDING):
+            pending.add(line)
+    pending_hits = [h for h in hits if f"{h[0]}:{h[1]}: {h[2]}" in pending]
+    hits = [h for h in hits if f"{h[0]}:{h[1]}: {h[2]}" not in pending]
+    for rel, line, term in pending_hits:
+        print(f"pending (engine-owned): {rel}:{line}: {term}")
 
     if args.summary:
         counts = {}

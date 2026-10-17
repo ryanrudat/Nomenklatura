@@ -44,7 +44,7 @@ struct ClickableNarrativeText: View {
         let escapedPatterns = sortedPatterns.map { NSRegularExpression.escapedPattern(for: $0) }
         let titlePattern = escapedPatterns.joined(separator: "|")
         // Match: Title + one or two capitalized words
-        // e.g., "Minister Valesk", "Director Ivan Petrov", "Comrade Chen"
+        // e.g., "Minister Valesk", "Director Ivel Petrane", "Comrade Chen"
         let pattern = "\\b(\(titlePattern))\\s+([A-Z][a-z]+)(?:\\s+([A-Z][a-z]+))?\\b"
         return try? NSRegularExpression(pattern: pattern, options: [])
     }()
@@ -485,7 +485,7 @@ extension View {
 // MARK: - Preview
 
 #Preview {
-    let text = "Minister Valesk approaches you after the morning briefing. Director Mercer has been asking questions about your background."
+    let text = "Minister Valesk approaches you after the morning briefing. Director Mersane has been asking questions about your background."
 
     return VStack {
         Text("Demo - names should be clickable:")

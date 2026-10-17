@@ -51,7 +51,7 @@ struct RedactableText: View {
 #Preview("RedactableText — states") {
     VStack(alignment: .leading, spacing: 24) {
         Text("Short text (unrevealed)").font(.caption).foregroundColor(.secondary)
-        RedactableText("Marshal Volkov is disloyal.")
+        RedactableText("Marshal Volkar is disloyal.")
 
         Text("Long text (unrevealed)").font(.caption).foregroundColor(.secondary)
         RedactableText("The Minister of Defense reports unusual troop concentrations near the Korvath border, with three divisions moving westward under cover of a scheduled exercise.")
@@ -70,7 +70,7 @@ struct RedactableText: View {
                 .font(.system(size: 10, weight: .bold))
                 .tracking(2)
                 .foregroundColor(Color(hex: "B82E2E"))
-            RedactableText("Subject: General Petrov has been meeting with foreign attaches at the Metropol since March 3rd.")
+            RedactableText("Subject: General Petrane has been meeting with foreign attaches at the Vell Hotel since March 3rd.")
         }
         .padding(14)
         .background(Color(hex: "FDFBF7"))

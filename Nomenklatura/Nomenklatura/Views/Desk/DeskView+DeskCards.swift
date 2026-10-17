@@ -352,7 +352,7 @@ extension DeskView {
                     HStack(spacing: 5) {
                         Image(systemName: "eye.slash")
                             .font(.system(size: 9))
-                        Text("SAMIZDAT")
+                        Text("UNDERGROUND FEED")
                             .font(.system(size: 8, weight: .bold, design: .monospaced))
                             .tracking(1.5)
                     }

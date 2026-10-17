@@ -133,7 +133,7 @@ struct RivalMoveCard: View {
                         .foregroundColor(theme.urgentRed.opacity(0.85))
                 }
 
-                // Headline — the "INTELLIGENCE BRIEF — Volkov" line.
+                // Headline — the "INTELLIGENCE BRIEF — Volkar" line.
                 Text("INTELLIGENCE BRIEF — \(move.rivalName.uppercased())")
                     .font(.system(size: 13, weight: .heavy, design: .monospaced))
                     .tracking(1.2)
@@ -326,9 +326,9 @@ struct RivalMoveCard: View {
 
     let move = RivalMove(
         rivalCharacterId: UUID(),
-        rivalName: "Volkov",
+        rivalName: "Volkar",
         kind: .factionWhisperCampaign,
-        headline: "Minister Volkov is scheduling private meetings.",
+        headline: "Minister Volkar is scheduling private meetings.",
         body: "Three senior Politburo members are listed on his calendar tonight. The agenda is unstated.",
         createdTurn: game.turnNumber,
         deadlineTurn: game.turnNumber + 2,

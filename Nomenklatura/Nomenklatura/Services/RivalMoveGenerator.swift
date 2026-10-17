@@ -732,7 +732,7 @@ final class RivalMoveGenerator {
 extension RivalMoveKind {
 
     /// Short, lowercased label used in Journal summaries — e.g.
-    /// "Volkov's whisper campaign cost you 6 eliteLoyalty". Kept tight
+    /// "Volkar's whisper campaign cost you 6 eliteLoyalty". Kept tight
     /// so the summary fits the existing GameEvent.summary phrasing.
     var shortLabel: String {
         switch self {

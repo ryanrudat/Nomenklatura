@@ -887,7 +887,7 @@ class CharacterInteractionSystem {
                 ],
                 flavorText: isInBPS
                     ? "Your State Security connections make this easier."
-                    : "The Bureau has eyes and ears everywhere—if they choose to use them.",
+                    : "State Security has eyes and ears everywhere—if they choose to use them.",
                 minPositionIndex: isInBPS ? 2 : 3
             ))
         }
@@ -1945,7 +1945,7 @@ class CharacterInteractionSystem {
             successNarratives: [
                 "\(character.name) announces retirement, citing health concerns. No one believes it.",
                 "'I have served the Party faithfully,' \(character.name) says in their farewell. Bitterness barely concealed.",
-                "A pension and a dacha. \(character.name) should be grateful for your mercy."
+                "A pension and a country house. \(character.name) should be grateful for your mercy."
             ],
             failureNarratives: [
                 "\(character.name) refuses to go quietly. 'I will not be pushed out!'",
@@ -2326,7 +2326,7 @@ class CharacterInteractionSystem {
 
             case .guaranteeSafety:
                 character.fearLevel = max(0, character.fearLevel - 30)
-                narrative = "You arranged a private meeting with \(targetName). 'I give you my word — your family, your dacha, your position. All safe.' \(targetName)'s shoulders unclenched for the first time in years. 'Then we have nothing to fight about, Comrade.'"
+                narrative = "You arranged a private meeting with \(targetName). 'I give you my word — your family, your country house, your position. All safe.' \(targetName)'s shoulders unclenched for the first time in years. 'Then we have nothing to fight about, Comrade.'"
 
             case .ideologicalAppeal:
                 // One-time loyalty bump (rival has been converted)

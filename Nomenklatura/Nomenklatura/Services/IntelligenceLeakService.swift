@@ -109,7 +109,7 @@ final class IntelligenceLeakService {
             ),
             (
                 "Suspicious Meetings",
-                "Your network reports that certain senior officials have been meeting privately at a dacha outside the city. The meetings occur late at night, away from official eyes.",
+                "Your network reports that certain senior officials have been meeting privately at a country house outside the city. The meetings occur late at night, away from official eyes.",
                 false, true
             ),
             (

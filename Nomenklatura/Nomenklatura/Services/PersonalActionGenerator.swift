@@ -418,7 +418,7 @@ final class PersonalActionGenerator {
             id: "suppress_samizdat",
             category: .controlInformation,
             title: "Suppress underground press",
-            description: "Crack down on samizdat publications and dissident networks that spread unauthorized information.",
+            description: "Crack down on underground feed publications and dissident networks that spread unauthorized information.",
             costAP: 1,
             riskLevel: .medium,
             requirements: ActionRequirements(
@@ -427,10 +427,10 @@ final class PersonalActionGenerator {
             ),
             effects: ["stability": 4, "popularSupport": -3, "reputationRuthless": 5],
             isLocked: false,
-            flavorText: "Every typewriter is a potential weapon against the state.",
+            flavorText: "Every terminal is a potential weapon against the state.",
             actionNarrative: "Security forces raid printing operations and confiscate materials. Dissident voices fall silent.",
             successNarratives: [
-                "Underground printing presses are seized. The flow of samizdat slows.",
+                "Underground printing presses are seized. The flow of underground feed slows.",
                 "Key dissident organizers are identified and placed under surveillance.",
                 "The information space is cleaner. Only approved voices remain."
             ],

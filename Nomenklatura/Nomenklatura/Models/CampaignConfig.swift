@@ -1018,7 +1018,7 @@ class CampaignLoader {
             secrets: [
                 CharacterSecretTemplate(
                     title: "The Harrane Denunciation",
-                    content: "During the Purges, Morvesk denounced her mentor Professor William Harrane to save herself. Harrane was a true believer, guilty of nothing but teaching her to think. He was executed within a week. His wife and two children—ages 8 and 11—were taken by Valesk's men. Morvesk knows they went to the camps. She does not know if they survived.",
+                    content: "During the Purges, Morvesk denounced her mentor Professor Velan Harrane to save herself. Harrane was a true believer, guilty of nothing but teaching her to think. He was executed within a week. His wife and two children—ages 8 and 11—were taken by Valesk's men. Morvesk knows they went to the camps. She does not know if they survived.",
                     tier: "discoverable",
                     category: "betrayal",
                     canBeUsedAsLeverage: true,
@@ -1455,7 +1455,7 @@ class CampaignLoader {
             secrets: [
                 CharacterSecretTemplate(
                     title: "The Stavrane Fabrication",
-                    content: "Valesk personally fabricated the evidence against General Marcus Stavrane and oversaw his interrogation in the Trial of the Thirty-Six. The confession was coerced; the conspiracy was invented. Valesk destroyed a genuine hero to eliminate a threat to civilian Party control. He keeps no written record of this—only his memory.",
+                    content: "Valesk personally fabricated the evidence against General Mattis Stavrane and oversaw his interrogation in the Trial of the Thirty-Six. The confession was coerced; the conspiracy was invented. Valesk destroyed a genuine hero to eliminate a threat to civilian Party control. He keeps no written record of this—only his memory.",
                     tier: "discoverable",
                     category: "crime",
                     canBeUsedAsLeverage: true,
@@ -1511,7 +1511,7 @@ class CampaignLoader {
                     targetCharacterId: "edwards",
                     targetCharacterName: "Director Edrane",
                     relationshipType: "mentor",
-                    description: "Edrane is Valesk's chosen successor—the apprentice who will inherit the Bureau. Their relationship is professional, even paternal. Valesk sees in Edrane a younger, less damaged version of himself.",
+                    description: "Edrane is Valesk's chosen successor—the apprentice who will inherit State Security. Their relationship is professional, even paternal. Valesk sees in Edrane a younger, less damaged version of himself.",
                     sentiment: 60,
                     historicalOrigin: "State Security internal promotion"
                 ),
@@ -2399,7 +2399,7 @@ class CampaignLoader {
             isPatron: false,
             isRival: false,
             startingDisposition: 55,
-            backstory: "Born in Torvesk to a steelworker and the Republic's memory of him. Joined the army at seventeen and came of age in the long peace of the Survival years. Commanded the cordon at Founders' Square in Year 99 under Ozvane: nine days of holding the line, one night of closing it. Commander of the Capital Garrison now. The garrison fires when ordered. Whether it will fire on the square again is a question he has answered once and would rather not again.",
+            backstory: "Born in Torvesk to a fab technician and the Republic's memory of him. Joined the army at seventeen and came of age in the long peace of the Survival years. Commanded the cordon at Founders' Square in Year 99 under Ozvane: nine days of holding the line, one night of closing it. Commander of the Capital Garrison now. The garrison fires when ordered. Whether it will fire on the square again is a question he has answered once and would rather not again.",
             ageCategory: "middle-aged",
             originLocation: "Torvesk, the Torvesk Belt",
             familyBackground: "A martyr family: his father died in the Teshar Decimation commemorations of Year 70. His mother remarried a Party official; Bellesk never forgave her. Married to a colonel's daughter; two children in the League. Orderly, like everything else.",
@@ -2465,7 +2465,7 @@ class CampaignLoader {
             secrets: [
                 CharacterSecretTemplate(
                     title: "The Father's Store",
-                    content: "Orvar's father ran a grocery store that was collectivized after the Revolution. The old man died within a year—of a broken heart, Orvar believes. He joined the Party that destroyed his father's life's work. Sometimes he wonders if his father would understand.",
+                    content: "Orvar's father ran a grocery store that was folded into the conglomerates after the Revolution. The old man died within a year—of a broken heart, Orvar believes. He joined the Party that destroyed his father's life's work. Sometimes he wonders if his father would understand.",
                     tier: "narrativeOnly",
                     category: "family",
                     canBeUsedAsLeverage: false,
@@ -2618,7 +2618,7 @@ class CampaignLoader {
             positionIndex: 4,
             positionTrack: "regional",
             personality: CharacterPersonality(ambitious: 70, paranoid: 55, ruthless: 50, competent: 70, loyal: 45, corrupt: 55),
-            speechPattern: "Speaks with careful balance between local and central loyalties. 'We are farmers and citizens of the Republic both. This is not a contradiction.' Navigates rural politics with skill. 'The collective farm program brings many changes. We must... adapt.' Ambitious for his people and himself. 'The Plains will be the breadbasket of the Republic. And I will deliver it.' Hospitality masks calculation.",
+            speechPattern: "Speaks with careful balance between local and central loyalties. 'We are farmers and citizens of the Republic both. This is not a contradiction.' Navigates rural politics with skill. 'The agri-conglomerate program brings many changes. We must... adapt.' Ambitious for his people and himself. 'The Plains will be the breadbasket of the Republic. And I will deliver it.' Hospitality masks calculation.",
             factionId: "regional",
             isPatron: false,
             isRival: false,
@@ -2951,7 +2951,7 @@ class CampaignLoader {
             positionIndex: 2,
             positionTrack: "partyApparatus",
             personality: CharacterPersonality(ambitious: 65, paranoid: 50, ruthless: 45, competent: 65, loyal: 60, corrupt: 30),
-            speechPattern: "Speaks with the authority of someone who knows where the bodies are buried—metaphorically. 'I have visited forty-seven zone committees this year.' Extensive knowledge of local cadres. 'Comrade Irving in the Southern Zone has potential. Comrade Parker does not.' Eyes and ears of the Central Committee. 'The zones cannot hide from us.'",
+            speechPattern: "Speaks with the authority of someone who knows where the bodies are buried—metaphorically. 'I have visited forty-seven zone committees this year.' Extensive knowledge of local cadres. 'Comrade Irveth in the Southern Zone has potential. Comrade Parkesk does not.' Eyes and ears of the Central Committee. 'The zones cannot hide from us.'",
             factionId: "youth_league",
             isPatron: false,
             isRival: false,

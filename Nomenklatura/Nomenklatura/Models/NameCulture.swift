@@ -187,7 +187,7 @@ enum NameCulture: String, Codable, CaseIterable {
                     "Jamila", "Kadiatou", "Lerato", "Mariama", "Nadia", "Oluchi", "Precious", "Ramla", "Safiya", "Tendai",
                     "Uzoma", "Wanjiru", "Yewande", "Zainab", "Abena", "Bisi", "Chiamaka", "Dede", "Esi", "Folake"]
         case .marzovan:
-            return ["Lisse", "Ana", "Bianca", "Corina", "Daniela", "Elena", "Florica", "Gabriela", "Ioana", "Lavinia",
+            return ["Lisse", "Ana", "Bianca", "Corina", "Daniela", "Elsi", "Florica", "Gabriela", "Ioana", "Lavinia",
                     "Maria", "Nicoleta", "Oana", "Raluca", "Simona", "Teodora", "Valeria", "Zina", "Alina", "Doina"]
         case .korvathi:
             return ["Varesha", "Ardakha", "Belokha", "Doravin", "Eskhal", "Gorvina", "Hadrina", "Ilkhana", "Kesovina", "Lorvina",

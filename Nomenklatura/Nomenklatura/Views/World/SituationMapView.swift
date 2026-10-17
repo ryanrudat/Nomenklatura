@@ -472,7 +472,7 @@ enum IntelligenceLevel: Int {
 
     var reportTitle: String {
         switch self {
-        case .publicBroadcast: return "Radio Broadcast Summary"
+        case .publicBroadcast: return "Broadcast Summary"
         case .ministryAssessment: return "Ministry Assessment"
         case .strategicCommand: return "Strategic Command Briefing"
         case .supremeAuthority: return "Supreme Command Authority"

@@ -935,7 +935,7 @@ struct CharacterDetailView: View {
             case "old_guard":
                 factionBackground = "Subject is a veteran of the Revolution, having served in the original Committees of Public Safety during the Rising period."
             case "youth_league":
-                factionBackground = "Subject emerged from the Young Pioneers program, noted for ideological fervor and organizational skills during campus activities."
+                factionBackground = "Subject emerged from the Youth League cadets program, noted for ideological fervor and organizational skills during campus activities."
             case "princelings":
                 factionBackground = "Subject comes from a family with established Party connections. Parents held positions during the founding of the PSR."
             case "regional":

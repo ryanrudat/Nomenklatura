@@ -536,7 +536,7 @@ extension EconomicAction {
             id: "agricultural_reform",
             name: "Agricultural Reform Initiative",
             description: "Restructure collective farming",
-            detailedDescription: "Propose changes to collective farm organization and the procurement system — adjusting quotas, incentives, and payment structures. Can increase output but risks political backlash from ideological purists.",
+            detailedDescription: "Propose changes to agri-conglomerate organization and the procurement system — adjusting quotas, incentives, and payment structures. Can increase output but risks political backlash from ideological purists.",
             iconName: "leaf.arrow.triangle.circlepath",
             actionVerb: "Reform",
             category: .reform,

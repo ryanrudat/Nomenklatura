@@ -214,7 +214,7 @@ class NarrativeGenerator {
             timeDescriptions = [
                 "Night has fallen over the capital.",
                 "The building is quiet now. Most have gone home.",
-                "Somewhere in the distance, a telephone rings unanswered."
+                "Somewhere in the distance, a secure line rings unanswered."
             ]
         }
 

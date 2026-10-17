@@ -138,7 +138,7 @@ final class InitialAgendaGenerator {
             ),
             (
                 "Agricultural Procurement Quotas",
-                "Collective farm procurement quotas must be set for the coming harvest. Regional committees submit conflicting assessments of capacity.",
+                "Agri-conglomerate procurement quotas must be set for the coming harvest. Regional committees submit conflicting assessments of capacity.",
                 .important
             ),
             (

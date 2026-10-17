@@ -359,7 +359,7 @@ extension PartyAction {
             id: "direct_national_propaganda",
             name: "Direct National Propaganda",
             description: "Direct nationwide propaganda operations",
-            detailedDescription: "Command the entire propaganda apparatus: issue instructions to all media, define the official narrative, coordinate nationwide messaging campaigns. The 'red telephone' to CCTV is yours.",
+            detailedDescription: "Command the entire propaganda apparatus: issue instructions to all media, define the official narrative, coordinate nationwide messaging campaigns. The 'red secure line' to CCTV is yours.",
             iconName: "tv.and.mediabox",
             actionVerb: "DIRECT",
             category: .centralLevel,

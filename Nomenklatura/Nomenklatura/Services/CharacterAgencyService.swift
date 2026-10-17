@@ -1798,7 +1798,7 @@ class CharacterAgencyService {
         case .organizeGathering:
             return (
                 "Informal Meeting Observed",
-                "Several officials have been meeting informally at \(actor.name)'s dacha. \(target.name) was among those present.\n\nThe conversation was described as 'political in nature.' No formal agenda. No official record. But something is being organized."
+                "Several officials have been meeting informally at \(actor.name)'s country house. \(target.name) was among those present.\n\nThe conversation was described as 'political in nature.' No formal agenda. No official record. But something is being organized."
             )
 
         case .makeImplicitThreat:
@@ -2277,7 +2277,7 @@ class CharacterAgencyService {
             coalitionEvents.append(NPCWorldActionResult(
                 eventType: .allianceFormed,
                 headline: "\(source.name) and \(target.name) Form Coalition",
-                details: "Intelligence reports indicate that \(source.name) and \(target.name) have been coordinating their positions in recent weeks. They were seen dining together at the government dacha, and their votes in committee meetings have become suspiciously aligned. A formal political coalition appears to be taking shape.",
+                details: "Intelligence reports indicate that \(source.name) and \(target.name) have been coordinating their positions in recent weeks. They were seen dining together at the government country house, and their votes in committee meetings have become suspiciously aligned. A formal political coalition appears to be taking shape.",
                 visibilityLevel: .intel,
                 involvedCharacters: [source, target]
             ))

@@ -258,7 +258,7 @@ private enum SamizdatColors {
 
 // MARK: - Preview
 
-#Preview("Samizdat") {
+#Preview("Underground feed") {
     let edition = NewspaperEdition(
         turnNumber: 14,
         publicationDate: "II.104",
@@ -267,7 +267,7 @@ private enum SamizdatColors {
         headline: HeadlineStory(
             headline: "BREAD LINES GROW AS FOOD CRISIS WORSENS",
             subheadline: "State newspapers claim record harvests while children go hungry",
-            body: "Despite official reports of agricultural success, sources across the capital report severe shortages. Ration cards now cover less than half of basic needs. Current food supply assessment: 32% of minimum requirements met.",
+            body: "Despite official reports of agricultural success, sources across the capital report severe shortages. Ration codes now cover less than half of basic needs. Current food supply assessment: 32% of minimum requirements met.",
             category: .economic
         ),
         secondaryStories: [

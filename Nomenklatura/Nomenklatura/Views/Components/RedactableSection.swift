@@ -45,7 +45,7 @@ struct RedactableSection<Content: View>: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Top Secret Intelligence Report")
                     .font(.system(size: 14, weight: .bold))
-                Text("Subject: Marshal Volkov")
+                Text("Subject: Marshal Volkar")
                     .font(.system(size: 12))
                 Text("Date: Second Quarter, Year 104")
                     .font(.system(size: 12))
@@ -74,7 +74,7 @@ struct RedactableSection<Content: View>: View {
                 }
                 Text("Operation Nightfall")
                     .font(.system(size: 15, weight: .bold))
-                Text("Agent Petrov confirms: the asset has accepted payment in gold. Arrange extraction before the Politburo session next Tuesday.")
+                Text("Agent Petrane confirms: the asset has accepted payment in gold. Arrange extraction before the Politburo session next Tuesday.")
                     .font(.system(size: 13))
                     .frame(maxWidth: 320, alignment: .leading)
             }

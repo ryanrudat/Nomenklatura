@@ -255,7 +255,7 @@ enum NomenklaturaCatalog {
                        summary: "Head of state in name. Signs whatever is put on the desk."),
         PostDefinition(id: "presidium_vice_chair", title: "Vice-President of the Republic", group: .honorary,
                        track: "shared", rank: 3, ccVotes: 0, regionId: nil, powers: [],
-                       summary: "Ribbons, receptions, and no telephone that matters."),
+                       summary: "Ribbons, receptions, and no secure line that matters."),
         PostDefinition(id: "advisory_council", title: "Chair of the Central Advisory Council", group: .honorary,
                        track: "shared", rank: 3, ccVotes: 0, regionId: nil, powers: [],
                        summary: "Where former leaders go to be consulted, and ignored."),

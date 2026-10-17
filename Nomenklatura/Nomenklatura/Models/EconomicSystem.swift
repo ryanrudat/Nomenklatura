@@ -157,7 +157,7 @@ enum EconomicSystemType: String, Codable, CaseIterable {
                 "People's Commissariats of Industry",
                 "Central Procurement Boards",
                 "State Price Committee",
-                "Collective Farm Administration"
+                "Agri-Conglomerate Administration"
             ]
         case .marketSocialism:
             return [

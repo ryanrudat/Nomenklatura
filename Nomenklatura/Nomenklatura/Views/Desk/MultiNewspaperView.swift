@@ -171,7 +171,7 @@ struct SamizdatUnlockBanner: View {
 
 // MARK: - Preview
 
-#Preview("Multi-Newspaper with Samizdat") {
+#Preview("Multi-Newspaper with Underground feed") {
     let stateEdition = NewspaperEdition(
         turnNumber: 14,
         publicationDate: "Second Quarter, Year 104",

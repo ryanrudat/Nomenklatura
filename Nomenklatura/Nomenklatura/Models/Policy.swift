@@ -273,7 +273,7 @@ extension PolicyTemplate {
         PolicyTemplate(
             id: "agricultural_reform",
             title: "Agricultural Reform Initiative",
-            description: "Restructure collective farms to improve efficiency. Some local officials will lose their positions.",
+            description: "Restructure agri-conglomerates to improve efficiency. Some local officials will lose their positions.",
             category: PolicyCategory.economic.rawValue,
             statEffects: ["foodSupply": 12, "eliteLoyalty": -5],
             factionEffects: ["regional": -3],  // Regional officials lose positions

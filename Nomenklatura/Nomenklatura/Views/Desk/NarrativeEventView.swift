@@ -426,8 +426,8 @@ struct NarrativeContinueButton: View {
         templateId: "character_1",
         category: .characterMoment,
         format: .narrative,
-        briefing: "General Anderson stops by your office, ostensibly to discuss next week's parade logistics. But his eyes linger on the portrait of the General Secretary on your wall. \"Interesting times,\" he murmurs, then leaves without further explanation.",
-        presenterName: "General Anderson",
+        briefing: "General Andresk stops by your office, ostensibly to discuss next week's parade logistics. But his eyes linger on the portrait of the General Secretary on your wall. \"Interesting times,\" he murmurs, then leaves without further explanation.",
+        presenterName: "General Andresk",
         presenterTitle: "Defense Ministry"
     )
 

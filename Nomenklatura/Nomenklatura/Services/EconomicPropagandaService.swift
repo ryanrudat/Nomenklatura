@@ -139,7 +139,7 @@ final class EconomicPropagandaService {
         } else if real >= 90 {
             return "Temporary Adjustments as Economy Consolidates Gains"
         } else {
-            return "Socialist Economy Demonstrates Resilience Against Imperialist Sabotage"
+            return "Socialist Economy Demonstrates Resilience Against Hegemonist Sabotage"
         }
     }
 
@@ -179,7 +179,7 @@ final class EconomicPropagandaService {
 
     private func foodHeadline(real: Int) -> String {
         if real >= 70 {
-            return "BUMPER HARVEST! Collective Farms Surpass All Quotas!"
+            return "BUMPER HARVEST! Agri-Conglomerates Surpass All Quotas!"
         } else if real >= 50 {
             return "Agricultural Sector Meets Nutritional Needs of the People"
         } else if real >= 30 {
@@ -213,7 +213,7 @@ final class EconomicPropagandaService {
         } else if health >= 60 {
             return "STEADY PROGRESS: Revolutionary Economic Principles Vindicated"
         } else if health >= 40 {
-            return "RESILIENT: Economy Withstands Imperialist Economic Warfare"
+            return "RESILIENT: Economy Withstands Hegemonist Economic Warfare"
         } else {
             return "VIGILANCE: Party Leadership Defeats Saboteurs and Wreckers"
         }

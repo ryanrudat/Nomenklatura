@@ -411,7 +411,7 @@ class NPCLifeEventsService {
 
         let successes = [
             ("Receives State Commendation",
-             "\(character.name) has been awarded the Order of Labor for 'outstanding contributions to socialist construction.' Their star rises within the apparatus.",
+             "\(character.name) has been awarded the Order of Labour for 'outstanding contributions to socialist construction.' Their star rises within the apparatus.",
              20),  // disposition boost
             ("Published in Central Press",
              "\(character.name)'s theoretical article on Party doctrine receives prominent placement in the Central Press. They are increasingly seen as a rising ideological voice.",
@@ -449,7 +449,7 @@ class NPCLifeEventsService {
         let causes = [
             ("heart failure", "passed away peacefully at home after a brief illness"),
             ("stroke", "suffered a fatal stroke in their office during a late meeting"),
-            ("car accident", "died in a car accident while traveling to their dacha"),
+            ("car accident", "died in a car accident while traveling to their country house"),
             ("illness", "succumbed to a long-hidden illness that they had concealed for years")
         ]
 

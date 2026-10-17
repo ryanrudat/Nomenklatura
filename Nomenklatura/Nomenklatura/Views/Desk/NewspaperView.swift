@@ -563,7 +563,7 @@ private enum NewspaperColors {
         headline: HeadlineStory(
             headline: "PREMIER ANNOUNCES FIVE-YEAR PLAN TRIUMPH",
             subheadline: "Steel Production Rises 12% Across the Northern Zones",
-            body: "In a decisive address to the People's Congress, the Premier declared the latest industrial quotas not merely met, but shattered. Steel production has risen by 12% across the northern industrial zones, signaling a new era of dominance against Concord imperialism.",
+            body: "In a decisive address to the People's Congress, the Premier declared the latest industrial quotas not merely met, but shattered. Steel production has risen by 12% across the northern industrial zones, signaling a new era of dominance against Concord hegemonism.",
             category: .political
         ),
         secondaryStories: [
@@ -586,7 +586,7 @@ private enum NewspaperColors {
             fullReport: "Deputy Minister Kovarn has been reassigned to contribute his expertise to agricultural mechanization efforts in the Virgin Lands.",
             isRehabilitating: false
         ),
-        internationalNews: "Concord powers continue to refuse reasonable proposals for nuclear disarmament, exposing the aggressive nature of imperialist policy.",
+        internationalNews: "Concord powers continue to refuse reasonable proposals for nuclear disarmament, exposing the aggressive nature of hegemonist policy.",
         propagandaPiece: "\"Vigilance is our weapon against the Concord.\""
     )
 
@@ -602,8 +602,8 @@ private enum NewspaperColors {
         publicationName: "The Party Daily",
         headline: HeadlineStory(
             headline: "HARVEST COLLECTION PROCEEDS SUCCESSFULLY",
-            subheadline: "Collective Farms Report Strong Yields",
-            body: "Agricultural officials report satisfactory progress in grain collection. The application of advanced techniques continues to improve productivity across collective farms.",
+            subheadline: "Agri-Conglomerates Report Strong Yields",
+            body: "Agricultural officials report satisfactory progress in grain collection. The application of advanced techniques continues to improve productivity across agri-conglomerates.",
             category: .economic
         )
     )

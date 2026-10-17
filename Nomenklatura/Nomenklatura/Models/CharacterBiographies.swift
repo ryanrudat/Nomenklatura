@@ -202,7 +202,7 @@ class CharacterBiographyProvider {
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Factory Foreman",
-                    notes: "Died of tuberculosis. Union man who taught Harold the importance of solidarity.",
+                    notes: "Died of tuberculosis. Union man who taught Haldor the importance of solidarity.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
@@ -218,7 +218,7 @@ class CharacterBiographyProvider {
                     relation: "Wife",
                     status: "Deceased",
                     occupation: "Party Organizer",
-                    notes: "Committed suicide after learning Harold had signed death warrants for her cousins during the Purges. Official cause: 'illness.'",
+                    notes: "Committed suicide after learning Haldor had signed death warrants for her cousins during the Purges. Official cause: 'illness.'",
                     isSecret: true
                 ),
                 children: [
@@ -281,9 +281,9 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "mitchell_wife_suicide",
                     title: "Eleanor's Suicide",
-                    fullContent: "Eleanor Brennane did not die of 'illness' during the Purges. She hanged herself in their apartment after discovering that Harold had personally signed the death warrants for her cousins, the Kovarn family members accused in the the Dalmar Interior Conspiracy. She left a note that Valesk confiscated. The note is in Valesk's private files. Harold found her body. He has never forgiven himself, but he has never stopped signing warrants either.",
+                    fullContent: "Eleanor Brennane did not die of 'illness' during the Purges. She hanged herself in their apartment after discovering that Haldor had personally signed the death warrants for her cousins, the Kovarn family members accused in the the Dalmar Interior Conspiracy. She left a note that Valesk confiscated. The note is in Valesk's private files. Haldor found her body. He has never forgiven himself, but he has never stopped signing warrants either.",
                     discoveryDifficulty: 8,
-                    evidenceLocations: ["Valesk's private vault", "Dr. Petrov's medical records (sealed)", "The apartment building superintendent's memory"],
+                    evidenceLocations: ["Valesk's private vault", "Dr. Petrane's medical records (sealed)", "The apartment building superintendent's memory"],
                     potentialConsequences: "If exposed, would shatter Brennane's image as the 'Gray Man' who does what's necessary without emotion. His son would have confirmation of his suspicions. Political rivals could use it to paint him as unstable.",
                     whoKnows: ["wallace"],
                     canBeUsedFor: ["blackmail", "alliance (if approached sympathetically)", "exposure"]
@@ -441,7 +441,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "wallace_blackwood_murder",
                     title: "Morrith's End",
-                    fullContent: "Director Samuel Morrith did not die in an 'accident' during the Purges. Valesk arranged his death to look like a car crash. Morrith knew too much and was becoming erratic—he might have exposed the fabricated nature of many Purge trials. Valesk removed him surgically. He inherited Morrith's files, his methods, and his guilt. He tells himself he was better than Morrith. He hopes it's true.",
+                    fullContent: "Director Samel Morrith did not die in an 'accident' during the Purges. Valesk arranged his death to look like a car crash. Morrith knew too much and was becoming erratic—he might have exposed the fabricated nature of many Purge trials. Valesk removed him surgically. He inherited Morrith's files, his methods, and his guilt. He tells himself he was better than Morrith. He hopes it's true.",
                     discoveryDifficulty: 9,
                     evidenceLocations: ["The mechanic who 'serviced' Morrith's car (deceased)", "Valesk's private journals (if they exist)", "Morrith's hidden papers (location unknown)"],
                     potentialConsequences: "Would prove the security apparatus has been run by murderers and liars from the beginning. Would delegitimize the entire Purge apparatus.",
@@ -544,7 +544,7 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "Marcus Ozvane",
+                        name: "Mattis Ozvane",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Army Colonel",
@@ -822,7 +822,7 @@ class CharacterBiographyProvider {
                     name: "Adam Kovarn",
                     relation: "Father",
                     status: "Deceased",
-                    occupation: "Steel Mill Worker",
+                    occupation: "Fab Worker",
                     notes: "Died in a mill accident. Stefan was fifteen. Swore never to work with his hands.",
                     isSecret: false
                 ),
@@ -950,7 +950,7 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "William Kadesk Jr.",
+                        name: "Velan Kadesk Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Factory Manager",
@@ -1266,7 +1266,7 @@ class CharacterBiographyProvider {
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Factory Manager",
-                    notes: "Purged as a 'class enemy' when Marcus was six. Executed in the first wave of the Consolidation.",
+                    notes: "Purged as a 'class enemy' when Mattis was six. Executed in the first wave of the Consolidation.",
                     isSecret: true
                 ),
                 mother: FamilyMember(
@@ -1274,7 +1274,7 @@ class CharacterBiographyProvider {
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Music Teacher",
-                    notes: "Sent to labor camp after husband's execution. Died within a year. Marcus was told she 'abandoned' him.",
+                    notes: "Sent to labor camp after husband's execution. Died within a year. Mattis was told she 'abandoned' him.",
                     isSecret: true
                 ),
                 spouse: nil,
@@ -1370,7 +1370,7 @@ class CharacterBiographyProvider {
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "during the Revolution",
                 recruitedBy: "Port Selveth resistance",
-                civilWarRole: "Radio operator—intercepted key enemy transmissions during siege",
+                civilWarRole: "Broadcast operator—intercepted key enemy transmissions during siege",
                 purgeExperience: "Watched colleagues disappear. Learned not to ask questions.",
                 keyMoments: []
             ),
@@ -1528,7 +1528,7 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Harold Polvane Sr.",
+                    name: "Haldor Polvane Sr.",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Municipal Clerk",
@@ -1553,7 +1553,7 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "Harold Polvane Jr.",
+                        name: "Haldor Polvane Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Student",
@@ -1757,7 +1757,7 @@ class CharacterBiographyProvider {
                     isSecret: true
                 ),
                 mother: FamilyMember(
-                    name: "Victoria Corveth (née Thornton)",
+                    name: "Victoria Corveth (née Torrane)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Socialite (Pre-Revolution)",
@@ -1765,7 +1765,7 @@ class CharacterBiographyProvider {
                     isSecret: true
                 ),
                 spouse: FamilyMember(
-                    name: "Helen Corveth (née Morrison)",
+                    name: "Helen Corveth (née Marrane)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Housewife (former professor)",
@@ -2094,7 +2094,7 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "before the Revolution", position: "Steel Mill Worker", location: "Torvesk", significance: "Started at fourteen"),
+                BiographyCareerEvent(era: "before the Revolution", position: "Fab Worker", location: "Torvesk", significance: "Started at fourteen"),
                 BiographyCareerEvent(era: "before the Revolution", position: "Foreman", location: "Torvesk", significance: "Rose through skill and personality"),
                 BiographyCareerEvent(era: "after the Revolution", position: "Factory Director", location: "the Torvesk Belt", significance: "One of the first worker-directors"),
                 BiographyCareerEvent(era: "present day", position: "First Deputy Minister of Heavy Industry", location: "Kestrane", significance: "Still knows the machines")
@@ -2319,7 +2319,7 @@ class CharacterBiographyProvider {
             ],
             careerTimeline: [
                 BiographyCareerEvent(era: "before the Revolution", position: "Farm Worker", location: "the Dalmar Interior", significance: "Born to the land"),
-                BiographyCareerEvent(era: "after the Revolution", position: "Collective Farm Organizer", location: "the Dalmar Interior", significance: "Implemented collectivization"),
+                BiographyCareerEvent(era: "after the Revolution", position: "Agri-Conglomerate Organizer", location: "the Dalmar Interior", significance: "Implemented collectivization"),
                 BiographyCareerEvent(era: "present day", position: "Deputy Director of Agricultural Planning", location: "Kestrane", significance: "Fights for realistic harvest quotas")
             ],
             familyTree: FamilyTree(
@@ -2676,7 +2676,7 @@ class CharacterBiographyProvider {
                 ],
                 siblings: [
                     FamilyMember(
-                        name: "Harold Tolund",
+                        name: "Haldor Tolund",
                         relation: "Brother",
                         status: "Deceased",
                         occupation: "Soldier",

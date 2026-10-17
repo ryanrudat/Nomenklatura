@@ -416,7 +416,7 @@ struct DocumentClassificationBadge: View {
             Text("Black Bar Style:")
                 .font(.headline)
             RedactedTextView(
-                originalText: "Agent Johnson reported from Oberhal station",
+                originalText: "Agent Jonesk reported from Oberhal station",
                 isRedacted: true,
                 style: .blackBar
             )
