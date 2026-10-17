@@ -373,7 +373,16 @@ final class SimulationRunner {
     static let trackedStats = [
         "treasury", "stability", "popularSupport", "militaryLoyalty",
         "eliteLoyalty", "foodSupply", "industrialOutput", "internationalStanding",
-        "standing", "patronFavor", "rivalThreat", "network"
+        "standing", "patronFavor", "rivalThreat", "network",
+        "worldTension", "regionsInUnrest", "hostileCountries", "resourceDeficits", "gdpIndex"
+    ]
+
+    /// Tracked stats on the 0...100 scale (the rest are counts or the
+    /// 50...200 GDP index) — what the clamping invariant checks.
+    static let percentStats: Set<String> = [
+        "treasury", "stability", "popularSupport", "militaryLoyalty",
+        "eliteLoyalty", "foodSupply", "industrialOutput", "internationalStanding",
+        "standing", "patronFavor", "rivalThreat", "network", "worldTension"
     ]
 
     private let container: ModelContainer
@@ -692,6 +701,13 @@ final class SimulationRunner {
         case "patronFavor": return game.patronFavor
         case "rivalThreat": return game.rivalThreat
         case "network": return game.network
+        case "worldTension": return game.worldTension
+        // Regions at crisis severity or worse (crisis, rebellion, seceding, seceded…)
+        case "regionsInUnrest": return game.regions.filter { $0.status.severity >= 2 }.count
+        case "hostileCountries":
+            return game.foreignCountries.filter { $0.diplomaticTension > BalanceConfig.hostileTensionThreshold }.count
+        case "resourceDeficits": return game.lastSupplyChainResult?.deficitResources.count ?? 0
+        case "gdpIndex": return game.gdpIndex
         default: return 0
         }
     }

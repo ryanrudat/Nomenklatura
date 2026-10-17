@@ -89,14 +89,13 @@ struct BalanceConfig {
     // MARK: - Game Over Thresholds
 
     /// Rival threat level that can trigger assassination (with low network)
-    /// (tuned 2026-07: 95 → 100 — this loss ignores the early-game grace
-    /// window, so it must require a fully cornered state, not turn-4 flailing)
-    static var assassinationRivalThreat: Int = 100
+    /// (2026-07: 95 → 100 as a workaround for the missing early-game grace
+    /// window; 2026-10: grace window applied, restored to 95)
+    static var assassinationRivalThreat: Int = 95
 
     /// Network level below which assassination is possible
-    /// (tuned 2026-07: 15 → 10 — the takeover lands only when the
-    /// protective network is essentially gone)
-    static var assassinationNetworkThreshold: Int = 10
+    /// (2026-07: 15 → 10 workaround; 2026-10: restored to 15 with the grace window)
+    static var assassinationNetworkThreshold: Int = 15
 
     /// Stability threshold for revolution
     static var revolutionStabilityThreshold: Int = 5
@@ -248,7 +247,7 @@ struct BalanceConfig {
     static var governanceBonusFullStabilityThreshold: Int = 60
 
     /// Baseline state tax revenue per turn before GDP scaling
-    static var baseStateRevenueBase: Int = 10
+    static var baseStateRevenueBase: Int = 13
 
     /// Floor on GDP-scaled state tax revenue per turn
     static var baseStateRevenueMin: Int = 6
@@ -258,6 +257,12 @@ struct BalanceConfig {
 
     /// Divisor converting GDP-index deviation from 100 into revenue delta
     static var baseStateRevenueGdpDivisor: Int = 5
+
+    /// GDP index above which growth slows (EconomyService convergence drag)
+    static var gdpConvergenceStart: Int = 130
+
+    /// Points of GDP above the convergence start per 1 point of lost growth
+    static var gdpConvergenceDivisor: Int = 10
 
     /// Base per-turn credit-bubble inflation under loose lending
     static var looseCreditBubbleGrowth: Int = 3
@@ -676,7 +681,7 @@ struct BalanceConfig {
     // MARK: - Bureau Neglect (BureauChiefAgencyService)
 
     /// Consecutive turns a bureau can go without a directive before its chief acts
-    static var bureauNeglectThreshold: Int = 3
+    static var bureauNeglectThreshold: Int = 6
 
     /// Suspicion accumulated per neglect cycle by the security chief against a member
     static var securityChiefSuspicionPerNeglect: Int = 5
@@ -838,7 +843,7 @@ struct BalanceConfig {
     static var directiveTrackAffinityGain: Int = 3
 
     /// Standing penalty for leaving the day's central scenario decision unsigned
-    static var unsignedScenarioStandingPenalty: Int = -3
+    static var unsignedScenarioStandingPenalty: Int = -4
 
     /// Patron favor penalty for ducking the central decision
     /// (tuned 2026-07: -2 → -1 so passive collapse lands ~turn 15-20, not 12)
@@ -1087,7 +1092,7 @@ struct BalanceConfig {
     // MARK: - International Relations (InternationalEventService)
 
     /// Stability below which foreign powers react to national weakness
-    static var weaknessStabilityThreshold: Int = 40
+    static var weaknessStabilityThreshold: Int = 30
 
     /// Stability floor below which world tension gains a flat penalty per turn
     static var tensionWeaknessStabilityThreshold: Int = 30
@@ -1109,10 +1114,20 @@ struct BalanceConfig {
 
     /// Stability floor for natural world-tension de-escalation
     /// (tuned 2026-07: 60 → 50 — de-escalation reachable for a merely-stable state)
-    static var deescalationStabilityFloor: Int = 50
+    static var deescalationStabilityFloor: Int = 30
+
+    /// World tension never eases below this on its own — the Cold War floor.
+    static var worldTensionNaturalFloor: Int = 20
 
     /// Diplomatic tension above which a country counts as hostile for world tension
     static var hostileTensionThreshold: Int = 60
+
+    /// Diplomatic tension a foreign country relaxes back toward each turn
+    /// while our stability is at or above weaknessStabilityThreshold.
+    static var diplomaticTensionRestingLevel: Int = 40
+
+    /// Per-turn relaxation of a country's diplomatic tension above the resting level.
+    static var diplomaticTensionDecayPerTurn: Int = 1
 
     /// Divisor converting enemy espionageActivity into secret-theft chance per turn
     static var enemyEspionageDiscoveryDivisor: Int = 3
@@ -1244,6 +1259,10 @@ struct BalanceConfig {
     /// Instability score at which a region enters unrest status
     static var regionUnrestInstabilityThreshold: Int = 40
 
+    /// Turns a region must spend in its current status before it can recover
+    /// one step when conditions improve (RegionSecessionService).
+    static var regionRecoveryMinTurns: Int = 3
+
     /// Divisor weighting autonomy desire into regional instability
     static var autonomyDesireInstabilityDivisor: Int = 2
 
@@ -1264,7 +1283,10 @@ struct BalanceConfig {
     static var grievanceInstabilityWeight: Int = 3
 
     /// Number of crisis-or-worse regions that triggers a national stability drain
-    static var widespreadCrisisRegionCount: Int = 3
+    /// (Raised 3 → 4 in the 2026-10 rebalance: three regions start in crisis
+    /// by design — the restive periphery — so "widespread" must mean the
+    /// crisis has spread beyond them, or the drain ran from turn 2 forever.)
+    static var widespreadCrisisRegionCount: Int = 4
 
     /// Per-turn national stability drain while 3+ regions are in crisis
     /// (tuned 2026-07: -5 → -3 — the regional→national spiral was unrecoverable)

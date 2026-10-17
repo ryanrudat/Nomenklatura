@@ -1284,6 +1284,12 @@ class EconomyService {
             growth -= 2  // Weak industrial capacity limits growth
         }
 
+        // Convergence: a mature economy grows more slowly. Without this drag
+        // every healthy run climbed linearly to the GDP cap by mid-game.
+        if game.gdpIndex > BalanceConfig.gdpConvergenceStart {
+            growth -= (game.gdpIndex - BalanceConfig.gdpConvergenceStart) / BalanceConfig.gdpConvergenceDivisor
+        }
+
         // Trade agreements boost growth (capped to prevent runaway bonus)
         let tradeAgreementCount = game.foreignCountries.filter { $0.hasTreaty(of: .tradeAgreement) }.count
         growth += min(BalanceConfig.tradeAgreementGrowthCap, tradeAgreementCount)  // Cap at +3 from trade
@@ -1842,7 +1848,7 @@ class EconomyService {
 
         // Count crisis regions
         let crisisRegions = game.regions.filter { $0.status.severity >= 2 }.count
-        if crisisRegions >= 3 {
+        if crisisRegions >= BalanceConfig.widespreadCrisisRegionCount {
             // NOTE: Stability penalty for widespread regional crisis is handled by
             // RegionSecessionService.processCascadeEffects() to avoid double-penalizing.
             // EconomyService only applies the elite loyalty and flag effects here.

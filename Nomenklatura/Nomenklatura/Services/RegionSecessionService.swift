@@ -72,8 +72,12 @@ class RegionSecessionService {
             region.status = RegionStatus(rawValue: RegionStatus.allCases.first {
                 $0.severity == previousStatus.severity + 1
             }?.rawValue ?? newStatus.rawValue) ?? newStatus
-        } else if newStatus.severity < previousStatus.severity - 1 {
-            // Slow recovery
+        } else if newStatus.severity < previousStatus.severity
+                    && region.turnsInCurrentStatus >= BalanceConfig.regionRecoveryMinTurns {
+            // Slow recovery: one step down after conditions have held for a
+            // few turns. (The old rule demanded a two-step improvement, so a
+            // region in unrest could never return to stable and one in crisis
+            // only recovered if conditions were fully stable — a ratchet.)
             region.status = RegionStatus(rawValue: RegionStatus.allCases.first {
                 $0.severity == previousStatus.severity - 1
             }?.rawValue ?? newStatus.rawValue) ?? newStatus

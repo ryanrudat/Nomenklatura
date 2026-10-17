@@ -77,6 +77,14 @@ class InternationalEventService {
                 } else if country.politicalBloc == .socialist {
                     change -= 2 // Allies worry about our stability
                 }
+            } else if country.diplomaticTension > BalanceConfig.diplomaticTensionRestingLevel {
+                // Crises fade when the regime looks steady: without this,
+                // hostility only ever accumulated (the polarization treadmill)
+                // and every long game ended in a nuclear exchange.
+                country.diplomaticTension = max(
+                    BalanceConfig.diplomaticTensionRestingLevel,
+                    country.diplomaticTension - BalanceConfig.diplomaticTensionDecayPerTurn
+                )
             }
 
             // Apply change
@@ -163,8 +171,11 @@ class InternationalEventService {
             game.applyStat("worldTension", change: tensionChange / BalanceConfig.worldTensionDampingDivisor)
         }
 
-        // Natural de-escalation when nothing dramatic happening
-        if hostileCountries.count < BalanceConfig.deescalationHostileMax && game.stability > BalanceConfig.deescalationStabilityFloor {
+        // Natural de-escalation when nothing dramatic happening — down to the
+        // Cold War floor; below it only deliberate diplomacy lowers tension.
+        if hostileCountries.count < BalanceConfig.deescalationHostileMax
+            && game.stability > BalanceConfig.deescalationStabilityFloor
+            && game.worldTension > BalanceConfig.worldTensionNaturalFloor {
             game.applyStat("worldTension", change: -1)
         }
     }

@@ -695,8 +695,9 @@ class GameEngine {
         }
 
         // LOSS: Rival threat maxed (rival coup)
-        // Use BalanceConfig threshold - requires extreme rival threat
-        if game.rivalThreat >= BalanceConfig.assassinationRivalThreat {
+        // Use BalanceConfig threshold - requires extreme rival threat. Shares
+        // the early-game grace window with the other personal-failure losses.
+        if !earlyGameProtection && game.rivalThreat >= BalanceConfig.assassinationRivalThreat {
             // Also require low network (no protection) as per BalanceConfig
             if game.network <= BalanceConfig.assassinationNetworkThreshold {
                 return GameEndCheck(
