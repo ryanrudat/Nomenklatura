@@ -724,9 +724,11 @@ final class NomenklaturaService {
         Dictionary(game.characters.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    /// Everyone who could be appointed to the post, before the four-card cut.
+    /// Everyone who could be appointed to the post, before the four-card cut,
+    /// in the cast's order (design §8.2.7: never templateId).
     func candidatePool(for post: PostDefinition, board: NomenklaturaBoard, game: Game) -> [GameCharacter] {
-        game.characters
+        let order = castOrder(game)
+        return game.characters
             .filter { character in
                 guard character.isActive, character.isAlive, isCadre(character) else { return false }
                 guard let currentId = self.postId(heldBy: character, board: board, game: game) else { return true }
@@ -734,13 +736,14 @@ final class NomenklaturaService {
                 // Sidelined officials stay sidelined; demotions go through Rotate.
                 return !current.isHonorary && current.rank <= post.rank
             }
-            .sorted { $0.templateId < $1.templateId }
+            .sorted { (order[$0.id] ?? .max) < (order[$1.id] ?? .max) }
     }
 
     func candidates(for postId: String, board: NomenklaturaBoard, game: Game) -> [AppointmentCandidate] {
         guard let post = NomenklaturaCatalog.post(postId) else { return [] }
 
         let pool = candidatePool(for: post, board: board, game: game)
+        let rankOrder = self.rankOrder(in: game)
 
         var chosen: [(GameCharacter, AppointmentCandidate.Kind)] = []
         func take(_ character: GameCharacter?, _ kind: AppointmentCandidate.Kind) {
@@ -799,8 +802,14 @@ final class NomenklaturaService {
         }
     }
 
-    private func rankOrder(_ a: GameCharacter, _ b: GameCharacter) -> Bool {
-        ((a.positionIndex ?? 0), a.personalityCompetent, b.templateId) < ((b.positionIndex ?? 0), b.personalityCompetent, a.templateId)
+    /// Rank, then competence; a tie goes to whoever comes first in the cast
+    /// (the order is reversed so `max(by:)` picks the earliest; design §8.2.7).
+    private func rankOrder(in game: Game) -> (GameCharacter, GameCharacter) -> Bool {
+        let order = castOrder(game)
+        return { a, b in
+            ((a.positionIndex ?? 0), a.personalityCompetent, order[b.id] ?? .max)
+                < ((b.positionIndex ?? 0), b.personalityCompetent, order[a.id] ?? .max)
+        }
     }
 
     /// Change in votes-with-you from filling `post` with a holder of the

@@ -83,6 +83,10 @@ extension DeskView {
                response.text.lowercased().contains("file") {
                 saveEventToJournal(event)
             }
+        } else {
+            // Dismissed without an answer: a climax applies its default
+            // (design §7.4.4; nothing happens for an event without one).
+            DynamicEventResponseService.shared.applyDefaultResponse(for: event, game: game)
         }
 
         if let callbackFlag = event.callbackFlag, !game.flags.contains(callbackFlag) {
