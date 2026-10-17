@@ -2,8 +2,8 @@
 //  StateMinistryPortalView.swift
 //  Nomenklatura
 //
-//  State Ministry Bureau Portal - State Council administrative operations
-//  Modeled on China's State Council structure with ministries and commissions
+//  State Ministry Bureau Portal: the Council of Ministers' projects, audits,
+//  budgets and campaigns (design §10.7).
 //
 //  Three sections:
 //  - Overview: Ministry situation and departments
@@ -823,8 +823,14 @@ struct MinistryActionRow: View {
 
     private let actionService = StateMinistryActionService.shared
 
+    // The portal signs untargeted until the region, post and issue pickers
+    // land with the directive plumbing (§10.7.1; LANE-NOTES.md).
     private var validation: ActionValidationResult {
-        actionService.validateAction(action, targetMinistry: nil, targetOfficial: nil, for: game)
+        actionService.validateAction(action, target: nil, for: game)
+    }
+
+    private var fourCosts: FourCosts? {
+        actionService.fourCosts(for: action.id)
     }
 
     var body: some View {
@@ -900,6 +906,10 @@ struct MinistryActionRow: View {
                         .background(Color(hex: "#2563EB").opacity(0.1))
                         .cornerRadius(4)
                 }
+
+                if let costs = fourCosts {
+                    MinistryFourCostsView(costs: costs)
+                }
             }
 
             if let result = lastResult {
@@ -938,8 +948,7 @@ struct MinistryActionRow: View {
     private func executeAction() {
         lastResult = actionService.executeAction(
             action,
-            targetMinistry: nil,
-            targetOfficial: nil,
+            target: nil,
             for: game,
             modelContext: modelContext
         )
@@ -953,5 +962,61 @@ struct MinistryActionRow: View {
         case .major: return .red
         case .extreme: return .purple
         }
+    }
+}
+
+// MARK: - Four Costs
+
+/// The four costs of a bureau action (§7.1.7), shown before the player
+/// commits. A compact disclosure; the Grid's shared FourCostStrip replaces
+/// it when that lands.
+struct MinistryFourCostsView: View {
+    let costs: FourCosts
+    @Environment(\.theme) var theme
+    @State private var isExpanded = false
+
+    private var rows: [(String, String)] {
+        [
+            ("FISCAL", costs.fiscal),
+            ("INFORMATIONAL", costs.informational),
+            ("AGENT", costs.agent),
+            ("BACKLASH", costs.backlash),
+            ("OVERUSED", costs.overused)
+        ]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.15)) { isExpanded.toggle() }
+            } label: {
+                HStack(spacing: 4) {
+                    Text("FOUR COSTS")
+                        .font(.system(size: 8, weight: .bold))
+                        .tracking(0.5)
+                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 7, weight: .bold))
+                }
+                .foregroundColor(theme.inkGray)
+            }
+            .buttonStyle(.plain)
+
+            if isExpanded {
+                ForEach(rows, id: \.0) { label, text in
+                    HStack(alignment: .top, spacing: 6) {
+                        Text(label)
+                            .font(.system(size: 7, weight: .bold))
+                            .tracking(0.3)
+                            .foregroundColor(Color(hex: "#2563EB"))
+                            .frame(width: 78, alignment: .leading)
+                        Text(text)
+                            .font(.system(size: 9))
+                            .foregroundColor(theme.inkGray)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+        .padding(.top, 2)
     }
 }

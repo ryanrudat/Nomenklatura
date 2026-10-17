@@ -2,8 +2,10 @@
 //  StateMinistryActionService.swift
 //  Nomenklatura
 //
-//  Service for executing state ministry actions following State Council structure.
-//  Handles administrative operations, budget management, and state project coordination.
+//  Service for executing State Ministry actions: the Council of Ministers'
+//  projects, audits, budgets and campaigns (design §10.7). It is the bureau's
+//  `BureauActionOwner` (§10.1): one price, one availability, one preview per
+//  action, with every target a `DirectiveTarget`.
 //
 
 import Foundation
@@ -11,95 +13,174 @@ import SwiftData
 
 // MARK: - State Ministry Action Service
 
-/// Main service for state ministry operations following State Council structure
-final class StateMinistryActionService {
+/// Main service for State Ministry operations
+final class StateMinistryActionService: BureauActionOwner {
     static let shared = StateMinistryActionService()
 
-    private init() {}
+    private init() {
+        // Registered on first access of `shared`; GameEngine touches the
+        // service every turn (advanceProjects), so the registry sees it
+        // before any directive phase.
+        BureauActionRegistry.register(self)
+    }
+
+    var bureau: ExpandedCareerTrack { .stateMinistry }
+
+    /// The five sector-minister posts a `.post` target may name, in
+    /// `NomenklaturaCatalog.posts` order (the ids `MinistryEconomy.postId(for:)`
+    /// returns: premier, heavy_industry, agriculture, energy, defense_industry).
+    static var ministryPostIds: [String] {
+        let ids = Set(EconomicSector.allCases.map { MinistryEconomy.postId(for: $0) })
+        return NomenklaturaCatalog.posts.map(\.id).filter { ids.contains($0) }
+    }
+
+    // MARK: - Targets
+
+    /// The targets an action can be signed with (§10.7.1): regions in sorted
+    /// `regionId` order, the five ministry posts in catalog order (each with
+    /// Publish and Quiet), or the six redress issues in `allCases` order. Empty
+    /// for a national action. Plain method until the plumbing lane's
+    /// `DirectiveTargetOptions` protocol lands (LANE-NOTES.md).
+    func targetOptions(for actionId: String, game: Game) -> [DirectiveTarget] {
+        guard let action = StateMinistryAction.action(actionId) else { return [] }
+        switch action.targetKind {
+        case .none:
+            return []
+        case .region:
+            return game.regions.map(\.regionId).sorted().map { DirectiveTarget.region($0) }
+        case .post:
+            return Self.ministryPostIds.flatMap { [DirectiveTarget.post($0, publish: true), DirectiveTarget.post($0, publish: false)] }
+        case .issue:
+            return MinistryRedressIssue.allCases.map { DirectiveTarget.issue($0.rawValue) }
+        }
+    }
+
+    /// Rebuild a target from a lever id's target part (ruling R21), by kind.
+    private func directiveTarget(forKey key: String?, kind: MinistryTargetKind) -> DirectiveTarget? {
+        guard let key else { return nil }
+        switch kind {
+        case .none: return nil
+        case .region: return .region(key)
+        case .issue: return .issue(key)
+        case .post:
+            let suffix = "+publish"
+            if key.hasSuffix(suffix) {
+                return .post(String(key.dropLast(suffix.count)), publish: true)
+            }
+            return .post(key, publish: false)
+        }
+    }
+
+    /// Why a target is unacceptable for an action, or nil.
+    private func targetProblem(_ action: StateMinistryAction, target: DirectiveTarget?, game: Game) -> String? {
+        guard let target else { return nil }
+        guard action.targetKind.accepts(target) else {
+            return "This directive takes \(action.targetKind.displayName)"
+        }
+        switch target {
+        case .region(let regionId):
+            if !game.regions.contains(where: { $0.regionId == regionId }) { return "Unknown region" }
+        case .post(let postId, _):
+            if !Self.ministryPostIds.contains(postId) { return "Not a ministry post" }
+        case .issue(let issueId):
+            if MinistryRedressIssue(rawValue: issueId) == nil { return "Unknown issue" }
+        default:
+            break
+        }
+        return nil
+    }
+
+    /// The holder of a `.post` target, if seated. The audit's odds and its
+    /// holder effects read him; a vacant post can still be audited.
+    private func targetHolder(for target: DirectiveTarget?, game: Game) -> GameCharacter? {
+        guard case .post(let postId, _) = target else { return nil }
+        return NomenklaturaService.shared.holder(of: postId, in: game)
+    }
+
+    /// How a target reads in result text.
+    private func targetDescription(_ target: DirectiveTarget?, game: Game) -> String? {
+        switch target {
+        case .region(let regionId):
+            return game.regions.first { $0.regionId == regionId }?.name ?? regionId
+        case .post(let postId, let publish):
+            let title = NomenklaturaCatalog.posts.first { $0.id == postId }?.title ?? postId
+            return publish ? "\(title) (published)" : "\(title) (quietly)"
+        case .issue(let issueId):
+            return MinistryRedressIssue(rawValue: issueId)?.displayName ?? issueId
+        default:
+            return nil
+        }
+    }
 
     // MARK: - Validation
+
+    /// What blocks an action now, or nil. `checkCooldown` is false on the
+    /// Committee's pass path, where queuing already started the cooldown.
+    private func blockReason(
+        _ action: StateMinistryAction,
+        target: DirectiveTarget?,
+        game: Game,
+        checkCooldown: Bool
+    ) -> String? {
+        if let problem = targetProblem(action, target: target, game: game) {
+            return problem
+        }
+
+        if checkCooldown {
+            let cooldowns = getMinistryCooldowns(for: game)
+            if cooldowns.isOnCooldown(actionId: action.id, currentTurn: game.turnNumber) {
+                let remaining = cooldowns.turnsRemaining(actionId: action.id, currentTurn: game.turnNumber)
+                return "On cooldown (\(remaining) turns remaining)"
+            }
+        }
+
+        // Active project cap, shared by the Flagship and the Drive.
+        if action.successEffects.initiatesProject {
+            let projects = getActiveProjects(for: game)
+            if projects.count >= BalanceConfig.ministryProjectCap {
+                return "Maximum active projects reached (\(BalanceConfig.ministryProjectCap))"
+            }
+        }
+
+        return nil
+    }
 
     /// Validate whether a state ministry action can be executed
     func validateAction(
         _ action: StateMinistryAction,
-        targetMinistry: MinistryDepartment?,
-        targetOfficial: GameCharacter?,
+        target: DirectiveTarget?,
         for game: Game
     ) -> ActionValidationResult {
-        let positionIndex = game.currentPositionIndex
-
-        // Player is General Secretary — no position or track gate needed
-
-        // Check cooldown
-        let cooldowns = getMinistryCooldowns(for: game)
-        if cooldowns.isOnCooldown(actionId: action.id, currentTurn: game.turnNumber) {
-            let remaining = cooldowns.turnsRemaining(actionId: action.id, currentTurn: game.turnNumber)
+        // Player is General Secretary — no position or track gate applies.
+        if let reason = blockReason(action, target: target, game: game, checkCooldown: true) {
             return ActionValidationResult(
                 canExecute: false,
-                reason: "On cooldown (\(remaining) turns remaining)",
+                reason: reason,
                 successChance: 0,
-                requiresApproval: false
+                requiresApproval: action.requiresCommitteeApproval
             )
         }
-
-        // Check for active project limit (max 2 concurrent projects)
-        if action.successEffects.initiatesProject {
-            let projects = getActiveProjects(for: game)
-            if projects.count >= 2 {
-                return ActionValidationResult(
-                    canExecute: false,
-                    reason: "Maximum active projects reached (2)",
-                    successChance: 0,
-                    requiresApproval: action.requiresCommitteeApproval
-                )
-            }
-        }
-
-        // Target restrictions for personnel actions
-        if let target = targetOfficial, action.targetType == .official {
-            let targetPosition = target.positionIndex ?? 0
-            // Can only recommend appointments for those below your position
-            if targetPosition >= positionIndex && !action.requiresCommitteeApproval {
-                return ActionValidationResult(
-                    canExecute: false,
-                    reason: "Cannot affect officials at or above your position without State Council approval",
-                    successChance: 0,
-                    requiresApproval: true
-                )
-            }
-        }
-
-        // Calculate success chance
-        let successChance = calculateSuccessChance(
-            action,
-            targetMinistry: targetMinistry,
-            targetOfficial: targetOfficial,
-            for: game
-        )
 
         return ActionValidationResult(
             canExecute: true,
             reason: nil,
-            successChance: successChance,
+            successChance: calculateSuccessChance(action, target: target, for: game),
             requiresApproval: action.requiresCommitteeApproval
         )
     }
 
     // MARK: - Success Chance Calculation
 
-    /// Calculate success chance for a state ministry action
+    /// Calculate success chance for a state ministry action. The base already
+    /// carries the Position-8 bonus (§10.7.1), and the bureau chief's
+    /// competence modifier is applied here, before the 5–95 clamp, so the
+    /// shown, stored and rolled chances are one number.
     func calculateSuccessChance(
         _ action: StateMinistryAction,
-        targetMinistry: MinistryDepartment?,
-        targetOfficial: GameCharacter?,
+        target: DirectiveTarget?,
         for game: Game
     ) -> Int {
         var chance = action.baseSuccessChance
-        let positionIndex = game.currentPositionIndex
-
-        // Position bonus: +5% per level above minimum
-        let positionBonus = (positionIndex - action.minimumPositionIndex) * 5
-        chance += positionBonus
 
         // Network bonus: Up to +10% based on network stat (bureaucratic connections)
         let networkBonus = min(10, game.network / 10)
@@ -131,9 +212,9 @@ final class StateMinistryActionService {
         // Department-specific modifiers
         chance += departmentSpecificModifier(action.department, for: game)
 
-        // Target-specific modifiers
-        if let target = targetOfficial {
-            chance += targetDifficultyModifier(target: target, for: action)
+        // The audited post's holder resists in proportion to his rank and fear.
+        if let holder = targetHolder(for: target, game: game) {
+            chance += targetDifficultyModifier(target: holder, for: action)
         }
 
         // Commission actions are more authoritative
@@ -141,8 +222,12 @@ final class StateMinistryActionService {
             chance += 5
         }
 
+        // Bureau chief's competence scales the chance (inside the clamp).
+        let chiefModifier = bureauChief(for: ExpandedCareerTrack.stateMinistry.rawValue, in: game)?.competenceSuccessModifier ?? 1.0
+        let scaled = Int((Double(chance) * chiefModifier).rounded())
+
         // Clamp to reasonable range
-        return max(5, min(95, chance))
+        return max(5, min(95, scaled))
     }
 
     /// Get modifier based on department and game state
@@ -176,7 +261,7 @@ final class StateMinistryActionService {
         }
     }
 
-    /// Get difficulty modifier for targeting specific official
+    /// Get difficulty modifier for targeting a post's holder
     private func targetDifficultyModifier(target: GameCharacter, for action: StateMinistryAction) -> Int {
         let targetPosition = target.positionIndex ?? 0
         var modifier = 0
@@ -199,6 +284,118 @@ final class StateMinistryActionService {
         return modifier
     }
 
+    // MARK: - BureauActionOwner (§10.1)
+
+    /// nil when the action can be signed now with this target.
+    func availability(of actionId: String, target: DirectiveTarget?, game: Game) -> LockReason? {
+        guard let action = StateMinistryAction.action(actionId) else {
+            return .other("Unknown State Ministry action: \(actionId)")
+        }
+        let cooldowns = getMinistryCooldowns(for: game)
+        if cooldowns.isOnCooldown(actionId: action.id, currentTurn: game.turnNumber) {
+            return .cooldownActive(turnsRemaining: cooldowns.turnsRemaining(actionId: action.id, currentTurn: game.turnNumber))
+        }
+        if let reason = blockReason(action, target: target, game: game, checkCooldown: false) {
+            return .other(reason)
+        }
+        return nil
+    }
+
+    /// The projected effects, with no RNG: the stat deltas a success applies.
+    /// Later phases add the estimate and leverage deltas their mechanics move.
+    func preview(_ actionId: String, target: DirectiveTarget?, game: Game) -> LeverPreview {
+        guard let action = StateMinistryAction.action(actionId) else { return LeverPreview() }
+        return LeverPreview(statDeltas: action.successEffects.statDeltas)
+    }
+
+    func fourCosts(for actionId: String) -> FourCosts? {
+        StateMinistryAction.fourCosts(for: actionId)
+    }
+
+    // MARK: - Committee path (ruling R21, §10.7.1)
+
+    /// Put a Committee-flagged action to the vote: a `CommitteeAgendaItem`
+    /// whose `relatedLeverId` is `lever:ministry.<actionId>:<target|none>:<turn>`.
+    /// Queuing starts the cooldown; the directive point is spent by the
+    /// signing path (TurnCoordinator). Returns nil when refused: not flagged,
+    /// no committee, already pending, or blocked by the cap, the target or
+    /// the cooldown. The alternative is `executeAction`, which pays the toll.
+    @discardableResult
+    func queueForCommittee(
+        _ action: StateMinistryAction,
+        target: DirectiveTarget?,
+        game: Game
+    ) -> CommitteeAgendaItem? {
+        guard action.requiresCommitteeApproval,
+              let committee = game.standingCommittee,
+              let leverId = LeverAgendaId.make(bureau: .stateMinistry, actionId: action.id, target: target, turn: game.turnNumber)
+        else { return nil }
+
+        // One pending item per action
+        if committee.pendingAgenda.contains(where: { LeverAgendaId.parse($0.relatedLeverId ?? "")?.actionId == action.id }) {
+            return nil
+        }
+
+        guard blockReason(action, target: target, game: game, checkCooldown: true) == nil else { return nil }
+
+        var description = action.description
+        if let targetText = targetDescription(target, game: game) {
+            description += " — \(targetText)"
+        }
+        var item = CommitteeAgendaItem(
+            title: action.name,
+            description: description,
+            category: .policy,
+            priority: .important,
+            sponsorId: nil,
+            turnSubmitted: game.turnNumber
+        )
+        item.relatedLeverId = leverId
+
+        var agenda = committee.pendingAgenda
+        agenda.append(item)
+        committee.pendingAgenda = agenda
+
+        var cooldowns = getMinistryCooldowns(for: game)
+        cooldowns.setCooldown(actionId: action.id, availableTurn: game.turnNumber + action.cooldownTurns)
+        saveMinistryCooldowns(cooldowns, for: game)
+
+        return item
+    }
+
+    /// A `lever:ministry.…` item the Committee voted on. On a pass the cap
+    /// and the target are re-checked and the action executes with no toll;
+    /// a blocked or rejected item lapses with no refund.
+    func resolveAgendaItem(_ item: CommitteeAgendaItem, passed: Bool, game: Game) {
+        guard let leverId = item.relatedLeverId,
+              let parsed = LeverAgendaId.parse(leverId),
+              parsed.bureau == .stateMinistry,
+              let action = StateMinistryAction.action(parsed.actionId)
+        else { return }
+
+        let target = directiveTarget(forKey: parsed.targetKey, kind: action.targetKind)
+
+        guard passed else {
+            recordCommitteeOutcome("\(action.name): the Standing Committee rejected the motion. The directive lapses.", game: game)
+            return
+        }
+
+        if let reason = blockReason(action, target: target, game: game, checkCooldown: false) {
+            recordCommitteeOutcome("\(action.name): approved by the Standing Committee, but it can no longer proceed (\(reason)). The directive lapses.", game: game)
+            return
+        }
+
+        let chance = calculateSuccessChance(action, target: target, for: game)
+        let result = perform(action, target: target, successChance: chance, for: game, startsCooldown: false)
+        recordCommitteeOutcome("\(action.name): approved by the Standing Committee. \(result.description)", game: game)
+    }
+
+    private func recordCommitteeOutcome(_ summary: String, game: Game) {
+        let event = GameEvent(turnNumber: game.turnNumber, eventType: .decision, summary: summary)
+        event.importance = 5
+        game.events.append(event)
+    }
+
     // MARK: - Action Execution
 
     /// Result of executing an action
@@ -211,35 +408,37 @@ final class StateMinistryActionService {
         let projectStarted: MinistryProject?
         let auditInitiated: Bool
         let reformInitiated: Bool
-    }
+        /// Validated and executed (a failed roll or a project start included);
+        /// false on a refusal. The directive point is spent on this (R17).
+        let tookEffect: Bool
 
-    /// Execute a state ministry action
-    func executeAction(
-        _ action: StateMinistryAction,
-        targetMinistry: MinistryDepartment?,
-        targetOfficial: GameCharacter?,
-        for game: Game,
-        modelContext: ModelContext
-    ) -> ExecutionResult {
-        // Validate first
-        let validation = validateAction(
-            action,
-            targetMinistry: targetMinistry,
-            targetOfficial: targetOfficial,
-            for: game
-        )
-
-        guard validation.canExecute else {
-            return ExecutionResult(
+        static func refused(_ reason: String) -> ExecutionResult {
+            ExecutionResult(
                 succeeded: false,
                 roll: 0,
                 successChance: 0,
-                description: validation.reason ?? "Action cannot be executed",
+                description: reason,
                 effects: MinistryEffects(),
                 projectStarted: nil,
                 auditInitiated: false,
-                reformInitiated: false
+                reformInitiated: false,
+                tookEffect: false
             )
+        }
+    }
+
+    /// Execute a state ministry action now. A Committee-flagged action pays
+    /// the bypass toll here ("Act now"); `queueForCommittee` is the vote.
+    func executeAction(
+        _ action: StateMinistryAction,
+        target: DirectiveTarget?,
+        for game: Game,
+        modelContext: ModelContext
+    ) -> ExecutionResult {
+        let validation = validateAction(action, target: target, for: game)
+
+        guard validation.canExecute else {
+            return .refused(validation.reason ?? "Action cannot be executed")
         }
 
         // Unilateral execution of a committee-flagged action has a political price.
@@ -247,33 +446,48 @@ final class StateMinistryActionService {
             game.applyCommitteeBypassCost(actionTitle: action.name)
         }
 
-        // Check if this is a multi-turn project
-        if action.executionTurns > 1 && action.successEffects.initiatesProject {
-            return initiateProject(
-                action,
-                targetMinistry: targetMinistry,
-                successChance: validation.successChance,
-                for: game
-            )
-        }
+        return perform(action, target: target, successChance: validation.successChance, for: game, startsCooldown: true)
+    }
 
-        // Immediate resolution
-        return resolveAction(
-            action,
-            targetMinistry: targetMinistry,
-            targetOfficial: targetOfficial,
-            successChance: validation.successChance,
-            for: game,
-            modelContext: modelContext
-        )
+    /// Bridge for `TurnCoordinator.executeStateMinistryDirective`, whose
+    /// `targetMinistry` and `targetOfficial` parameters `DirectiveTarget`
+    /// replaces (§10.7.1; the exact change is in LANE-NOTES.md). The
+    /// department was cosmetic and the official picker belonged to the cut
+    /// `recommend_appointments`, so both are dropped and the action runs
+    /// untargeted.
+    func executeAction(
+        _ action: StateMinistryAction,
+        targetMinistry: MinistryDepartment?,
+        targetOfficial: GameCharacter?,
+        for game: Game,
+        modelContext: ModelContext
+    ) -> ExecutionResult {
+        executeAction(action, target: nil, for: game, modelContext: modelContext)
+    }
+
+    /// Start a project or resolve an instant action. The chance has the chief
+    /// modifier already applied, so a project stores and later rolls the same
+    /// number an instant action rolls now.
+    private func perform(
+        _ action: StateMinistryAction,
+        target: DirectiveTarget?,
+        successChance: Int,
+        for game: Game,
+        startsCooldown: Bool
+    ) -> ExecutionResult {
+        if action.executionTurns > 1 && action.successEffects.initiatesProject {
+            return initiateProject(action, target: target, successChance: successChance, for: game, startsCooldown: startsCooldown)
+        }
+        return resolveAction(action, target: target, successChance: successChance, for: game, startsCooldown: startsCooldown)
     }
 
     /// Initiate a multi-turn project
     private func initiateProject(
         _ action: StateMinistryAction,
-        targetMinistry: MinistryDepartment?,
+        target: DirectiveTarget?,
         successChance: Int,
-        for game: Game
+        for game: Game,
+        startsCooldown: Bool
     ) -> ExecutionResult {
         // Create project record
         let project = MinistryProject(
@@ -282,7 +496,7 @@ final class StateMinistryActionService {
             name: action.name,
             description: action.detailedDescription,
             department: action.department ?? .generalOffice,
-            targetMinistry: targetMinistry,
+            target: target,
             initiatedTurn: game.turnNumber,
             completionTurn: game.turnNumber + action.executionTurns,
             successChance: successChance,
@@ -295,45 +509,48 @@ final class StateMinistryActionService {
         projects.append(project)
         saveActiveProjects(projects, for: game)
 
-        // Set cooldown
-        var cooldowns = getMinistryCooldowns(for: game)
-        cooldowns.setCooldown(actionId: action.id, availableTurn: game.turnNumber + action.cooldownTurns)
-        saveMinistryCooldowns(cooldowns, for: game)
+        if startsCooldown {
+            setCooldown(for: action, in: game)
+        }
+
+        var description = "\(action.name) project initiated. Will complete in \(action.executionTurns) turn(s)."
+        if let targetText = targetDescription(target, game: game) {
+            description += " Target: \(targetText)."
+        }
 
         return ExecutionResult(
             succeeded: true,
             roll: 0,
             successChance: successChance,
-            description: "\(action.name) project initiated. Will complete in \(action.executionTurns) turn(s).",
+            description: description,
             effects: MinistryEffects(),
             projectStarted: project,
             auditInitiated: false,
-            reformInitiated: false
+            reformInitiated: false,
+            tookEffect: true
         )
     }
 
     /// Resolve an action immediately
     private func resolveAction(
         _ action: StateMinistryAction,
-        targetMinistry: MinistryDepartment?,
-        targetOfficial: GameCharacter?,
+        target: DirectiveTarget?,
         successChance: Int,
         for game: Game,
-        modelContext: ModelContext
+        startsCooldown: Bool
     ) -> ExecutionResult {
         var rng = game.rng
         defer { game.rng = rng }
-        // Roll for success — bureau chief's competence scales the chance.
-        let chiefModifier = bureauChief(for: "stateMinistry", in: game)?.competenceSuccessModifier ?? 1.0
-        let modifiedChance = max(0, min(100, Int((Double(successChance) * chiefModifier).rounded())))
+        // The chance already carries the chief's modifier and the clamp.
         let roll = Int.random(in: 1...100, using: &rng)
-        let succeeded = roll <= modifiedChance
+        let succeeded = roll <= successChance
 
         // Determine effects
         let effects = succeeded ? action.successEffects : action.failureEffects
 
         // Apply effects
-        applyEffects(effects, targetOfficial: targetOfficial, for: game, modelContext: modelContext)
+        let holder = targetHolder(for: target, game: game)
+        applyEffects(effects, targetHolder: holder, for: game)
 
         // TIER D hooks — systemic consequences beyond the flat stat effects.
         var auditHookSummary: String? = nil
@@ -348,18 +565,17 @@ final class StateMinistryActionService {
             reformHookSummary = grantReformCredit(for: game)
         }
 
-        // Set cooldown
-        var cooldowns = getMinistryCooldowns(for: game)
-        cooldowns.setCooldown(actionId: action.id, availableTurn: game.turnNumber + action.cooldownTurns)
-        saveMinistryCooldowns(cooldowns, for: game)
+        if startsCooldown {
+            setCooldown(for: action, in: game)
+        }
 
         // Generate description
         var description = generateResultDescription(
             action: action,
             succeeded: succeeded,
-            targetMinistry: targetMinistry,
-            targetOfficial: targetOfficial,
-            effects: effects
+            target: target,
+            effects: effects,
+            game: game
         )
         if let auditSummary = auditHookSummary {
             description += " \(auditSummary)"
@@ -376,8 +592,15 @@ final class StateMinistryActionService {
             effects: effects,
             projectStarted: nil,
             auditInitiated: succeeded && effects.initiatesAudit,
-            reformInitiated: succeeded && effects.initiatesReform
+            reformInitiated: succeeded && effects.initiatesReform,
+            tookEffect: true
         )
+    }
+
+    private func setCooldown(for action: StateMinistryAction, in game: Game) {
+        var cooldowns = getMinistryCooldowns(for: game)
+        cooldowns.setCooldown(actionId: action.id, availableTurn: game.turnNumber + action.cooldownTurns)
+        saveMinistryCooldowns(cooldowns, for: game)
     }
 
     // MARK: - Effect Application
@@ -385,9 +608,8 @@ final class StateMinistryActionService {
     /// Apply ministry effects to game state
     private func applyEffects(
         _ effects: MinistryEffects,
-        targetOfficial: GameCharacter?,
-        for game: Game,
-        modelContext: ModelContext
+        targetHolder: GameCharacter?,
+        for game: Game
     ) {
         // State/national effects
         if effects.stabilityChange != 0 {
@@ -414,8 +636,8 @@ final class StateMinistryActionService {
             game.applyStat("patronFavor", change: effects.patronFavorChange)
         }
 
-        // Target effects
-        if let target = targetOfficial {
+        // Target effects: the holder of the targeted post
+        if let target = targetHolder {
             if effects.targetDispositionChange != 0 {
                 target.disposition = max(-100, min(100, target.disposition + effects.targetDispositionChange))
             }
@@ -441,7 +663,8 @@ final class StateMinistryActionService {
     /// offenders; caller owns the live generator) enters the prosecution
     /// pipeline as a bureau-directive case, with evidence scaled to how dirty
     /// their books are. Pairs with the economy-side `falsify_reports`
-    /// counterplay.
+    /// counterplay. P4a replaces this with the Ministry Audit of the targeted
+    /// post's holder (§10.7.6).
     ///
     /// - Returns: a narrative summary to append to the action result, or nil
     ///   if the audit found no prosecutable official.
@@ -454,9 +677,14 @@ final class StateMinistryActionService {
             !pipeline.hasActive(for: character.id, in: game)
         }
         // The dirtiest ledgers surface first — pick among the worst offenders
-        // (stable ordering before the seeded draw).
+        // (stable ordering before the seeded draw; ties on the cast's order,
+        // never on an id string).
+        let order = NomenklaturaService.shared.castOrder(game)
         let worstOffenders = corruptOfficials
-            .sorted { ($0.personalityCorrupt, $0.id.uuidString) > ($1.personalityCorrupt, $1.id.uuidString) }
+            .sorted {
+                if $0.personalityCorrupt != $1.personalityCorrupt { return $0.personalityCorrupt > $1.personalityCorrupt }
+                return (order[$0.id] ?? Int.max) < (order[$1.id] ?? Int.max)
+            }
             .prefix(3)
         guard let target = worstOffenders.randomElement(using: &rng) else { return nil }
 
@@ -506,23 +734,17 @@ final class StateMinistryActionService {
     private func generateResultDescription(
         action: StateMinistryAction,
         succeeded: Bool,
-        targetMinistry: MinistryDepartment?,
-        targetOfficial: GameCharacter?,
-        effects: MinistryEffects
+        target: DirectiveTarget?,
+        effects: MinistryEffects,
+        game: Game
     ) -> String {
         let categoryName = action.category.displayName
 
         if succeeded {
             var desc = "\(action.name) completed successfully at the \(categoryName) level."
 
-            if let ministry = targetMinistry {
-                desc += " The \(ministry.displayName) has been affected."
-            }
-
-            if let target = targetOfficial {
-                if effects.targetDispositionChange > 0 {
-                    desc += " \(target.name) is grateful for your support."
-                }
+            if let targetText = targetDescription(target, game: game) {
+                desc += " Target: \(targetText)."
             }
 
             if effects.initiatesReform {
@@ -592,7 +814,7 @@ final class StateMinistryActionService {
 
             // Check for completion
             if resolvingTurn >= projects[i].completionTurn {
-                let event = completeProject(&projects[i], for: game, modelContext: modelContext)
+                let event = completeProject(&projects[i], for: game)
                 completionEvents.append(event)
             }
         }
@@ -604,11 +826,11 @@ final class StateMinistryActionService {
         return completionEvents
     }
 
-    /// Complete a project and determine outcome
+    /// Complete a project and determine outcome. The stored chance already
+    /// carries the chief's modifier from signing (§10.7.1).
     private func completeProject(
         _ project: inout MinistryProject,
-        for game: Game,
-        modelContext: ModelContext
+        for game: Game
     ) -> MinistryProjectCompletionEvent {
         var rng = game.rng
         defer { game.rng = rng }
@@ -617,7 +839,7 @@ final class StateMinistryActionService {
         let succeeded = roll <= project.successChance
 
         // Get the original action
-        guard let action = StateMinistryAction.allActions.first(where: { $0.id == project.actionId }) else {
+        guard let action = StateMinistryAction.action(project.actionId) else {
             return MinistryProjectCompletionEvent(
                 projectId: project.id,
                 projectName: project.name,
@@ -628,7 +850,7 @@ final class StateMinistryActionService {
         }
 
         let effects = succeeded ? action.successEffects : action.failureEffects
-        applyEffects(effects, targetOfficial: nil, for: game, modelContext: modelContext)
+        applyEffects(effects, targetHolder: targetHolder(for: project.target, game: game), for: game)
 
         project.phase = succeeded ? .completed : .failed
 
@@ -642,142 +864,6 @@ final class StateMinistryActionService {
             succeeded: succeeded,
             description: description,
             effects: effects
-        )
-    }
-
-    // MARK: - NPC Autonomous Ministry Behavior
-
-    /// Process autonomous state ministry NPC actions each turn
-    func processNPCMinistryActions(game: Game, modelContext: ModelContext) -> [NPCMinistryEvent] {
-        var rng = game.rng
-        defer { game.rng = rng }
-        var events: [NPCMinistryEvent] = []
-
-        // Get ministry officials (Position 2+)
-        let ministryOfficials = game.characters.filter { character in
-            character.isAlive &&
-            (character.positionTrack == "stateMinistry" ||
-             character.positionTrack == "government" ||
-             character.positionTrack == "administrative") &&
-            (character.positionIndex ?? 0) >= 2
-        }
-
-        for official in ministryOfficials {
-            // 15% chance to take action each turn (government is methodical)
-            guard Int.random(in: 1...100, using: &rng) <= 15 else { continue }
-
-            if let actionPlan = evaluateNPCMinistryAction(for: official, game: game, using: &rng) {
-                let event = executeNPCMinistryAction(actionPlan, by: official, game: game, modelContext: modelContext)
-                events.append(event)
-            }
-        }
-
-        return events
-    }
-
-    /// Evaluate what ministry action an NPC should take
-    private func evaluateNPCMinistryAction(
-        for character: GameCharacter,
-        game: Game,
-        using rng: inout SeededRNG
-    ) -> NPCMinistryActionPlan? {
-        let position = character.positionIndex ?? 0
-
-        // Priority actions based on state conditions
-
-        // Low stability: push for administrative order
-        if game.stability < 40 && position >= 7 {
-            return NPCMinistryActionPlan(
-                actionId: "chair_executive_meeting",
-                targetMinistry: nil,
-                targetOfficialId: nil,
-                priority: 80
-            )
-        }
-
-        // Low treasury: try to manage resources
-        if game.treasury < 40 && position >= 4 {
-            return NPCMinistryActionPlan(
-                actionId: "negotiate_budget",
-                targetMinistry: .finance,
-                targetOfficialId: nil,
-                priority: 75
-            )
-        }
-
-        // Low industrial output: coordinate development
-        if game.industrialOutput < 40 && position >= 5 {
-            return NPCMinistryActionPlan(
-                actionId: "coordinate_commission_work",
-                targetMinistry: nil,
-                targetOfficialId: nil,
-                priority: 70
-            )
-        }
-
-        // Standard administrative work
-        if position >= 4 {
-            return NPCMinistryActionPlan(
-                actionId: "initiate_audit",
-                targetMinistry: MinistryDepartment.allCases.randomElement(using: &rng),
-                targetOfficialId: nil,
-                priority: 40
-            )
-        }
-
-        return nil
-    }
-
-    /// Execute an NPC's planned ministry action
-    private func executeNPCMinistryAction(
-        _ plan: NPCMinistryActionPlan,
-        by character: GameCharacter,
-        game: Game,
-        modelContext: ModelContext
-    ) -> NPCMinistryEvent {
-        guard let action = StateMinistryAction.allActions.first(where: { $0.id == plan.actionId }) else {
-            return NPCMinistryEvent(
-                characterId: character.id,
-                characterName: character.name,
-                actionId: plan.actionId,
-                actionName: "Unknown Action",
-                succeeded: false,
-                description: "Action not found"
-            )
-        }
-
-        // Find target if needed
-        var targetOfficial: GameCharacter? = nil
-        if let targetId = plan.targetOfficialId {
-            targetOfficial = game.characters.first { $0.id == targetId }
-        }
-
-        // Simple success check for NPC actions — chief competence scales the chance.
-        let successChance = action.baseSuccessChance + (character.positionIndex ?? 0) * 5
-        let chiefModifier = bureauChief(for: "stateMinistry", in: game)?.competenceSuccessModifier ?? 1.0
-        let modifiedChance = max(0, min(100, Int((Double(successChance) * chiefModifier).rounded())))
-        var rng = game.rng
-        defer { game.rng = rng }
-        let roll = Int.random(in: 1...100, using: &rng)
-        let succeeded = roll <= modifiedChance
-
-        // Apply effects if succeeded
-        if succeeded {
-            let effects = action.successEffects
-            applyEffects(effects, targetOfficial: targetOfficial, for: game, modelContext: modelContext)
-        }
-
-        let description = succeeded
-            ? "\(character.name) successfully executed \(action.name)"
-            : "\(character.name) attempted \(action.name) but failed"
-
-        return NPCMinistryEvent(
-            characterId: character.id,
-            characterName: character.name,
-            actionId: action.id,
-            actionName: action.name,
-            succeeded: succeeded,
-            description: description
         )
     }
 
@@ -818,6 +904,28 @@ final class StateMinistryActionService {
             game.variables["ministry_projects"] = string
         }
     }
+
+    /// The bureau's saved state (`ministry_state`, §10.7.12); `.init()` when unset.
+    func ministryState(for game: Game) -> MinistryState {
+        guard let raw = game.variables[Self.ministryStateKey],
+              let data = raw.data(using: .utf8),
+              let state = try? JSONDecoder().decode(MinistryState.self, from: data) else {
+            return MinistryState()
+        }
+        return state
+    }
+
+    /// Save the bureau's state with sorted keys (DeterminismTests compare the JSON).
+    func saveMinistryState(_ state: MinistryState, for game: Game) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        if let data = try? encoder.encode(state),
+           let string = String(data: data, encoding: .utf8) {
+            game.variables[Self.ministryStateKey] = string
+        }
+    }
+
+    static let ministryStateKey = "ministry_state"
 }
 
 // MARK: - Supporting Types
@@ -829,9 +937,11 @@ struct MinistryProject: Codable, Identifiable {
     let name: String
     let description: String
     let department: MinistryDepartment
-    let targetMinistry: MinistryDepartment?
+    /// The region (Flagship) or issue (Redress Drive) it was signed with.
+    let target: DirectiveTarget?
     let initiatedTurn: Int
-    let completionTurn: Int
+    /// Moves back a turn when an installment goes unpaid (§10.7.1, P2).
+    var completionTurn: Int
     let successChance: Int
     var phase: MinistryProjectPhase
     var progress: Int
@@ -865,22 +975,4 @@ struct MinistryProjectCompletionEvent {
     let succeeded: Bool
     let description: String
     let effects: MinistryEffects
-}
-
-/// NPC ministry action plan
-struct NPCMinistryActionPlan {
-    let actionId: String
-    let targetMinistry: MinistryDepartment?
-    let targetOfficialId: UUID?
-    let priority: Int
-}
-
-/// Event generated when NPC takes ministry action
-struct NPCMinistryEvent {
-    let characterId: UUID
-    let characterName: String
-    let actionId: String
-    let actionName: String
-    let succeeded: Bool
-    let description: String
 }
