@@ -17,7 +17,7 @@ enum NavTab: String, CaseIterable {
     var title: String {
         switch self {
         case .desk: return "Desk"
-        case .ledger: return "Ledger"
+        case .ledger: return "Grid"
         case .dossier: return "Dossier"
         case .codex: return "Codex"
         case .economy: return "Plan"

@@ -254,7 +254,9 @@ struct GameView: View {
                     case .desk:
                         deskTabContent
                     case .ledger:
-                        LedgerView(
+                        // The Grid replaces the Ledger (design §7.1.1, §9.1 #4);
+                        // NavTab.ledger keeps its case as the logic key.
+                        GridView(
                             game: game,
                             onWorldTap: { activeSheet = .world },
                             onCongressTap: { activeSheet = .congress },

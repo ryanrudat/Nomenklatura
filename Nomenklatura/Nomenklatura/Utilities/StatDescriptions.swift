@@ -279,10 +279,92 @@ enum StatDescriptions {
         )
     ]
 
+    // MARK: - The Grid's header chips (design §7.1.1)
+
+    /// What the Grid's header chips mean. None of them is a Game stat: SIGHT,
+    /// CREDIBILITY and TIPPING POINT are the regime's estimates, CRISES and
+    /// ORDERS its own counts.
+    static let gridStats: [StatDescription] = [
+        StatDescription(
+            key: "gridSight",
+            name: "Sight",
+            icon: "eye",
+            description: "How well the regime can see its own people: the width of the bands on every reading, named FIRM, FAIR, POOR or BLIND. Repression, padded reports, a wide gap between what people say and what they think, and an agency that shades its figures all narrow sight. The number behind the word is never shown.",
+            lowWarning: "BLIND: every band is wider than fifteen points. A calm Sentiment Engine and a quiet street may be nothing more than people pretending.",
+            highBenefit: "FIRM: bands of four points or less. The readings can be trusted to tell one segment's mood from another's.",
+            tips: [
+                "Commission an anonymous survey: it sharpens sight for four turns",
+                "Answer more petitions through the Portal",
+                "Audit the regions whose first secretaries pad their reports",
+                "Fear and a wide gap blind the regime; repression buys calm and loses sight"
+            ],
+            isPersonal: false
+        ),
+        StatDescription(
+            key: "gridCredibility",
+            name: "Credibility",
+            icon: "megaphone",
+            description: "How far the people believe what the state tells them. It arrives with the thought-work phase; until then the chip shows a dash.",
+            lowWarning: "Low credibility lowers every threshold for joining a crowd: each official denial is read as a confirmation.",
+            highBenefit: "High credibility lets the line hold through a bad quarter and keeps rumors from outrunning the news.",
+            tips: [
+                "Arrives with the Information section",
+                "Every campaign and every lie spends it",
+                "A Portal that answers petitions earns a little"
+            ],
+            isPersonal: false
+        ),
+        StatDescription(
+            key: "gridTippingPoint",
+            name: "Tipping Point",
+            icon: "flame",
+            description: "The share of the street that would have to be seen protesting before the rest join by themselves, as the regime estimates it from its best reading of private support. The word (LOW, ELEVATED, HIGH, SEVERE) is the estimated cascade risk. It is an estimate: a regime fooled by people pretending sees a calm chip.",
+            lowWarning: "HIGH or SEVERE: a single large spark in the capital could reach the uprising stage within a few turns. The state status banner counts it as a critical stat.",
+            highBenefit: "LOW: the street would need a great many people out before anyone else followed. Ordinary incidents fade by themselves.",
+            tips: [
+                "Fear that is not renewed is a debt: the risk rises when repression stops",
+                "Targeted relief for the most aggrieved segment lowers the risk where a cascade starts",
+                "A fresh survey shows whether the calm is real",
+                "Watch the capital: its youth and middle class have the lowest thresholds"
+            ],
+            isPersonal: false
+        ),
+        StatDescription(
+            key: "gridCrises",
+            name: "Crises",
+            icon: "exclamationmark.octagon",
+            description: "Active cases on the Crisis Panel: emergencies that wait for an answer. The count is the regime's own.",
+            lowWarning: "An unanswered crisis worsens each turn and its default answer applies when it expires.",
+            highBenefit: "No open cases: the panel is clear.",
+            tips: [
+                "Tap the chip to open the Crisis Panel when a case is open",
+                "Each answer has a price; one answer per case a turn"
+            ],
+            isPersonal: false
+        ),
+        StatDescription(
+            key: "gridOrders",
+            name: "Orders",
+            icon: "doc.text",
+            description: "Agency orders drafted on the Grid and waiting for your signature. Orders are signed in the directive phase, spending the Grid's earmarked points first (one a turn, at most two) and then the general directive points.",
+            lowWarning: "Unsigned orders lapse at the end of the turn. There is no undo after signing.",
+            highBenefit: "Grid points cannot be spent on bureau directives: an order a turn keeps them from going to waste.",
+            tips: [
+                "Draft during the briefing, sign in the directive phase",
+                "The survey costs a point and 8 treasury, with a four-turn cooldown",
+                "A refused order refunds its points"
+            ],
+            isPersonal: false
+        )
+    ]
+
     // MARK: - Lookup
 
     static func description(for key: String) -> StatDescription? {
         if let stat = nationalStats.first(where: { $0.key == key }) {
+            return stat
+        }
+        if let stat = gridStats.first(where: { $0.key == key }) {
             return stat
         }
         if let stat = personalStats.first(where: { $0.key == key }) {
@@ -295,6 +377,6 @@ enum StatDescriptions {
     }
 
     static var allStats: [StatDescription] {
-        nationalStats + personalStats + reputationStats
+        nationalStats + personalStats + reputationStats + gridStats
     }
 }
