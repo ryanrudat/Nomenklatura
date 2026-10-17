@@ -1113,6 +1113,19 @@ class GameEngine {
             }
         }
 
+        // The control state (design §8.2.1, slots 19a–19f). Each step is a
+        // no-op until its service lands: §3 surveillance (P2), §4 thought work
+        // (P3), §5 social credit (P4), §6 firms (P5), §1.5 control tech (P6),
+        // §2 society (P1). They run after the treasury bracket, so none of
+        // them touches the surplus streak, and before the political AI and
+        // the regional dynamics, which will read what they write.
+        runStep("processSurveillance") { }
+        runStep("processThoughtWork") { }
+        runStep("processSocialCredit") { }
+        runStep("processTechFirms") { }
+        runStep("processControlTech") { }
+        runStep("processSociety") { }
+
         // Political AI - NPC policy proposals and voting
         runStep("processPoliticalAI") {
             processPoliticalAI(game: game)
@@ -1314,6 +1327,9 @@ class GameEngine {
             }
         }
 
+        // Desk texture from the control state (design §7.3; slot 34a, P7).
+        runStep("generateGridTexture") { }
+
         if recordHistory {
             // Record stat history for sparklines (at end of turn after all processing)
             runStep("recordAllStatHistory") {
@@ -1352,9 +1368,27 @@ class GameEngine {
     private var activePipelineGame: Game?
     /// Resume counts are positional, so a save interrupted mid-turn on an
     /// older pipeline layout must be re-aligned around inserted stages.
-    /// Layout 2 inserted `processNomenklatura` after `processCommitteeRoster`.
-    private static let pipelineLayoutVersion = "2"
-    private var resumingLegacyLayout = false
+    /// Layout 2 inserted `processNomenklatura` after `processCommitteeRoster`;
+    /// layout 3 inserted the seven control-state steps (design §8.2.2).
+    private static let pipelineLayoutVersion = "3"
+    /// The steps each layout inserted. A resume from an older layout skips
+    /// every step inserted since, because the saved count never included it.
+    private static let insertedSteps: [String: [String]] = [
+        "2": ["processNomenklatura"],
+        "3": ["processSurveillance", "processThoughtWork", "processSocialCredit", "processTechFirms",
+              "processControlTech", "processSociety", "generateGridTexture"],
+    ]
+    private var skippedInsertedSteps: Set<String> = []
+
+    /// Steps inserted by layouts newer than `layout` (nil or unknown = the first layout).
+    static func stepsInserted(after layout: String?) -> Set<String> {
+        let saved = Int(layout ?? "1") ?? 1
+        var skipped: Set<String> = []
+        for (version, steps) in insertedSteps where (Int(version) ?? 0) > saved {
+            skipped.formUnion(steps)
+        }
+        return skipped
+    }
 
     func hasInterruptedTurnPipeline(game: Game) -> Bool {
         game.variables["pipeline_in_flight"] == "1"
@@ -1364,8 +1398,8 @@ class GameEngine {
         pipelineStepCounter = 0
         pipelineSkipThrough = hasInterruptedTurnPipeline(game: game)
             ? game.intVariable("pipeline_completed_steps") : 0
-        resumingLegacyLayout = pipelineSkipThrough > 0
-            && game.variables["pipeline_layout"] != Self.pipelineLayoutVersion
+        skippedInsertedSteps = pipelineSkipThrough > 0
+            ? Self.stepsInserted(after: game.variables["pipeline_layout"]) : []
         game.variables["pipeline_layout"] = Self.pipelineLayoutVersion
         if pipelineSkipThrough > 0 {
             gameLogger.info("Resuming interrupted turn pipeline: skipping \(self.pipelineSkipThrough) completed stages")
@@ -1383,7 +1417,7 @@ class GameEngine {
         activePipelineGame = nil
         pipelineSkipThrough = 0
         pipelineStepCounter = 0
-        resumingLegacyLayout = false
+        skippedInsertedSteps = []
     }
 
     private func runStep(_ name: String, _ body: () -> Void) {
@@ -1392,7 +1426,7 @@ class GameEngine {
         pipelineStepCounter += 1
         // A legacy-layout resume that already passed this inserted stage's
         // position never ran it: skip it and shift the remaining count.
-        if resumingLegacyLayout && name == "processNomenklatura" && pipelineStepCounter <= pipelineSkipThrough {
+        if pipelineStepCounter <= pipelineSkipThrough && skippedInsertedSteps.contains(name) {
             pipelineSkipThrough += 1
             return
         }

@@ -109,13 +109,13 @@ enum ReformLaws {
                 ? "The Constitutional Order is amended: the Republic becomes \(order.displayName.lowercased() == "one-party state" ? "a one-party state" : "a \(order.displayName.lowercased())"). \(order.blurb)"
                 : "The reforms are rolled back: the Republic returns to \(order.displayName.lowercased() == "one-party state" ? "a one-party state" : "a \(order.displayName.lowercased())"). The apparatus exhales."
             logReform(game: game, summary: summary, importance: 9)
-            game.pendingStateEvent = StateEventPayload(
+            game.stageStateEvent(StateEventPayload(
                 id: UUID().uuidString,
                 stampText: liberalizing ? "AMENDED" : "RESTORED",
                 title: order.displayName.uppercased(),
                 body: summary,
                 accent: liberalizing ? .gold : .red
-            )
+            ), priority: 1)
             game.variables["press_domestic_flash"] = "reform_political"
         }
 

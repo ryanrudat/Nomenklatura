@@ -430,9 +430,9 @@ final class ConspiracyService {
 
     /// Stage the full-screen Constructivist overlay for the next briefing.
     private func stageOverlay(_ game: Game, stamp: String, title: String, body: String, accent: StateEventPayload.Accent) {
-        game.pendingStateEvent = StateEventPayload(
+        game.stageStateEvent(StateEventPayload(
             id: UUID().uuidString, stampText: stamp, title: title, body: body, accent: accent
-        )
+        ), priority: 3)
     }
 
     private func logEvent(_ game: Game, importance: Int, _ summary: String) {

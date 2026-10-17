@@ -1037,13 +1037,13 @@ class EconomyService {
         event.importance = 9
         game.events.append(event)
 
-        game.pendingStateEvent = StateEventPayload(
+        game.stageStateEvent(StateEventPayload(
             id: UUID().uuidString,
             stampText: "RECTIFICATION",
             title: "THE CREDIT COLLAPSE",
             body: summary,
             accent: .red
-        )
+        ), priority: 2)
         game.variables["press_domestic_flash"] = "credit_crash"
     }
 

@@ -140,6 +140,11 @@ struct CongressAgendaItem: Codable, Identifiable {
     var votesAgainst: Int?
     var abstentions: Int?
 
+    // Representation within bounds (design §4.10): the segment a delegate
+    // motion speaks for, and whether the topic is sensitive.
+    var segmentId: String? = nil
+    var sensitive: Bool? = nil
+
     enum AgendaCategory: String, Codable {
         case fiveYearPlan      // Economic plan approval
         case budgetApproval    // State budget

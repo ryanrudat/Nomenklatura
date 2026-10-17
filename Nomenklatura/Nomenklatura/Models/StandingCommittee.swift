@@ -204,6 +204,12 @@ struct CommitteeAgendaItem: Codable, Identifiable {
     var relatedLawId: String? = nil
     var proposedLawState: String? = nil   // LawState rawValue
 
+    // Control-state levers put to the vote (design §7.1.7, ruling R21):
+    // `lever:<bureau>.<actionId>:<target|none>:<turn>`, resolved by the owner
+    // from completeMeeting; and per-member pulls on the vote (member id → ±).
+    var relatedLeverId: String? = nil
+    var memberVotePull: [String: Int]? = nil
+
     // Voting tracking
     var hasBeenVoted: Bool = false
     var votesFor: [String] = []      // Member IDs who voted for

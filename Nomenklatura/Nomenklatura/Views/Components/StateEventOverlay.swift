@@ -45,8 +45,35 @@ extension Game {
                 variables["pending_state_event"] = raw
             } else {
                 variables["pending_state_event"] = nil
+                variables["pending_state_event_priority"] = nil
             }
         }
+    }
+
+    /// Stage an overlay, keeping the higher-priority one when two land in the
+    /// same turn: 3 for loss-adjacent beats (the Square, a coup), 2 for
+    /// emergencies, 1 otherwise. The displaced one is logged as an
+    /// importance-9 event, so an uprising and a coup on one turn no longer
+    /// erase each other (design §7.4.4).
+    func stageStateEvent(_ payload: StateEventPayload, priority: Int) {
+        if let current = pendingStateEvent {
+            let currentPriority = intVariable("pending_state_event_priority")
+            if currentPriority >= priority {
+                logDisplacedStateEvent(payload)
+                return
+            }
+            logDisplacedStateEvent(current)
+        }
+        pendingStateEvent = payload
+        setIntVariable("pending_state_event_priority", priority)
+    }
+
+    private func logDisplacedStateEvent(_ payload: StateEventPayload) {
+        let event = GameEvent(turnNumber: turnNumber, eventType: .narrative,
+                              summary: "\(payload.title): \(payload.body)")
+        event.importance = 9
+        event.game = self
+        events.append(event)
     }
 }
 

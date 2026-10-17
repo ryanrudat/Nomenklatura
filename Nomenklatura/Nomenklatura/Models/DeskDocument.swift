@@ -184,6 +184,7 @@ struct DocumentOption: Codable, Identifiable {
     var triggersEvent: String?          // ID of dynamic event to trigger
     var characterReaction: CharacterReactionInfo? // How a character reacts
     var archetype: OptionArchetype?     // Track affinity signal - maps to bureau career path
+    var gridAction: String?             // A Grid lever this option drafts or signs (design §7.3)
 
     init(
         id: String,
@@ -195,7 +196,8 @@ struct DocumentOption: Codable, Identifiable {
         triggersDocument: String? = nil,
         triggersEvent: String? = nil,
         characterReaction: CharacterReactionInfo? = nil,
-        archetype: OptionArchetype? = nil
+        archetype: OptionArchetype? = nil,
+        gridAction: String? = nil
     ) {
         self.id = id
         self.text = text
@@ -207,6 +209,7 @@ struct DocumentOption: Codable, Identifiable {
         self.triggersEvent = triggersEvent
         self.characterReaction = characterReaction
         self.archetype = archetype
+        self.gridAction = gridAction
     }
 }
 

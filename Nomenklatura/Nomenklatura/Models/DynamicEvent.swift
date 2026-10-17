@@ -38,6 +38,11 @@ struct DynamicEvent: Codable, Identifiable {
     var linkedTurnNumber: Int?
     var callbackFlag: String?  // Flag to mark this callback as resolved
 
+    // Control state (design §7.4.4, §8.1.2): the response a dismissal or a
+    // nil strategy applies, and the Desk files attached to a climax.
+    var defaultResponseId: String? = nil
+    var attachmentIds: [String]? = nil
+
     // Visual styling hints
     var iconName: String?
     var accentColor: String?

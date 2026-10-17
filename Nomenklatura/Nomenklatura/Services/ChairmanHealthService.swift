@@ -129,13 +129,13 @@ final class ChairmanHealthService {
                 game.applyStat("stability", change: BalanceConfig.publicCollapseStabilityPenalty)
                 let summary = "Forty minutes into the parade, the Chairman's knees buckled at the reviewing stand. The cameras were live. The apparatus saw. The world saw."
                 logEvent(game, importance: 9, summary)
-                game.pendingStateEvent = StateEventPayload(
+                game.stageStateEvent(StateEventPayload(
                     id: UUID().uuidString,
                     stampText: "WITNESSED",
                     title: "THE CHAIRMAN STUMBLES",
                     body: summary,
                     accent: .red
-                )
+                ), priority: 2)
             } else {
                 logEvent(game, importance: 5,
                          "Two hours on the reviewing stand, spine straight, in the cold. The apparatus saw exactly what it was meant to see: a Chairman of iron. Only the physicians know what it cost.")

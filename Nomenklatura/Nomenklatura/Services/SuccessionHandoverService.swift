@@ -23,6 +23,10 @@ struct DynastyChapter: Codable, Equatable {
     var ending: String
     var finalStats: [String: Int]
     var ccWithYou: Int?
+    /// Permanent History's Judgment entries, "<kind>@<turn>" (ruling R10).
+    var judgmentEntries: [String]? = nil
+    /// The verdict text once written (AI or template).
+    var verdict: String? = nil
 
     var turnsRuled: Int { max(0, endTurn - startTurn) }
 }
@@ -31,6 +35,8 @@ struct DynastyRecord: Codable, Equatable {
     var chapters: [DynastyChapter] = []
     var currentRulerName: String
     var currentRulerStartTurn: Int
+    /// The current ruler's judgment entries, moved into their chapter when it closes.
+    var pendingJudgmentEntries: [String]? = nil
 }
 
 enum HandoverOutcome {
@@ -83,6 +89,7 @@ final class SuccessionHandoverService {
         record.chapters.append(chapter(for: record, game: game, ending: ending))
         record.currentRulerName = successorName
         record.currentRulerStartTurn = game.turnNumber
+        record.pendingJudgmentEntries = nil
         save(record, in: game)
     }
 
@@ -107,7 +114,8 @@ final class SuccessionHandoverService {
                 "treasury": game.treasury,
                 "internationalStanding": game.internationalStanding,
             ],
-            ccWithYou: NomenklaturaService.shared.projection(game: game)?.withYou
+            ccWithYou: NomenklaturaService.shared.projection(game: game)?.withYou,
+            judgmentEntries: record.pendingJudgmentEntries
         )
     }
 
