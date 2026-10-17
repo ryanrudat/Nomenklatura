@@ -360,6 +360,9 @@ final class TurnCoordinator {
             }
         }
 
+        // Unsigned directive drafts do not carry over (ruling R17).
+        DirectiveDraftStore.clear(game: game)
+
         // Advance turn
         game.phase = GamePhase.briefing.rawValue
         game.turnNumber += 1
@@ -399,9 +402,98 @@ final class TurnCoordinator {
 
     // MARK: - Directive Execution
 
-    /// Execute a bureau directive: route to the right service by category,
-    /// spend a directive point when the operation was initiated, and award
-    /// track affinity. Returns the execution result for presentation.
+    typealias DirectiveResult = BureauOperationsService.TaskExecutionResult
+
+    /// Sign a bureau directive (design §10.1, rulings R17 and R21). This is
+    /// the one place a directive point is spent.
+    ///
+    /// - `target`: the directive's target, resolved here to whatever the
+    ///   bureau's executor takes (a character, a faction, a country, a theater,
+    ///   a post holder). A nil target auto-picks where the action needs one.
+    /// - `viaCommittee`: for a Committee-flagged action, queue a
+    ///   `CommitteeAgendaItem` (`lever:<bureau>.<actionId>:<target|none>:<turn>`)
+    ///   instead of acting at the bypass cost; the owner's `resolveAgendaItem`
+    ///   executes it when it passes. Ignored for actions that need no vote.
+    /// - `viaDecree`: Security's decree path (a charge replaces the vote).
+    ///
+    /// The DP is spent, the bureau's use recorded and affinity paid when the
+    /// result `tookEffect`: validated and executed (a failed roll included) or
+    /// queued. A refusal spends nothing.
+    func executeDirective(
+        _ task: BureauTask,
+        game: Game,
+        modelContext: ModelContext,
+        target: DirectiveTarget? = nil,
+        viaCommittee: Bool = false,
+        viaDecree: Bool = false
+    ) -> DirectiveResult {
+        guard game.directivePoints >= BalanceConfig.directivePointCost else {
+            return .failure("No directive points remaining")
+        }
+        if viaDecree && game.decreeChargesRemaining <= 0 {
+            return .failure("No decree charges remaining")
+        }
+        guard let bureau = task.bureau else {
+            return .failure("Unknown bureau: \(task.bureauTrack)")
+        }
+
+        let result: DirectiveResult
+
+        let needsVote = BureauTask.requiresCommitteeApproval(
+            actionId: task.actionId, category: task.actionCategory, target: target, game: game
+        )
+        if viaCommittee && !viaDecree && needsVote {
+            result = putToCommittee(task, bureau: bureau, target: target, game: game)
+        } else {
+            switch task.actionCategory {
+            case "security":
+                result = BureauOperationsService.shared.executeTask(
+                    task, for: game, modelContext: modelContext, target: target, viaDecree: viaDecree
+                )
+
+            case "party":
+                result = BureauOperationsService.shared.executeTask(
+                    task, for: game, modelContext: modelContext, target: target
+                )
+
+            case "economic":
+                // Economic Planning's rows are Attention levers at AP on the
+                // Plan portal (§10.1 rule 3); they are never directives.
+                result = .failure("Economic Planning rows are Attention levers on the Plan portal, not directives")
+
+            case "military":
+                result = executeMilitaryDirective(task, game: game, modelContext: modelContext, target: target)
+
+            case "diplomatic":
+                result = executeDiplomaticDirective(task, game: game, modelContext: modelContext, target: target)
+
+            case "stateMinistry":
+                result = executeStateMinistryDirective(task, game: game, modelContext: modelContext, target: target)
+
+            default:
+                result = .failure("Unknown bureau category")
+            }
+        }
+
+        // The one DP spend site (R17): only when the action took effect.
+        if result.tookEffect {
+            game.directivePoints -= BalanceConfig.directivePointCost
+            game.recordBureauUse(bureau)
+            game.addTrackAffinity(
+                track: bureau,
+                amount: BalanceConfig.directiveTrackAffinityGain,
+                source: .personalAction,
+                description: viaDecree ? "Decreed: \(task.name)" : "Issued directive: \(task.name)"
+            )
+        }
+
+        return result
+    }
+
+    /// Older call shape with one typed parameter per bureau. Maps to a
+    /// `DirectiveTarget` and signs through the new path; the harness and the
+    /// portal views keep compiling on it.
+    @available(*, deprecated, message: "Pass a DirectiveTarget to executeDirective(_:game:modelContext:target:viaCommittee:viaDecree:)")
     func executeDirective(
         _ task: BureauTask,
         game: Game,
@@ -412,74 +504,239 @@ final class TurnCoordinator {
         targetMinistry: MinistryDepartment? = nil,
         targetOfficial: GameCharacter? = nil,
         targetCharacter: GameCharacter? = nil
-    ) -> BureauOperationsService.TaskExecutionResult {
-        let result: BureauOperationsService.TaskExecutionResult
-
-        switch task.actionCategory {
-        case "security":
-            result = BureauOperationsService.shared.executeTask(task, for: game, modelContext: modelContext, targetCharacter: targetCharacter)
-
-        case "economic", "party":
-            result = BureauOperationsService.shared.executeTask(task, for: game, modelContext: modelContext)
-
-        case "military":
-            result = executeMilitaryDirective(task, game: game, modelContext: modelContext, targetOfficer: targetOfficer, targetTheater: targetTheater)
-
-        case "diplomatic":
-            result = executeDiplomaticDirective(task, game: game, modelContext: modelContext, targetCountry: targetCountry)
-
-        case "stateMinistry":
-            result = executeStateMinistryDirective(task, game: game, modelContext: modelContext, targetMinistry: targetMinistry, targetOfficial: targetOfficial)
-
-        default:
-            result = .failure("Unknown bureau category")
+    ) -> DirectiveResult {
+        var target: DirectiveTarget? = nil
+        if let country = targetCountry {
+            target = .country(country.countryId)
+        } else if let officer = targetOfficer {
+            target = .character(officer.id)
+        } else if let theater = targetTheater {
+            target = .region(theater.rawValue)
+        } else if let official = targetOfficial {
+            target = .character(official.id)
+        } else if let character = targetCharacter {
+            target = .character(character.id)
+        } else if let ministry = targetMinistry {
+            // A department rides as its matching government post where one
+            // exists (finance, agriculture); the service reads it back.
+            target = .post(ministry.rawValue, publish: false)
         }
-
-        // Spend directive point if operation was initiated
-        if result.operationInitiated {
-            game.directivePoints -= 1
-
-            // Apply track affinity for bureau directive
-            if let directiveTrack = task.bureau {
-                game.addTrackAffinity(
-                    track: directiveTrack,
-                    amount: BalanceConfig.directiveTrackAffinityGain,
-                    source: .personalAction,
-                    description: "Issued directive: \(task.name)"
-                )
-            }
-        }
-
-        return result
+        return executeDirective(task, game: game, modelContext: modelContext, target: target)
     }
 
+    // MARK: Committee route (R21)
+
+    /// Put a Committee-flagged bureau action to the Standing Committee: an
+    /// agenda item carrying `relatedLeverId`, resolved by the bureau owner's
+    /// `resolveAgendaItem` from `StandingCommitteeMeetingService.completeMeeting`.
+    /// Queuing takes effect (the DP is spent); a rejection refunds nothing.
+    private func putToCommittee(
+        _ task: BureauTask,
+        bureau: ExpandedCareerTrack,
+        target: DirectiveTarget?,
+        game: Game
+    ) -> DirectiveResult {
+        guard let committee = game.standingCommittee else {
+            return .failure("No Standing Committee is seated to receive the motion")
+        }
+        guard task.canInitiate else {
+            return .failure(task.unavailableReason ?? "Task cannot be initiated")
+        }
+        if let reason = committeeRouteRefusal(task, target: target, game: game) {
+            return .failure(reason)
+        }
+        guard let leverId = LeverAgendaId.make(bureau: bureau, actionId: task.actionId, target: target, turn: game.turnNumber) else {
+            return .failure("This bureau cannot put motions to the Committee")
+        }
+        if committee.pendingAgenda.contains(where: { $0.relatedLeverId == leverId }) {
+            return .failure("\(task.name) is already on the Committee's agenda")
+        }
+        // A static card's network cost is part of its one price (R17): paid
+        // when the point is spent, which for this route is now.
+        if task.networkCost > 0 {
+            guard game.network >= task.networkCost else {
+                return .failure("Insufficient network (need \(task.networkCost), have \(game.network))")
+            }
+            game.applyStat("network", change: -task.networkCost)
+        }
+
+        let targetLine = target.map { " Target: \($0.displayLabel(in: game))." } ?? ""
+        var item = CommitteeAgendaItem(
+            title: task.name,
+            description: "\(task.fullDescription)\(targetLine) Put to the Standing Committee by the General Secretary.",
+            category: .policy,
+            priority: .important,
+            sponsorId: "player",
+            turnSubmitted: game.turnNumber
+        )
+        item.relatedLeverId = leverId
+
+        var agenda = committee.pendingAgenda
+        agenda.append(item)
+        committee.pendingAgenda = agenda
+        // P0 (R21): the cooldown starts when queued; the owner's resolveAgendaItem
+        // sets it, since the services expose no public setCooldown.
+
+        let event = GameEvent(
+            turnNumber: game.turnNumber,
+            eventType: .decision,
+            summary: "\(task.name) put to the Standing Committee. The vote comes at its next meeting."
+        )
+        event.importance = 5
+        event.game = game
+        game.events.append(event)
+
+        return DirectiveResult(
+            succeeded: true,
+            roll: 0,
+            successChance: 0,
+            description: "\(task.name) has been placed on the Standing Committee's agenda. It executes if the Committee carries it; the directive point is spent either way.",
+            networkCostApplied: task.networkCost,
+            tookEffect: true,
+            errorMessage: nil
+        )
+    }
+
+    /// The service's validation for a Committee-routed action, so a motion
+    /// that could not execute is refused before anything is spent.
+    private func committeeRouteRefusal(_ task: BureauTask, target: DirectiveTarget?, game: Game) -> String? {
+        switch task.actionCategory {
+        case "security":
+            guard let action = SecurityAction.allActions.first(where: { $0.id == task.actionId }) else {
+                return "Security action not found: \(task.actionId)"
+            }
+            let character: GameCharacter? = {
+                if case .character(let id)? = target { return game.characters.first { $0.id == id } }
+                return nil
+            }()
+            let faction: GameFaction? = {
+                if case .faction(let id)? = target { return game.factions.first { $0.factionId == id } }
+                return nil
+            }()
+            let validation = SecurityActionService.shared.validateAction(action, targetCharacter: character, targetFaction: faction, for: game)
+            return validation.canExecute ? nil : validation.reason
+        case "party":
+            guard let action = PartyAction.allActions.first(where: { $0.id == task.actionId }) else {
+                return "Party action not found: \(task.actionId)"
+            }
+            let validation = PartyActionService.shared.validateAction(action, targetCadre: resolvedCharacter(target, game: game), for: game)
+            return validation.canExecute ? nil : validation.reason
+        case "military":
+            guard let action = MilitaryAction.allActions.first(where: { $0.id == task.actionId }) else {
+                return "Military action not found: \(task.actionId)"
+            }
+            let validation = MilitaryActionService.shared.validateAction(action, targetOfficer: resolvedCharacter(target, game: game), for: game)
+            return validation.canExecute ? nil : validation.reason
+        case "diplomatic":
+            guard let action = DiplomaticAction.allActions.first(where: { $0.id == task.actionId }) else {
+                return "Diplomatic action not found: \(task.actionId)"
+            }
+            let validation = DiplomaticActionService.shared.validateAction(action, targetCountry: resolvedCountry(target, game: game), for: game)
+            return validation.canExecute ? nil : validation.reason
+        case "stateMinistry":
+            guard let action = StateMinistryAction.allActions.first(where: { $0.id == task.actionId }) else {
+                return "State ministry action not found: \(task.actionId)"
+            }
+            let (ministry, official) = resolvedMinistryTargets(target, game: game)
+            let validation = StateMinistryActionService.shared.validateAction(action, targetMinistry: ministry, targetOfficial: official, for: game)
+            return validation.canExecute ? nil : validation.reason
+        default:
+            return "Unknown bureau category"
+        }
+    }
+
+    // MARK: Target resolution
+
+    private func resolvedCharacter(_ target: DirectiveTarget?, game: Game) -> GameCharacter? {
+        switch target {
+        case .character(let id)?, .cadre(let id)?:
+            return game.characters.first { $0.id == id }
+        default:
+            return nil
+        }
+    }
+
+    private func resolvedCountry(_ target: DirectiveTarget?, game: Game) -> ForeignCountry? {
+        switch target {
+        case .country(let countryId)?:
+            return game.foreignCountries.first { $0.countryId == countryId }
+        case .treaty(let treatyId)?:
+            return game.foreignCountries.first { country in
+                country.treaties.contains { $0.id == treatyId }
+            }
+        default:
+            return nil
+        }
+    }
+
+    /// Theaters travel as `.region(theater.rawValue)` (10.5.1 fix 10: the
+    /// lever key is the theater's raw value); a zone id is not a theater.
+    private func resolvedTheater(_ target: DirectiveTarget?) -> TheaterCommand? {
+        if case .region(let raw)? = target { return TheaterCommand(rawValue: raw) }
+        return nil
+    }
+
+    /// `.post` → the post's holder (and the matching department where the post
+    /// id is one: finance, agriculture); `.character`/`.cadre` → the official.
+    private func resolvedMinistryTargets(_ target: DirectiveTarget?, game: Game) -> (MinistryDepartment?, GameCharacter?) {
+        switch target {
+        case .post(let postId, _)?:
+            let holder = NomenklaturaService.shared.holder(of: postId, in: game)
+            return (MinistryDepartment(rawValue: postId), holder)
+        case .character(let id)?, .cadre(let id)?:
+            return (nil, game.characters.first { $0.id == id })
+        case .region?:
+            // P0 (10.7.1): StateMinistryActionService.executeAction takes no region yet.
+            return (nil, nil)
+        default:
+            return (nil, nil)
+        }
+    }
+
+    // MARK: Per-bureau executors
+
+    /// Validation runs first so a refusal spends nothing; past it the result
+    /// took effect whatever the roll (R17).
     private func executeMilitaryDirective(
         _ task: BureauTask,
         game: Game,
         modelContext: ModelContext,
-        targetOfficer: GameCharacter? = nil,
-        targetTheater: TheaterCommand? = nil
-    ) -> BureauOperationsService.TaskExecutionResult {
+        target: DirectiveTarget?
+    ) -> DirectiveResult {
         guard let action = MilitaryAction.allActions.first(where: { $0.id == task.actionId }) else {
             return .failure("Military action not found: \(task.actionId)")
+        }
+        guard task.canInitiate else {
+            return .failure(task.unavailableReason ?? "Task cannot be initiated")
+        }
+
+        let officer = resolvedCharacter(target, game: game)
+        let theater = resolvedTheater(target)
+        if action.targetType == .officer, target != nil, officer == nil {
+            return .failure("The named officer could not be found")
+        }
+
+        let validation = MilitaryActionService.shared.validateAction(action, targetOfficer: officer, for: game)
+        guard validation.canExecute else {
+            return .failure(validation.reason ?? "Action cannot be executed")
         }
 
         let result = MilitaryActionService.shared.executeAction(
             action,
-            targetOfficer: targetOfficer,
+            targetOfficer: officer,
             targetUnit: nil,
-            targetTheater: targetTheater,
+            targetTheater: theater,
             for: game,
             modelContext: modelContext
         )
 
-        return BureauOperationsService.TaskExecutionResult(
+        return DirectiveResult(
             succeeded: result.succeeded,
             roll: result.roll,
             successChance: result.successChance,
             description: result.description,
             networkCostApplied: 0,
-            operationInitiated: result.succeeded || result.roll > 0,
+            tookEffect: true,
             errorMessage: result.succeeded ? nil : result.description
         )
     }
@@ -488,26 +745,37 @@ final class TurnCoordinator {
         _ task: BureauTask,
         game: Game,
         modelContext: ModelContext,
-        targetCountry: ForeignCountry? = nil
-    ) -> BureauOperationsService.TaskExecutionResult {
+        target: DirectiveTarget?
+    ) -> DirectiveResult {
         guard let action = DiplomaticAction.allActions.first(where: { $0.id == task.actionId }) else {
             return .failure("Diplomatic action not found: \(task.actionId)")
+        }
+        guard task.canInitiate else {
+            return .failure(task.unavailableReason ?? "Task cannot be initiated")
+        }
+
+        let country = resolvedCountry(target, game: game)
+        let validation = DiplomaticActionService.shared.validateAction(action, targetCountry: country, for: game)
+        guard validation.canExecute else {
+            return .failure(validation.reason ?? "Action cannot be executed")
         }
 
         let result = DiplomaticActionService.shared.executeAction(
             action,
-            targetCountry: targetCountry,
+            targetCountry: country,
             for: game,
             modelContext: modelContext
         )
 
-        return BureauOperationsService.TaskExecutionResult(
+        // P0 (10.6.6 item 3): ActionExecutionResult gains roll/successChance;
+        // until then the validated chance stands in for the rolled one.
+        return DirectiveResult(
             succeeded: result.succeeded,
             roll: 0,
-            successChance: action.baseSuccessChance,
+            successChance: validation.successChance,
             description: result.description,
             networkCostApplied: 0,
-            operationInitiated: result.succeeded || result.pendingRecord != nil,
+            tookEffect: true,
             errorMessage: result.succeeded ? nil : result.description
         )
     }
@@ -516,28 +784,42 @@ final class TurnCoordinator {
         _ task: BureauTask,
         game: Game,
         modelContext: ModelContext,
-        targetMinistry: MinistryDepartment? = nil,
-        targetOfficial: GameCharacter? = nil
-    ) -> BureauOperationsService.TaskExecutionResult {
+        target: DirectiveTarget?
+    ) -> DirectiveResult {
         guard let action = StateMinistryAction.allActions.first(where: { $0.id == task.actionId }) else {
             return .failure("State ministry action not found: \(task.actionId)")
+        }
+        guard task.canInitiate else {
+            return .failure(task.unavailableReason ?? "Task cannot be initiated")
+        }
+
+        let (ministry, official) = resolvedMinistryTargets(target, game: game)
+        if action.targetType == .official, target != nil, official == nil {
+            return .failure("The named official could not be found")
+        }
+
+        let validation = StateMinistryActionService.shared.validateAction(
+            action, targetMinistry: ministry, targetOfficial: official, for: game
+        )
+        guard validation.canExecute else {
+            return .failure(validation.reason ?? "Action cannot be executed")
         }
 
         let result = StateMinistryActionService.shared.executeAction(
             action,
-            targetMinistry: targetMinistry,
-            targetOfficial: targetOfficial,
+            targetMinistry: ministry,
+            targetOfficial: official,
             for: game,
             modelContext: modelContext
         )
 
-        return BureauOperationsService.TaskExecutionResult(
+        return DirectiveResult(
             succeeded: result.succeeded,
             roll: result.roll,
             successChance: result.successChance,
             description: result.description,
             networkCostApplied: 0,
-            operationInitiated: result.succeeded || result.roll > 0,
+            tookEffect: true,
             errorMessage: result.succeeded ? nil : result.description
         )
     }
