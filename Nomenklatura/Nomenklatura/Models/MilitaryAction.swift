@@ -2,22 +2,22 @@
 //  MilitaryAction.swift
 //  Nomenklatura
 //
-//  Military-Political Bureau action model.
-//  Built on the "Party commands the armed forces" principle with a dual
-//  command system.
+//  Military-Political Bureau action model: the Party's hold on the army
+//  (docs/plans/NEAR_FUTURE_CONTROL_STATE_DESIGN.md §10.5).
 //
-//  Key concepts:
-//  - Central Military Commission (CMC) as supreme body
-//  - Political commissar system (dual command at every level)
-//  - Political Work Department for ideology, discipline, personnel
-//  - Three pillars: Party committee, commissar, political organ systems
+//  The bureau does four jobs: it decides who commands the guns (Recommend
+//  for Command, the clearance hold), it polices the corps (the Inspectorate,
+//  Remove from Command, Clean Ranks), it sets frontier posture (the exercise)
+//  and it runs barracks political work. Every action is a bureau directive
+//  priced at one directive point and signed in the directive phase (R17);
+//  the four military policy slots are the bureau's structural levers.
 //
 
 import Foundation
 
 // MARK: - Military Action
 
-/// A position-gated military-political action in the commissar system
+/// A military-political action of the bureau.
 struct MilitaryAction: Identifiable, Codable {
     let id: String
     let name: String
@@ -32,12 +32,17 @@ struct MilitaryAction: Identifiable, Codable {
     let requiredTrack: String?          // "militaryPolitical" for some actions
 
     let cooldownTurns: Int
-    let executionTurns: Int             // Some operations take multiple turns
+    let executionTurns: Int             // Campaigns run over several turns; everything else is 1
     let baseSuccessChance: Int
     let riskLevel: MilitaryRiskLevel
+    /// One-off treasury charged at signing, before any roll; the action is
+    /// refused when the treasury is short (R5). `frontier_exercise` reads
+    /// its figure from the budget slot instead (MilitaryActionService).
+    var treasuryCost: Int = 0
 
+    /// Needs Standing Committee approval: *Act now* at the bypass cost, or
+    /// *Put to the Committee* as a `lever:military.…` agenda item (R21).
     let requiresCommitteeApproval: Bool
-    let canBeDecree: Bool               // Position 7+ direct orders
 
     let successEffects: MilitaryEffects
     let failureEffects: MilitaryEffects
@@ -47,16 +52,14 @@ struct MilitaryAction: Identifiable, Codable {
 
 /// Categories of military-political actions based on the political-work hierarchy
 enum MilitaryActionCategory: String, Codable, CaseIterable {
-    case politicalEducation     // Position 1-2: Basic political work
-    case unitCommissar          // Position 2-3: Company/battalion level
-    case regimentCommand        // Position 3-4: Regiment/brigade commissar
-    case divisionCommand        // Position 4-5: Division/corps level
-    case theaterCommand         // Position 5-6: Theater/department level
-    case cmcAuthority           // Position 7+: Central Military Commission
+    case unitCommissar          // Unit Party committees
+    case regimentCommand        // Political work
+    case divisionCommand        // The Inspectorate
+    case theaterCommand         // The commands
+    case cmcAuthority           // The Defense Council
 
     var displayName: String {
         switch self {
-        case .politicalEducation: return "Political Education"
         case .unitCommissar: return "Unit Commissar"
         case .regimentCommand: return "Regiment Command"
         case .divisionCommand: return "Division Command"
@@ -67,7 +70,6 @@ enum MilitaryActionCategory: String, Codable, CaseIterable {
 
     var minimumPositionIndex: Int {
         switch self {
-        case .politicalEducation: return 1
         case .unitCommissar: return 2
         case .regimentCommand: return 3
         case .divisionCommand: return 4
@@ -76,10 +78,9 @@ enum MilitaryActionCategory: String, Codable, CaseIterable {
         }
     }
 
-    /// Commissariat rank/role equivalent
-    var plaEquivalent: String {
+    /// The office that runs this group of actions.
+    var officeLabel: String {
         switch self {
-        case .politicalEducation: return "Political Instructor"
         case .unitCommissar: return "Battalion Commissar"
         case .regimentCommand: return "Regiment Political Commissar"
         case .divisionCommand: return "Division Political Commissar"
@@ -90,7 +91,6 @@ enum MilitaryActionCategory: String, Codable, CaseIterable {
 
     var color: String {
         switch self {
-        case .politicalEducation: return "#4CAF50"  // Green
         case .unitCommissar: return "#2196F3"       // Blue
         case .regimentCommand: return "#9C27B0"     // Purple
         case .divisionCommand: return "#FF9800"     // Orange
@@ -104,10 +104,9 @@ enum MilitaryActionCategory: String, Codable, CaseIterable {
 
 /// What the military action targets
 enum MilitaryTargetType: String, Codable {
-    case officer        // Target specific military character
-    case unit           // Target military unit/formation
-    case theater        // Target theater command area
-    case serviceArm     // Target Army/Navy/Air Force/Rocket Force
+    case officer        // An officer on the military track
+    case cadre          // Any active cadre who holds no army command (the clearance hold)
+    case theater        // A theater command
     case none           // No target required
 }
 
@@ -163,9 +162,10 @@ struct MilitaryEffects: Codable {
     // International effects
     var internationalStandingChange: Int = 0
 
-    // Target effects (when targeting officers)
-    var targetLoyaltyChange: Int = 0
+    // Target effects (when targeting officers or cadres)
     var targetDispositionChange: Int = 0
+    /// GameCharacter.grudgeLevel: negative = grudge, so a cost here is negative.
+    var targetGrudgeChange: Int = 0
     var initiatesPurge: Bool = false
     var initiatesPromotion: Bool = false
 
@@ -176,48 +176,16 @@ struct MilitaryEffects: Codable {
     var startsCampaign: Bool = false
 }
 
-// MARK: - Service Arm
-
-/// Service branches of the armed forces
-enum ServiceArm: String, Codable, CaseIterable {
-    case groundForce        // Army ground formations
-    case navy               // Navy
-    case airForce           // Air Force
-    case rocketForce        // Strategic missile forces
-    case strategicSupport   // Cyber, space, electronic warfare
-    case armedPolice        // Internal security troops
-
-    var displayName: String {
-        switch self {
-        case .groundForce: return "Ground Force (Army)"
-        case .navy: return "Navy"
-        case .airForce: return "Air Force"
-        case .rocketForce: return "Rocket Force"
-        case .strategicSupport: return "Strategic Support Force"
-        case .armedPolice: return "Armed Police"
-        }
-    }
-
-    var iconName: String {
-        switch self {
-        case .groundForce: return "figure.walk"
-        case .navy: return "ferry.fill"
-        case .airForce: return "airplane"
-        case .rocketForce: return "scope"
-        case .strategicSupport: return "antenna.radiowaves.left.and.right"
-        case .armedPolice: return "shield.fill"
-        }
-    }
-}
-
 // MARK: - Theater Command
 
-/// Theater commands of the armed forces
+/// Theater commands of the armed forces. The cases are logic keys (the purge
+/// scope, the exercise's target, saved campaigns); `zoneId` and
+/// `neighborCountryId` tie each command to §1's map (§10.5.5).
 enum TheaterCommand: String, Codable, CaseIterable {
-    case eastern    // Maritime frontier focus
-    case southern   // Southern sea lanes focus
-    case western    // Mountain border focus
-    case northern   // Northern frontier focus
+    case eastern    // The coast
+    case southern   // The dams and the southern border
+    case western    // The March and the rival's line
+    case northern   // The mines and the ally's border
     case central    // Capital/strategic reserve
 
     var displayName: String {
@@ -239,6 +207,33 @@ enum TheaterCommand: String, Codable, CaseIterable {
         case .central: return "Capital defense/Strategic reserve"
         }
     }
+
+    /// The region the command stands in.
+    var zoneId: String {
+        switch self {
+        case .eastern: return "zone_5"
+        case .southern: return "zone_6"
+        case .western: return "zone_7"
+        case .northern: return "zone_4"
+        case .central: return "zone_1"
+        }
+    }
+
+    /// The country across the command's line; nil for the capital's reserve,
+    /// which the exercise refuses.
+    var neighborCountryId: String? {
+        switch self {
+        case .eastern: return "atlantic_union"
+        case .southern: return "marzovia"
+        case .western: return "korvath"
+        case .northern: return "zimograd"
+        case .central: return nil
+        }
+    }
+
+    /// A March exercise is a hawkish act toward the rival and needs approval
+    /// (fix 10): *Act now* or *Put to the Committee*.
+    var exerciseNeedsApproval: Bool { self == .western }
 }
 
 // MARK: - Action Definitions
@@ -248,8 +243,9 @@ extension MilitaryAction {
     /// All available military-political actions
     static let allActions: [MilitaryAction] = [
 
-        // MARK: - Tier 2-3: Unit Commissar (Position 2-3)
+        // MARK: - Unit Party committees
 
+        // Discipline Order (RE-SKIN, retuned §10.5.10)
         MilitaryAction(
             id: "enforce_discipline",
             name: "Enforce Discipline",
@@ -261,16 +257,16 @@ extension MilitaryAction {
             minimumPositionIndex: 2,
             targetType: .officer,
             requiredTrack: nil,
-            cooldownTurns: 2,
+            cooldownTurns: 3,
             executionTurns: 1,
             baseSuccessChance: 75,
             riskLevel: .moderate,
             requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(militaryLoyaltyChange: 3, stabilityChange: 2, standingChange: 3, targetDispositionChange: -15),
-            failureEffects: MilitaryEffects(militaryLoyaltyChange: -2, standingChange: -5)
+            successEffects: MilitaryEffects(militaryLoyaltyChange: 1, standingChange: 2, targetDispositionChange: -15, targetGrudgeChange: -5),
+            failureEffects: MilitaryEffects(militaryLoyaltyChange: -2, standingChange: -3)
         ),
 
+        // Recommend for Command (RE-SKIN, scoped to the army commands §10.5.10)
         MilitaryAction(
             id: "recommend_promotion",
             name: "Recommend Promotion",
@@ -284,16 +280,17 @@ extension MilitaryAction {
             requiredTrack: nil,
             cooldownTurns: 4,
             executionTurns: 1,
-            baseSuccessChance: 60,
+            baseSuccessChance: 70,
             riskLevel: .moderate,
             requiresCommitteeApproval: false,
-            canBeDecree: false,
             successEffects: MilitaryEffects(standingChange: 5, networkChange: 8, targetDispositionChange: 30, initiatesPromotion: true),
             failureEffects: MilitaryEffects(standingChange: -5, networkChange: -3)
         ),
 
-        // MARK: - Tier 3-4: Regiment Command (Position 3-4)
+        // MARK: - Political work
 
+        // Barracks Study Drive (RE-SKIN, retuned §10.5.10). A two-turn
+        // campaign; readiness pays for the study hours.
         MilitaryAction(
             id: "launch_ideological_campaign",
             name: "Launch Ideological Campaign",
@@ -303,18 +300,19 @@ extension MilitaryAction {
             actionVerb: "Launch",
             category: .regimentCommand,
             minimumPositionIndex: 3,
-            targetType: .unit,
+            targetType: .none,
             requiredTrack: nil,
             cooldownTurns: 5,
             executionTurns: 2,
             baseSuccessChance: 65,
             riskLevel: .moderate,
+            treasuryCost: 1,
             requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(militaryLoyaltyChange: 8, stabilityChange: 3, standingChange: 8, startsCampaign: true),
-            failureEffects: MilitaryEffects(militaryLoyaltyChange: -3, standingChange: -8)
+            successEffects: MilitaryEffects(militaryLoyaltyChange: 5, militaryReadinessChange: -3, stabilityChange: 2, standingChange: 4, startsCampaign: true),
+            failureEffects: MilitaryEffects(militaryLoyaltyChange: -3, standingChange: -4)
         ),
 
+        // Army Inspectorate Case (RE-SKIN §10.5.10): resolves at once.
         MilitaryAction(
             id: "investigate_corruption",
             name: "Investigate Corruption",
@@ -327,126 +325,92 @@ extension MilitaryAction {
             targetType: .officer,
             requiredTrack: nil,
             cooldownTurns: 4,
-            executionTurns: 2,
-            baseSuccessChance: 55,
+            executionTurns: 1,
+            baseSuccessChance: 60,
             riskLevel: .significant,
+            treasuryCost: 1,
             requiresCommitteeApproval: false,
-            canBeDecree: false,
             successEffects: MilitaryEffects(eliteLoyaltyChange: -5, standingChange: 10, targetDispositionChange: -40),
             failureEffects: MilitaryEffects(standingChange: -10, networkChange: -5)
         ),
 
+        // Political Clearance Hold (REPLACE `block_promotion` §10.5.3). The
+        // hold itself is placed by MilitaryActionService.applyHooks.
         MilitaryAction(
-            id: "block_promotion",
-            name: "Block Promotion",
-            description: "Veto officer's advancement",
-            detailedDescription: "Use your authority as political commissar to block an officer's promotion by citing concerns about political reliability. The commissar's veto is often decisive. This is a powerful but dangerous tool.",
+            id: "political_vetting",
+            name: "Political Clearance Hold",
+            description: "Withhold a cadre's clearance for an army command",
+            detailedDescription: "The Army Political Department reads the Data Administration's file on a cadre and withholds his political clearance for eight quarters. While the hold stands, no fill route on the board can seat him as Director of the Department, Commander of the Capital Garrison or Chief of the Joint Staff. He hears about it. The Director's own clients tend to come back clean, and every hold reads from his files.",
             iconName: "hand.raised.slash.fill",
-            actionVerb: "Block",
+            actionVerb: "Hold",
             category: .regimentCommand,
             minimumPositionIndex: 4,
-            targetType: .officer,
-            requiredTrack: nil,
-            cooldownTurns: 5,
-            executionTurns: 1,
-            baseSuccessChance: 60,
-            riskLevel: .significant,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(standingChange: 5, targetDispositionChange: -50),
-            failureEffects: MilitaryEffects(standingChange: -10, networkChange: -8)
-        ),
-
-        MilitaryAction(
-            id: "publish_political_report",
-            name: "Publish Political Report",
-            description: "Author article for the military press",
-            detailedDescription: "Author an article on political work or Party doctrine for the armed forces' official newspaper. Publication documents the political reliability of the ranks, demonstrates ideological soundness, and raises your profile among the leadership.",
-            iconName: "newspaper.fill",
-            actionVerb: "Publish",
-            category: .regimentCommand,
-            minimumPositionIndex: 3,
-            targetType: .none,
+            targetType: .cadre,
             requiredTrack: nil,
             cooldownTurns: 4,
             executionTurns: 1,
-            baseSuccessChance: 50,
+            baseSuccessChance: 70,
             riskLevel: .moderate,
+            treasuryCost: 1,
             requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(eliteLoyaltyChange: 3, standingChange: 12, networkChange: 5),
-            failureEffects: MilitaryEffects(standingChange: -5)
+            successEffects: MilitaryEffects(targetDispositionChange: -30, targetGrudgeChange: -10),
+            failureEffects: MilitaryEffects(standingChange: -3, targetDispositionChange: -15)
         ),
 
-        // MARK: - Tier 4-5: Division Command (Position 4-5)
+        // MARK: - The Inspectorate
 
+        // Remove from Command (REPLACE, id kept §10.5.4): a real vacancy.
         MilitaryAction(
             id: "purge_officer",
-            name: "Purge Officer",
-            description: "Remove officer for political unreliability",
-            detailedDescription: "Formally recommend removal of an officer from their position for political unreliability, corruption, or disloyalty. This requires Party committee approval and initiates expulsion proceedings. A decisive but irreversible action.",
+            name: "Remove from Command",
+            description: "Expel an officer and vacate his command",
+            detailedDescription: "The unit Party committee expels the officer. The army's own tribunal holds him in a garrison guardhouse, and his command falls vacant at once. It needs no case and no evidence, and State Security never holds him; the corps remembers, his patron remembers, and one in five comes back embittered. A second removal within two years costs the army's loyalty: the officers close ranks.",
             iconName: "person.fill.xmark",
-            actionVerb: "Purge",
+            actionVerb: "Remove",
             category: .divisionCommand,
             minimumPositionIndex: 4,
             targetType: .officer,
             requiredTrack: nil,
             cooldownTurns: 6,
-            executionTurns: 2,
-            baseSuccessChance: 50,
+            executionTurns: 1,
+            baseSuccessChance: 60,
             riskLevel: .major,
+            treasuryCost: 1,
             requiresCommitteeApproval: true,
-            canBeDecree: false,
             successEffects: MilitaryEffects(stabilityChange: -5, eliteLoyaltyChange: -8, standingChange: 15, initiatesPurge: true),
             failureEffects: MilitaryEffects(stabilityChange: -3, standingChange: -15, networkChange: -10)
         ),
 
-        // MARK: - Tier 5-6: Theater Command (Position 5-6)
+        // MARK: - The commands
 
+        // Frontier Readiness Exercise (REPLACE `theater_political_directive`,
+        // absorbs `service_arm_inspection` §10.5.5). Treasury 3, or 1 under
+        // `budget_military_staff`; the March needs approval. Readiness and the
+        // neighbor's answer are applied by applyFrontierExercise.
         MilitaryAction(
-            id: "theater_political_directive",
-            name: "Issue Theater Directive",
-            description: "Issue political work directive for theater",
-            detailedDescription: "Issue a comprehensive political work directive for your theater command. Theater-level political departments coordinate political work across all units in the geographic area, setting priorities and standards.",
-            iconName: "scroll.fill",
-            actionVerb: "Issue",
+            id: "frontier_exercise",
+            name: "Frontier Readiness Exercise",
+            description: "March one command's divisions up to the line",
+            detailedDescription: "One command's divisions maneuver up to the line for a week, in full view of the neighbor's border posts, and go back to barracks. The troops stay at the line: it writes nothing into the border zone. Readiness rises and the Joint Staff gets its plan; the neighbor's posts read your order of battle, its tension rises, and it may answer with an exercise of its own. The fuel and munitions contracts go where they always go.",
+            iconName: "scope",
+            actionVerb: "Exercise",
             category: .theaterCommand,
             minimumPositionIndex: 5,
             targetType: .theater,
             requiredTrack: nil,
-            cooldownTurns: 5,
-            executionTurns: 2,
-            baseSuccessChance: 60,
-            riskLevel: .significant,
+            cooldownTurns: 6,
+            executionTurns: 1,
+            baseSuccessChance: 70,
+            riskLevel: .moderate,
+            treasuryCost: 3,
             requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(militaryLoyaltyChange: 10, stabilityChange: 5, standingChange: 12),
-            failureEffects: MilitaryEffects(militaryLoyaltyChange: -5, standingChange: -10)
+            successEffects: MilitaryEffects(militaryLoyaltyChange: 2),
+            failureEffects: MilitaryEffects(militaryReadinessChange: -3, standingChange: -5)
         ),
 
-        MilitaryAction(
-            id: "service_arm_inspection",
-            name: "Inspect Service Arm",
-            description: "Lead political inspection of service branch",
-            detailedDescription: "Lead a high-level inspection team to assess political work in a service branch (Army, Navy, Air Force, etc.). Your findings will be reported to the CMC Political Work Department and may result in personnel changes.",
-            iconName: "binoculars.fill",
-            actionVerb: "Inspect",
-            category: .theaterCommand,
-            minimumPositionIndex: 5,
-            targetType: .serviceArm,
-            requiredTrack: nil,
-            cooldownTurns: 5,
-            executionTurns: 2,
-            baseSuccessChance: 60,
-            riskLevel: .significant,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(militaryLoyaltyChange: 8, militaryReadinessChange: 5, standingChange: 12),
-            failureEffects: MilitaryEffects(militaryReadinessChange: -3, standingChange: -8)
-        ),
+        // MARK: - The Defense Council
 
-        // MARK: - Tier 7+: CMC Authority (Position 7+)
-
+        // Clean Ranks Campaign (RE-SKIN §10.5.10). Optional theater scope.
         MilitaryAction(
             id: "nationwide_military_purge",
             name: "Nationwide Military Purge",
@@ -460,34 +424,15 @@ extension MilitaryAction {
             requiredTrack: nil,
             cooldownTurns: 12,
             executionTurns: 4,
-            baseSuccessChance: 50,
+            baseSuccessChance: 55,
             riskLevel: .extreme,
             requiresCommitteeApproval: true,
-            canBeDecree: true,
             successEffects: MilitaryEffects(militaryLoyaltyChange: -10, stabilityChange: -15, eliteLoyaltyChange: -20, standingChange: 30, startsCampaign: true),
             failureEffects: MilitaryEffects(militaryLoyaltyChange: -15, stabilityChange: -20, standingChange: -30)
-        ),
-
-        MilitaryAction(
-            id: "military_political_reform",
-            name: "Military-Political Reform",
-            description: "Restructure the military political work system",
-            detailedDescription: "Initiate comprehensive reform of the military's political work system. Restructuring the high command demonstrates supreme authority and reshapes power relationships throughout the armed forces. Success establishes a reformed political-work doctrine under which readiness steadily consolidates.",
-            iconName: "arrow.3.trianglepath",
-            actionVerb: "Reform",
-            category: .cmcAuthority,
-            minimumPositionIndex: 7,
-            targetType: .none,
-            requiredTrack: nil,
-            cooldownTurns: 10,
-            executionTurns: 3,
-            baseSuccessChance: 45,
-            riskLevel: .extreme,
-            requiresCommitteeApproval: true,
-            canBeDecree: true,
-            successEffects: MilitaryEffects(militaryLoyaltyChange: 10, militaryReadinessChange: 10, stabilityChange: -10, eliteLoyaltyChange: -10, standingChange: 25, createsFlag: doctrineReformFlag),
-            failureEffects: MilitaryEffects(militaryLoyaltyChange: -10, stabilityChange: -15, standingChange: -25)
         )
+
+        // P1: §10.5.8 `garrison_rotation` (Rotate the Capital Garrison) joins
+        // here with `garrison_rotated_until` and the Square's rotation term.
     ]
 
     /// Get actions available for a given position
@@ -499,18 +444,28 @@ extension MilitaryAction {
     static func action(withId id: String) -> MilitaryAction? {
         allActions.first { $0.id == id }
     }
+
+    /// Whether the action needs a character target (an officer or a cadre).
+    var needsCharacterTarget: Bool {
+        targetType == .officer || targetType == .cadre
+    }
 }
 
-// MARK: - Tier D Hook Constants
+// MARK: - Board keys (§10.5.3, §10.5.4)
 
 extension MilitaryAction {
 
-    /// Flag set by a successful `military_political_reform`: the reformed
-    /// political-work doctrine. Read once per turn by
-    /// `MilitaryActionService.advanceCampaigns`, which consolidates
-    /// `militaryReadiness` toward `BalanceConfig.militaryDoctrineReadinessCeiling`
-    /// while the doctrine holds.
-    static let doctrineReformFlag = "military_doctrine_reformed"
+    /// The army commands: every move on them also costs princeling standing,
+    /// and Recommend for Command fills only these.
+    static let armyCommandPostIds = ["capital_district", "general_staff", "defense_industry"]
+
+    /// The posts a Political Clearance Hold blocks on every fill route.
+    static let vettingHeldPostIds = ["mpd_head", "capital_district", "general_staff"]
+
+    /// `game.variables` keys this bureau owns (§8.1 data model).
+    static let vettingHoldsKey = "vetting_holds"            // {characterId: untilTurn}, sorted keys
+    static let exerciseTurnsKey = "military_exercise_turns" // [{turn, countryId}] in issue order
+    static let lastRemovalTurnKey = "military_last_removal_turn"
 }
 
 // MARK: - Merged-Action Profiles

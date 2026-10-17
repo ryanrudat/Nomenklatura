@@ -906,9 +906,10 @@ struct DirectivePhaseView: View {
             if task.actionId == "nationwide_military_purge" { return "theater" }
             if let action = MilitaryAction.allActions.first(where: { $0.id == task.actionId }) {
                 switch action.targetType {
-                case .officer: return "officer"
+                // P0 (plumbing lane): `.cadre` gets its own picker (rank, then castOrder); until then it shares the officer picker.
+                case .officer, .cadre: return "officer"
                 case .theater: return "theater"
-                case .unit, .serviceArm, .none: return nil
+                case .none: return nil
                 }
             }
         case "stateMinistry":

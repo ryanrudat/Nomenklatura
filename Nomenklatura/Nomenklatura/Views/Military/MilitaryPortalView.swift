@@ -2,13 +2,14 @@
 //  MilitaryPortalView.swift
 //  Nomenklatura
 //
-//  Military-Political Bureau Portal - PLA-style commissar operations
-//  Modeled on CCP/PLA Political Work Department with dual command structure
+//  Military-Political Bureau Portal: the Party's hold on the army (design §10.5).
 //
 //  Three sections:
-//  - Overview: Military situation and theater readiness
-//  - Campaigns: Active ideological/purge campaigns
-//  - Actions: Execute commissar actions based on position
+//  - Overview: the army's loyalty and readiness, each command's line
+//  - Campaigns: active study drives and Clean Ranks sweeps
+//  - Actions: the bureau's directives with their one price, odds and four
+//    costs, and the clearance holds that stand. Nothing executes here: a
+//    directive is signed in the directive phase for one directive point (R17).
 //
 
 import SwiftUI
@@ -242,10 +243,10 @@ struct MilitaryPositionBanner: View {
         }
     }
 
-    private var plaEquivalent: String {
+    private var officeLabel: String {
         guard hasAuthority else { return "No Military Authority" }
         // Player is General Secretary — all categories are available
-        return MilitaryActionCategory.allCases.last?.plaEquivalent ?? "Political Instructor"
+        return MilitaryActionCategory.allCases.last?.officeLabel ?? "Political Instructor"
     }
 
     private var headerText: String {
@@ -278,7 +279,7 @@ struct MilitaryPositionBanner: View {
                         .foregroundColor(theme.inkLight)
                 }
 
-                Text(plaEquivalent)
+                Text(officeLabel)
                     .font(.system(size: 9))
                     .foregroundColor(theme.inkGray)
             }
@@ -297,13 +298,8 @@ struct MilitarySituationCard: View {
     let game: Game
     @Environment(\.theme) var theme
 
-    // Simulate readiness as combination of loyalty and stability
-    private var effectiveReadiness: Int {
-        (game.militaryLoyalty + game.stability) / 2
-    }
-
     private var militaryRating: String {
-        let avgScore = (game.militaryLoyalty + game.stability + effectiveReadiness) / 3
+        let avgScore = (game.militaryLoyalty + game.stability + game.militaryReadiness) / 3
         switch avgScore {
         case 70...: return "LOYAL"
         case 50..<70: return "STABLE"
@@ -313,7 +309,7 @@ struct MilitarySituationCard: View {
     }
 
     private var ratingColor: String {
-        let avgScore = (game.militaryLoyalty + game.stability + effectiveReadiness) / 3
+        let avgScore = (game.militaryLoyalty + game.stability + game.militaryReadiness) / 3
         switch avgScore {
         case 70...: return "#22c55e"
         case 50..<70: return "#3b82f6"
@@ -343,7 +339,8 @@ struct MilitarySituationCard: View {
 
             HStack(spacing: 16) {
                 MilitaryMetric(label: "Loyalty", value: "\(game.militaryLoyalty)", color: game.militaryLoyalty >= 50 ? .green : .orange)
-                MilitaryMetric(label: "Readiness", value: "\(effectiveReadiness)", color: effectiveReadiness >= 50 ? .green : .orange)
+                // The army's real readiness (fix 8), not a blend of loyalty and stability.
+                MilitaryMetric(label: "Readiness", value: "\(game.militaryReadiness)", color: game.militaryReadiness >= 50 ? .green : .orange)
                 MilitaryMetric(label: "Stability", value: "\(game.stability)", color: game.stability >= 50 ? .green : .orange)
             }
 
@@ -454,6 +451,7 @@ struct MilitaryQuickStatBox: View {
     }
 }
 
+/// Each command's readiness and the tension across its line (fix 8).
 struct TheaterReadinessCard: View {
     let game: Game
     @Environment(\.theme) var theme
@@ -465,32 +463,22 @@ struct TheaterReadinessCard: View {
                 .tracking(1)
                 .foregroundColor(theme.inkGray)
 
-            ForEach(TheaterCommand.allCases.prefix(5), id: \.self) { theater in
-                TheaterRow(theater: theater, readiness: theaterReadiness(theater))
+            ForEach(TheaterCommand.allCases, id: \.self) { theater in
+                TheaterRow(theater: theater,
+                           readiness: game.militaryReadiness,
+                           neighbor: MilitaryActionService.shared.neighbor(of: theater, game: game))
             }
         }
         .padding(12)
         .background(theme.parchmentDark)
         .cornerRadius(8)
     }
-
-    private func theaterReadiness(_ theater: TheaterCommand) -> Int {
-        // Base readiness on military stats with some variation per theater
-        let effectiveReadiness = (game.militaryLoyalty + game.stability) / 2
-        let base = (game.militaryLoyalty + effectiveReadiness) / 2
-        switch theater {
-        case .eastern: return min(100, max(0, base + 5))  // Taiwan focus
-        case .southern: return min(100, max(0, base))     // South China Sea
-        case .western: return min(100, max(0, base - 10)) // Remote
-        case .northern: return min(100, max(0, base - 5)) // Russia border
-        case .central: return min(100, max(0, base + 10)) // Capital defense
-        }
-    }
 }
 
 struct TheaterRow: View {
     let theater: TheaterCommand
     let readiness: Int
+    let neighbor: ForeignCountry?
     @Environment(\.theme) var theme
 
     var body: some View {
@@ -508,6 +496,12 @@ struct TheaterRow: View {
                 Text(theater.strategicFocus)
                     .font(.system(size: 8))
                     .foregroundColor(theme.inkGray)
+
+                if let neighbor {
+                    Text("\(neighbor.name) · tension \(neighbor.diplomaticTension)")
+                        .font(.system(size: 8, weight: .medium))
+                        .foregroundColor(neighbor.diplomaticTension > 60 ? .red : theme.inkGray)
+                }
             }
 
             Spacer()
@@ -766,7 +760,6 @@ struct EmptyCampaignsView: View {
 
 struct MilitaryActionsSection: View {
     @Bindable var game: Game
-    @Environment(\.modelContext) var modelContext
     @Environment(\.theme) var theme
 
     private let actionService = MilitaryActionService.shared
@@ -779,24 +772,10 @@ struct MilitaryActionsSection: View {
         return isInTrack || isTopLeadership
     }
 
-    private var availableActions: [MilitaryAction] {
-        // Player is General Secretary — all actions are available
-        MilitaryAction.allActions
-    }
-
-    private var lockedActions: [MilitaryAction] {
-        // Player is General Secretary — no actions are position-locked
-        []
-    }
-
-    private var cooldowns: MilitaryCooldownTracker {
-        actionService.getMilitaryCooldowns(for: game)
-    }
-
     private var actionsByCategory: [(category: MilitaryActionCategory, actions: [MilitaryAction])] {
         var result: [(MilitaryActionCategory, [MilitaryAction])] = []
         for category in MilitaryActionCategory.allCases {
-            let categoryActions = availableActions.filter { $0.category == category }
+            let categoryActions = MilitaryAction.allActions.filter { $0.category == category }
             if !categoryActions.isEmpty {
                 result.append((category, categoryActions))
             }
@@ -816,24 +795,18 @@ struct MilitaryActionsSection: View {
                     requiredTrack: "Military-Political",
                     accentColor: Color(hex: "#8B0000")
                 )
-            } else if availableActions.isEmpty {
-                NoMilitaryActionsView(nextUnlock: lockedActions.first)
             } else {
-                // Available actions by category
+                MilitaryPriceNote(directivePoints: game.directivePoints)
+
+                ClearanceHoldsCard(game: game)
+
+                // Actions by category
                 ForEach(actionsByCategory, id: \.category) { category, actions in
                     MilitaryActionCategorySection(
                         category: category,
                         actions: actions,
-                        cooldowns: cooldowns,
-                        currentTurn: game.turnNumber,
-                        game: game,
-                        modelContext: modelContext
+                        game: game
                     )
-                }
-
-                // Locked actions preview
-                if !lockedActions.isEmpty {
-                    LockedMilitaryActionsPreview(actions: lockedActions, currentPosition: game.currentPositionIndex)
                 }
             }
         }
@@ -842,13 +815,121 @@ struct MilitaryActionsSection: View {
     }
 }
 
+/// One price on every surface (R17): the portal shows it; the directive
+/// phase signs it.
+struct MilitaryPriceNote: View {
+    let directivePoints: Int
+    @Environment(\.theme) var theme
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "signature")
+                .font(.system(size: 14))
+                .foregroundColor(Color(hex: "#8B0000"))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Every order below costs one directive point and is signed in the directive phase. Committee-flagged orders can be put to the vote instead of paying the bypass toll.")
+                    .font(.system(size: 10))
+                    .foregroundColor(theme.inkGray)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text("DIRECTIVE POINTS AVAILABLE: \(directivePoints)")
+                    .font(.system(size: 9, weight: .bold))
+                    .tracking(0.5)
+                    .foregroundColor(theme.inkBlack)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.parchmentDark.opacity(0.6))
+        .cornerRadius(8)
+    }
+}
+
+/// The clearance holds that stand (§10.5.3). Lifting one is free.
+struct ClearanceHoldsCard: View {
+    @Bindable var game: Game
+    @Environment(\.theme) var theme
+
+    private let actionService = MilitaryActionService.shared
+
+    private var holds: [(character: GameCharacter, untilTurn: Int)] {
+        actionService.activeVettingHolds(in: game)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "hand.raised.slash.fill")
+                    .font(.system(size: 12))
+                    .foregroundColor(Color(hex: "#8B0000"))
+
+                Text("POLITICAL CLEARANCE HOLDS")
+                    .font(.system(size: 11, weight: .bold))
+                    .tracking(1)
+                    .foregroundColor(theme.inkBlack)
+
+                Spacer()
+
+                Text("\(holds.count)/\(BalanceConfig.milVettingMaxHolds)")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(theme.inkGray)
+            }
+
+            if holds.isEmpty {
+                Text("No hold stands. A held cadre cannot be seated as Director of the Department, Commander of the Capital Garrison or Chief of the Joint Staff by any route.")
+                    .font(.system(size: 10))
+                    .foregroundColor(theme.inkGray)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(holds, id: \.character.id) { hold in
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(hold.character.name)
+                                .font(theme.bodyFont)
+                                .fontWeight(.semibold)
+                                .foregroundColor(theme.inkBlack)
+
+                            Text("\(hold.character.title ?? "Cadre") · clearance withheld until turn \(hold.untilTurn)")
+                                .font(.system(size: 9))
+                                .foregroundColor(theme.inkGray)
+                        }
+
+                        Spacer()
+
+                        Button {
+                            actionService.liftVettingHold(on: hold.character.id, game: game)
+                        } label: {
+                            Text("LIFT")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(theme.inkGray)
+                                .cornerRadius(4)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(8)
+                    .background(theme.parchment)
+                    .cornerRadius(6)
+                }
+            }
+        }
+        .padding(12)
+        .background(theme.parchmentDark)
+        .cornerRadius(8)
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(theme.borderTan, lineWidth: 1)
+        )
+    }
+}
+
 struct MilitaryActionCategorySection: View {
     let category: MilitaryActionCategory
     let actions: [MilitaryAction]
-    let cooldowns: MilitaryCooldownTracker
-    let currentTurn: Int
     @Bindable var game: Game
-    let modelContext: ModelContext
     @Environment(\.theme) var theme
 
     var body: some View {
@@ -865,28 +946,17 @@ struct MilitaryActionCategorySection: View {
                         .tracking(1)
                         .foregroundColor(theme.inkBlack)
 
-                    Text(category.plaEquivalent)
+                    Text(category.officeLabel)
                         .font(.system(size: 9))
                         .foregroundColor(theme.inkGray)
                 }
 
                 Spacer()
-
-                Text("Pos \(category.minimumPositionIndex)+")
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundColor(theme.inkGray)
             }
 
             // Actions
             ForEach(actions, id: \.id) { action in
-                MilitaryActionCard(
-                    action: action,
-                    isOnCooldown: cooldowns.isOnCooldown(actionId: action.id, currentTurn: currentTurn),
-                    cooldownRemaining: cooldowns.turnsRemaining(actionId: action.id, currentTurn: currentTurn),
-                    validation: MilitaryActionService.shared.validateAction(action, targetOfficer: nil, for: game),
-                    game: game,
-                    modelContext: modelContext
-                )
+                MilitaryActionCard(action: action, game: game)
             }
         }
     }
@@ -896,25 +966,57 @@ struct MilitaryActionCategorySection: View {
     }
 }
 
+/// One action row: its price, its odds, its four costs and whether it can be
+/// signed now. The directive phase does the signing.
 struct MilitaryActionCard: View {
     let action: MilitaryAction
-    let isOnCooldown: Bool
-    let cooldownRemaining: Int
-    let validation: ActionValidationResult
     @Bindable var game: Game
-    let modelContext: ModelContext
     @Environment(\.theme) var theme
     @State private var isExpanded = false
-    @State private var showingConfirmation = false
-    // Scope selection (Tier B merge) — nationwide_military_purge can sweep the
-    // entire armed forces or be confined to a single theater command.
-    @State private var showingScopeSelection = false
-    @State private var lastResult: MilitaryActionService.ExecutionResult?
 
     private let actionService = MilitaryActionService.shared
 
-    private var needsScopeSelection: Bool {
-        action.id == "nationwide_military_purge"
+    private enum Availability {
+        case ready
+        case needsTarget
+        case cooldown(Int)
+        case blocked(String)
+    }
+
+    private var availability: Availability {
+        switch actionService.availability(of: action.id, target: nil, game: game) {
+        case nil:
+            return .ready
+        case .cooldownActive(let remaining)?:
+            return .cooldown(remaining)
+        case .other(let reason)?:
+            return reason.hasPrefix("Select ") ? .needsTarget : .blocked(reason)
+        case .some(let other):
+            return .blocked("\(other)")
+        }
+    }
+
+    private var isOnCooldown: Bool {
+        if case .cooldown = availability { return true }
+        return false
+    }
+
+    /// Odds before a target's terms; the directive card shows the final figure.
+    private var baseOdds: Int {
+        actionService.calculateSuccessChance(action, targetOfficer: nil, targetTheater: nil, for: game)
+    }
+
+    private var treasuryCost: Int {
+        actionService.treasuryCost(for: action, game: game)
+    }
+
+    private var targetLabel: String? {
+        switch action.targetType {
+        case .officer: return "Officer"
+        case .cadre: return "Cadre"
+        case .theater: return "Command"
+        case .none: return action.id == "nationwide_military_purge" ? "Army or command" : nil
+        }
     }
 
     var body: some View {
@@ -939,18 +1041,26 @@ struct MilitaryActionCard: View {
 
                 Spacer()
 
-                if isOnCooldown {
-                    Text("\(cooldownRemaining)T")
+                switch availability {
+                case .cooldown(let remaining):
+                    Text("\(remaining)T")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundColor(.white)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(theme.inkLight)
                         .cornerRadius(4)
-                } else {
-                    Text("\(validation.successChance)%")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(successColor)
+                default:
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text("\(baseOdds)%")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundColor(successColor)
+                        if action.needsCharacterTarget || action.targetType == .theater {
+                            Text("before target")
+                                .font(.system(size: 7))
+                                .foregroundColor(theme.inkLight)
+                        }
+                    }
                 }
             }
 
@@ -961,36 +1071,41 @@ struct MilitaryActionCard: View {
                     .font(theme.tagFont)
                     .foregroundColor(theme.inkGray)
 
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
+                    ActionDetailTag(label: "Price", value: treasuryCost > 0 ? "1 DP + \(treasuryCost)" : "1 DP")
                     ActionDetailTag(label: "Cooldown", value: "\(action.cooldownTurns)T")
                     ActionDetailTag(label: "Risk", value: action.riskLevel.displayName)
-                    if action.requiresCommitteeApproval {
-                        ActionDetailTag(label: "Approval", value: "Required", isWarning: true)
+                    if let targetLabel {
+                        ActionDetailTag(label: "Target", value: targetLabel)
+                    }
+                    if action.requiresCommitteeApproval || action.id == "frontier_exercise" {
+                        ActionDetailTag(label: "Approval",
+                                        value: action.id == "frontier_exercise" ? "March only" : "Vote or toll",
+                                        isWarning: true)
                     }
                 }
 
-                if !isOnCooldown && validation.canExecute {
-                    Button(action: { showingConfirmation = true }) {
-                        HStack {
-                            Spacer()
-                            Text(action.actionVerb.uppercased())
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundColor(.white)
-                            Spacer()
-                        }
-                        .padding(.vertical, 10)
-                        .background(Color(hex: "#8B0000"))
-                        .cornerRadius(6)
-                    }
-                    .buttonStyle(.plain)
+                if let costs = actionService.fourCosts(for: action.id) {
+                    FourCostsList(costs: costs)
                 }
 
-                // Inline result display
-                if let result = lastResult {
-                    Text(result.description)
+                switch availability {
+                case .blocked(let reason):
+                    Text(reason)
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(result.succeeded ? .green : .red)
-                        .padding(.top, 4)
+                        .foregroundColor(.orange)
+                case .cooldown(let remaining):
+                    Text("On cooldown for \(remaining) more turn\(remaining == 1 ? "" : "s").")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(theme.inkGray)
+                case .needsTarget:
+                    Text("Pick the target and sign it in the directive phase.")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(theme.inkGray)
+                case .ready:
+                    Text("Ready to sign in the directive phase.")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(.green)
                 }
             }
 
@@ -1016,69 +1131,10 @@ struct MilitaryActionCard: View {
                 isExpanded.toggle()
             }
         }
-        .sheet(isPresented: $showingConfirmation) {
-            ActionConfirmationSheet(
-                title: action.name,
-                description: action.detailedDescription,
-                successChance: validation.successChance,
-                riskLevel: action.riskLevel.displayName,
-                riskColor: riskColor(action.riskLevel),
-                accentColor: Color(hex: "#8B0000"),
-                actionVerb: action.actionVerb,
-                onConfirm: {
-                    showingConfirmation = false
-                    if needsScopeSelection {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                            showingScopeSelection = true
-                        }
-                    } else {
-                        executeAction(theater: nil)
-                    }
-                },
-                onCancel: {
-                    showingConfirmation = false
-                }
-            )
-            .presentationDetents([.height(380)])
-            .presentationDragIndicator(.hidden)
-            .presentationBackground(Color.clear)
-        }
-        .sheet(isPresented: $showingScopeSelection) {
-            PurgeScopeSelectionSheet(
-                onSelect: { theater in
-                    showingScopeSelection = false
-                    executeAction(theater: theater)
-                },
-                onCancel: {
-                    showingScopeSelection = false
-                }
-            )
-        }
-    }
-
-    private func executeAction(theater: TheaterCommand?) {
-        lastResult = actionService.executeAction(
-            action,
-            targetOfficer: nil,
-            targetUnit: nil,
-            targetTheater: theater,
-            for: game,
-            modelContext: modelContext
-        )
-    }
-
-    private func riskColor(_ risk: MilitaryRiskLevel) -> Color {
-        switch risk {
-        case .routine: return .green
-        case .moderate: return .blue
-        case .significant: return .orange
-        case .major: return .red
-        case .extreme: return .purple
-        }
     }
 
     private var successColor: Color {
-        switch validation.successChance {
+        switch baseOdds {
         case 70...: return .green
         case 40..<70: return .orange
         default: return .red
@@ -1086,76 +1142,42 @@ struct MilitaryActionCard: View {
     }
 }
 
-/// Scope selection for `nationwide_military_purge` — nationwide sweeps the entire
-/// armed forces; a theater-scoped purge is shorter with a softer effect profile
-/// (both profiles resolved by MilitaryActionService from the passed theater).
-struct PurgeScopeSelectionSheet: View {
-    let onSelect: (TheaterCommand?) -> Void
-    let onCancel: () -> Void
+/// The four costs of a lever (§7.1.7), as four short lines.
+struct FourCostsList: View {
+    let costs: FourCosts
     @Environment(\.theme) var theme
 
     var body: some View {
-        NavigationView {
-            List {
-                Section {
-                    Button {
-                        onSelect(nil)
-                    } label: {
-                        HStack {
-                            Image(systemName: "flame.fill")
-                                .foregroundColor(Color(hex: "#8B0000"))
+        VStack(alignment: .leading, spacing: 4) {
+            FourCostRow(label: "FISCAL", text: costs.fiscal)
+            FourCostRow(label: "INFORMATIONAL", text: costs.informational)
+            FourCostRow(label: "AGENT", text: costs.agent)
+            FourCostRow(label: "BACKLASH", text: costs.backlash)
+            FourCostRow(label: "OVERUSED", text: costs.overused)
+        }
+        .padding(8)
+        .background(theme.parchmentDark.opacity(0.6))
+        .cornerRadius(6)
+    }
+}
 
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Entire Armed Forces")
-                                    .foregroundColor(theme.inkBlack)
+struct FourCostRow: View {
+    let label: String
+    let text: String
+    @Environment(\.theme) var theme
 
-                                Text("Nationwide — maximum reach, maximum fallout")
-                                    .font(.system(size: 10))
-                                    .foregroundColor(theme.inkGray)
-                            }
+    var body: some View {
+        HStack(alignment: .top, spacing: 6) {
+            Text(label)
+                .font(.system(size: 8, weight: .bold))
+                .tracking(0.5)
+                .foregroundColor(Color(hex: "#8B0000"))
+                .frame(width: 84, alignment: .leading)
 
-                            Spacer()
-
-                            Image(systemName: "chevron.right")
-                                .foregroundColor(theme.inkGray)
-                        }
-                    }
-                }
-
-                Section("Limit to Theater Command") {
-                    ForEach(TheaterCommand.allCases, id: \.self) { theater in
-                        Button {
-                            onSelect(theater)
-                        } label: {
-                            HStack {
-                                Image(systemName: "shield.lefthalf.filled")
-                                    .foregroundColor(Color(hex: "#8B0000"))
-
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(theater.displayName)
-                                        .foregroundColor(theme.inkBlack)
-
-                                    Text(theater.strategicFocus)
-                                        .font(.system(size: 10))
-                                        .foregroundColor(theme.inkGray)
-                                }
-
-                                Spacer()
-
-                                Image(systemName: "chevron.right")
-                                    .foregroundColor(theme.inkGray)
-                            }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Purge Scope")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { onCancel() }
-                }
-            }
+            Text(text)
+                .font(.system(size: 9))
+                .foregroundColor(theme.inkGray)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -1180,86 +1202,6 @@ struct ActionDetailTag: View {
         .padding(.vertical, 4)
         .background(theme.parchmentDark)
         .cornerRadius(4)
-    }
-}
-
-struct NoMilitaryActionsView: View {
-    let nextUnlock: MilitaryAction?
-    @Environment(\.theme) var theme
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "lock.fill")
-                .font(.system(size: 32))
-                .foregroundColor(theme.inkLight)
-
-            Text("No Actions Available")
-                .font(theme.bodyFont)
-                .fontWeight(.semibold)
-                .foregroundColor(theme.inkBlack)
-
-            if let next = nextUnlock {
-                Text("Reach Position \(next.minimumPositionIndex) to unlock \"\(next.name)\"")
-                    .font(theme.tagFont)
-                    .foregroundColor(theme.inkGray)
-                    .multilineTextAlignment(.center)
-            }
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity)
-        .background(theme.parchmentDark.opacity(0.5))
-        .cornerRadius(12)
-    }
-}
-
-struct LockedMilitaryActionsPreview: View {
-    let actions: [MilitaryAction]
-    let currentPosition: Int
-    @Environment(\.theme) var theme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 10))
-                    .foregroundColor(theme.inkLight)
-
-                Text("LOCKED ACTIONS")
-                    .font(.system(size: 10, weight: .bold))
-                    .tracking(1)
-                    .foregroundColor(theme.inkLight)
-            }
-
-            ForEach(actions.prefix(3), id: \.id) { action in
-                HStack(spacing: 12) {
-                    Image(systemName: action.iconName)
-                        .font(.system(size: 12))
-                        .foregroundColor(theme.inkLight)
-                        .frame(width: 20)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(action.name)
-                            .font(theme.tagFont)
-                            .foregroundColor(theme.inkLight)
-
-                        Text("Unlocks at Position \(action.minimumPositionIndex)")
-                            .font(.system(size: 8))
-                            .foregroundColor(theme.inkLight.opacity(0.7))
-                    }
-
-                    Spacer()
-                }
-            }
-
-            if actions.count > 3 {
-                Text("+ \(actions.count - 3) more locked actions")
-                    .font(.system(size: 9))
-                    .foregroundColor(theme.inkLight.opacity(0.7))
-            }
-        }
-        .padding(12)
-        .background(theme.parchmentDark.opacity(0.3))
-        .cornerRadius(8)
     }
 }
 
