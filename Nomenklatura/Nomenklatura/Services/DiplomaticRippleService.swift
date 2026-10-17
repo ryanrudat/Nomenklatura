@@ -16,27 +16,32 @@ final class DiplomaticRippleService {
     static let shared = DiplomaticRippleService()
     private init() {}
 
-    /// Process cascading effects from a diplomatic action.
+    /// Process cascading effects from a diplomatic action — the one path for
+    /// bloc-wide reactions. `blocRelationshipChange` is the action's authored
+    /// reaction of the target's bloc partners; when zero they follow 30% of
+    /// what was done to the target.
     func processRipples(
         relationshipChange: Int,
+        blocRelationshipChange: Int = 0,
         tensionChange: Int,
         targetCountry: ForeignCountry,
         wasHostile: Bool,
         game: Game
     ) {
-        guard relationshipChange != 0 || tensionChange != 0 else { return }
+        guard relationshipChange != 0 || blocRelationshipChange != 0 || tensionChange != 0 else { return }
 
         let targetBloc = targetCountry.politicalBloc
 
         applyAllianceRipples(
             relationshipChange: relationshipChange,
+            blocRelationshipChange: blocRelationshipChange,
             targetCountry: targetCountry,
             targetBloc: targetBloc,
             wasHostile: wasHostile,
             game: game
         )
         adjustTradeVolume(for: targetCountry)
-        applyWorldTension(tensionChange: tensionChange, targetCountry: targetCountry, wasHostile: wasHostile, game: game)
+        applyWorldTension(tensionChange: tensionChange, targetCountry: targetCountry, game: game)
         applyRegionalImpact(targetCountry: targetCountry, wasHostile: wasHostile, game: game)
         createRippleEvent(targetCountry: targetCountry, targetBloc: targetBloc, game: game)
     }
@@ -45,6 +50,7 @@ final class DiplomaticRippleService {
 
     private func applyAllianceRipples(
         relationshipChange: Int,
+        blocRelationshipChange: Int,
         targetCountry: ForeignCountry,
         targetBloc: PoliticalBloc,
         wasHostile: Bool,
@@ -56,7 +62,9 @@ final class DiplomaticRippleService {
             var delta = 0
 
             if country.politicalBloc == targetBloc {
-                delta += clampRipple(Int(Double(relationshipChange) * 0.3))
+                delta += blocRelationshipChange != 0
+                    ? blocRelationshipChange
+                    : clampRipple(Int(Double(relationshipChange) * 0.3))
             }
 
             if sharesTreatyType(country, targetTreatyTypes: targetTreatyTypes) {
@@ -81,20 +89,23 @@ final class DiplomaticRippleService {
         if country.relationshipScore < -60 {
             country.tradeVolume = max(0, country.tradeVolume - 30)
         } else if country.relationshipScore > 30 {
-            country.tradeVolume += 10
+            country.tradeVolume = min(100, country.tradeVolume + 10)
         }
     }
 
     // MARK: - C: World Tension
 
-    private func applyWorldTension(tensionChange: Int, targetCountry: ForeignCountry, wasHostile: Bool, game: Game) {
+    private func applyWorldTension(tensionChange: Int, targetCountry: ForeignCountry, game: Game) {
         var tensionDelta = Int(Double(abs(tensionChange)) * 0.5)
 
         if targetCountry.hasNuclearWeapons && tensionDelta > 3 {
             tensionDelta += 5
         }
 
-        let signedDelta = wasHostile ? tensionDelta : -tensionDelta
+        // The world follows the tension the action created, not the
+        // relationship: a protest (no relationship change, +tension) or a
+        // defense pact (friendlier target, +tension) raises world tension.
+        let signedDelta = tensionChange >= 0 ? tensionDelta : -tensionDelta
         game.applyStat("worldTension", change: signedDelta)
     }
 

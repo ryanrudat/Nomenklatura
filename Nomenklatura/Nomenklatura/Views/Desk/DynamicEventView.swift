@@ -397,13 +397,24 @@ struct EventResponseButton: View {
 
     private var effectsPreview: some View {
         HStack(spacing: 8) {
-            ForEach(Array(option.effects.keys.sorted().prefix(3)), id: \.self) { key in
+            // The three largest effects (ties alphabetical, so the row is stable).
+            ForEach(previewKeys, id: \.self) { key in
                 if let value = option.effects[key] {
-                    StatChangeTag(key: formatStatKey(key), value: value)
+                    StatChangeTag(key: formatStatKey(key), value: value, higherIsWorse: Self.higherIsWorse.contains(key))
                 }
             }
         }
     }
+
+    private var previewKeys: [String] {
+        option.effects
+            .sorted { abs($0.value) != abs($1.value) ? abs($0.value) > abs($1.value) : $0.key < $1.key }
+            .prefix(3)
+            .map(\.key)
+    }
+
+    /// Stats where a rise is bad news (colored red when they go up).
+    private static let higherIsWorse: Set<String> = ["rivalThreat", "worldTension", "diplomaticTension"]
 
     private func formatStatKey(_ key: String) -> String {
         switch key {
@@ -412,6 +423,9 @@ struct EventResponseButton: View {
         case "reputationCunning": return "Cunning"
         case "reputationLoyal": return "Loyal"
         case "reputationRuthless": return "Ruthless"
+        case "worldTension": return "World Tension"
+        case "diplomaticTension": return "Their Tension"
+        case "relationship": return "Relations"
         default: return key.capitalized
         }
     }

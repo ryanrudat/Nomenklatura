@@ -74,18 +74,9 @@ extension DeskView {
                 handlePositionOfferResponse(response: response, event: event)
             }
 
-            for (key, value) in response.effects {
-                game.applyStat(key, change: value)
-            }
-
-            if let flag = response.setsFlag {
-                if !game.flags.contains(flag) {
-                    game.flags.append(flag)
-                }
-            }
-            if let flag = response.removesFlag {
-                game.flags.removeAll { $0 == flag }
-            }
+            // Effects and flags — routed to the region or country the event
+            // is about when the response names one (same call the sim harness makes).
+            DynamicEventResponseService.shared.apply(response, game: game)
 
             if response.id == "note" || response.id == "acknowledge" ||
                response.text.lowercased().contains("note") ||

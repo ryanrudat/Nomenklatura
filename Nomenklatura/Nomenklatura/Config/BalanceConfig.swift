@@ -1133,6 +1133,29 @@ struct BalanceConfig {
     /// Per-turn relaxation of a country's diplomatic tension above the resting level.
     static var diplomaticTensionDecayPerTurn: Int = 1
 
+    /// Trade volume above which commerce pulls a relationship warmer each turn
+    /// (InternationalEventService.processRelationshipChanges, the one drift pass)…
+    static var tradeTiesWarmingVolume: Int = 50
+
+    /// …up to this relationship.
+    static var tradeTiesWarmingCeiling: Int = 80
+
+    /// Trade volume below which a capitalist power drifts colder each turn…
+    static var tradeTiesColdVolume: Int = 10
+
+    /// …down to this relationship.
+    static var tradeTiesColdFloor: Int = -60
+
+    /// Share of an international crisis response's tension change that lands
+    /// on the country that raised the crisis (its diplomaticTension); the
+    /// remainder moves world tension. The crisis triggers read the country's
+    /// own tension, so this is what lets negotiating actually end a crisis.
+    static var crisisResponseCountryTensionShare: Double = 0.75
+
+    /// Relationship points a country moves per point of its own tension
+    /// change from a crisis response (opposite sign: calming warms relations).
+    static var crisisResponseRelationshipPerTension: Double = 0.5
+
     /// Divisor converting enemy espionageActivity into secret-theft chance per turn
     static var enemyEspionageDiscoveryDivisor: Int = 3
 
@@ -1249,6 +1272,51 @@ struct BalanceConfig {
     /// Per-turn chance a hostile powerful country imposes trade disruption
     static var hostileTradeDisruptionChance: Double = 0.08
 
+    /// Divisor turning a hostile power's economicPower into the one-off
+    /// treasury loss of a trade disruption (80 → 4).
+    static var tradeDisruptionTreasuryDivisor: Int = 20
+
+    /// Trade volume a hostile power's trade disruption strips from our commerce with it.
+    static var tradeDisruptionVolumeLoss: Int = 10
+
+    // MARK: - Trade (TradeService)
+
+    /// Relationship below which a partner's trade agreements are suspended
+    /// (commodity flows and income stop until relations recover).
+    static var tradeSuspendRelationshipBelow: Int = -50
+
+    /// Diplomatic tension at or above which trade with a partner is suspended.
+    static var tradeSuspendTensionAtOrAbove: Int = 85
+
+    /// Relationship a suspended partner must climb back to before trade resumes
+    /// (hysteresis, so agreements don't flicker at the threshold).
+    static var tradeResumeRelationshipAtOrAbove: Int = -40
+
+    /// Diplomatic tension a suspended partner must fall below before trade resumes.
+    static var tradeResumeTensionBelow: Int = 75
+
+    /// Relationship a partner must hold for an expiring trade pact to be
+    /// renewed for another term (below it the pact lapses).
+    static var tradeRenewalRelationshipMin: Int = 20
+
+    /// Trade volume added when a trade agreement is signed.
+    static var tradeAgreementVolumeGain: Int = 15
+
+    /// Relationship gain when we accept a partner's trade proposal.
+    static var tradeAcceptRelationshipGain: Int = 5
+
+    /// Relationship loss when we decline a partner's trade proposal.
+    static var tradeDeclineRelationshipLoss: Int = -2
+
+    /// Divisor turning trade volume into a treaty trade agreement's per-turn
+    /// treasury income (15 volume → 1, 20+ → the cap).
+    static var tradeIncomeVolumeDivisor: Int = 10
+
+    /// Ceiling on one treaty trade agreement's per-turn treasury income — the
+    /// old flat treaty stipend. (Probed at 4: with every friendly proposal
+    /// accepted, greedy's treasury sat at 76–83 by turn 60.)
+    static var tradeIncomePerAgreementCap: Int = 2
+
     /// Scale converting a country's economicReformTendency into per-turn reform probability
     static var foreignReformChanceScale: Double = 0.1
 
@@ -1323,6 +1391,30 @@ struct BalanceConfig {
 
     /// Cap on per-region event chance percentage
     static var regionalEventChanceCap: Int = 60
+
+    /// What each regional crisis response does to the region that raised it,
+    /// on top of any service call it makes (martial law, concessions) —
+    /// RegionSecessionService.applyCrisisResponse. Keyed by
+    /// RegionalCrisisResponse.rawValue; "infiltrateFailed" is the backfire.
+    static var regionalResponseShifts: [String: RegionShift] = [
+        "strikeTalks": RegionShift(partyControl: -3, popularLoyalty: 5),
+        "strikeSuppress": RegionShift(autonomyDesire: 3, partyControl: 8, popularLoyalty: -8, militaryPresence: 5),
+        "strikeConcede": RegionShift(),                     // economic-investment concession
+        "disperse": RegionShift(autonomyDesire: 5, partyControl: 5, popularLoyalty: -10, militaryPresence: 5),
+        "dialogue": RegionShift(autonomyDesire: -3, partyControl: 2, popularLoyalty: 5),
+        "wait": RegionShift(autonomyDesire: 3, partyControl: -3),
+        "martialLaw": RegionShift(secessionProgress: -10),  // plus Region.imposeMartialLaw
+        "autonomyTalks": RegionShift(secessionProgress: -15), // plus the cultural-autonomy concession
+        "infiltrate": RegionShift(autonomyDesire: -5, secessionProgress: -20, partyControl: 5),
+        "infiltrateFailed": RegionShift(secessionProgress: 10, popularLoyalty: -10),
+        "investigate": RegionShift(partyControl: 4, popularLoyalty: 2),
+        "crackdown": RegionShift(autonomyDesire: 4, partyControl: 8, popularLoyalty: -8, militaryPresence: 5),
+        "contain": RegionShift(autonomyDesire: 2, partyControl: -2),
+    ]
+
+    /// Base chance (%) that infiltrating a separatist movement's leadership
+    /// succeeds; each point of the region's party control adds a quarter point.
+    static var infiltrationBaseSuccessChance: Int = 50
 
     // MARK: - NPC Visibility Tiers (shared: NPCWorldActionService, NPCLifeEventsService)
 

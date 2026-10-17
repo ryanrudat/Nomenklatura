@@ -203,6 +203,11 @@ struct GreedyStrategy: PlayerStrategy {
         // is worse, so a positive delta must score negative.
         case "worldTension":
             return -2
+        // Crisis cards also show the country's own tension and relations.
+        case "diplomaticTension":
+            return -1
+        case "relationship":
+            return 0.3
         case "corruptionEvidence", "coalitionStrength":
             return -1
         case "wealthVisibility", "resistanceAccumulation":
@@ -398,9 +403,32 @@ struct GreedyStrategy: PlayerStrategy {
         }
         // Otherwise: take the best-scoring response; dismiss when everything
         // on offer is punitive.
-        let best = options.max { score($0.effects, game: game) < score($1.effects, game: game) }
+        func total(_ response: EventResponse) -> Double {
+            score(response.effects, game: game) + regionalScore(response, game: game)
+        }
+        let best = options.max { total($0) < total($1) }
         guard let best else { return nil }
-        return score(best.effects, game: game) >= 0 ? best : nil
+        return total(best) >= 0 ? best : nil
+    }
+
+    /// A regional crisis card prints what it does to the region (its hint,
+    /// from RegionSecessionService.regionShift). A competent player weighs
+    /// it — secession risk in a region that could break away most of all.
+    private func regionalScore(_ response: EventResponse, game: Game) -> Double {
+        guard case .regional(let action, let regionId)? = EventResponseRoute(responseId: response.id),
+              let kind = RegionalCrisisResponse(rawValue: action),
+              let region = game.regions.first(where: { $0.regionId == regionId }) else { return 0 }
+        let restive = region.hasDistinctCulture && region.type != .capital
+        func value(_ shift: RegionShift) -> Double {
+            -Double(shift.secessionProgress) * (restive ? 1 : 0)
+                - Double(shift.autonomyDesire) * (restive ? 0.5 : 0.2)
+                + Double(shift.partyControl) * 0.3
+                + Double(shift.popularLoyalty) * 0.3
+        }
+        let service = RegionSecessionService.shared
+        guard kind == .infiltrate else { return value(service.regionShift(for: kind)) }
+        let p = Double(service.infiltrationSuccessChance(for: region)) / 100
+        return p * value(service.regionShift(for: kind)) + (1 - p) * value(service.regionShift(for: kind, failed: true))
     }
 }
 
@@ -515,15 +543,7 @@ final class SimulationRunner {
             while let event = game.popNextDynamicEvent() {
                 let response = strategy.respondToDynamicEvent(event, game: game, rng: &strategyRNG)
                 if let response {
-                    for (key, value) in response.effects {
-                        game.applyStat(key, change: value)
-                    }
-                    if let flag = response.setsFlag, !game.flags.contains(flag) {
-                        game.flags.append(flag)
-                    }
-                    if let flag = response.removesFlag {
-                        game.flags.removeAll { $0 == flag }
-                    }
+                    DynamicEventResponseService.shared.apply(response, game: game)
                     if trace {
                         print("TRACE t\(game.turnNumber) event: \(event.title) -> \(response.id) effects=\(response.effects)")
                     }
