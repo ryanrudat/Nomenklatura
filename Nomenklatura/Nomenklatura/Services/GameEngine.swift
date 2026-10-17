@@ -1124,7 +1124,7 @@ class GameEngine {
         runStep("processSocialCredit") { }
         runStep("processTechFirms") { }
         runStep("processControlTech") { }
-        runStep("processSociety") { }
+        runStep("processSociety") { SocietyService.shared.processTurn(game: game) }
 
         // Political AI - NPC policy proposals and voting
         runStep("processPoliticalAI") {

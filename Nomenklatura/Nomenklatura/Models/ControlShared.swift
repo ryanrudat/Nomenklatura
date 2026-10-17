@@ -490,9 +490,13 @@ enum JudgmentLedger {
 /// the callers.
 enum ControlHooks {
     /// §2: an impulse into society (SocietyService.enqueue).
-    static func enqueueSocietyImpulse(_ impulse: SocietyImpulse, game: Game) { }
+    static func enqueueSocietyImpulse(_ impulse: SocietyImpulse, game: Game) {
+        SocietyService.shared.enqueue(impulse, game: game)
+    }
     /// §2: a timed target term (SocietyService.setTimedTerm).
-    static func setSocietyTimedTerm(_ term: SocietyTimedTerm, game: Game) { }
+    static func setSocietyTimedTerm(_ term: SocietyTimedTerm, game: Game) {
+        SocietyService.shared.setTimedTerm(term, game: game)
+    }
     /// §3.5: reliance on a guardian post (SurveillanceService.addReliance).
     static func addReliance(postId: String, amount: Double, game: Game) { }
     /// §3.5: a one-off leverage modifier (SurveillanceService.addLeverageMod).

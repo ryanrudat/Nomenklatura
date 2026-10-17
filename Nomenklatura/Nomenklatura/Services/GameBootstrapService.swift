@@ -252,6 +252,10 @@ final class GameBootstrapService {
         // Record initial stats for sparkline history (so graphs have a starting point)
         newGame.recordAllStatHistory()
 
+        // Society (design §8.2.7): the opening state and its anchors, seeded
+        // before the reserves and the sectors.
+        _ = SocietyService.shared.state(in: newGame)
+
         // Seed a modest starting buffer of foundational resources so the strategic
         // supply chain isn't self-starved on turn 1 while default sector focuses ramp
         // up production. Without this, default steel-consuming focuses ran at 0% and
