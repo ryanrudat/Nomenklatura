@@ -24,9 +24,6 @@ private enum EconomicThresholds {
     static let stable = 50
     /// Score at or above this is "concerning"; below is "critical"
     static let concerning = 30
-
-    /// Maximum concurrent economic projects
-    static let maxActiveProjects = 3
 }
 
 struct EconomicPortalView: View {
@@ -859,7 +856,9 @@ struct EconomicProjectsSection: View {
 
                         Spacer()
 
-                        Text("\(activeProjects.count)/\(EconomicThresholds.maxActiveProjects)")
+                        // No project cap any more (design §10.4.3): the
+                        // cooldowns bound what can run at once.
+                        Text("\(activeProjects.count)")
                             .font(.system(size: 10, weight: .bold))
                             .foregroundColor(theme.inkGray)
                     }
@@ -1111,10 +1110,182 @@ struct EconomicActionsSection: View {
                 if !lockedActions.isEmpty {
                     LockedEconomicActionsPreview(actions: lockedActions, currentPosition: game.currentPositionIndex)
                 }
+
+                // Levers this bureau's rows merged into, owned elsewhere
+                // (design §10.4.5): the portal links, at the owner's price.
+                EconomicLinkedLeversSection(game: game)
             }
         }
         .padding(.horizontal, 15)
         .padding(.bottom, 120)
+    }
+}
+
+// MARK: - Linked Levers
+
+/// The Special Development Zone (the merged `establish_industrial_zone`,
+/// designated on Plan → FISCAL) and the State Ministry's Flagship Project
+/// (the merged `create_enterprise`, drafted at the Ministry's price once it
+/// lands). Neither executes from here.
+struct EconomicLinkedLeversSection: View {
+    @Bindable var game: Game
+    @Environment(\.theme) var theme
+
+    private var zoneRegionName: String? {
+        guard let regionId = game.pilotZoneRegionId else { return nil }
+        return game.regions.first { $0.regionId == regionId }?.name
+    }
+
+    private var zoneStatus: String {
+        if let name = zoneRegionName {
+            let remaining = max(0, PilotZone.trialLength - game.pilotZoneTurnsElapsed)
+            return "\(name): \(game.pilotZoneProgressLabel.capitalized), \(remaining) turn\(remaining == 1 ? "" : "s") of the trial left."
+        }
+        if !game.canDesignatePilotZone {
+            return "A command economy has nothing to pilot. Widen the market first."
+        }
+        return "No zone designated. One region, an eight-turn trial, market rules inside its borders."
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(theme.inkLight)
+                    .frame(width: 10, height: 10)
+
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("LINKED LEVERS")
+                        .font(.system(size: 11, weight: .bold))
+                        .tracking(1)
+                        .foregroundColor(theme.inkBlack)
+
+                    Text("Run from other desks, at their price")
+                        .font(.system(size: 9))
+                        .foregroundColor(theme.inkGray)
+                }
+
+                Spacer()
+            }
+
+            EconomicLinkRow(
+                iconName: "building.2.fill",
+                title: "Special Development Zone",
+                subtitle: zoneStatus,
+                footnote: "Designate it on Plan → FISCAL: \(PilotZone.designateAPCost) AP and \(PilotZone.designateTreasuryCost) treasury at signing.",
+                fourCosts: EconomicActionService.shared.fourCosts(for: EconomicActionService.sdzMoveId),
+                enabled: true
+            )
+
+            EconomicLinkRow(
+                iconName: "building.fill",
+                title: "Flagship Project",
+                subtitle: "A plant for one province, built on the province's borrowing. The Council of Ministers runs it.",
+                footnote: "Drafted from the State Ministry at 1 directive point. Not yet open: the Ministry's desk lands with its own pass.",
+                fourCosts: nil,
+                enabled: false
+            )
+        }
+    }
+}
+
+struct EconomicLinkRow: View {
+    let iconName: String
+    let title: String
+    let subtitle: String
+    let footnote: String
+    let fourCosts: FourCosts?
+    let enabled: Bool
+    @Environment(\.theme) var theme
+    @State private var isExpanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: iconName)
+                    .font(.system(size: 14))
+                    .foregroundColor(enabled ? theme.accentGold : theme.inkLight)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(theme.bodyFont)
+                        .fontWeight(.semibold)
+                        .foregroundColor(enabled ? theme.inkBlack : theme.inkLight)
+
+                    Text(subtitle)
+                        .font(theme.tagFont)
+                        .foregroundColor(theme.inkGray)
+                        .lineLimit(isExpanded ? nil : 2)
+                }
+
+                Spacer()
+
+                Text(enabled ? "LINK" : "SOON")
+                    .font(.system(size: 9, weight: .bold))
+                    .tracking(0.5)
+                    .foregroundColor(enabled ? theme.accentGold : theme.inkLight)
+            }
+
+            if isExpanded {
+                Divider()
+
+                Text(footnote)
+                    .font(.system(size: 11))
+                    .foregroundColor(theme.inkGray)
+
+                if let fourCosts {
+                    FourCostsBlock(costs: fourCosts)
+                }
+            }
+        }
+        .padding(12)
+        .background(theme.parchment)
+        .cornerRadius(8)
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(enabled ? theme.borderTan : theme.inkLight.opacity(0.3), lineWidth: 1)
+        )
+        .opacity(enabled ? 1.0 : 0.7)
+        .onTapGesture {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                isExpanded.toggle()
+            }
+        }
+    }
+}
+
+/// The four costs of a lever (design §7.1.7), shown before the player commits.
+struct FourCostsBlock: View {
+    let costs: FourCosts
+    @Environment(\.theme) var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("FOUR COSTS")
+                .font(.system(size: 9, weight: .bold))
+                .tracking(1)
+                .foregroundColor(theme.inkGray)
+
+            costLine("Fiscal", costs.fiscal)
+            costLine("Informational", costs.informational)
+            costLine("Agent", costs.agent)
+            costLine("Backlash", costs.backlash)
+            costLine("Overused", costs.overused)
+        }
+    }
+
+    private func costLine(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            Text(label.uppercased())
+                .font(.system(size: 8, weight: .bold))
+                .tracking(0.5)
+                .foregroundColor(theme.inkGray)
+                .frame(width: 84, alignment: .leading)
+
+            Text(value)
+                .font(.system(size: 10))
+                .foregroundColor(theme.inkBlack)
+        }
     }
 }
 
@@ -1194,11 +1365,33 @@ struct EconomicActionCard: View {
     // Selected execution profile (Tier B merge) — nil means the default profile.
     // e.g. meet_quota: Stakhanovite Push; reallocate_budget: Foreign Imports / Labor Transfer.
     @State private var selectedVariantId: String?
+    // Which path the confirmation sheet signs (ruling R21): Act now pays the
+    // Committee's toll; Put to the Committee queues the vote.
+    @State private var pendingRoute: EconomicActionRoute = .actNow
+
+    private enum EconomicActionRoute {
+        case actNow
+        case committee
+    }
 
     private let actionService = EconomicActionService.shared
 
     private var canAffordAP: Bool { game.actionPoints >= action.costAP }
     private var isDisabled: Bool { isOnCooldown || !canAffordAP }
+
+    /// An SC-flagged row offers the vote as well as the toll, except the
+    /// Economic Constitution, whose vote route is Congress → Laws.
+    private var offersCommitteeRoute: Bool {
+        action.requiresCommitteeApproval
+            && action.id != "command_economy_reform"
+            && game.standingCommittee != nil
+    }
+
+    /// The four costs of the selected profile (its own, else the action's).
+    private var fourCosts: FourCosts? {
+        actionService.fourCosts(for: EconomicActionHistory.key(actionId: action.id, variantId: selectedVariantId))
+            ?? actionService.fourCosts(for: action.id)
+    }
 
     private var selectedVariant: EconomicActionVariant? {
         action.variant(withId: selectedVariantId)
@@ -1279,6 +1472,10 @@ struct EconomicActionCard: View {
                         ActionInfoBadge(label: "Approval", value: "Required")
                     }
                 }
+
+                if let fourCosts {
+                    FourCostsBlock(costs: fourCosts)
+                }
             }
 
             // Variant picker — alternate execution profiles behind pill buttons.
@@ -1304,16 +1501,19 @@ struct EconomicActionCard: View {
                 }
             }
 
-            // Action button
+            // Action button(s): one price, two paths for an SC-flagged row.
             if !isOnCooldown && effectiveValidation.canExecute {
-                Button(action: { showingConfirmation = true }) {
-                    Text(action.actionVerb.uppercased())
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(theme.accentGold)
-                        .cornerRadius(4)
+                if offersCommitteeRoute {
+                    HStack(spacing: 8) {
+                        routeButton("\(action.actionVerb.uppercased()) NOW", route: .actNow, filled: false)
+                        routeButton("PUT TO THE COMMITTEE", route: .committee, filled: true)
+                    }
+
+                    Text("Acting now pays the Committee's toll. The vote carries no toll, but the item waits for the next meeting and the attention is spent either way.")
+                        .font(.system(size: 9))
+                        .foregroundColor(theme.inkGray)
+                } else {
+                    routeButton(action.actionVerb.uppercased(), route: .actNow, filled: true)
                 }
             }
 
@@ -1340,13 +1540,13 @@ struct EconomicActionCard: View {
         }
         .sheet(isPresented: $showingConfirmation) {
             ActionConfirmationSheet(
-                title: selectedVariant.map { "\(action.name) — \($0.name)" } ?? action.name,
+                title: confirmationTitle,
                 description: selectedVariant?.detail ?? action.detailedDescription,
                 successChance: effectiveValidation.successChance,
                 riskLevel: effectiveRiskLevel.displayName,
                 riskColor: riskColor(effectiveRiskLevel),
                 accentColor: theme.accentGold,
-                actionVerb: action.actionVerb,
+                actionVerb: pendingRoute == .committee ? "Submit" : action.actionVerb,
                 onConfirm: {
                     showingConfirmation = false
                     // Actions bound to one sector (agricultural reform) skip the picker.
@@ -1379,14 +1579,49 @@ struct EconomicActionCard: View {
         }
     }
 
+    private var confirmationTitle: String {
+        let base = selectedVariant.map { "\(action.name) — \($0.name)" } ?? action.name
+        return pendingRoute == .committee ? "Put to the Committee: \(base)" : base
+    }
+
     private func executeAction(sector: EconomicSector?) {
-        lastResult = actionService.executeAction(
-            action,
-            targetSector: sector,
-            variantId: selectedVariantId,
-            for: game,
-            modelContext: modelContext
-        )
+        switch pendingRoute {
+        case .actNow:
+            lastResult = actionService.executeAction(
+                action,
+                targetSector: sector,
+                variantId: selectedVariantId,
+                for: game,
+                modelContext: modelContext
+            )
+        case .committee:
+            lastResult = actionService.putToCommittee(
+                action,
+                targetSector: sector,
+                variantId: selectedVariantId,
+                for: game
+            )
+        }
+    }
+
+    private func routeButton(_ label: String, route: EconomicActionRoute, filled: Bool) -> some View {
+        Button(action: {
+            pendingRoute = route
+            showingConfirmation = true
+        }) {
+            Text(label)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(filled ? .white : theme.accentGold)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .background(filled ? theme.accentGold : theme.parchmentDark)
+                .cornerRadius(4)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4)
+                        .stroke(theme.accentGold, lineWidth: filled ? 0 : 1)
+                )
+        }
+        .buttonStyle(.plain)
     }
 
     private func variantPill(label: String, id: String?) -> some View {
