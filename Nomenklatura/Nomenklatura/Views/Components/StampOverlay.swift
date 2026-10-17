@@ -4,7 +4,7 @@
 //
 //  Phase 2.6: reusable rotated rubber-stamp overlay. Apply via the
 //  view modifier `.stamp(.classified)` on any card or document to
-//  add the bureaucratic stamp aesthetic — the Soviet flavor that
+//  add the bureaucratic stamp aesthetic — the Zimograd flavor that
 //  marks state actions as official.
 //
 

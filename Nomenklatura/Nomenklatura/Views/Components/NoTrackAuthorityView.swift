@@ -116,7 +116,7 @@ struct ObserverCapabilityRow: View {
 
 #Preview {
     NoTrackAuthorityView(
-        bureauName: "State Protection Bureau",
+        bureauName: "State Security Commission Bureau",
         requiredTrack: "Security Services",
         accentColor: .red
     )

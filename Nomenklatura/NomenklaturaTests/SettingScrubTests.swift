@@ -217,3 +217,63 @@ final class SettingScrubTests: XCTestCase {
         }
     }
 }
+
+// MARK: - The cast
+
+extension SettingScrubTests {
+
+    /// All 38 starting characters carry Year 104 names that follow their
+    /// culture's suffix rule (§1.4): a Republic surname is a stem and a home
+    /// suffix; the one Varesh name in the cast is a house.
+    func testTheStartingCastFollowsTheNamingCultures() {
+        let templates = CampaignLoader.shared.currentCampaign().startingCharacters
+        XCTAssertEqual(templates.count, 38)
+        let expectedNames: [String: String] = [
+            "brenner": "Teodar Brennane", "ozols": "Arvel Ozvane", "morozova": "Ilka Morvesk", "kadaris": "Doran Kadesk",
+            "steinmetz": "Halvek Stennar", "polzin": "Joric Polvane", "kirillova": "Vessa Kirane", "crawford": "Kerran Corveth",
+            "mason": "Mattis Marvane", "sullivan_i": "Senna Sulvar", "collins": "Pell Kolvesk", "wallace": "Edrik Valesk",
+            "edwards": "Oskel Edrane", "strickland": "Brannek Strellar", "reynolds": "Rova Renesk", "marshall": "Sarel Marreth",
+            "graham": "Tamsen Gravane", "roberts": "Lusan Robeth", "lawrence": "Velan Larrith", "sanchez": "Orsa Santar",
+            "chambers": "Aurin Kammesk", "kowalski": "Vantor Kovarn", "carpenter": "Teslan Karpane", "thompson": "Oren Tolund",
+            "erickson": "Liesa Erarn", "fletcher": "Haldor Fessane", "bellows": "Dovan Bellesk", "orlando": "Ostrel Orvar",
+            "spencer": "Sevrin Spaneth", "sheridan": "Jaskel Sheresk", "armstrong": "Natan Armar", "lincoln": "Andrik Linvar",
+            "bodine": "Samel Bodeth", "peterson": "Pavo Petresk", "walsh": "Teo Walvane", "sutton": "Ivel Suttar",
+            "kowalczyk": "Edvan Zorvar", "kennedy": "Kenric Nedane",
+        ]
+        for template in templates {
+            XCTAssertEqual(template.name, expectedNames[template.id], template.id)
+            let surname = String(template.name.split(separator: " ").last ?? "")
+            XCTAssertTrue(NameCulture.isRepublicSurname(surname), "\(template.id): \(surname) does not carry a Republic home suffix")
+            let text = [template.name, template.title, template.backstory ?? "", template.originLocation ?? "",
+                        template.familyBackground ?? "", template.speechPattern].joined(separator: " ")
+                + (template.secrets ?? []).map { $0.title + " " + $0.content }.joined(separator: " ")
+                + (template.relationships ?? []).map { $0.targetCharacterName + " " + $0.description }.joined(separator: " ")
+            let hits = SettingGuard.violations(in: text).map(\.term)
+            XCTAssertTrue(hits.isEmpty, "\(template.id): \(hits)")
+        }
+        XCTAssertEqual(Set(templates.map(\.name)).count, 38, "no two cast members share a name")
+    }
+
+    func testTheNamingCulturesDrawDeterministicallyAndFollowTheirRules() {
+        var rng = SeededRNG(seed: 11)
+        var again = SeededRNG(seed: 11)
+        for culture in NameCulture.allCases {
+            let a = NameCulture.draw(culture, gender: .masculine, region: "zone_2", using: &rng)
+            let b = NameCulture.draw(culture, gender: .masculine, region: "zone_2", using: &again)
+            XCTAssertEqual(a, b, "\(culture) draws the same name from the same seed")
+            XCTAssertTrue(SettingGuard.isClean(a), "\(culture): \(a)")
+        }
+        for _ in 0..<40 {
+            let republic = NameCulture.draw(.republic, gender: .feminine, region: "zone_5", using: &rng)
+            XCTAssertTrue(republic.hasSuffix("eth") || republic.hasSuffix("ith"), "coast surnames end -eth/-ith: \(republic)")
+            let varesh = NameCulture.draw(.varesh, gender: .masculine, using: &rng)
+            XCTAssertTrue(NameCulture.isVareshHouse(String(varesh.split(separator: " ").last!)), varesh)
+        }
+        let used: Set<String> = ["Pavo Petresk"]
+        let drawn = NameCulture.draw(.republic, gender: .masculine, avoiding: used, using: &rng)
+        XCTAssertFalse(used.contains(drawn))
+        for post in NomenklaturaCatalog.posts {
+            XCTAssertFalse(post.title.contains("BPS") || post.title.contains("Gosplan"), post.id)
+        }
+    }
+}

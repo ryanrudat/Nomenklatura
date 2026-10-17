@@ -38,3 +38,21 @@ design section and the file.
   the adoption document and the era caps are engine work.
 - `PlayerStrategy.chooseSectorFocus`, `chooseEmergencyDecree`,
   `computeProgramDecision` (harness hooks) are not added.
+
+## Text the content pass could not reach (owned files)
+
+- `Services/GameEngine.swift:121, :1215, :1250` say "BPS" / "BPS handlers";
+  the in-world name is now the State Security Commission ("State Security").
+- `Services/BureauOperationsService.swift:79` has "shuanggui" in a display
+  string; the display text is "Special Measures".
+- `Services/NomenklaturaService+Plenum.swift:484` says "Party Control
+  Commission"; the post is the Central Discipline Commission.
+- `Services/StateMinistryActionService.swift:65` says "State Council"; the body
+  is the Council of Ministers.
+- `Services/PolicyService.swift:610` ("nationalist_focus") looks up
+  `"soviet_union"`, which no longer exists; it should lower `korvath` (§1.3).
+- `Services/EconomyService.swift:2394-2399` keeps a stale comment about the
+  deleted `LoanSource` catalog.
+- `NomenklaturaTests/SimulationHarness.swift:681` still calls
+  `getColdWarCampaign()`; the alias stays until it is switched to
+  `currentCampaign()`.

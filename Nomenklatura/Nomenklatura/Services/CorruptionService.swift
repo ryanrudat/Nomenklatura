@@ -583,7 +583,7 @@ struct DetentionPhaseResult {
 
 // MARK: - Anti-Corruption Campaign System
 
-/// Represents a major anti-corruption campaign (like China's "Tiger and Fly")
+/// Represents a major anti-corruption campaign (like Zimograd's "Tiger and Fly")
 struct AntiCorruptionCampaign: Identifiable, Sendable {
     var id: String = UUID().uuidString
     var name: String

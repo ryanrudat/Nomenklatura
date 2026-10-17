@@ -2,7 +2,7 @@
 //  EconomicAction.swift
 //  Nomenklatura
 //
-//  Position-gated economic planning actions following Soviet Gosplan structure.
+//  Position-gated economic planning actions following Zimograd Gosplan structure.
 //  Modeled on centralized economic planning with quota systems and resource allocation.
 //
 
@@ -321,7 +321,7 @@ extension EconomicAction {
 /// cooldown, AP cost, and approval requirements.
 struct EconomicActionVariant: Identifiable, Codable {
     let id: String
-    let name: String                    // Short toggle label, e.g. "Stakhanovite Push"
+    let name: String                    // Short toggle label, e.g. "Pacesetter Push"
     let detail: String                  // One-line description of the trade-off
     let baseSuccessChance: Int          // 0-100
     let riskLevel: EconomicRiskLevel
@@ -813,7 +813,7 @@ extension EconomicAction {
             description: "Major infrastructure program for rural power",
             detailedDescription: """
                 Initiate a nationwide campaign to bring electrical power to rural \
-                areas and expand industrial capacity. 'Communism is Soviet power plus \
+                areas and expand industrial capacity. 'Communism is Zimograd power plus \
                 electrification of the whole country.' A massive undertaking requiring \
                 sustained investment and organization.
                 """,

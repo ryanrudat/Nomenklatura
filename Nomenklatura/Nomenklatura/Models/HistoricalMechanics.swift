@@ -243,7 +243,7 @@ enum TrialCharge: String, Codable, CaseIterable {
         }
     }
 
-    /// Soviet-style formal charge
+    /// Zimograd-style formal charge
     var formalCharge: String {
         switch self {
         case .economicSabotage:
@@ -377,7 +377,7 @@ final class PurgeCampaign {
 enum PurgeSector: String, Codable, CaseIterable {
     case partyApparatus      // Central party bureaucracy
     case military            // Armed forces
-    case securityServices    // Bureau of People's Security (BPS)
+    case securityServices    // State Security Commission
     case industrialMinistries // Economic managers
     case regionalGovernments // Zone governors and provincial leadership
     case intellectuals       // Writers, scientists, academics

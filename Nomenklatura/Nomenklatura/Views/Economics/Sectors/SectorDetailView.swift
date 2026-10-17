@@ -4,7 +4,7 @@
 //
 //  Sector detail sheet showing current performance metrics, active production
 //  focus, and available focus options with trade-off summaries.
-//  Soviet 1950s aesthetic: monospaced labels, gold/red accents, cardstock backgrounds.
+//  Zimograd 1950s aesthetic: monospaced labels, gold/red accents, cardstock backgrounds.
 //
 
 import SwiftUI

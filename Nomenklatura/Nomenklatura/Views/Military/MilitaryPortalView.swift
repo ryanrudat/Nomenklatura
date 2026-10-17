@@ -480,7 +480,7 @@ struct TheaterReadinessCard: View {
         let base = (game.militaryLoyalty + effectiveReadiness) / 2
         switch theater {
         case .eastern: return min(100, max(0, base + 5))  // Taiwan focus
-        case .southern: return min(100, max(0, base))     // South China Sea
+        case .southern: return min(100, max(0, base))     // South Zimograd Sea
         case .western: return min(100, max(0, base - 10)) // Remote
         case .northern: return min(100, max(0, base - 5)) // Russia border
         case .central: return min(100, max(0, base + 10)) // Capital defense

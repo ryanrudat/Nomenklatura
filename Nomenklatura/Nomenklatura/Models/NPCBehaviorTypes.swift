@@ -63,7 +63,7 @@ enum NPCGoalType: String, Codable, CaseIterable {
 
     // ECONOMIC Goals (Gosplan/Economic Planning NPCs)
     case meetProductionQuotas    // Primary mission - fulfill assigned targets
-    case exceedException         // Go beyond quota for Stakhanovite recognition
+    case exceedException         // Go beyond quota for Pacesetter recognition
     case expandIndustrialOutput  // Grow the industrial base
     case modernizeSector         // Push for technological improvement
     case acquireResources        // Secure resource allocations for region/sector
@@ -83,7 +83,7 @@ enum NPCGoalType: String, Codable, CaseIterable {
 
     // DIPLOMATIC Goals (Foreign Affairs NPCs)
     case improveAllyRelations    // Strengthen socialist bloc ties
-    case containCapitalistThreat // Counter Western influence
+    case containCapitalistThreat // Counter Concord influence
     case expandTradeNetwork      // Build international economic ties
     case defuseInternationalCrisis // Resolve diplomatic incidents
     case advanceIdeologicalGoals // Spread socialism abroad
@@ -655,7 +655,7 @@ struct NPCMemory: Codable, Identifiable, Sendable {
     var involvedCharacterName: String? // For display
     var severity: Int                   // 1-100, how significant
     var sentiment: Int                  // -100 to +100
-    var description: String             // "Denounced by Wallace"
+    var description: String             // "Denounced by Valesk"
     var isProcessed: Bool = false       // Has affected behavior?
     var decayRate: Int = 5              // How fast it fades
     var currentStrength: Int = 100      // Fades over time
@@ -706,7 +706,7 @@ struct NPCMemory: Codable, Identifiable, Sendable {
 /// Tracks espionage status for NPCs who are foreign agents
 struct ForeignAgentStatus: Sendable {
     var isForeignAgent: Bool = false
-    var foreignPower: String?           // "United States", "West Germany", etc.
+    var foreignPower: String?           // "Maritime Union", "Brechtland", etc.
     var recruitedTurn: Int?
     var handler: String?                // Contact name
 
@@ -836,7 +836,7 @@ enum NPCDiplomaticActionType: String, Codable, CaseIterable {
         case .proposedTreaty: return "Treaty Proposal"
         case .conductedNegotiations: return "Diplomatic Negotiations"
         case .strengthenedAlliance: return "Alliance Strengthening"
-        case .counteredWesternInfluence: return "Countering Western Influence"
+        case .counteredWesternInfluence: return "Countering Concord Influence"
         case .expandedTrade: return "Trade Expansion"
         case .defusedCrisis: return "Crisis Resolution"
         case .conductedEspionage: return "Intelligence Activity"

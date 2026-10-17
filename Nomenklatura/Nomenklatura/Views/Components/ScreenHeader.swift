@@ -41,7 +41,7 @@ struct ScreenHeader: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Soviet red accent stripe at top
+            // Zimograd red accent stripe at top
             Rectangle()
                 .fill(theme.sovietRed)
                 .frame(height: 3)

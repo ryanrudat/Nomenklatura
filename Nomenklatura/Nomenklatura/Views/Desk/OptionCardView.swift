@@ -199,7 +199,7 @@ struct LockedOptionCardView: View {
         ScenarioOption(
             id: "A",
             archetype: .repress,
-            shortDescription: "Support Wallace's crackdown. Authorize arrests of \"agitators.\"",
+            shortDescription: "Support Valesk's crackdown. Authorize arrests of \"agitators.\"",
             immediateOutcome: "The military moves in swiftly.",
             statEffects: ["stability": 15, "popularSupport": -20],
             personalEffects: ["patronFavor": 5],
@@ -221,7 +221,7 @@ struct LockedOptionCardView: View {
         ScenarioOption(
             id: "C",
             archetype: .deflect,
-            shortDescription: "Quietly suggest to the General Secretary that Wallace's department set these quotas...",
+            shortDescription: "Quietly suggest to the General Secretary that Valesk's department set these quotas...",
             immediateOutcome: "Seeds of doubt are planted.",
             statEffects: [:],
             personalEffects: ["rivalThreat": -10, "patronFavor": -3, "reputationCunning": 10],

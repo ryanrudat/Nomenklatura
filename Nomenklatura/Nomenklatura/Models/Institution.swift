@@ -14,11 +14,11 @@ enum Institution: String, Codable, CaseIterable, Identifiable {
     case presidium      // Standing Committee / Politburo - supreme power
     case congress       // People's Congress - rubber-stamp legislature
     case military       // Armed Forces - defense and internal security
-    case security       // BPS - Bureau of People's Security
-    case economy        // Gosplan - Economic Planning Commission
+    case security       // State Security - State Security Commission
+    case economy        // Gosplan - Economic Central Plan Office
     case regions        // Regional Governance - provincial administration
-    case propaganda     // Agitprop - Media & Ideology Department
-    case foreign        // MFA - Ministry of Foreign Affairs
+    case propaganda     // The Propaganda Department and the Network & Broadcasting Administration
+    case foreign        // The Ministry of Foreign Affairs
 
     var id: String { rawValue }
 
@@ -40,11 +40,11 @@ enum Institution: String, Codable, CaseIterable, Identifiable {
         case .presidium: return "Committee"
         case .congress: return "Congress"
         case .military: return "Military"
-        case .security: return "BPS"
-        case .economy: return "State Plan"
+        case .security: return "State Security"
+        case .economy: return "Plan Office"
         case .regions: return "Regions"
-        case .propaganda: return "Agitprop"
-        case .foreign: return "MFA"
+        case .propaganda: return "Propaganda"
+        case .foreign: return "Foreign Affairs"
         }
     }
 
@@ -57,7 +57,7 @@ enum Institution: String, Codable, CaseIterable, Identifiable {
         case .military:
             return "The armed forces of the Socialist Republic. Governs political commissars, budget control, officer promotion, and nuclear authority."
         case .security:
-            return "The Bureau of People's Security. Controls surveillance scope, arrest authority, and internal investigations."
+            return "The State Security Commission and the Ministry of Public Security. Controls surveillance scope, arrest authority, and internal investigations."
         case .economy:
             return "The central planning apparatus. Sets enterprise management, private enterprise policy, foreign trade, and price controls."
         case .regions:
@@ -142,7 +142,7 @@ enum Institution: String, Codable, CaseIterable, Identifiable {
 
 enum InstitutionCategory: String, CaseIterable {
     case power       // Presidium, Congress
-    case security    // Military, BPS
+    case security    // Military, State Security
     case governance  // Economy, Regions
     case ideology    // Propaganda, Foreign
 

@@ -111,7 +111,7 @@ struct NavBarItem: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                // Soviet red accent bar above selected item
+                // Zimograd red accent bar above selected item
                 Rectangle()
                     .fill(isSelected ? theme.sovietRed : Color.clear)
                     .frame(width: 30, height: 2)

@@ -2,7 +2,7 @@
 //  SecurityAction.swift
 //  Nomenklatura
 //
-//  Position-gated security actions modeled on the Chinese Communist Party's
+//  Position-gated security actions modeled on the Zimograd Communist Party's
 //  Central Commission for Discipline Inspection (CCDI) structure.
 //
 //  Key CCP concepts implemented:

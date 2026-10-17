@@ -2,7 +2,7 @@
 //  FiftiesStyleComponents.swift
 //  Nomenklatura
 //
-//  1950s Cold War era styling components - typewriter documents, rubber stamps,
+//  1950s the long frost between the blocs era styling components - typewriter documents, rubber stamps,
 //  aged paper textures, and government dossier aesthetics
 //
 
@@ -871,7 +871,7 @@ struct FiftiesButton: View {
 
 #Preview("Character Quote") {
     CharacterQuoteCard(
-        name: "Gen. Carter",
+        name: "Gen. Ozvane",
         quote: "Efficient work, comrade. The state appreciates your decisiveness.",
         sentiment: .positive
     )
@@ -891,8 +891,8 @@ struct FiftiesButton: View {
 
 #Preview("Dossier Photo") {
     HStack(spacing: 20) {
-        FiftiesDossierPhoto(name: "Gen. Wallace", title: "DIRECTOR")
-        FiftiesDossierPhoto(name: "Col. Edwards", title: "SECURITY", showStaple: false)
+        FiftiesDossierPhoto(name: "Gen. Valesk", title: "DIRECTOR")
+        FiftiesDossierPhoto(name: "Col. Edrane", title: "SECURITY", showStaple: false)
     }
     .padding()
     .background(ColdWarTheme.shared.agedPaper)

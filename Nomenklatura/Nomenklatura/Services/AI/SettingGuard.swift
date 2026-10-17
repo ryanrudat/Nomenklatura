@@ -97,7 +97,7 @@ enum SettingGuard {
 
     private static let denylistRegex: NSRegularExpression? = {
         guard !denylist.isEmpty else { return nil }
-        // Longest first so "Soviet Union" wins over "Soviet". Word boundaries
+        // Longest first so "Zimograd" wins over "Zimograd". Word boundaries
         // are hand-rolled so an apostrophe before a term ("Kest's") still
         // counts as a boundary while letters and digits do not.
         let alternation = denylist

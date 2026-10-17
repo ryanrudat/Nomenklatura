@@ -354,7 +354,7 @@ struct ScenarioPromptBuilder {
             **Position Scope:** GENERAL SECRETARY - You ARE the state. Your decisions involve:
             - National policy with consequences for millions
             - Managing the loyalty of ministers, generals, and governors
-            - Foreign relations and superpower politics — the USSR expects deference, the West probes for weakness
+            - Foreign relations and superpower politics — the Northern Union expects deference, the Concord probes for weakness
             - Factional struggles within the Standing Committee — rivals plot, allies demand favors
             - Your own survival — the previous leader died suddenly, and you were a compromise candidate
             Events should reflect supreme but FRAGILE power. The player can be overthrown, undermined, or outmaneuvered.
@@ -1005,7 +1005,7 @@ struct ScenarioPromptBuilder {
         case .foreignAffairs:
             return """
            **FOREIGN AFFAIRS THEMES (Your Primary Domain):**
-           - Diplomatic relations with Soviet Union
+           - Diplomatic relations with Zimograd
            - Managing US/UK hostility and non-recognition
            - Trade negotiations with neutral nations
            - Embassy operations and consular matters
@@ -1015,7 +1015,7 @@ struct ScenarioPromptBuilder {
            - Non-Aligned Movement opportunities
            - Visa and immigration disputes
            - Foreign journalists and cultural exchanges
-           - Balancing Soviet expectations with independence
+           - Balancing Zimograd expectations with independence
            - Intelligence gathered through diplomatic channels
            - Repatriating citizens abroad
         """
@@ -1279,7 +1279,7 @@ struct ScenarioPromptBuilder {
     (given name + mother's house, -orra/-ell/-ine); Concord (Calder Thornmere); Lakeland (-maar, -hollt); Zimograd \
     (-at, -ok); the South (-endi, -elo); Marzovia (-ovar); Korvath (-khal, -ovan).
     TONE: grounded near future (cameras, real-name accounts, super-apps, travel codes, frozen accounts, grid wardens, \
-    ranked feeds, data centers) and still paper files. Currency: the vel. "Stakhanovite" is "Pacesetter".
+    ranked feeds, data centers) and still paper files. Currency: the vel. A model worker is a "Pacesetter".
     """
 
     static func buildPromptParts(for game: Game, config: CampaignConfig, category: ScenarioCategory? = nil) -> PromptParts {

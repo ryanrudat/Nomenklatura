@@ -350,9 +350,9 @@ extension View {
             alert: IntelligenceAlert(
                 turnDiscovered: 5,
                 category: .personalityReveal,
-                title: "Character Insight: Director Wallace",
-                content: "You have come to understand Director Wallace's true nature. They appear to be primarily ambitious in character. This knowledge may prove useful in future dealings.",
-                relatedCharacterName: "Director Harold Wallace"
+                title: "Character Insight: Chairman Valesk",
+                content: "You have come to understand Chairman Valesk's true nature. They appear to be primarily ambitious in character. This knowledge may prove useful in future dealings.",
+                relatedCharacterName: "Director Harold Valesk"
             ),
             pendingCount: 3,
             onSave: { print("Saved!") },

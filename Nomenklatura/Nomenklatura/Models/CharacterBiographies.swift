@@ -123,8 +123,8 @@ class CharacterBiographyProvider {
         // NOTE: IDs must match templateIds in CampaignConfig.swift
 
         // Top Leadership
-        biographies["brenner"] = createMitchellBiography()      // Harold Mitchell (General Secretary)
-        biographies["ozols"] = createCarterBiography()          // General Raymond Carter
+        biographies["brenner"] = createMitchellBiography()      // Teodar Brennane (General Secretary)
+        biographies["ozols"] = createCarterBiography()          // Arvel Ozvane
 
         // Security Services Track
         biographies["wallace"] = createWallaceBiography()
@@ -133,11 +133,11 @@ class CharacterBiographyProvider {
         biographies["reynolds"] = createReynoldsBiography()
 
         // Party Apparatus Track
-        biographies["morozova"] = createPattersonBiography()    // Eleanor Patterson
-        biographies["kadaris"] = createHendersonBiography()     // Comrade Henderson
-        biographies["steinmetz"] = createHoffmanBiography()     // Walter Hoffman
-        biographies["polzin"] = createRawlingsBiography()       // Victor Rawlings
-        biographies["kirillova"] = createDonovanBiography()     // Clara Donovan
+        biographies["morozova"] = createPattersonBiography()    // Ilka Morvesk
+        biographies["kadaris"] = createHendersonBiography()     // Doran Kadesk
+        biographies["steinmetz"] = createHoffmanBiography()     // Halvek Stennar
+        biographies["polzin"] = createRawlingsBiography()       // Joric Polvane
+        biographies["kirillova"] = createDonovanBiography()     // Vessa Kirane
 
         // State Ministry Track
         biographies["crawford"] = createCrawfordBiography()
@@ -157,19 +157,19 @@ class CharacterBiographyProvider {
         biographies["thompson"] = createThompsonBiography()
     }
 
-    // MARK: - Harold Mitchell Biography
+    // MARK: - Teodar Brennane Biography
 
     private func createMitchellBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "brenner",
-            fullName: "Harold James Mitchell",
+            fullName: "Teodar Brennane",
             aliases: ["Comrade Secretary", "The Gray Man"],
             ageCategory: "middle-aged",
-            birthPlace: "Fitzgerald City, Zone 2",
+            birthPlace: "Torvesk, the Torvesk Belt",
             isDeceased: false,
             education: [
                 EducationEntry(
-                    institution: "Fitzgerald City Public Schools",
+                    institution: "Torvesk Public Schools",
                     years: "pre-Revolution",
                     degree: nil,
                     notes: "Left school at 14 to work in the factories"
@@ -181,24 +181,24 @@ class CharacterBiographyProvider {
                     notes: "Self-educated in revolutionary theory and economics"
                 ),
                 EducationEntry(
-                    institution: "International Cadre School, Moscow",
+                    institution: "League Cadre Institute, Zimograd",
                     years: "pre-Revolution",
                     degree: "Certificate in Revolutionary Leadership",
-                    notes: "One year training with the Comintern; met future Soviet leaders"
+                    notes: "One year training with the the League's Liaison Bureau; met future Zimograd leaders"
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "before the Revolution", position: "Factory Worker", location: "Fitzgerald City", significance: "First exposure to labor organizing"),
-                BiographyCareerEvent(era: "during the Depression", position: "Union Shop Steward", location: "Fitzgerald City", significance: "Began organizing activities"),
-                BiographyCareerEvent(era: "during the Depression", position: "Youth League Organizer", location: "Zone 2", significance: "Rose to prominence under Fitzgerald's patronage"),
-                BiographyCareerEvent(era: "during the Revolution", position: "Revolutionary Militia Commander", location: "Fitzgerald City", significance: "Led workers' militia during March on the Capital"),
-                BiographyCareerEvent(era: "at the Revolution's end", position: "Deputy Commissar of Labor", location: "The Capital", significance: "First government position after Revolution"),
-                BiographyCareerEvent(era: "during the Purges", position: "Commissar of Heavy Industry", location: "The Capital", significance: "Oversaw wartime production"),
-                BiographyCareerEvent(era: "years later", position: "General Secretary", location: "The Capital", significance: "Succeeded Fitzgerald under mysterious circumstances")
+                BiographyCareerEvent(era: "before the Revolution", position: "Factory Worker", location: "Torvesk", significance: "First exposure to labor organizing"),
+                BiographyCareerEvent(era: "during the Hungry Years", position: "Union Shop Steward", location: "Torvesk", significance: "Began organizing activities"),
+                BiographyCareerEvent(era: "during the Hungry Years", position: "Youth League Organizer", location: "the Torvesk Belt", significance: "Rose to prominence under Kest's patronage"),
+                BiographyCareerEvent(era: "during the Revolution", position: "Revolutionary Militia Commander", location: "Torvesk", significance: "Led workers' militia during March on Kestrane"),
+                BiographyCareerEvent(era: "at the Revolution's end", position: "Deputy Commissar of Labor", location: "Kestrane", significance: "First government position after Revolution"),
+                BiographyCareerEvent(era: "during the Purges", position: "Commissar of Heavy Industry", location: "Kestrane", significance: "Oversaw wartime production"),
+                BiographyCareerEvent(era: "years later", position: "General Secretary", location: "Kestrane", significance: "Succeeded Kest under mysterious circumstances")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "James Mitchell Sr.",
+                    name: "James Brennane Sr.",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Factory Foreman",
@@ -206,15 +206,15 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Mary Mitchell (née O'Brien)",
+                    name: "Mary Brennane (née O'Brien)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Seamstress",
-                    notes: "Immigrant worker. Died during the Civil War, caught in crossfire in Fitzgerald City.",
+                    notes: "Immigrant worker. Died during the Rising, caught in crossfire in Torvesk.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Eleanor Mitchell (née Kowalski)",
+                    name: "Eleanor Brennane (née Kovarn)",
                     relation: "Wife",
                     status: "Deceased",
                     occupation: "Party Organizer",
@@ -223,7 +223,7 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "James Harold Mitchell Jr.",
+                        name: "James Teodar Brennane Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Army Officer (Captain)",
@@ -233,11 +233,11 @@ class CharacterBiographyProvider {
                 ],
                 siblings: [
                     FamilyMember(
-                        name: "Thomas Mitchell",
+                        name: "Thomas Brennane",
                         relation: "Brother",
                         status: "Deceased",
                         occupation: "Steel Worker",
-                        notes: "Killed at the Battle of Fitzgerald City. A genuine martyr.",
+                        notes: "Killed at the Battle of Torvesk. A genuine martyr.",
                         isSecret: false
                     )
                 ],
@@ -246,33 +246,33 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Insomnia", "Whiskey (private)", "Paranoid vigilance"],
                 virtues: ["Tireless work ethic", "Genuine care for workers", "Strategic patience"],
-                fears: ["Exposure of wife's suicide", "Being seen as weak", "Fitzgerald's ghost"],
+                fears: ["Exposure of wife's suicide", "Being seen as weak", "Kest's ghost"],
                 desires: ["Historical vindication", "Son's reconciliation", "Peaceful death in bed"],
                 habits: ["Reads reports until 2am", "Takes long walks alone", "Writes letters he never sends"],
                 beliefs: ["Socialism was worth the cost", "The ends justify the means", "He had no choice"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
-                joinedMovement: "during the Depression",
-                recruitedBy: "Chairman Robert Fitzgerald",
-                civilWarRole: "Fitzgerald City Workers' Militia Commander; secured the city during the March on the Capital",
-                purgeExperience: "Signed death warrants for 47 people, including wife's cousins. Protected by Fitzgerald until Fitzgerald died.",
+                joinedMovement: "during the Hungry Years",
+                recruitedBy: "Chairman Lorin Kest",
+                civilWarRole: "Torvesk Workers' Militia Commander; secured the city during the March on Kestrane",
+                purgeExperience: "Signed death warrants for 47 people, including wife's cousins. Protected by Kest until Kest died.",
                 keyMoments: [
                     HistoricalMoment(
                         era: "during the Revolution",
-                        event: "The March on the Capital",
-                        impact: "Led the Fitzgerald City column. Fitzgerald trusted him with the rear guard.",
+                        event: "The March on Kestrane",
+                        impact: "Led the Torvesk column. Kest trusted him with the rear guard.",
                         witnesses: ["ozols", "wallace", "kadaris"]
                     ),
                     HistoricalMoment(
                         era: "during the Purges",
-                        event: "The Kowalski Warrants",
-                        impact: "Signed death warrants for the Kowalski cousins (his wife's family) to prove loyalty during the Purges.",
+                        event: "The Kovarn Warrants",
+                        impact: "Signed death warrants for the Kovarn cousins (his wife's family) to prove loyalty during the Purges.",
                         witnesses: ["wallace"]
                     ),
                     HistoricalMoment(
                         era: "years later",
-                        event: "Fitzgerald's Death",
-                        impact: "Was with Fitzgerald the night he died. Official story: heart attack. Some whisper poison.",
+                        event: "Kest's Death",
+                        impact: "Was with Kest the night he died. Official story: heart attack. Some whisper poison.",
                         witnesses: ["wallace"]
                     )
                 ]
@@ -281,28 +281,28 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "mitchell_wife_suicide",
                     title: "Eleanor's Suicide",
-                    fullContent: "Eleanor Mitchell did not die of 'illness' during the Purges. She hanged herself in their apartment after discovering that Harold had personally signed the death warrants for her cousins, the Kowalski family members accused in the Zone 3 Conspiracy. She left a note that Wallace confiscated. The note is in Wallace's private files. Harold found her body. He has never forgiven himself, but he has never stopped signing warrants either.",
+                    fullContent: "Eleanor Brennane did not die of 'illness' during the Purges. She hanged herself in their apartment after discovering that Harold had personally signed the death warrants for her cousins, the Kovarn family members accused in the the Dalmar Interior Conspiracy. She left a note that Valesk confiscated. The note is in Valesk's private files. Harold found her body. He has never forgiven himself, but he has never stopped signing warrants either.",
                     discoveryDifficulty: 8,
-                    evidenceLocations: ["Wallace's private vault", "Dr. Petrov's medical records (sealed)", "The apartment building superintendent's memory"],
-                    potentialConsequences: "If exposed, would shatter Mitchell's image as the 'Gray Man' who does what's necessary without emotion. His son would have confirmation of his suspicions. Political rivals could use it to paint him as unstable.",
+                    evidenceLocations: ["Valesk's private vault", "Dr. Petrov's medical records (sealed)", "The apartment building superintendent's memory"],
+                    potentialConsequences: "If exposed, would shatter Brennane's image as the 'Gray Man' who does what's necessary without emotion. His son would have confirmation of his suspicions. Political rivals could use it to paint him as unstable.",
                     whoKnows: ["wallace"],
                     canBeUsedFor: ["blackmail", "alliance (if approached sympathetically)", "exposure"]
                 ),
                 DarkSecret(
                     id: "mitchell_fitzgerald",
-                    title: "The Night Fitzgerald Died",
-                    fullContent: "Mitchell was with Fitzgerald the night of the night Fitzgerald died. They were alone in Fitzgerald's study, drinking whiskey, discussing the future. Fitzgerald was ill—genuinely ill—but not dying. He was planning reforms that would have weakened the security apparatus. Wallace had asked Mitchell to 'make sure the Chairman gets his medicine.' Mitchell gave him the pills. Fitzgerald never woke up. Mitchell tells himself it was mercy. He knows it was murder.",
+                    title: "The Night Kest Died",
+                    fullContent: "Brennane was with Kest the night of the night Kest died. They were alone in Kest's study, drinking whiskey, discussing the future. Kest was ill—genuinely ill—but not dying. He was planning reforms that would have weakened the security apparatus. Valesk had asked Brennane to 'make sure the Chairman gets his medicine.' Brennane gave him the pills. Kest never woke up. Brennane tells himself it was mercy. He knows it was murder.",
                     discoveryDifficulty: 10,
-                    evidenceLocations: ["Wallace's memory", "The pharmacist who filled the prescription (deceased)", "Mitchell's own conscience"],
-                    potentialConsequences: "Absolute destruction. The murder of the Revolution's father would delegitimize the entire current government. Mitchell would be executed. Wallace would fall with him.",
+                    evidenceLocations: ["Valesk's memory", "The pharmacist who filled the prescription (deceased)", "Brennane's own conscience"],
+                    potentialConsequences: "Absolute destruction. The murder of the Revolution's father would delegitimize the entire current government. Brennane would be executed. Valesk would fall with him.",
                     whoKnows: ["wallace"],
-                    canBeUsedFor: ["blackmail (if discovered)", "leverage over Wallace (mutual destruction)"]
+                    canBeUsedFor: ["blackmail (if discovered)", "leverage over Valesk (mutual destruction)"]
                 )
             ],
             quotations: [
                 CharacterQuote(
                     quote: "The Revolution asked everything of us. We gave it. Some of us are still paying.",
-                    context: "Private conversation with Wallace, years after the Purges",
+                    context: "Private conversation with Valesk, years after the Purges",
                     era: "present day",
                     isPublic: false
                 ),
@@ -320,84 +320,84 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Tall and gaunt, with gray hair that was once black. Deep-set eyes that have seen too much. Moves slowly, deliberately—conserving energy for the work. Wears plain gray suits. Hands are surprisingly rough—he still remembers the factory floor. A face that might have been handsome once, now carved by exhaustion and grief into something more severe.",
-            psychologicalProfile: "Mitchell is a man divided against himself. He genuinely believes in the Revolution and its goals—workers' liberation, equality, the end of exploitation. He also knows the terrible price that has been paid, and he has paid more of it than most. His wife's suicide haunts him, but he has not changed his methods because he cannot admit they were wrong. He works twenty-hour days partly from dedication, partly from fear of being alone with his thoughts. He trusts Wallace because they are bound by shared guilt. He fears his son because James represents the judgment he deserves. He leads the Republic because no one else can, and because stopping would mean facing what he has become."
+            psychologicalProfile: "Brennane is a man divided against himself. He genuinely believes in the Revolution and its goals—workers' liberation, equality, the end of exploitation. He also knows the terrible price that has been paid, and he has paid more of it than most. His wife's suicide haunts him, but he has not changed his methods because he cannot admit they were wrong. He works twenty-hour days partly from dedication, partly from fear of being alone with his thoughts. He trusts Valesk because they are bound by shared guilt. He fears his son because James represents the judgment he deserves. He leads the Republic because no one else can, and because stopping would mean facing what he has become."
         )
     }
 
-    // MARK: - Director Wallace Biography
+    // MARK: - Chairman Valesk Biography
 
     private func createWallaceBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "wallace",
-            fullName: "Samuel Aaron Wallace",
+            fullName: "Edrik Valesk",
             aliases: ["Director", "The Old Man", "The Shadow"],
             ageCategory: "elderly",
-            birthPlace: "Red Harbor, Zone 5",
+            birthPlace: "Port Selveth, Selveth",
             isDeceased: false,
             education: [
                 EducationEntry(
-                    institution: "Harbor District Public School, Red Harbor",
+                    institution: "Harbor District Public School, Port Selveth",
                     years: "pre-Revolution",
                     degree: nil,
                     notes: "Immigrant education. Learned the national language as second language."
                 ),
                 EducationEntry(
-                    institution: "Red Harbor City College",
+                    institution: "Port Selveth City College",
                     years: "pre-Revolution",
                     degree: "Incomplete (left for the war)",
                     notes: "Studied law. Too poor to continue after father's death."
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "before the Revolution", position: "Factory Worker", location: "Red Harbor", significance: "Radicalized by working conditions"),
-                BiographyCareerEvent(era: "during the Depression", position: "Communist Party Organizer", location: "Red Harbor", significance: "Joined the underground movement"),
-                BiographyCareerEvent(era: "during the Depression", position: "Revolutionary Intelligence", location: "Nationwide", significance: "Built the first revolutionary spy networks"),
-                BiographyCareerEvent(era: "during the Revolution", position: "Security Chief, Revolutionary Forces", location: "Mobile", significance: "Ran counter-intelligence during Civil War"),
-                BiographyCareerEvent(era: "at the Revolution's end", position: "Deputy Director, Bureau of People's Security", location: "The Capital", significance: "Second to Blackwood"),
-                BiographyCareerEvent(era: "during the Purges", position: "Director, Bureau of People's Security", location: "The Capital", significance: "Succeeded Blackwood (whom he destroyed)")
+                BiographyCareerEvent(era: "before the Revolution", position: "Factory Worker", location: "Port Selveth", significance: "Radicalized by working conditions"),
+                BiographyCareerEvent(era: "during the Hungry Years", position: "Communist Party Organizer", location: "Port Selveth", significance: "Joined the underground movement"),
+                BiographyCareerEvent(era: "during the Hungry Years", position: "Revolutionary Intelligence", location: "Nationwide", significance: "Built the first revolutionary spy networks"),
+                BiographyCareerEvent(era: "during the Revolution", position: "Security Chief, Revolutionary Forces", location: "Mobile", significance: "Ran counter-intelligence during Rising"),
+                BiographyCareerEvent(era: "at the Revolution's end", position: "Deputy Director, State Security Commission", location: "Kestrane", significance: "Second to Morrith"),
+                BiographyCareerEvent(era: "during the Purges", position: "Director, State Security Commission", location: "Kestrane", significance: "Succeeded Morrith (whom he destroyed)")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Aaron Wallace (né Walinsky)",
+                    name: "Aaron Valesk (né Walinsky)",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Tailor",
-                    notes: "Immigrant from Eastern Europe. Died of influenza. Changed family name to Wallace for assimilation.",
+                    notes: "Came to Kestrane from the Belt dormitories. Died of influenza. Changed the family name to Valesk for the capital.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Rebecca Wallace (née Goldstein)",
+                    name: "Rebecca Valesk (née Goldstein)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Seamstress",
-                    notes: "Died in a tenement fire during the Revolution. Wallace was too busy to attend the funeral.",
+                    notes: "Died in a tenement fire during the Revolution. Valesk was too busy to attend the funeral.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Sarah Wallace (née Bernstein)",
+                    name: "Sarah Valesk (née Bernstein)",
                     relation: "Wife",
                     status: "Deceased",
                     occupation: "Teacher",
-                    notes: "Died of cancer. The only person Wallace ever truly loved. He visits her grave weekly.",
+                    notes: "Died of cancer. The only person Valesk ever truly loved. He visits her grave weekly.",
                     isSecret: false
                 ),
                 children: [
                     FamilyMember(
-                        name: "David Wallace",
+                        name: "David Valesk",
                         relation: "Son",
                         status: "Deceased",
                         occupation: "Soldier",
-                        notes: "Killed in the Border War, fighting foreign forces in Zone 7. His death broke something in Wallace.",
+                        notes: "Killed in the Border War, fighting foreign forces in the Varesh March. His death broke something in Valesk.",
                         isSecret: false
                     )
                 ],
                 siblings: [
                     FamilyMember(
-                        name: "Ruth Abramson (née Wallace)",
+                        name: "Ruth Abramson (née Valesk)",
                         relation: "Sister",
                         status: "Alive",
                         occupation: "School Administrator",
-                        notes: "Lives in Zone 2. They exchange letters on holidays. She is the only family he has left.",
+                        notes: "Lives in the Torvesk Belt. They exchange letters on holidays. She is the only family he has left.",
                         isSecret: false
                     )
                 ],
@@ -406,33 +406,33 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Chess (obsessive)", "Collecting secrets", "Inability to trust"],
                 virtues: ["Absolute loyalty to chosen causes", "Never forgets a kindness", "Protects his people"],
-                fears: ["Dying alone", "Being forgotten", "Making the same mistakes as Blackwood"],
+                fears: ["Dying alone", "Being forgotten", "Making the same mistakes as Morrith"],
                 desires: ["A worthy successor", "Vindication of his methods", "To see his son's grave one more time"],
                 habits: ["Keeps files on everyone", "Speaks softly", "Never raises his voice—he doesn't need to", "Visits his wife's grave on Sundays"],
                 beliefs: ["Trust no one completely", "The state must be protected from its enemies", "The ends justify the means—but only if you win"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
-                joinedMovement: "during the Depression",
+                joinedMovement: "during the Hungry Years",
                 recruitedBy: "Underground party organizers",
                 civilWarRole: "Built and ran the revolutionary intelligence apparatus. Identified and neutralized government infiltrators. Saved the Revolution through information warfare.",
-                purgeExperience: "Ran the Purges under Blackwood, then destroyed Blackwood and took his place. Has personally overseen thousands of interrogations. Has never tortured anyone himself—he has people for that.",
+                purgeExperience: "Ran the Purges under Morrith, then destroyed Morrith and took his place. Has personally overseen thousands of interrogations. Has never tortured anyone himself—he has people for that.",
                 keyMoments: [
                     HistoricalMoment(
                         era: "during the Revolution",
-                        event: "The Blackwood Files",
-                        impact: "Discovered Blackwood was fabricating evidence. Kept the information until useful.",
+                        event: "The Morrith Files",
+                        impact: "Discovered Morrith was fabricating evidence. Kept the information until useful.",
                         witnesses: ["edwards"]
                     ),
                     HistoricalMoment(
                         era: "during the Purges",
-                        event: "The Fall of Blackwood",
-                        impact: "Exposed Blackwood's fabrications (selectively). Took his position. Inherited his files.",
+                        event: "The Fall of Morrith",
+                        impact: "Exposed Morrith's fabrications (selectively). Took his position. Inherited his files.",
                         witnesses: ["brenner", "edwards"]
                     ),
                     HistoricalMoment(
                         era: "during the Purges",
-                        event: "The Steele Interrogation",
-                        impact: "Personally oversaw the interrogation of General Steele. Never broke him. Signed the death warrant anyway.",
+                        event: "The Stavrane Interrogation",
+                        impact: "Personally oversaw the interrogation of General Stavrane. Never broke him. Signed the death warrant anyway.",
                         witnesses: ["edwards", "ozols"]
                     )
                 ]
@@ -440,10 +440,10 @@ class CharacterBiographyProvider {
             darkSecrets: [
                 DarkSecret(
                     id: "wallace_blackwood_murder",
-                    title: "Blackwood's End",
-                    fullContent: "Director Samuel Blackwood did not die in an 'accident' during the Purges. Wallace arranged his death to look like a car crash. Blackwood knew too much and was becoming erratic—he might have exposed the fabricated nature of many Purge trials. Wallace removed him surgically. He inherited Blackwood's files, his methods, and his guilt. He tells himself he was better than Blackwood. He hopes it's true.",
+                    title: "Morrith's End",
+                    fullContent: "Director Samuel Morrith did not die in an 'accident' during the Purges. Valesk arranged his death to look like a car crash. Morrith knew too much and was becoming erratic—he might have exposed the fabricated nature of many Purge trials. Valesk removed him surgically. He inherited Morrith's files, his methods, and his guilt. He tells himself he was better than Morrith. He hopes it's true.",
                     discoveryDifficulty: 9,
-                    evidenceLocations: ["The mechanic who 'serviced' Blackwood's car (deceased)", "Wallace's private journals (if they exist)", "Blackwood's hidden papers (location unknown)"],
+                    evidenceLocations: ["The mechanic who 'serviced' Morrith's car (deceased)", "Valesk's private journals (if they exist)", "Morrith's hidden papers (location unknown)"],
                     potentialConsequences: "Would prove the security apparatus has been run by murderers and liars from the beginning. Would delegitimize the entire Purge apparatus.",
                     whoKnows: [],
                     canBeUsedFor: ["blackmail", "exposure"]
@@ -451,10 +451,10 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "wallace_son_sacrifice",
                     title: "David's Assignment",
-                    fullContent: "Wallace's son David was assigned to a suicide mission in Zone 7—an assault on a fortified position that command knew was hopeless. Wallace could have intervened. He had the power. He chose not to, because pulling his son from danger would have looked like favoritism. David died, and Wallace has never forgiven himself. He keeps his son's last letter in his desk drawer.",
+                    fullContent: "Valesk's son David was assigned to a suicide mission in the Varesh March—an assault on a fortified position that command knew was hopeless. Valesk could have intervened. He had the power. He chose not to, because pulling his son from danger would have looked like favoritism. David died, and Valesk has never forgiven himself. He keeps his son's last letter in his desk drawer.",
                     discoveryDifficulty: 6,
-                    evidenceLocations: ["Military records (classified)", "David's letters (in Wallace's possession)", "The surviving members of David's unit"],
-                    potentialConsequences: "Humanizing. Would make Wallace vulnerable if used against him. Could also create sympathy if revealed carefully.",
+                    evidenceLocations: ["Military records (classified)", "David's letters (in Valesk's possession)", "The surviving members of David's unit"],
+                    potentialConsequences: "Humanizing. Would make Valesk vulnerable if used against him. Could also create sympathy if revealed carefully.",
                     whoKnows: [],
                     canBeUsedFor: ["leverage", "building alliance through shared grief"]
                 )
@@ -480,23 +480,23 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Small and unremarkable—deliberately so. Gray hair, gray suit, gray demeanor. Spectacles that he peers over when making a point. Moves quietly; appears in rooms without warning. Hands that never shake. Eyes that miss nothing. The kind of man you wouldn't look at twice, which is exactly how he wants it.",
-            psychologicalProfile: "Wallace is the most dangerous man in the Republic, and he knows it. He has survived longer than anyone in the security apparatus because he understands the system perfectly. He believes absolutely in the necessity of his work—the Revolution has enemies, and someone must protect it. He also believes he is damned for what he has done. He lost his son to the cause and his soul to the methods. He is looking for a successor who can do the job without becoming what he has become. Edwards is the obvious choice, but Wallace isn't sure Edwards can carry the weight. He maintains Mitchell in power because Mitchell is useful and because they are bound by shared guilt. He keeps files on everyone because knowledge is power and trust is weakness. He is not evil—he genuinely believes in what he does—but he is not good either. He is necessary, and he hates himself for it."
+            psychologicalProfile: "Valesk is the most dangerous man in the Republic, and he knows it. He has survived longer than anyone in the security apparatus because he understands the system perfectly. He believes absolutely in the necessity of his work—the Revolution has enemies, and someone must protect it. He also believes he is damned for what he has done. He lost his son to the cause and his soul to the methods. He is looking for a successor who can do the job without becoming what he has become. Edrane is the obvious choice, but Valesk isn't sure Edrane can carry the weight. He maintains Brennane in power because Brennane is useful and because they are bound by shared guilt. He keeps files on everyone because knowledge is power and trust is weakness. He is not evil—he genuinely believes in what he does—but he is not good either. He is necessary, and he hates himself for it."
         )
     }
 
-    // MARK: - General Carter Biography
+    // MARK: - Marshal Ozvane Biography
 
     private func createCarterBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "ozols",
-            fullName: "Raymond Elijah Carter",
-            aliases: ["The General", "Old Ray", "The Lion of Fitzgerald City"],
+            fullName: "Arvel Ozvane",
+            aliases: ["The General", "Old Ray", "The Lion of Torvesk"],
             ageCategory: "middle-aged",
-            birthPlace: "Zone 3, Agricultural Region",
+            birthPlace: "the Dalmar Interior, Agricultural Region",
             isDeceased: false,
             education: [
                 EducationEntry(
-                    institution: "Rural Public Schools, Zone 3",
+                    institution: "Rural Public Schools, the Dalmar Interior",
                     years: "pre-Revolution",
                     degree: nil,
                     notes: "Education ended at 14. Limited opportunities in the agricultural region."
@@ -509,17 +509,17 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "before the Revolution", position: "Farm Laborer", location: "Zone 3", significance: "Worked the fields until he was 18"),
-                BiographyCareerEvent(era: "during the Depression", position: "Railroad Worker", location: "Fitzgerald City", significance: "Migrated to the industrial zone. Joined the Brotherhood."),
-                BiographyCareerEvent(era: "during the Depression", position: "Labor Organizer", location: "Fitzgerald City", significance: "Organized workers despite threats"),
-                BiographyCareerEvent(era: "during the Revolution", position: "Militia Commander", location: "Fitzgerald City", significance: "Led workers' militia in the Battle of Fitzgerald City"),
+                BiographyCareerEvent(era: "before the Revolution", position: "Farm Laborer", location: "the Dalmar Interior", significance: "Worked the fields until he was 18"),
+                BiographyCareerEvent(era: "during the Hungry Years", position: "Railroad Worker", location: "Torvesk", significance: "Migrated to the industrial zone. Joined the Brotherhood."),
+                BiographyCareerEvent(era: "during the Hungry Years", position: "Labor Organizer", location: "Torvesk", significance: "Organized workers despite threats"),
+                BiographyCareerEvent(era: "during the Revolution", position: "Militia Commander", location: "Torvesk", significance: "Led workers' militia in the Battle of Torvesk"),
                 BiographyCareerEvent(era: "at the Revolution's end", position: "General, People's Army", location: "Various", significance: "Commander of the 3rd Revolutionary Corps"),
-                BiographyCareerEvent(era: "after the Purges", position: "Deputy Commander, Armed Forces", location: "The Capital", significance: "Second-highest military position"),
-                BiographyCareerEvent(era: "present day", position: "Deputy General Secretary", location: "The Capital", significance: "Moved into civilian leadership")
+                BiographyCareerEvent(era: "after the Purges", position: "Deputy Commander, Armed Forces", location: "Kestrane", significance: "Second-highest military position"),
+                BiographyCareerEvent(era: "present day", position: "Deputy General Secretary", location: "Kestrane", significance: "Moved into civilian leadership")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Elijah Carter",
+                    name: "Elijah Ozvane",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Farm Laborer",
@@ -527,7 +527,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Ruth Carter (née Jackson)",
+                    name: "Ruth Ozvane (née Jackson)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Domestic Worker",
@@ -535,16 +535,16 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Elizabeth Carter (née Briggs)",
+                    name: "Elizabeth Ozvane (née Brekund)",
                     relation: "Wife",
                     status: "Deceased",
                     occupation: "Teacher",
-                    notes: "Married into the Briggs family—Commissar Briggs's niece. Died of pneumonia. A genuine love match despite the political advantages.",
+                    notes: "Married into the Brekund family—Commissar Brekund's niece. Died of pneumonia. A genuine love match despite the political advantages.",
                     isSecret: false
                 ),
                 children: [
                     FamilyMember(
-                        name: "Marcus Carter",
+                        name: "Marcus Ozvane",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Army Colonel",
@@ -552,21 +552,21 @@ class CharacterBiographyProvider {
                         isSecret: false
                     ),
                     FamilyMember(
-                        name: "Ruth Carter",
+                        name: "Ruth Ozvane",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Doctor",
-                        notes: "Named after Raymond's mother. Works in Zone 2. Rarely visits.",
+                        notes: "Named after Raymond's mother. Works in the Torvesk Belt. Rarely visits.",
                         isSecret: false
                     )
                 ],
                 siblings: [
                     FamilyMember(
-                        name: "James Carter",
+                        name: "James Ozvane",
                         relation: "Brother",
                         status: "Deceased",
                         occupation: "Worker",
-                        notes: "Killed at the Battle of Fitzgerald City. Raymond held him as he died.",
+                        notes: "Killed at the Battle of Torvesk. Raymond held him as he died.",
                         isSecret: false
                     )
                 ],
@@ -581,10 +581,10 @@ class CharacterBiographyProvider {
                 beliefs: ["The Revolution liberated the workers", "Violence is sometimes necessary", "He has killed enough"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
-                joinedMovement: "during the Depression",
+                joinedMovement: "during the Hungry Years",
                 recruitedBy: "Industrial union organizers",
-                civilWarRole: "Commander, Workers' Militia. Led the defense of Fitzgerald City for 90 days. Won the battle that broke the old regime's forces in the industrial heartland.",
-                purgeExperience: "Testified at the Trial of the Thirty-Six—against General Steele, his former commander. He has never forgiven himself.",
+                civilWarRole: "Commander, Workers' Militia. Led the defense of Torvesk for 90 days. Won the battle that broke the old regime's forces in the industrial heartland.",
+                purgeExperience: "Testified at the Trial of the Thirty-Six—against General Stavrane, his former commander. He has never forgiven himself.",
                 keyMoments: [
                     HistoricalMoment(
                         era: "before the Revolution",
@@ -594,7 +594,7 @@ class CharacterBiographyProvider {
                     ),
                     HistoricalMoment(
                         era: "during the Revolution",
-                        event: "The Battle of Fitzgerald City",
+                        event: "The Battle of Torvesk",
                         impact: "90 days of street-to-street fighting. Lost his brother. Won the industrial zone. Became a legend.",
                         witnesses: ["fletcher", "thompson", "bodine"]
                     ),
@@ -606,8 +606,8 @@ class CharacterBiographyProvider {
                     ),
                     HistoricalMoment(
                         era: "during the Purges",
-                        event: "The Steele Trial",
-                        impact: "Testified against Steele—his commander, his mentor. The guilt has never faded.",
+                        event: "The Stavrane Trial",
+                        impact: "Testified against Stavrane—his commander, his mentor. The guilt has never faded.",
                         witnesses: ["wallace", "fletcher", "brenner"]
                     )
                 ]
@@ -616,20 +616,20 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "carter_shooting_retreat",
                     title: "The Highland Decimation",
-                    fullContent: "During the Battle of Highland, Carter's forces were retreating in disorder. Enemy troops were pursuing. To stop the rout, Carter ordered his officers to shoot any man who ran. Seventeen soldiers died by their own side's bullets. The line held. The battle was won. Carter has never admitted this in public. The soldiers who witnessed it are mostly dead. Fletcher knows. They never speak of it.",
+                    fullContent: "During the Battle of Highland, Ozvane's forces were retreating in disorder. Enemy troops were pursuing. To stop the rout, Ozvane ordered his officers to shoot any man who ran. Seventeen soldiers died by their own side's bullets. The line held. The battle was won. Ozvane has never admitted this in public. The soldiers who witnessed it are mostly dead. Fessane knows. They never speak of it.",
                     discoveryDifficulty: 7,
-                    evidenceLocations: ["Fletcher's memory", "Survivors from the Highland campaign", "Carter's unpublished memoirs (if they exist)"],
-                    potentialConsequences: "Would complicate Carter's image as a beloved military leader. Some would understand; others would call it murder.",
+                    evidenceLocations: ["Fessane's memory", "Survivors from the Highland campaign", "Ozvane's unpublished memoirs (if they exist)"],
+                    potentialConsequences: "Would complicate Ozvane's image as a beloved military leader. Some would understand; others would call it murder.",
                     whoKnows: ["fletcher"],
                     canBeUsedFor: ["blackmail", "leverage"]
                 ),
                 DarkSecret(
                     id: "carter_steele_guilt",
                     title: "The Testimony",
-                    fullContent: "Carter testified against General Steele at the Trial of the Thirty-Six. He told partial truths—Steele had been critical of Party leadership, had questioned orders—and let the prosecutors fill in the fabrications. He was afraid of being purged himself. Steele was executed. Carter received a promotion. He keeps Steele's last letter—smuggled out of prison—in a locked box. It says: 'I forgive you. You had no choice. But we both know you did.'",
+                    fullContent: "Ozvane testified against General Stavrane at the Trial of the Thirty-Six. He told partial truths—Stavrane had been critical of Party leadership, had questioned orders—and let the prosecutors fill in the fabrications. He was afraid of being purged himself. Stavrane was executed. Ozvane received a promotion. He keeps Stavrane's last letter—smuggled out of prison—in a locked box. It says: 'I forgive you. You had no choice. But we both know you did.'",
                     discoveryDifficulty: 6,
-                    evidenceLocations: ["The letter in Carter's possession", "Trial transcripts (classified)", "Wallace's files on the Trial"],
-                    potentialConsequences: "Would reveal Carter as complicit in the Purges' injustice. Would connect him to Fletcher's similar guilt.",
+                    evidenceLocations: ["The letter in Ozvane's possession", "Trial transcripts (classified)", "Valesk's files on the Trial"],
+                    potentialConsequences: "Would reveal Ozvane as complicit in the Purges' injustice. Would connect him to Fessane's similar guilt.",
                     whoKnows: ["wallace", "fletcher"],
                     canBeUsedFor: ["blackmail", "alliance through shared guilt", "exposure"]
                 )
@@ -648,30 +648,30 @@ class CharacterBiographyProvider {
                     isPublic: false
                 ),
                 CharacterQuote(
-                    quote: "Steele was a better soldier than me. I'm alive because I was better at politics. That's not a compliment.",
-                    context: "To Fletcher, drunk, years after the Purges",
+                    quote: "Stavrane was a better soldier than me. I'm alive because I was better at politics. That's not a compliment.",
+                    context: "To Fessane, drunk, years after the Purges",
                     era: "present day",
                     isPublic: false
                 )
             ],
-            physicalDescription: "Tall and powerfully built despite his fifty-plus years. Weathered by campaigns and sun. Gray at the temples now, giving him a distinguished air. Scars on his hands and one on his cheek from Fitzgerald City street fighting. Moves like a soldier still—purposeful, economical. Dress uniform immaculate; informal dress slightly rumpled. Eyes that have seen death and given it.",
-            psychologicalProfile: "Carter is a soldier who became a politician because the Revolution needed him. He is most comfortable with troops, least comfortable in the Standing Committee. He genuinely believes the Revolution liberated the workers from tyranny, and that belief justifies much—but not everything. The Highland shootings haunt him. The Steele testimony destroys his sleep. He leads because he must, not because he wants to. He respects Mitchell as a necessary man. He fears Wallace because Wallace knows too much. He hopes his son will find a way to serve without becoming what he became. He is tired of war, tired of politics, tired of pretending the system is what they promised it would be. But he cannot stop serving—the Revolution made him, and he owes it everything."
+            physicalDescription: "Tall and powerfully built despite his fifty-plus years. Weathered by campaigns and sun. Gray at the temples now, giving him a distinguished air. Scars on his hands and one on his cheek from Torvesk street fighting. Moves like a soldier still—purposeful, economical. Dress uniform immaculate; informal dress slightly rumpled. Eyes that have seen death and given it.",
+            psychologicalProfile: "Ozvane is a soldier who became a politician because the Revolution needed him. He is most comfortable with troops, least comfortable in the Standing Committee. He genuinely believes the Revolution liberated the workers from tyranny, and that belief justifies much—but not everything. The Highland shootings haunt him. The Stavrane testimony destroys his sleep. He leads because he must, not because he wants to. He respects Brennane as a necessary man. He fears Valesk because Valesk knows too much. He hopes his son will find a way to serve without becoming what he became. He is tired of war, tired of politics, tired of pretending the system is what they promised it would be. But he cannot stop serving—the Revolution made him, and he owes it everything."
         )
     }
 
-    // MARK: - Eleanor Patterson Biography
+    // MARK: - Ilka Morvesk Biography
 
     private func createPattersonBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "morozova",
-            fullName: "Eleanor Frances Patterson",
-            aliases: ["Comrade Patterson", "The Iron Lady", "Ellie (childhood only)"],
+            fullName: "Ilka Morvesk",
+            aliases: ["Comrade Morvesk", "The Iron Lady", "Ellie (childhood only)"],
             ageCategory: "middle-aged",
-            birthPlace: "Red Harbor, Zone 5",
+            birthPlace: "Port Selveth, Selveth",
             isDeceased: false,
             education: [
                 EducationEntry(
-                    institution: "Red Harbor Public Schools",
+                    institution: "Port Selveth Public Schools",
                     years: "pre-Revolution",
                     degree: nil,
                     notes: "Working-class school. Excelled academically."
@@ -680,27 +680,27 @@ class CharacterBiographyProvider {
                     institution: "Workers' Academy",
                     years: "pre-Revolution",
                     degree: "Certificate in Revolutionary Theory",
-                    notes: "Top of her class. Attracted Fitzgerald's attention."
+                    notes: "Top of her class. Attracted Kest's attention."
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "during the Depression", position: "Youth League Organizer", location: "Red Harbor", significance: "Recruited by Father Brennan (later denounced)"),
-                BiographyCareerEvent(era: "during the Depression", position: "Party Secretary, Harbor District", location: "Red Harbor", significance: "Rose rapidly through Youth League"),
-                BiographyCareerEvent(era: "at the Revolution's end", position: "Deputy Commissar of Education", location: "The Capital", significance: "First government position"),
-                BiographyCareerEvent(era: "during the Purges", position: "Commissar of Education", location: "The Capital", significance: "Oversaw ideological curriculum"),
-                BiographyCareerEvent(era: "years later", position: "Second Secretary", location: "The Capital", significance: "Number two in Party hierarchy")
+                BiographyCareerEvent(era: "during the Hungry Years", position: "Youth League Organizer", location: "Port Selveth", significance: "Recruited by Father Brennan (later denounced)"),
+                BiographyCareerEvent(era: "during the Hungry Years", position: "Party Secretary, Harbor District", location: "Port Selveth", significance: "Rose rapidly through Youth League"),
+                BiographyCareerEvent(era: "at the Revolution's end", position: "Deputy Commissar of Education", location: "Kestrane", significance: "First government position"),
+                BiographyCareerEvent(era: "during the Purges", position: "Commissar of Education", location: "Kestrane", significance: "Oversaw ideological curriculum"),
+                BiographyCareerEvent(era: "years later", position: "Second Secretary", location: "Kestrane", significance: "Number two in Party hierarchy")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Thomas Patterson",
+                    name: "Thomas Morvesk",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Longshoreman",
-                    notes: "Killed in the March on the Capital. A genuine martyr.",
+                    notes: "Killed in the March on Kestrane. A genuine martyr.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Mary Patterson (née O'Brien)",
+                    name: "Mary Morvesk (née O'Brien)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Factory Worker",
@@ -711,11 +711,11 @@ class CharacterBiographyProvider {
                 children: [],
                 siblings: [
                     FamilyMember(
-                        name: "Thomas Patterson Jr.",
+                        name: "Thomas Morvesk Jr.",
                         relation: "Brother",
                         status: "Alive",
                         occupation: "Factory Manager",
-                        notes: "Lives in Zone 5. They exchange holiday cards. Nothing more.",
+                        notes: "Lives in Selveth. They exchange holiday cards. Nothing more.",
                         isSecret: false
                     )
                 ],
@@ -730,9 +730,9 @@ class CharacterBiographyProvider {
                 beliefs: ["Education liberates the masses", "Personal sacrifice is necessary", "The Party is her family"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
-                joinedMovement: "during the Depression",
+                joinedMovement: "during the Hungry Years",
                 recruitedBy: "Father Brennan (denounced during the Purges)",
-                civilWarRole: "Youth League organizer in Red Harbor. Kept the young people motivated during the siege.",
+                civilWarRole: "Youth League organizer in Port Selveth. Kept the young people motivated during the siege.",
                 purgeExperience: "Denounced her mentor, Father Brennan, to survive. His children were sent to orphanages. She has never seen them again.",
                 keyMoments: [
                     HistoricalMoment(
@@ -744,7 +744,7 @@ class CharacterBiographyProvider {
                     HistoricalMoment(
                         era: "during the Revolution",
                         event: "The Harbor Siege",
-                        impact: "Organized youth support during Red Betty Warren's strike. Learned how to inspire crowds.",
+                        impact: "Organized youth support during Red Betty Selmeth's strike. Learned how to inspire crowds.",
                         witnesses: []
                     )
                 ]
@@ -753,10 +753,10 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "patterson_brennan",
                     title: "The Brennan Lie",
-                    fullContent: "Father Michael Brennan was a priest who secretly joined the revolutionary movement. He recruited young Eleanor Patterson, taught her to read revolutionary theory, gave her purpose. During the Religious Roundup during the Purges, Eleanor was pressured to denounce him as a foreign agent. She did. She testified to conversations that never happened, meetings that never occurred. Brennan was executed. His three children—Margaret, Michael Jr., and Thomas—were sent to state orphanages. Eleanor never learned what happened to them. She has spent ten years trying not to find out. She collects poetry because Brennan taught her to love it. She never reads religious poetry—it hurts too much.",
+                    fullContent: "Father Michael Brennan was a priest who secretly joined the revolutionary movement. He recruited young Ilka Morvesk, taught her to read revolutionary theory, gave her purpose. During the Religious Roundup during the Purges, Eleanor was pressured to denounce him as a foreign agent. She did. She testified to conversations that never happened, meetings that never occurred. Brennan was executed. His three children—Ilse, Michael Jr., and Thomas—were sent to state orphanages. Eleanor never learned what happened to them. She has spent ten years trying not to find out. She collects poetry because Brennan taught her to love it. She never reads religious poetry—it hurts too much.",
                     discoveryDifficulty: 7,
-                    evidenceLocations: ["Wallace's files on the Brennan case", "The orphanage records", "Surviving parishioners from Brennan's church"],
-                    potentialConsequences: "Would expose Patterson as someone who destroyed an innocent man to save herself. The Brennan children, if found, could testify to their father's character.",
+                    evidenceLocations: ["Valesk's files on the Brennan case", "The orphanage records", "Surviving parishioners from Brennan's church"],
+                    potentialConsequences: "Would expose Morvesk as someone who destroyed an innocent man to save herself. The Brennan children, if found, could testify to their father's character.",
                     whoKnows: ["wallace"],
                     canBeUsedFor: ["blackmail", "leverage", "exposure"]
                 )
@@ -782,23 +782,23 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "A striking woman in her forties, with auburn hair now streaked with gray. Sharp features that might be called severe if they ever relaxed. Dress is professional, almost severe—dark suits, minimal jewelry. Moves with precision and purpose. Eyes that could be warm but usually aren't. The face of someone who has learned to control every emotion.",
-            psychologicalProfile: "Patterson is the most ideologically committed member of the leadership, which is why she had to commit the greatest sin to survive. She genuinely believes in revolutionary education, in building a new generation of socialist citizens. She also knows she sacrificed an innocent man to maintain her position to do that work. She resolves the contradiction by working harder, achieving more, never resting. If she stops, she might have to think about Brennan. She might have to wonder what happened to his children. She collects poetry in secret because it was Brennan who taught her to love it, and poetry is the only way she allows herself to feel. She trusts Mitchell because he understands necessary crimes. She serves Wallace because Wallace knows her worst secret and has never used it. She grooms Donovan because Donovan is what Patterson could have been without the compromises. She is terrified of dying alone, which is exactly what she will do."
+            psychologicalProfile: "Morvesk is the most ideologically committed member of the leadership, which is why she had to commit the greatest sin to survive. She genuinely believes in revolutionary education, in building a new generation of socialist citizens. She also knows she sacrificed an innocent man to maintain her position to do that work. She resolves the contradiction by working harder, achieving more, never resting. If she stops, she might have to think about Brennan. She might have to wonder what happened to his children. She collects poetry in secret because it was Brennan who taught her to love it, and poetry is the only way she allows herself to feel. She trusts Brennane because he understands necessary crimes. She serves Valesk because Valesk knows her worst secret and has never used it. She grooms Kirane because Kirane is what Morvesk could have been without the compromises. She is terrified of dying alone, which is exactly what she will do."
         )
     }
 
-    // MARK: - Kowalski Biography
+    // MARK: - Kovarn Biography
 
     private func createKowalskiBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "kowalski",
-            fullName: "Stefan Adam Kowalski",
-            aliases: ["Director Kowalski", "The Calculator"],
+            fullName: "Vantor Kovarn",
+            aliases: ["Director Kovarn", "The Calculator"],
             ageCategory: "middle-aged",
-            birthPlace: "Fitzgerald City, Zone 2",
+            birthPlace: "Torvesk, the Torvesk Belt",
             isDeceased: false,
             education: [
                 EducationEntry(
-                    institution: "Fitzgerald City Public Schools",
+                    institution: "Torvesk Public Schools",
                     years: "pre-Revolution",
                     degree: nil,
                     notes: "Immigrant community school. Showed mathematical talent."
@@ -811,15 +811,15 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "during the Depression", position: "Junior Economist", location: "Fitzgerald City", significance: "First post-graduation job"),
+                BiographyCareerEvent(era: "during the Hungry Years", position: "Junior Economist", location: "Torvesk", significance: "First post-graduation job"),
                 BiographyCareerEvent(era: "during the Revolution", position: "Statistical Analyst, Revolutionary Forces", location: "Mobile", significance: "Produced numbers that helped the cause"),
-                BiographyCareerEvent(era: "at the Revolution's end", position: "Deputy Commissioner of Statistics", location: "The Capital", significance: "Rose through planning apparatus"),
-                BiographyCareerEvent(era: "after the Purges", position: "Commissioner of Economic Statistics", location: "The Capital", significance: "Controlled the numbers"),
-                BiographyCareerEvent(era: "present day", position: "Chairman, State Planning Commission", location: "The Capital", significance: "Apex of economic power")
+                BiographyCareerEvent(era: "at the Revolution's end", position: "Deputy Commissioner of Statistics", location: "Kestrane", significance: "Rose through planning apparatus"),
+                BiographyCareerEvent(era: "after the Purges", position: "Commissioner of Economic Statistics", location: "Kestrane", significance: "Controlled the numbers"),
+                BiographyCareerEvent(era: "present day", position: "Chairman, Central Plan Office", location: "Kestrane", significance: "Apex of economic power")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Adam Kowalski",
+                    name: "Adam Kovarn",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Steel Mill Worker",
@@ -827,28 +827,28 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Maria Kowalski (née Wozniak)",
+                    name: "Maria Kovarn (née Wozniak)",
                     relation: "Mother",
                     status: "Alive",
                     occupation: "Retired",
-                    notes: "Lives in a state apartment in Fitzgerald City. Stefan sends money. Rarely visits.",
+                    notes: "Lives in a state apartment in Torvesk. Stefan sends money. Rarely visits.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Anna Kowalski (née Briggs)",
+                    name: "Anna Kovarn (née Brekund)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Party Hostess",
-                    notes: "Political marriage to a Briggs family member. Loveless but functional. She takes lovers; he pretends not to notice.",
+                    notes: "Political marriage to a Brekund family member. Loveless but functional. She takes lovers; he pretends not to notice.",
                     isSecret: false
                 ),
                 children: [
                     FamilyMember(
-                        name: "Katya Kowalski",
+                        name: "Katya Kovarn",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Student",
-                        notes: "At the Party Academy in The Capital. Stefan loves her genuinely—perhaps the only person he does.",
+                        notes: "At the Vanguard Institute in Kestrane. Stefan loves her genuinely—perhaps the only person he does.",
                         isSecret: false
                     )
                 ],
@@ -858,7 +858,7 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Expensive tastes", "Embezzlement", "Vanity"],
                 virtues: ["Genuine mathematical talent", "Loves his daughter", "Can be charming"],
-                fears: ["Exposure", "Wallace", "Carpenter's silent judgment", "Poverty"],
+                fears: ["Exposure", "Valesk", "Karpane's silent judgment", "Poverty"],
                 desires: ["Wealth", "Security", "Katya's success", "Respect he doesn't deserve"],
                 habits: ["Checks accounts obsessively", "Wears expensive suits", "Produces statistics on demand"],
                 beliefs: ["The system is a game", "Everyone cheats", "Only fools believe the numbers"]
@@ -871,8 +871,8 @@ class CharacterBiographyProvider {
                 keyMoments: [
                     HistoricalMoment(
                         era: "during the Purges",
-                        event: "The Zone 3 Famine Statistics",
-                        impact: "Produced numbers showing no famine in Zone 3. People were dying; his reports showed bumper harvests. He knew.",
+                        event: "The the Dalmar Interior Famine Statistics",
+                        impact: "Produced numbers showing no famine in the Dalmar Interior. People were dying; his reports showed bumper harvests. He knew.",
                         witnesses: ["erickson", "carpenter"]
                     )
                 ]
@@ -880,11 +880,11 @@ class CharacterBiographyProvider {
             darkSecrets: [
                 DarkSecret(
                     id: "kowalski_famine",
-                    title: "The Zone 3 Numbers",
-                    fullContent: "During the Zone 3 Famine during the Purges, Kowalski's office produced agricultural statistics showing record grain production in the Agricultural Zone. In reality, collectivization quotas were killing people. Thousands died while his reports showed success. He knew. He produced the numbers anyway because the alternative was being accused of 'spreading defeatism.' Laura Erickson's brother was one of those who died. If she ever sees the original data Kowalski suppressed, she will know he helped kill her family.",
+                    title: "The the Dalmar Interior Numbers",
+                    fullContent: "During the the Dalmar Interior Famine during the Purges, Kovarn's office produced agricultural statistics showing record grain production in the Agricultural Zone. In reality, collectivization quotas were killing people. Thousands died while his reports showed success. He knew. He produced the numbers anyway because the alternative was being accused of 'spreading defeatism.' Liesa Erarn's brother was one of those who died. If she ever sees the original data Kovarn suppressed, she will know he helped kill her family.",
                     discoveryDifficulty: 6,
-                    evidenceLocations: ["Original data files (if they still exist)", "Erickson's private research", "Surviving witnesses from Zone 3"],
-                    potentialConsequences: "Would expose Kowalski as complicit in mass death. Would make him an enemy of Erickson and anyone who lost family in the famine.",
+                    evidenceLocations: ["Original data files (if they still exist)", "Erarn's private research", "Surviving witnesses from the Dalmar Interior"],
+                    potentialConsequences: "Would expose Kovarn as complicit in mass death. Would make him an enemy of Erarn and anyone who lost family in the famine.",
                     whoKnows: ["carpenter"],
                     canBeUsedFor: ["blackmail", "alliance with those seeking justice", "destruction"]
                 )
@@ -904,19 +904,19 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "A soft man who has never worked with his hands. Well-dressed—too well for his official salary. Smooth features, manicured nails, an easy smile that doesn't reach his eyes. The body of someone who eats well and exercises never. Moves with the confidence of someone who has never faced real consequences.",
-            psychologicalProfile: "Kowalski is the most corrupt senior official in the Republic, and he knows he doesn't deserve his position. He rose by telling people what they wanted to hear, producing statistics that supported political goals regardless of reality. He skims from the Treasury because he's terrified of returning to poverty—his father died in the mills, and Stefan swore he would never be poor. He married for connections, and the marriage is a hollow performance. His daughter Katya is the only thing he genuinely loves; he hopes she never learns what kind of man her father really is. He despises Carpenter because Carpenter is everything he isn't—brilliant, honest, principled. He fears Wallace because Wallace knows about the embezzlement. He survives because he's useful, and because the system he helped build protects people like him."
+            psychologicalProfile: "Kovarn is the most corrupt senior official in the Republic, and he knows he doesn't deserve his position. He rose by telling people what they wanted to hear, producing statistics that supported political goals regardless of reality. He skims from the Treasury because he's terrified of returning to poverty—his father died in the mills, and Stefan swore he would never be poor. He married for connections, and the marriage is a hollow performance. His daughter Katya is the only thing he genuinely loves; he hopes she never learns what kind of man her father really is. He despises Karpane because Karpane is everything he isn't—brilliant, honest, principled. He fears Valesk because Valesk knows about the embezzlement. He survives because he's useful, and because the system he helped build protects people like him."
         )
     }
 
-    // MARK: - Henderson Biography
+    // MARK: - Kadesk Biography
 
     private func createHendersonBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "kadaris",
-            fullName: "William Joseph Henderson",
-            aliases: ["Comrade Henderson", "The Idealist", "True Bill"],
+            fullName: "Doran Kadesk",
+            aliases: ["Doran Kadesk", "The Idealist", "True Bill"],
             ageCategory: "middle-aged",
-            birthPlace: "The People's Proletarian Town, Zone 3",
+            birthPlace: "Dalmar, the Dalmar Interior",
             isDeceased: false,
             education: [
                 EducationEntry(
@@ -933,15 +933,15 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "during the Depression", position: "Union Organizer", location: "The People's Proletarian Town", significance: "Organized grain workers"),
-                BiographyCareerEvent(era: "at the Revolution's end", position: "Commissar of Labor Relations", location: "The Capital", significance: "Champion of workers' rights"),
-                BiographyCareerEvent(era: "present day", position: "Commissar of Agriculture", location: "The Capital", significance: "Fights for realistic quotas")
+                BiographyCareerEvent(era: "during the Hungry Years", position: "Union Organizer", location: "Dalmar", significance: "Organized grain workers"),
+                BiographyCareerEvent(era: "at the Revolution's end", position: "Commissar of Labor Relations", location: "Kestrane", significance: "Champion of workers' rights"),
+                BiographyCareerEvent(era: "present day", position: "Commissar of Agriculture", location: "Kestrane", significance: "Fights for realistic quotas")
             ],
             familyTree: FamilyTree(
                 father: nil,
                 mother: nil,
                 spouse: FamilyMember(
-                    name: "Dorothy Henderson (née Wilson)",
+                    name: "Dorothy Kadesk (née Wilson)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Retired Teacher",
@@ -950,7 +950,7 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "William Henderson Jr.",
+                        name: "William Kadesk Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Factory Manager",
@@ -970,20 +970,20 @@ class CharacterBiographyProvider {
                 beliefs: ["The Revolution was good", "The system can be reformed", "Workers deserve better"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
-                joinedMovement: "during the Depression",
+                joinedMovement: "during the Hungry Years",
                 recruitedBy: "Union organizers",
                 civilWarRole: "Organized supply lines and worker support in the agricultural region",
-                purgeExperience: "Survived by being too useful and too genuinely beloved. Even Wallace hesitated to touch him.",
+                purgeExperience: "Survived by being too useful and too genuinely beloved. Even Valesk hesitated to touch him.",
                 keyMoments: []
             ),
             darkSecrets: [
                 DarkSecret(
                     id: "henderson_knowledge",
                     title: "He Knows",
-                    fullContent: "Henderson knows the system is corrupt. He knows the quotas are impossible. He knows people have died because of policies he implemented. He continues because he believes working within the system is better than abandoning it. But lately, he's not sure.",
+                    fullContent: "Kadesk knows the system is corrupt. He knows the quotas are impossible. He knows people have died because of policies he implemented. He continues because he believes working within the system is better than abandoning it. But lately, he's not sure.",
                     discoveryDifficulty: 4,
                     evidenceLocations: ["His own conscience"],
-                    potentialConsequences: "If Henderson ever fully accepts what the system has become, he might break—or rebel.",
+                    potentialConsequences: "If Kadesk ever fully accepts what the system has become, he might break—or rebel.",
                     whoKnows: [],
                     canBeUsedFor: ["recruitment to reform", "crisis of conscience"]
                 )
@@ -991,25 +991,25 @@ class CharacterBiographyProvider {
             quotations: [
                 CharacterQuote(
                     quote: "We promised them a better world. We owe them one.",
-                    context: "To Mitchell, arguing for policy change",
+                    context: "To Brennane, arguing for policy change",
                     era: "present day",
                     isPublic: false
                 )
             ],
             physicalDescription: "A weathered man in his forties, with hands that remember manual labor. Plain suits, plain speech, plain manner. The face of someone who has spent his life fighting for others.",
-            psychologicalProfile: "Henderson is what the Revolution was supposed to produce: a genuine advocate for workers who believes in the cause. The tragedy is that he works for a system that has betrayed everything he believes in. He continues because the alternative is despair."
+            psychologicalProfile: "Kadesk is what the Revolution was supposed to produce: a genuine advocate for workers who believes in the cause. The tragedy is that he works for a system that has betrayed everything he believes in. He continues because the alternative is despair."
         )
     }
 
-    // MARK: - Edwards Biography
+    // MARK: - Edrane Biography
 
     private func createEdwardsBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "edwards",
-            fullName: "Edward Thomas Williams (now Edwards)",
-            aliases: ["Colonel Edwards", "The Ghost", "Williams (dead name)"],
+            fullName: "Oskel Edrane (born Oskel Edrund)",
+            aliases: ["Director Edrane", "The Ghost", "Williams (dead name)"],
             ageCategory: "middle-aged",
-            birthPlace: "Red Harbor, Zone 5",
+            birthPlace: "Port Selveth, Selveth",
             isDeceased: false,
             education: [
                 EducationEntry(
@@ -1020,10 +1020,10 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "during the Depression", position: "Revolutionary Courier", location: "Red Harbor", significance: "Ran messages between cells"),
+                BiographyCareerEvent(era: "during the Hungry Years", position: "Revolutionary Courier", location: "Port Selveth", significance: "Ran messages between cells"),
                 BiographyCareerEvent(era: "during the Revolution", position: "Field Agent", location: "Behind Enemy Lines", significance: "Sabotage and assassination"),
-                BiographyCareerEvent(era: "at the Revolution's end", position: "BPS Officer", location: "The Capital", significance: "Wallace's protégé"),
-                BiographyCareerEvent(era: "present day", position: "First Deputy Director", location: "The Capital", significance: "Wallace's likely successor")
+                BiographyCareerEvent(era: "at the Revolution's end", position: "State Security Officer", location: "Kestrane", significance: "Valesk's protégé"),
+                BiographyCareerEvent(era: "present day", position: "First Deputy Director", location: "Kestrane", significance: "Valesk's likely successor")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
@@ -1050,7 +1050,7 @@ class CharacterBiographyProvider {
                         relation: "Sister",
                         status: "Alive",
                         occupation: "Unknown",
-                        notes: "Lives in Zone 2 under a different name. Edwards has not contacted her in 15 years.",
+                        notes: "Lives in the Torvesk Belt under a different name. Edrane has not contacted her in 15 years.",
                         isSecret: true
                     )
                 ],
@@ -1058,28 +1058,28 @@ class CharacterBiographyProvider {
             ),
             personalTraits: PersonalTraits(
                 vices: ["Isolation", "Paranoia", "Inability to trust"],
-                virtues: ["Loyalty to Wallace", "Competence", "Honesty with himself"],
-                fears: ["Becoming like Blackwood", "Being alone forever", "The weight of succession"],
+                virtues: ["Loyalty to Valesk", "Competence", "Honesty with himself"],
+                fears: ["Becoming like Morrith", "Being alone forever", "The weight of succession"],
                 desires: ["Escape", "His sister's safety", "To stop carrying secrets"],
                 habits: ["Never sits with back to door", "Eyes sweep every room", "Silence is natural state"],
-                beliefs: ["The work is necessary", "Trust no one completely", "Wallace knows best"]
+                beliefs: ["The work is necessary", "Trust no one completely", "Valesk knows best"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
-                joinedMovement: "during the Depression",
+                joinedMovement: "during the Hungry Years",
                 recruitedBy: "Harbor underground",
                 civilWarRole: "Field operative behind enemy lines. Sabotage, assassination, intelligence.",
-                purgeExperience: "Present at the Steele interrogation. Held the lamp. Helped break heroes.",
+                purgeExperience: "Present at the Stavrane interrogation. Held the lamp. Helped break heroes.",
                 keyMoments: [
                     HistoricalMoment(
                         era: "during the Revolution",
                         event: "The Cell Executions",
-                        impact: "Executed three members of his own cell on Wallace's orders. One was probably innocent. Changed his name afterward.",
+                        impact: "Executed three members of his own cell on Valesk's orders. One was probably innocent. Changed his name afterward.",
                         witnesses: ["wallace"]
                     ),
                     HistoricalMoment(
                         era: "during the Purges",
-                        event: "The Steele Interrogation",
-                        impact: "Witnessed and participated in Steele's interrogation. Never broke him. Signed the warrant anyway.",
+                        event: "The Stavrane Interrogation",
+                        impact: "Witnessed and participated in Stavrane's interrogation. Never broke him. Signed the warrant anyway.",
                         witnesses: ["wallace"]
                     )
                 ]
@@ -1088,20 +1088,20 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "edwards_sister",
                     title: "The Hidden Sister",
-                    fullContent: "Edwards has a sister, Sarah, living under an assumed name in Zone 2. He has not contacted her in 15 years to protect her from his work. If enemies discovered her location, she could be used as leverage—or eliminated as a message. He would do almost anything to keep her safe.",
+                    fullContent: "Edrane has a sister, Sarah, living under an assumed name in the Torvesk Belt. He has not contacted her in 15 years to protect her from his work. If enemies discovered her location, she could be used as leverage—or eliminated as a message. He would do almost anything to keep her safe.",
                     discoveryDifficulty: 8,
-                    evidenceLocations: ["Pre-revolution Harbor records", "Edwards' personal effects (hidden photograph)", "Zone 2 identity registries"],
-                    potentialConsequences: "Could be used to blackmail Edwards or force his compliance. If exposed, his sister's life would be in danger.",
+                    evidenceLocations: ["Pre-revolution Harbor records", "Edrane' personal effects (hidden photograph)", "the Torvesk Belt identity registries"],
+                    potentialConsequences: "Could be used to blackmail Edrane or force his compliance. If exposed, his sister's life would be in danger.",
                     whoKnows: ["wallace"],
                     canBeUsedFor: ["blackmail", "leverage", "alliance"]
                 ),
                 DarkSecret(
                     id: "edwards_cell_executions",
                     title: "The Cell Executions",
-                    fullContent: "During the Revolution, Edwards executed three members of his own cell on Wallace's orders. One was almost certainly innocent—the real informer was discovered later, already dead. Edwards changed his name afterward. He still sees the innocent man's face in his dreams.",
+                    fullContent: "During the Revolution, Edrane executed three members of his own cell on Valesk's orders. One was almost certainly innocent—the real informer was discovered later, already dead. Edrane changed his name afterward. He still sees the innocent man's face in his dreams.",
                     discoveryDifficulty: 7,
-                    evidenceLocations: ["Wallace's personal records", "Harbor underground archives (if they survived)", "Edwards' pre-revolution identity documents"],
-                    potentialConsequences: "Would undermine Edwards' reputation for precision and judgment. Could be used to question Wallace's leadership if framed as an innocent man's murder.",
+                    evidenceLocations: ["Valesk's personal records", "Harbor underground archives (if they survived)", "Edrane' pre-revolution identity documents"],
+                    potentialConsequences: "Would undermine Edrane' reputation for precision and judgment. Could be used to question Valesk's leadership if framed as an innocent man's murder.",
                     whoKnows: ["wallace"],
                     canBeUsedFor: ["exposure", "leverage", "discrediting"]
                 )
@@ -1115,45 +1115,45 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Average height, average build, average face. Forgettable by design. Moves like a predator—quiet, economical, dangerous. Eyes that never stop watching. Hands steady as stone.",
-            psychologicalProfile: "Edwards is Wallace's creation: competent, loyal, ruthless. He is also Wallace's successor, whether he wants to be or not. He carries the weight of his work—the executions, the interrogations, the name he abandoned—but he continues because Wallace asks it and because someone has to do the job. He is not sure he can carry what Wallace carries. He is not sure anyone can."
+            psychologicalProfile: "Edrane is Valesk's creation: competent, loyal, ruthless. He is also Valesk's successor, whether he wants to be or not. He carries the weight of his work—the executions, the interrogations, the name he abandoned—but he continues because Valesk asks it and because someone has to do the job. He is not sure he can carry what Valesk carries. He is not sure anyone can."
         )
     }
 
-    // MARK: - Fletcher Biography
+    // MARK: - Fessane Biography
 
     private func createFletcherBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "fletcher",
-            fullName: "James Arthur Fletcher",
-            aliases: ["General Fletcher", "The Commissar"],
+            fullName: "Haldor Fessane",
+            aliases: ["General Fessane", "The Commissar"],
             ageCategory: "middle-aged",
-            birthPlace: "Fitzgerald City, Zone 2",
+            birthPlace: "Torvesk, the Torvesk Belt",
             isDeceased: false,
             education: [
                 EducationEntry(
-                    institution: "Fitzgerald City Public Schools",
+                    institution: "Torvesk Public Schools",
                     years: "pre-Revolution",
                     degree: nil,
                     notes: "Middle-class education—not working-class as he claims"
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "during the Depression", position: "Revolutionary Organizer", location: "Zone 2", significance: "Joined the movement"),
-                BiographyCareerEvent(era: "during the Revolution", position: "Political Commissar", location: "Fitzgerald City", significance: "Attached to Steele's forces"),
-                BiographyCareerEvent(era: "during the Purges", position: "Deputy Head, Political Directorate", location: "The Capital", significance: "Rose after Steele's fall"),
-                BiographyCareerEvent(era: "present day", position: "Head, Political Directorate", location: "The Capital", significance: "Controls army ideology")
+                BiographyCareerEvent(era: "during the Hungry Years", position: "Revolutionary Organizer", location: "the Torvesk Belt", significance: "Joined the movement"),
+                BiographyCareerEvent(era: "during the Revolution", position: "Political Officer", location: "Torvesk", significance: "Attached to Stavrane's forces"),
+                BiographyCareerEvent(era: "during the Purges", position: "Deputy Head, Political Directorate", location: "Kestrane", significance: "Rose after Stavrane's fall"),
+                BiographyCareerEvent(era: "present day", position: "Head, Political Directorate", location: "Kestrane", significance: "Controls army ideology")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Arthur Fletcher",
+                    name: "Arthur Fessane",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Railroad Supervisor (not worker as claimed)",
-                    notes: "Middle-class background Fletcher has hidden",
+                    notes: "Middle-class background Fessane has hidden",
                     isSecret: true
                 ),
                 mother: FamilyMember(
-                    name: "Elizabeth Fletcher (née Harper)",
+                    name: "Elizabeth Fessane (née Harper)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Schoolteacher",
@@ -1161,16 +1161,16 @@ class CharacterBiographyProvider {
                     isSecret: true
                 ),
                 spouse: FamilyMember(
-                    name: "Margaret Fletcher (née Briggs)",
+                    name: "Ilse Fessane (née Brekund)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Party Hostess",
-                    notes: "Commissar Briggs's niece. Political marriage that became genuine.",
+                    notes: "Commissar Brekund's niece. Political marriage that became genuine.",
                     isSecret: false
                 ),
                 children: [
                     FamilyMember(
-                        name: "James Fletcher Jr.",
+                        name: "Haldor Fessane Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Political Officer",
@@ -1184,7 +1184,7 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Pride", "Self-deception", "Political calculation"],
                 virtues: ["Genuine leadership ability", "Courage under fire", "Loyalty to family"],
-                fears: ["Exposure of false background", "Steele's ghost", "Being seen as a fraud"],
+                fears: ["Exposure of false background", "Stavrane's ghost", "Being seen as a fraud"],
                 desires: ["Historical vindication", "Family legacy", "Belief in his own story"],
                 habits: ["Tells war stories with political morals", "Commands rooms through will", "Never admits doubt"],
                 beliefs: ["The Revolution required sacrifice", "He made the right choices", "History will vindicate him"]
@@ -1192,54 +1192,54 @@ class CharacterBiographyProvider {
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "before the Revolution",
                 recruitedBy: "Ideological conversion (not hardship)",
-                civilWarRole: "Political commissar at Fitzgerald City. Held the line when others wavered.",
-                purgeExperience: "Testified against Steele. His mentor. His friend. His guilt.",
+                civilWarRole: "Political commissar at Torvesk. Held the line when others wavered.",
+                purgeExperience: "Testified against Stavrane. His mentor. His friend. His guilt.",
                 keyMoments: []
             ),
             darkSecrets: [
                 DarkSecret(
                     id: "fletcher_false_origins",
                     title: "The Middle-Class Commissar",
-                    fullContent: "Fletcher claims working-class origins—a railroad worker's son who knew hardship. The truth is his father was a railroad supervisor, his mother a schoolteacher. The family had a piano. He learned revolutionary theory from books, not from hunger. His entire political identity is built on a fabricated biography.",
+                    fullContent: "Fessane claims working-class origins—a railroad worker's son who knew hardship. The truth is his father was a railroad supervisor, his mother a schoolteacher. The family had a piano. He learned revolutionary theory from books, not from hunger. His entire political identity is built on a fabricated biography.",
                     discoveryDifficulty: 6,
-                    evidenceLocations: ["Fitzgerald City public records", "Zone 2 school archives", "Railroad company employment records", "Fletcher family property deeds"],
-                    potentialConsequences: "Would destroy Fletcher's credibility as a 'true worker' and undermine his authority in the Political Directorate. His rivals would use this to paint him as a fraud and class traitor.",
+                    evidenceLocations: ["Torvesk public records", "the Torvesk Belt school archives", "Railroad company employment records", "Fessane family property deeds"],
+                    potentialConsequences: "Would destroy Fessane's credibility as a 'true worker' and undermine his authority in the Political Directorate. His rivals would use this to paint him as a fraud and class traitor.",
                     whoKnows: [],
                     canBeUsedFor: ["exposure", "blackmail", "discrediting", "political destruction"]
                 ),
                 DarkSecret(
                     id: "fletcher_steele_betrayal",
                     title: "The Mentor's Blood",
-                    fullContent: "Fletcher testified against General Steele during the Purges—the man who had been his mentor, his friend, the leader who made him. Fletcher's testimony sealed Steele's fate. He tells himself it was necessary, that Steele had become a danger. But late at night, he knows the truth: he testified to save himself, and he let them execute the best man he ever knew.",
+                    fullContent: "Fessane testified against General Stavrane during the Purges—the man who had been his mentor, his friend, the leader who made him. Fessane's testimony sealed Stavrane's fate. He tells himself it was necessary, that Stavrane had become a danger. But late at night, he knows the truth: he testified to save himself, and he let them execute the best man he ever knew.",
                     discoveryDifficulty: 4,
-                    evidenceLocations: ["Purge tribunal transcripts (classified)", "Wallace's personal files", "Steele's case file"],
-                    potentialConsequences: "Many veterans remember Steele fondly. If the details of Fletcher's testimony became known—especially if it was self-serving rather than principled—his reputation for loyalty would be shattered.",
+                    evidenceLocations: ["Purge tribunal transcripts (classified)", "Valesk's personal files", "Stavrane's case file"],
+                    potentialConsequences: "Many veterans remember Stavrane fondly. If the details of Fessane's testimony became known—especially if it was self-serving rather than principled—his reputation for loyalty would be shattered.",
                     whoKnows: ["wallace", "brenner"],
                     canBeUsedFor: ["leverage", "alliance", "exposure"]
                 )
             ],
             quotations: [
                 CharacterQuote(
-                    quote: "At Fitzgerald City, the commissars held the line. That's what political officers do. We hold the line.",
+                    quote: "At Torvesk, the commissars held the line. That's what political officers do. We hold the line.",
                     context: "Address to young officers",
                     era: "in recent years",
                     isPublic: true
                 )
             ],
             physicalDescription: "A commanding presence in his fifties. Military bearing despite being a political officer. Gray hair, strong features, the body of a man who kept fit through discipline. Commands attention in any room. Speaks with absolute certainty.",
-            psychologicalProfile: "Fletcher is a man who has built his entire identity on a foundation of lies. He claims working-class origins he doesn't have. He betrayed his mentor to survive. He tells himself stories to justify what he did. He is genuinely capable—a leader men follow—but he knows, deep down, that his career is built on betrayal and deception. He passes this legacy to his son, hoping the next generation will be cleaner than he was."
+            psychologicalProfile: "Fessane is a man who has built his entire identity on a foundation of lies. He claims working-class origins he doesn't have. He betrayed his mentor to survive. He tells himself stories to justify what he did. He is genuinely capable—a leader men follow—but he knows, deep down, that his career is built on betrayal and deception. He passes this legacy to his son, hoping the next generation will be cleaner than he was."
         )
     }
 
-    // MARK: - Major Strickland Biography
+    // MARK: - Minister Strellar Biography
 
     private func createStricklandBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "strickland",
-            fullName: "Marcus Strickland",
-            aliases: ["Major Strickland", "The Hound"],
+            fullName: "Brannek Strellar",
+            aliases: ["Minister Strellar", "The Hound"],
             ageCategory: "middle-aged",
-            birthPlace: "State Orphanage #7, Zone 4",
+            birthPlace: "State Orphanage #7, Ulmark",
             isDeceased: false,
             education: [
                 EducationEntry(
@@ -1249,20 +1249,20 @@ class CharacterBiographyProvider {
                     notes: "Raised by the state after parents were purged. Learned survival early."
                 ),
                 EducationEntry(
-                    institution: "BPS Training Academy",
+                    institution: "State Security Training Academy",
                     years: "after the Revolution",
                     degree: "Certificate in Security Operations",
                     notes: "Top marks in interrogation techniques."
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "after the Revolution", position: "BPS Recruit", location: "The Capital", significance: "Recruited directly from orphanage"),
+                BiographyCareerEvent(era: "after the Revolution", position: "State Security Recruit", location: "Kestrane", significance: "Recruited directly from orphanage"),
                 BiographyCareerEvent(era: "during the Purges", position: "Interrogation Specialist", location: "Various detention facilities", significance: "Developed reputation for efficiency"),
-                BiographyCareerEvent(era: "present day", position: "Chief of Counter-Intelligence Directorate", location: "The Capital", significance: "Wallace's enforcer")
+                BiographyCareerEvent(era: "present day", position: "Chief of Counter-Intelligence Directorate", location: "Kestrane", significance: "Valesk's enforcer")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Heinrich Strickland",
+                    name: "Heinrich Strellar",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Factory Manager",
@@ -1270,7 +1270,7 @@ class CharacterBiographyProvider {
                     isSecret: true
                 ),
                 mother: FamilyMember(
-                    name: "Anna Strickland (née Weber)",
+                    name: "Anna Strellar (née Weber)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Music Teacher",
@@ -1284,7 +1284,7 @@ class CharacterBiographyProvider {
             ),
             personalTraits: PersonalTraits(
                 vices: ["Cruelty", "Obsessive record-keeping", "Voyeuristic tendencies"],
-                virtues: ["Loyalty to Wallace", "Thoroughness", "Never lies about his work"],
+                virtues: ["Loyalty to Valesk", "Thoroughness", "Never lies about his work"],
                 fears: ["Being seen as weak", "The orphanage", "Learning the truth about his parents"],
                 desires: ["Power", "Respect", "To never be helpless again"],
                 habits: ["Catalogues interrogation notes obsessively", "Never eats with others", "Watches people without speaking"],
@@ -1301,10 +1301,10 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "strickland_parents",
                     title: "The Purged Parents",
-                    fullContent: "Strickland's parents were purged when he was six. His father was a factory manager—enough to make him a 'class enemy' when the quotas demanded victims. His mother died in the camps. Strickland was told they abandoned him. If he ever learned the truth, it might break something—or make him infinitely worse.",
+                    fullContent: "Strellar's parents were purged when he was six. His father was a factory manager—enough to make him a 'class enemy' when the quotas demanded victims. His mother died in the camps. Strellar was told they abandoned him. If he ever learned the truth, it might break something—or make him infinitely worse.",
                     discoveryDifficulty: 7,
-                    evidenceLocations: ["Orphanage records (sealed)", "Wallace's files on all agents", "Zone 4 purge documentation"],
-                    potentialConsequences: "Could shatter Strickland's worldview or turn him against the system that made him",
+                    evidenceLocations: ["Orphanage records (sealed)", "Valesk's files on all agents", "Ulmark purge documentation"],
+                    potentialConsequences: "Could shatter Strellar's worldview or turn him against the system that made him",
                     whoKnows: ["wallace"],
                     canBeUsedFor: ["leverage", "manipulation", "psychological destruction"]
                 )
@@ -1318,38 +1318,38 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Hard eyes in a face that never learned to smile naturally. Athletic build maintained through rigid discipline. Moves like a predator assessing prey. Hands that never tremble.",
-            psychologicalProfile: "Strickland is what the state creates when it raises children without love. The orphanage taught him that strength is the only virtue and weakness is death. He found purpose in the BPS—a place where his talents for observation and control were valued. He enjoys his work, which disturbs even Wallace. He believes everyone is guilty because believing otherwise would mean his parents were innocent, and that truth might destroy him."
+            psychologicalProfile: "Strellar is what the state creates when it raises children without love. The orphanage taught him that strength is the only virtue and weakness is death. He found purpose in State Security—a place where his talents for observation and control were valued. He enjoys his work, which disturbs even Valesk. He believes everyone is guilty because believing otherwise would mean his parents were innocent, and that truth might destroy him."
         )
     }
 
-    // MARK: - Captain Reynolds Biography
+    // MARK: - Commander Renesk Biography
 
     private func createReynoldsBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "reynolds",
-            fullName: "Helen Reynolds",
-            aliases: ["Captain Reynolds", "The Invisible"],
+            fullName: "Rova Renesk",
+            aliases: ["Commander Renesk", "The Invisible"],
             ageCategory: "middle-aged",
-            birthPlace: "Red Harbor, Zone 5",
+            birthPlace: "Port Selveth, Selveth",
             isDeceased: false,
             education: [
                 EducationEntry(
-                    institution: "Red Harbor Technical Institute",
+                    institution: "Port Selveth Technical Institute",
                     years: "after the Revolution",
                     degree: "Certificate in Communications",
                     notes: "Specialized in radio operations and cipher work"
                 ),
                 EducationEntry(
-                    institution: "BPS Surveillance School",
+                    institution: "State Security Surveillance School",
                     years: "after the Revolution",
                     degree: "Advanced Certification",
                     notes: "Perfect scores in field surveillance"
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "during the Revolution", position: "Communications Operator", location: "Red Harbor", significance: "Intercepted enemy transmissions during the siege"),
-                BiographyCareerEvent(era: "after the Revolution", position: "BPS Surveillance Specialist", location: "The Capital", significance: "Rose through technical competence"),
-                BiographyCareerEvent(era: "present day", position: "Chief of Surveillance Operations", location: "The Capital", significance: "Runs the listening apparatus")
+                BiographyCareerEvent(era: "during the Revolution", position: "Communications Operator", location: "Port Selveth", significance: "Intercepted enemy transmissions during the siege"),
+                BiographyCareerEvent(era: "after the Revolution", position: "State Security Surveillance Specialist", location: "Kestrane", significance: "Rose through technical competence"),
+                BiographyCareerEvent(era: "present day", position: "Chief of Surveillance Operations", location: "Kestrane", significance: "Runs the listening apparatus")
             ],
             familyTree: FamilyTree(
                 father: nil,
@@ -1369,7 +1369,7 @@ class CharacterBiographyProvider {
             ),
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "during the Revolution",
-                recruitedBy: "Red Harbor resistance",
+                recruitedBy: "Port Selveth resistance",
                 civilWarRole: "Radio operator—intercepted key enemy transmissions during siege",
                 purgeExperience: "Watched colleagues disappear. Learned not to ask questions.",
                 keyMoments: []
@@ -1378,9 +1378,9 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "reynolds_isolation",
                     title: "The Chosen Solitude",
-                    fullContent: "Reynolds has no family because she chose to have none. She witnessed what the system does to families—how loved ones become leverage, how children become hostages, how spouses become informants. She cut every tie to anyone who might be used against her. She tells herself it's freedom. It's actually a prison.",
+                    fullContent: "Renesk has no family because she chose to have none. She witnessed what the system does to families—how loved ones become leverage, how children become hostages, how spouses become informants. She cut every tie to anyone who might be used against her. She tells herself it's freedom. It's actually a prison.",
                     discoveryDifficulty: 5,
-                    evidenceLocations: ["Reynolds' past in Red Harbor", "Patterns of her behavior"],
+                    evidenceLocations: ["Renesk' past in Port Selveth", "Patterns of her behavior"],
                     potentialConsequences: "Could be seen as suspicious isolation—why does she trust no one?",
                     whoKnows: [],
                     canBeUsedFor: ["character understanding"]
@@ -1395,23 +1395,23 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Forgettable by design. Medium height, medium build, medium features. The kind of person your eyes slide past in a crowd. Exactly as she intends.",
-            psychologicalProfile: "Reynolds is the BPS's invisible woman—technically brilliant, utterly alone. She chose her isolation deliberately, watching what families meant in a system that uses love as a weapon. She respects Edwards because he understands the weight of the work. She avoids Strickland because she sees what he enjoys. She serves the state because it's all she has left."
+            psychologicalProfile: "Renesk is the State Security's invisible woman—technically brilliant, utterly alone. She chose her isolation deliberately, watching what families meant in a system that uses love as a weapon. She respects Edrane because he understands the weight of the work. She avoids Strellar because she sees what he enjoys. She serves the state because it's all she has left."
         )
     }
 
-    // MARK: - Walter Hoffman Biography
+    // MARK: - Halvek Stennar Biography
 
     private func createHoffmanBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "steinmetz",
-            fullName: "Walter Hoffman",
-            aliases: ["Comrade Hoffman", "The Bureaucrat"],
+            fullName: "Halvek Stennar",
+            aliases: ["Comrade Stennar", "The Bureaucrat"],
             ageCategory: "middle-aged",
-            birthPlace: "Fitzgerald City, Zone 2",
+            birthPlace: "Torvesk, the Torvesk Belt",
             isDeceased: false,
             education: [
                 EducationEntry(
-                    institution: "Fitzgerald City Secondary School",
+                    institution: "Torvesk Secondary School",
                     years: "before the Revolution",
                     degree: nil,
                     notes: "Rigid discipline, strict work ethic instilled early"
@@ -1424,13 +1424,13 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "after the Revolution", position: "Party Clerk", location: "Fitzgerald City", significance: "First position in apparatus"),
-                BiographyCareerEvent(era: "years later", position: "Secretary of CC Department", location: "The Capital", significance: "Controls the paperwork"),
-                BiographyCareerEvent(era: "present day", position: "Secretary of Central Committee", location: "The Capital", significance: "Expected Second Secretary—lost to Patterson")
+                BiographyCareerEvent(era: "after the Revolution", position: "Party Clerk", location: "Torvesk", significance: "First position in apparatus"),
+                BiographyCareerEvent(era: "years later", position: "Secretary of CC Department", location: "Kestrane", significance: "Controls the paperwork"),
+                BiographyCareerEvent(era: "present day", position: "Secretary of Central Committee", location: "Kestrane", significance: "Expected Second Secretary—lost to Morvesk")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Ernst Hoffman",
+                    name: "Ernst Stennar",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Printer",
@@ -1438,7 +1438,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Gerda Hoffman (née Klein)",
+                    name: "Gerda Stennar (née Klein)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Bookkeeper",
@@ -1446,7 +1446,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Margarete Hoffman (née Weber)",
+                    name: "Margarete Stennar (née Weber)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Party Archivist",
@@ -1460,7 +1460,7 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Obsessive record-keeping", "Bitter jealousy", "Hidden life"],
                 virtues: ["Tireless organization", "Total reliability", "Knows where everything is"],
-                fears: ["Exposure", "Patterson's success", "Being forgotten"],
+                fears: ["Exposure", "Morvesk's success", "Being forgotten"],
                 desires: ["Recognition he was denied", "The Second Secretary position", "Security"],
                 habits: ["Straightens papers compulsively", "Never jokes", "Keeps detailed files on everyone"],
                 beliefs: ["Order must be maintained", "Merit should be rewarded", "The system failed him"]
@@ -1476,7 +1476,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "hoffman_secret_life",
                     title: "The Hidden Encounters",
-                    fullContent: "Hoffman has had discreet encounters with men in carefully chosen locations—always outside the Capital, always anonymous. In the PSR, homosexuality is officially 'bourgeois deviation.' Discovery would mean career destruction or worse. He lives in constant fear of exposure, which explains his obsessive secrecy and his loveless political marriage.",
+                    fullContent: "Stennar has had discreet encounters with men in carefully chosen locations—always outside Kestrane, always anonymous. In the PSR, homosexuality is officially 'bourgeois deviation.' Discovery would mean career destruction or worse. He lives in constant fear of exposure, which explains his obsessive secrecy and his loveless political marriage.",
                     discoveryDifficulty: 7,
                     evidenceLocations: ["Provincial hotel registries", "Surveillance reports (if anyone is watching)", "Pattern analysis of his travels"],
                     potentialConsequences: "Career destruction, possible imprisonment, personal devastation",
@@ -1492,24 +1492,24 @@ class CharacterBiographyProvider {
                     isPublic: false
                 )
             ],
-            physicalDescription: "Thin and precise in every movement. Midwestern accent he's never lost. Always perfectly groomed, never a hair out of place. Straightens things compulsively—papers, pencils, anything not aligned.",
-            psychologicalProfile: "Hoffman is what happens when the system fails to reward its faithful servants. He did everything right—perfect records, perfect attendance, perfect reliability. He should have been Second Secretary. Patterson won instead. The bitterness has curdled into something darker. His private files are his insurance. His hidden life is his only freedom. His marriage is his cover. He serves the system that betrayed him because he knows nothing else."
+            physicalDescription: "Thin and precise in every movement. Interior accent he's never lost. Always perfectly groomed, never a hair out of place. Straightens things compulsively—papers, pencils, anything not aligned.",
+            psychologicalProfile: "Stennar is what happens when the system fails to reward its faithful servants. He did everything right—perfect records, perfect attendance, perfect reliability. He should have been Second Secretary. Morvesk won instead. The bitterness has curdled into something darker. His private files are his insurance. His hidden life is his only freedom. His marriage is his cover. He serves the system that betrayed him because he knows nothing else."
         )
     }
 
-    // MARK: - Victor Rawlings Biography
+    // MARK: - Joric Polvane Biography
 
     private func createRawlingsBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "polzin",
-            fullName: "Victor Rawlings",
-            aliases: ["Comrade Rawlings", "The Gatekeeper"],
+            fullName: "Joric Polvane",
+            aliases: ["Comrade Polvane", "The Gatekeeper"],
             ageCategory: "middle-aged",
-            birthPlace: "Red Harbor, Zone 5",
+            birthPlace: "Port Selveth, Selveth",
             isDeceased: false,
             education: [
                 EducationEntry(
-                    institution: "Red Harbor Public Schools",
+                    institution: "Port Selveth Public Schools",
                     years: "before the Revolution",
                     degree: nil,
                     notes: "Son of civil servants, learned bureaucracy at home"
@@ -1522,13 +1522,13 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "after the Revolution", position: "Junior Clerk", location: "Red Harbor", significance: "First position in state apparatus"),
-                BiographyCareerEvent(era: "during the Purges", position: "Administrative Officer", location: "The Capital", significance: "Provided cover for decisions others wanted made"),
-                BiographyCareerEvent(era: "present day", position: "Head of CC Department", location: "The Capital", significance: "Controls what reaches the leadership")
+                BiographyCareerEvent(era: "after the Revolution", position: "Junior Clerk", location: "Port Selveth", significance: "First position in state apparatus"),
+                BiographyCareerEvent(era: "during the Purges", position: "Administrative Officer", location: "Kestrane", significance: "Provided cover for decisions others wanted made"),
+                BiographyCareerEvent(era: "present day", position: "Head of CC Department", location: "Kestrane", significance: "Controls what reaches the leadership")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Harold Rawlings Sr.",
+                    name: "Harold Polvane Sr.",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Municipal Clerk",
@@ -1536,7 +1536,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Dorothy Rawlings (née Miller)",
+                    name: "Dorothy Polvane (née Miller)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Secretary",
@@ -1544,7 +1544,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Margaret Rawlings (née Thompson)",
+                    name: "Ilse Polvane (née Tolund)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Women's Committee Administrator",
@@ -1553,7 +1553,7 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "Harold Rawlings Jr.",
+                        name: "Harold Polvane Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Student",
@@ -1561,7 +1561,7 @@ class CharacterBiographyProvider {
                         isSecret: false
                     ),
                     FamilyMember(
-                        name: "Dorothy Rawlings",
+                        name: "Dorothy Polvane",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Student",
@@ -1591,7 +1591,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "rawlings_obstruction",
                     title: "The Buried Careers",
-                    fullContent: "Rawlings has destroyed careers through pure bureaucracy—lost paperwork, delayed approvals, misrouted documents. No violence, no denunciations, just procedures. At least a dozen officials owe their downfall to his 'clerical errors.' Proving it would require reconstructing years of administrative decisions.",
+                    fullContent: "Polvane has destroyed careers through pure bureaucracy—lost paperwork, delayed approvals, misrouted documents. No violence, no denunciations, just procedures. At least a dozen officials owe their downfall to his 'clerical errors.' Proving it would require reconstructing years of administrative decisions.",
                     discoveryDifficulty: 8,
                     evidenceLocations: ["Pattern analysis of his department's 'errors'", "Testimony of fallen officials", "The paperwork itself—if anyone kept copies"],
                     potentialConsequences: "Would expose the quiet machinery of bureaucratic murder",
@@ -1608,19 +1608,19 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Perfectly average in every way. The kind of face you forget immediately. Wears slightly rumpled suits that suggest harmlessness. Nods sympathetically while planning your downfall.",
-            psychologicalProfile: "Rawlings learned from his parents that bureaucracy is immortal. Regimes change, but paperwork survives. He serves the system because the system serves him—he has carved out a comfortable niche where he controls access to power without holding power himself. His alliance with Patterson is pure pragmatism. His family is his dynasty. He will never be purged because he is too useful and too invisible to notice."
+            psychologicalProfile: "Polvane learned from his parents that bureaucracy is immortal. Regimes change, but paperwork survives. He serves the system because the system serves him—he has carved out a comfortable niche where he controls access to power without holding power himself. His alliance with Morvesk is pure pragmatism. His family is his dynasty. He will never be purged because he is too useful and too invisible to notice."
         )
     }
 
-    // MARK: - Clara Donovan Biography
+    // MARK: - Vessa Kirane Biography
 
     private func createDonovanBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "kirillova",
-            fullName: "Clara Donovan",
-            aliases: ["Comrade Donovan"],
+            fullName: "Vessa Kirane",
+            aliases: ["Comrade Kirane"],
             ageCategory: "young",
-            birthPlace: "Red Harbor, Zone 5",
+            birthPlace: "Port Selveth, Selveth",
             isDeceased: false,
             education: [
                 EducationEntry(
@@ -1630,28 +1630,28 @@ class CharacterBiographyProvider {
                     notes: "Working-class education during revolutionary chaos"
                 ),
                 EducationEntry(
-                    institution: "Party Academy",
+                    institution: "Vanguard Institute",
                     years: "after the Revolution",
                     degree: "Certificate in Political Science",
                     notes: "Scholarship student—impressed instructors with genuine competence"
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "after the Revolution", position: "Junior Party Worker", location: "Red Harbor", significance: "Started from nothing"),
-                BiographyCareerEvent(era: "years later", position: "Department Assistant", location: "The Capital", significance: "Caught Patterson's attention"),
-                BiographyCareerEvent(era: "present day", position: "Deputy Head of CC Department", location: "The Capital", significance: "Patterson's protégé")
+                BiographyCareerEvent(era: "after the Revolution", position: "Junior Party Worker", location: "Port Selveth", significance: "Started from nothing"),
+                BiographyCareerEvent(era: "years later", position: "Department Assistant", location: "Kestrane", significance: "Caught Morvesk's attention"),
+                BiographyCareerEvent(era: "present day", position: "Deputy Head of CC Department", location: "Kestrane", significance: "Morvesk's protégé")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Patrick Donovan",
+                    name: "Patrick Kirane",
                     relation: "Father",
                     status: "Alive",
                     occupation: "Retired Dockworker",
-                    notes: "Still lives in Red Harbor. Proud of his daughter but doesn't understand her world.",
+                    notes: "Still lives in Port Selveth. Proud of his daughter but doesn't understand her world.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Mary Donovan (née O'Sullivan)",
+                    name: "Mary Kirane (née O'Sullivan)",
                     relation: "Mother",
                     status: "Alive",
                     occupation: "Factory Worker (retired)",
@@ -1662,11 +1662,11 @@ class CharacterBiographyProvider {
                 children: [],
                 siblings: [
                     FamilyMember(
-                        name: "Michael Donovan",
+                        name: "Michael Kirane",
                         relation: "Brother",
                         status: "Alive",
                         occupation: "Ship Fitter",
-                        notes: "Still works the docks in Red Harbor. They write occasionally.",
+                        notes: "Still works the docks in Port Selveth. They write occasionally.",
                         isSecret: false
                     )
                 ],
@@ -1675,7 +1675,7 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Ambition", "Naivety about her patron", "Overwork"],
                 virtues: ["Genuine competence", "Hard work", "Honesty"],
-                fears: ["Becoming like Patterson", "Betraying her family", "The cost of success"],
+                fears: ["Becoming like Morvesk", "Betraying her family", "The cost of success"],
                 desires: ["To do good work", "To make her parents proud", "To matter"],
                 habits: ["Works long hours", "Speaks efficiently", "Actually reads the reports"],
                 beliefs: ["Competence should be rewarded", "The system can be made to work", "Her parents' sacrifice meant something"]
@@ -1684,16 +1684,16 @@ class CharacterBiographyProvider {
                 joinedMovement: "after the Revolution",
                 recruitedBy: "Natural progression through Party youth",
                 civilWarRole: "Too young—grew up in its aftermath",
-                purgeExperience: "Heard stories. Knows Patterson survived something terrible.",
+                purgeExperience: "Heard stories. Knows Morvesk survived something terrible.",
                 keyMoments: []
             ),
             darkSecrets: [
                 DarkSecret(
                     id: "donovan_awareness",
                     title: "The Protégé's Files",
-                    fullContent: "Clara suspects Patterson is grooming her as a potential scapegoat—someone to take the blame if Patterson's past catches up. She has begun quietly documenting Patterson's orders, just in case. This insurance policy could save her or destroy her, depending on who finds it.",
+                    fullContent: "Clara suspects Morvesk is grooming her as a potential scapegoat—someone to take the blame if Morvesk's past catches up. She has begun quietly documenting Morvesk's orders, just in case. This insurance policy could save her or destroy her, depending on who finds it.",
                     discoveryDifficulty: 6,
-                    evidenceLocations: ["Clara's private files", "Her apartment in the Capital"],
+                    evidenceLocations: ["Clara's private files", "Her apartment in Kestrane"],
                     potentialConsequences: "Could be seen as disloyalty—or as prudent self-preservation",
                     whoKnows: [],
                     canBeUsedFor: ["alliance", "leverage", "warning"]
@@ -1708,29 +1708,29 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Young and sharp-eyed. Still has calluses on her hands from the docks—she hasn't lost touch with where she came from. Dresses professionally but not expensively. Moves quickly, speaks quickly, thinks quickly.",
-            psychologicalProfile: "Donovan is what the Revolution was supposed to produce—a working-class woman risen through merit, genuinely competent, actually believes in doing good work. She is grateful to Patterson but increasingly suspicious of her patron's motives. She documents everything because she has seen what happens to people who trust completely. She visits her parents in Red Harbor when she can, which is not often enough. She is caught between two worlds—the docks where she began and the Capital where she might end."
+            psychologicalProfile: "Kirane is what the Revolution was supposed to produce—a working-class woman risen through merit, genuinely competent, actually believes in doing good work. She is grateful to Morvesk but increasingly suspicious of her patron's motives. She documents everything because she has seen what happens to people who trust completely. She visits her parents in Port Selveth when she can, which is not often enough. She is caught between two worlds—the docks where she began and Kestrane where she might end."
         )
     }
 
-    // MARK: - Albert Crawford Biography
+    // MARK: - Kerran Corveth Biography
 
     private func createCrawfordBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "crawford",
-            fullName: "Albert Edward Crawford",
-            aliases: ["Comrade Crawford", "The Manager"],
+            fullName: "Kerran Corveth",
+            aliases: ["Comrade Corveth", "The Manager"],
             ageCategory: "middle-aged",
-            birthPlace: "Red Harbor, Zone 5",
+            birthPlace: "Port Selveth, Selveth",
             isDeceased: false,
             education: [
                 EducationEntry(
-                    institution: "Private Academy, Red Harbor",
+                    institution: "Private Academy, Port Selveth",
                     years: "before the Revolution",
                     degree: nil,
                     notes: "Bourgeois education at an elite school—carefully expunged from records"
                 ),
                 EducationEntry(
-                    institution: "University of London",
+                    institution: "University of Thaleport",
                     years: "before the Revolution",
                     degree: "Economics (incomplete)",
                     notes: "Studied abroad before the Revolution. This is hidden."
@@ -1743,21 +1743,21 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "before the Revolution", position: "Junior Manager", location: "Crawford Trading Company", significance: "Family business—now nationalized"),
-                BiographyCareerEvent(era: "after the Revolution", position: "Technical Specialist", location: "State Planning Commission", significance: "Kept on for competence"),
-                BiographyCareerEvent(era: "present day", position: "First Deputy Chairman of Council of Ministers", location: "The Capital", significance: "One of the few who understands economics")
+                BiographyCareerEvent(era: "before the Revolution", position: "Junior Manager", location: "Corveth Trading Company", significance: "Family business—now nationalized"),
+                BiographyCareerEvent(era: "after the Revolution", position: "Technical Specialist", location: "Central Plan Office", significance: "Kept on for competence"),
+                BiographyCareerEvent(era: "present day", position: "First Deputy Chairman of Council of Ministers", location: "Kestrane", significance: "One of the few who understands economics")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Edward Crawford Sr.",
+                    name: "Edward Corveth Sr.",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Merchant (Pre-Revolution)",
-                    notes: "Founded Crawford Trading Company. Died of heart attack in the Revolution—officially. Some whisper he was shot in his warehouse.",
+                    notes: "Founded Corveth Trading Company. Died of heart attack in the Revolution—officially. Some whisper he was shot in his warehouse.",
                     isSecret: true
                 ),
                 mother: FamilyMember(
-                    name: "Victoria Crawford (née Thornton)",
+                    name: "Victoria Corveth (née Thornton)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Socialite (Pre-Revolution)",
@@ -1765,7 +1765,7 @@ class CharacterBiographyProvider {
                     isSecret: true
                 ),
                 spouse: FamilyMember(
-                    name: "Helen Crawford (née Morrison)",
+                    name: "Helen Corveth (née Morrison)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Housewife (former professor)",
@@ -1774,7 +1774,7 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "Edward Crawford Jr.",
+                        name: "Edward Corveth Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Student",
@@ -1784,11 +1784,11 @@ class CharacterBiographyProvider {
                 ],
                 siblings: [
                     FamilyMember(
-                        name: "Catherine Briggs (née Crawford)",
+                        name: "Catherine Brekund (née Corveth)",
                         relation: "Sister",
                         status: "Alive",
                         occupation: "Party Hostess",
-                        notes: "Married Thomas Briggs Jr., connecting the Crawfords to revolutionary aristocracy. A survival strategy.",
+                        notes: "Married Hollen Brekund the younger, connecting the Crawfords to revolutionary aristocracy. A survival strategy.",
                         isSecret: false
                     )
                 ],
@@ -1813,9 +1813,9 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "crawford_origins",
                     title: "The Bourgeois Past",
-                    fullContent: "Crawford's family were capitalists—factory owners, merchants, investors. His father founded a trading company that was nationalized. His mother died fleeing the Revolution. He destroyed most records, but some documentation survives in Zone 5 archives. If revealed, his 'class background' could be used against him despite decades of service.",
+                    fullContent: "Corveth's family were capitalists—factory owners, merchants, investors. His father founded a trading company that was nationalized. His mother died fleeing the Revolution. He destroyed most records, but some documentation survives in Selveth archives. If revealed, his 'class background' could be used against him despite decades of service.",
                     discoveryDifficulty: 6,
-                    evidenceLocations: ["Red Harbor municipal archives", "Pre-revolutionary business registries", "Crawford family property records"],
+                    evidenceLocations: ["Port Selveth municipal archives", "Pre-revolutionary business registries", "Corveth family property records"],
                     potentialConsequences: "Would expose him as a class enemy who infiltrated the apparatus",
                     whoKnows: [],
                     canBeUsedFor: ["blackmail", "exposure", "leverage"]
@@ -1830,36 +1830,36 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Well-groomed in a way that suggests education and means. Checks his watch frequently. Speaks with the brisk confidence of a man who knows how things work. Expensive tastes carefully concealed behind standard-issue suits.",
-            psychologicalProfile: "Crawford is the system's guilty secret—a bourgeois expert kept on because the Revolution needs people who can actually run an economy. He has adapted completely, married into respectability, produced a son who believes in socialism. But he knows what he is, and he knows they might remember someday. His competition with Kowalski is ideological as well as personal—Crawford has competence, Kowalski has political cover. Crawford's wife Helen provides intellectual partnership and shared vulnerability. His son must never know where the family came from."
+            psychologicalProfile: "Corveth is the system's guilty secret—a bourgeois expert kept on because the Revolution needs people who can actually run an economy. He has adapted completely, married into respectability, produced a son who believes in socialism. But he knows what he is, and he knows they might remember someday. His competition with Kovarn is ideological as well as personal—Corveth has competence, Kovarn has political cover. Corveth's wife Helen provides intellectual partnership and shared vulnerability. His son must never know where the family came from."
         )
     }
 
-    // MARK: - Gregory Mason Biography
+    // MARK: - Mattis Marvane Biography
 
     private func createMasonBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "mason",
-            fullName: "Gregory Thomas Mason",
-            aliases: ["Comrade Mason"],
+            fullName: "Mattis Marvane",
+            aliases: ["Comrade Marvane"],
             ageCategory: "middle-aged",
-            birthPlace: "Fitzgerald City, Zone 2",
+            birthPlace: "Torvesk, the Torvesk Belt",
             isDeceased: false,
             education: [
                 EducationEntry(
-                    institution: "Fitzgerald City Secondary School",
+                    institution: "Torvesk Secondary School",
                     years: "before the Revolution",
                     degree: nil,
                     notes: "Unremarkable student, remarkable survivor"
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "after the Revolution", position: "Junior Clerk", location: "Fitzgerald City", significance: "First position—utterly unremarkable"),
-                BiographyCareerEvent(era: "during the Purges", position: "Administrative Officer", location: "The Capital", significance: "Survived by being inoffensive"),
-                BiographyCareerEvent(era: "present day", position: "Deputy Chairman of Council of Ministers", location: "The Capital", significance: "Rose through pure survival")
+                BiographyCareerEvent(era: "after the Revolution", position: "Junior Clerk", location: "Torvesk", significance: "First position—utterly unremarkable"),
+                BiographyCareerEvent(era: "during the Purges", position: "Administrative Officer", location: "Kestrane", significance: "Survived by being inoffensive"),
+                BiographyCareerEvent(era: "present day", position: "Deputy Chairman of Council of Ministers", location: "Kestrane", significance: "Rose through pure survival")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Thomas Mason",
+                    name: "Thomas Marvane",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Office Clerk",
@@ -1867,7 +1867,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Elizabeth Mason (née Wright)",
+                    name: "Elizabeth Marvane (née Wright)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Schoolteacher",
@@ -1875,7 +1875,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Patricia Mason (née Bennett)",
+                    name: "Patricia Marvane (née Bennett)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Housewife",
@@ -1884,15 +1884,15 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "Thomas Mason Jr.",
+                        name: "Thomas Marvane Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Factory Worker",
-                        notes: "Works in Zone 2. Gregory visited once in five years.",
+                        notes: "Works in the Torvesk Belt. Gregory visited once in five years.",
                         isSecret: false
                     ),
                     FamilyMember(
-                        name: "Elizabeth Mason",
+                        name: "Elizabeth Marvane",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Teacher",
@@ -1900,7 +1900,7 @@ class CharacterBiographyProvider {
                         isSecret: false
                     ),
                     FamilyMember(
-                        name: "Patricia Mason Jr.",
+                        name: "Patricia Marvane Jr.",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Student",
@@ -1930,7 +1930,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "mason_guilt",
                     title: "The Survivor's Silence",
-                    fullContent: "Mason watched colleagues fall during every purge—some he could have defended with a word, some he could have warned with a gesture. He did nothing. He wasn't a denouncer, but his silence was enough. The faces of the fallen visit him at night. His stamp collection is how he doesn't think about them.",
+                    fullContent: "Marvane watched colleagues fall during every purge—some he could have defended with a word, some he could have warned with a gesture. He did nothing. He wasn't a denouncer, but his silence was enough. The faces of the fallen visit him at night. His stamp collection is how he doesn't think about them.",
                     discoveryDifficulty: 3,
                     evidenceLocations: ["His own conscience", "The memories of survivors"],
                     potentialConsequences: "More psychological than political—he already judges himself",
@@ -1947,19 +1947,19 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Sweaty, anxious, always looking for the safe position. Rumpled suits, nervous hands. The face of a man who has spent his life being afraid.",
-            psychologicalProfile: "Mason's greatest achievement is survival. He has outlasted purges, waves, campaigns, and movements by being utterly unremarkable. He never takes positions, never makes enemies, never stands out. His family is kept deliberately separate from his work—they are hostages to fortune he cannot afford to risk. His stamp collection is his only passion. He will retire someday and no one will remember he existed, which is exactly his goal."
+            psychologicalProfile: "Marvane's greatest achievement is survival. He has outlasted purges, waves, campaigns, and movements by being utterly unremarkable. He never takes positions, never makes enemies, never stands out. His family is kept deliberately separate from his work—they are hostages to fortune he cannot afford to risk. His stamp collection is his only passion. He will retire someday and no one will remember he existed, which is exactly his goal."
         )
     }
 
-    // MARK: - Irene Sullivan Biography
+    // MARK: - Senna Sulvar Biography
 
     private func createSullivanBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "sullivan_i",
-            fullName: "Irene Margaret Sullivan",
-            aliases: ["Comrade Sullivan", "Minister Sullivan"],
+            fullName: "Senna Sulvar",
+            aliases: ["Comrade Sulvar", "Minister Sulvar"],
             ageCategory: "middle-aged",
-            birthPlace: "Fitzgerald City, Zone 2",
+            birthPlace: "Torvesk, the Torvesk Belt",
             isDeceased: false,
             education: [
                 EducationEntry(
@@ -1976,13 +1976,13 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "before the Revolution", position: "Textile Worker", location: "Fitzgerald City", significance: "Third generation in the mills"),
-                BiographyCareerEvent(era: "during the Revolution", position: "Union Organizer", location: "Fitzgerald City", significance: "Led mill workers in the Revolution"),
-                BiographyCareerEvent(era: "present day", position: "Minister of Light Industry", location: "The Capital", significance: "Still fights for realistic quotas")
+                BiographyCareerEvent(era: "before the Revolution", position: "Textile Worker", location: "Torvesk", significance: "Third generation in the mills"),
+                BiographyCareerEvent(era: "during the Revolution", position: "Union Organizer", location: "Torvesk", significance: "Led mill workers in the Revolution"),
+                BiographyCareerEvent(era: "present day", position: "Minister of Light Industry", location: "Kestrane", significance: "Still fights for realistic quotas")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Michael Sullivan",
+                    name: "Michael Sulvar",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Mill Worker",
@@ -1990,15 +1990,15 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Rose Sullivan (née O'Brien)",
+                    name: "Rose Sulvar (née O'Brien)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Mill Worker",
-                    notes: "Lawrence strike organizer. Died before the Revolution. Irene keeps her union card.",
+                    notes: "Larrith strike organizer. Died before the Revolution. Irene keeps her union card.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "James Sullivan",
+                    name: "James Sulvar",
                     relation: "Husband",
                     status: "Alive",
                     occupation: "Factory Manager",
@@ -2007,7 +2007,7 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "Michael Sullivan Jr.",
+                        name: "Michael Sulvar Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Factory Engineer",
@@ -2015,7 +2015,7 @@ class CharacterBiographyProvider {
                         isSecret: false
                     ),
                     FamilyMember(
-                        name: "Rose Sullivan",
+                        name: "Rose Sulvar",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Student",
@@ -2026,11 +2026,11 @@ class CharacterBiographyProvider {
                 siblings: [],
                 extendedFamily: [
                     FamilyMember(
-                        name: "Margaret Sullivan (grandmother)",
+                        name: "Ilse Tolvane (grandmother)",
                         relation: "Grandmother",
                         status: "Deceased",
                         occupation: "Seamstress",
-                        notes: "Died in the Triangle Shirtwaist Fire. The family never forgot.",
+                        notes: "Died in the Torvesk Mill No. 3 Fire. The family never forgot.",
                         isSecret: false
                     )
                 ]
@@ -2046,7 +2046,7 @@ class CharacterBiographyProvider {
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "before the Revolution",
                 recruitedBy: "Family tradition—born into it",
-                civilWarRole: "Union organizer in Fitzgerald City mills",
+                civilWarRole: "Union organizer in Torvesk mills",
                 purgeExperience: "Survived through genuine worker support and careful neutrality",
                 keyMoments: []
             ),
@@ -2054,7 +2054,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "sullivan_quotas",
                     title: "The Adjusted Reports",
-                    fullContent: "Sullivan has quietly adjusted production reports to protect factory managers who couldn't meet impossible quotas. If discovered, this 'falsification' could be construed as sabotage—a capital offense. She does it because someone has to keep the workers alive while the planners play with numbers.",
+                    fullContent: "Sulvar has quietly adjusted production reports to protect factory managers who couldn't meet impossible quotas. If discovered, this 'falsification' could be construed as sabotage—a capital offense. She does it because someone has to keep the workers alive while the planners play with numbers.",
                     discoveryDifficulty: 5,
                     evidenceLocations: ["Ministry records", "Factory-level reports", "The managers she protected"],
                     potentialConsequences: "Could be charged with sabotage for protecting workers from impossible demands",
@@ -2071,19 +2071,19 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Working-class woman who carries herself with earned authority. Hands that remember the looms. Practical clothes, sensible shoes. The face of someone who has spent her life getting things done.",
-            psychologicalProfile: "Sullivan is what the Revolution was supposed to produce—a worker risen to lead workers, still connected to the factory floor. She fights daily against impossible quotas because she remembers her grandmother dying in a fire caused by locked doors and profit. Her husband understands her world. Her children carry the family tradition. She bends the rules when she has to because someone has to keep the workers alive while the ideologues argue about numbers."
+            psychologicalProfile: "Sulvar is what the Revolution was supposed to produce—a worker risen to lead workers, still connected to the factory floor. She fights daily against impossible quotas because she remembers her grandmother dying in a fire caused by locked doors and profit. Her husband understands her world. Her children carry the family tradition. She bends the rules when she has to because someone has to keep the workers alive while the ideologues argue about numbers."
         )
     }
 
-    // MARK: - Peter Collins Biography
+    // MARK: - Pell Kolvesk Biography
 
     private func createCollinsBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "collins",
-            fullName: "Peter Joseph Collins",
-            aliases: ["Comrade Collins", "Brother Peter"],
+            fullName: "Pell Kolvesk",
+            aliases: ["Comrade Kolvesk", "Brother Peter"],
             ageCategory: "middle-aged",
-            birthPlace: "Fitzgerald City, Zone 2",
+            birthPlace: "Torvesk, the Torvesk Belt",
             isDeceased: false,
             education: [
                 EducationEntry(
@@ -2094,14 +2094,14 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "before the Revolution", position: "Steel Mill Worker", location: "Fitzgerald City", significance: "Started at fourteen"),
-                BiographyCareerEvent(era: "before the Revolution", position: "Foreman", location: "Fitzgerald City", significance: "Rose through skill and personality"),
-                BiographyCareerEvent(era: "after the Revolution", position: "Factory Director", location: "Zone 2", significance: "One of the first worker-directors"),
-                BiographyCareerEvent(era: "present day", position: "First Deputy Minister of Heavy Industry", location: "The Capital", significance: "Still knows the machines")
+                BiographyCareerEvent(era: "before the Revolution", position: "Steel Mill Worker", location: "Torvesk", significance: "Started at fourteen"),
+                BiographyCareerEvent(era: "before the Revolution", position: "Foreman", location: "Torvesk", significance: "Rose through skill and personality"),
+                BiographyCareerEvent(era: "after the Revolution", position: "Factory Director", location: "the Torvesk Belt", significance: "One of the first worker-directors"),
+                BiographyCareerEvent(era: "present day", position: "First Deputy Minister of Heavy Industry", location: "Kestrane", significance: "Still knows the machines")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Joseph Collins",
+                    name: "Joseph Kolvesk",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Steelworker",
@@ -2109,7 +2109,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Mary Collins (née Flynn)",
+                    name: "Mary Kolvesk (née Flynn)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Laundress",
@@ -2117,7 +2117,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Ellen Collins (née Murphy)",
+                    name: "Ellen Kolvesk (née Murphy)",
                     relation: "Wife",
                     status: "Deceased",
                     occupation: "Factory Worker",
@@ -2126,7 +2126,7 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "Joseph Collins Jr.",
+                        name: "Joseph Kolvesk Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Ministry Official",
@@ -2136,11 +2136,11 @@ class CharacterBiographyProvider {
                 ],
                 siblings: [
                     FamilyMember(
-                        name: "Mary Collins",
+                        name: "Mary Kolvesk",
                         relation: "Sister",
                         status: "Alive",
                         occupation: "Retired Factory Worker",
-                        notes: "Lives in Zone 2. They visit when Peter can manage.",
+                        notes: "Lives in the Torvesk Belt. They visit when Peter can manage.",
                         isSecret: false
                     )
                 ],
@@ -2165,7 +2165,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "collins_drinking",
                     title: "The Hidden Bottles",
-                    fullContent: "Collins drinks more than anyone knows—hidden bottles in his office, vodka in his tea. He functions, but barely. A medical examination would reveal liver damage. He drinks to forget the gap between what he believed the Revolution would build and what it actually became. Ellen's death broke something in him that vodka can't fix.",
+                    fullContent: "Kolvesk drinks more than anyone knows—hidden bottles in his office, vodka in his tea. He functions, but barely. A medical examination would reveal liver damage. He drinks to forget the gap between what he believed the Revolution would build and what it actually became. Ellen's death broke something in him that vodka can't fix.",
                     discoveryDifficulty: 4,
                     evidenceLocations: ["His office", "Sympathetic subordinates who cover for him", "Medical records if examined"],
                     potentialConsequences: "Could be removed for medical reasons if discovered formally",
@@ -2182,19 +2182,19 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Hands still calloused from the mills. Bluff, confident manner of a man who rose from the floor. Slightly red-faced—the drinking shows to those who know. Dresses like a worker who was handed a suit.",
-            psychologicalProfile: "Collins is what happens when the Revolution keeps its promises and breaks them at the same time. He rose from the factory floor to the ministry, just as the ideology promised. But Ellen died, the quotas became impossible, and the gap between revolutionary rhetoric and industrial reality grew too wide to bridge. He drinks to forget. He works to remember why he believed. His son carries his hopes now—and his fears."
+            psychologicalProfile: "Kolvesk is what happens when the Revolution keeps its promises and breaks them at the same time. He rose from the factory floor to the ministry, just as the ideology promised. But Ellen died, the quotas became impossible, and the gap between revolutionary rhetoric and industrial reality grew too wide to bridge. He drinks to forget. He works to remember why he believed. His son carries his hopes now—and his fears."
         )
     }
 
-    // MARK: - Dr. Carpenter Biography
+    // MARK: - Dr. Karpane Biography
 
     private func createCarpenterBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "carpenter",
-            fullName: "Victoria Carpenter",
-            aliases: ["Dr. Carpenter", "Comrade Carpenter"],
+            fullName: "Teslan Karpane",
+            aliases: ["Dr. Karpane", "Comrade Karpane"],
             ageCategory: "middle-aged",
-            birthPlace: "The Capital",
+            birthPlace: "Kestrane",
             isDeceased: false,
             education: [
                 EducationEntry(
@@ -2204,20 +2204,20 @@ class CharacterBiographyProvider {
                     notes: "Daughter of engineers—education was expected"
                 ),
                 EducationEntry(
-                    institution: "University of the Capital",
+                    institution: "University of Kestrane",
                     years: "before the Revolution",
                     degree: "Doctorate in Economics",
                     notes: "One of the few women in the program"
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "before the Revolution", position: "Research Assistant", location: "University of the Capital", significance: "Academic career interrupted by Revolution"),
-                BiographyCareerEvent(era: "after the Revolution", position: "Planning Analyst", location: "State Planning Commission", significance: "Technical expertise retained"),
-                BiographyCareerEvent(era: "present day", position: "Deputy Chairman of State Planning", location: "The Capital", significance: "Actually understands the data Kowalski fabricates")
+                BiographyCareerEvent(era: "before the Revolution", position: "Research Assistant", location: "University of Kestrane", significance: "Academic career interrupted by Revolution"),
+                BiographyCareerEvent(era: "after the Revolution", position: "Planning Analyst", location: "Central Plan Office", significance: "Technical expertise retained"),
+                BiographyCareerEvent(era: "present day", position: "Deputy Chairman of State Planning", location: "Kestrane", significance: "Actually understands the data Kovarn fabricates")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Robert Carpenter",
+                    name: "Robert Karpane",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Chief Engineer, Municipal Works",
@@ -2225,7 +2225,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Eleanor Carpenter (née Harrison)",
+                    name: "Eleanor Karpane (née Harrison)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Mathematics Teacher",
@@ -2233,7 +2233,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Thomas Carpenter (né Wilson)",
+                    name: "Thomas Karpane (né Wilson)",
                     relation: "Husband",
                     status: "Alive",
                     occupation: "Physicist",
@@ -2242,7 +2242,7 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "Robert Carpenter Jr.",
+                        name: "Robert Karpane Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Engineering Student",
@@ -2254,9 +2254,9 @@ class CharacterBiographyProvider {
                 extendedFamily: []
             ),
             personalTraits: PersonalTraits(
-                vices: ["Impatience with stupidity", "Cold manner", "Visible contempt for Kowalski"],
+                vices: ["Impatience with stupidity", "Cold manner", "Visible contempt for Kovarn"],
                 virtues: ["Genuine expertise", "Honesty about data", "Actually reads the reports"],
-                fears: ["The falsified data will cause collapse", "Being blamed for Kowalski's failures", "Her son following technical path into danger"],
+                fears: ["The falsified data will cause collapse", "Being blamed for Kovarn's failures", "Her son following technical path into danger"],
                 desires: ["Accurate statistics", "Rational planning", "Professional respect"],
                 habits: ["Corrects errors publicly", "Keeps backup calculations", "Silent contempt for political appointees"],
                 beliefs: ["Numbers don't lie, people do", "Technical expertise should be valued", "Reality will assert itself eventually"]
@@ -2272,7 +2272,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "carpenter_knowledge",
                     title: "The Real Numbers",
-                    fullContent: "Carpenter knows the production statistics are fabricated—she's done the real calculations. She knows Kowalski's reports are fiction. She has kept her own records, hidden carefully. If revealed, they would expose the planning system as a fantasy built on lies. She keeps them as insurance—and because someone should know the truth.",
+                    fullContent: "Karpane knows the production statistics are fabricated—she's done the real calculations. She knows Kovarn's reports are fiction. She has kept her own records, hidden carefully. If revealed, they would expose the planning system as a fantasy built on lies. She keeps them as insurance—and because someone should know the truth.",
                     discoveryDifficulty: 6,
                     evidenceLocations: ["Her private office files", "Home safe", "Her husband (if he knows)"],
                     potentialConsequences: "Could expose the entire planning apparatus as fraud",
@@ -2283,25 +2283,25 @@ class CharacterBiographyProvider {
             quotations: [
                 CharacterQuote(
                     quote: "The data does not support that conclusion. Let me show you the actual calculations.",
-                    context: "Standard correction of Kowalski's fantasies",
+                    context: "Standard correction of Kovarn's fantasies",
                     era: nil,
                     isPublic: false
                 )
             ],
             physicalDescription: "Sharp-featured woman with the bearing of an academic. Glasses perched on her nose. The look of someone who is always calculating something.",
-            psychologicalProfile: "Carpenter is what survives of the technical class—an expert who has made herself indispensable by being genuinely competent. She despises Kowalski's fabrications because she knows the real numbers. She keeps her own records because someone should know the truth. Her family carries the engineering tradition. She serves the system not from belief but from professionalism—the work is the work, regardless of who signs the orders."
+            psychologicalProfile: "Karpane is what survives of the technical class—an expert who has made herself indispensable by being genuinely competent. She despises Kovarn's fabrications because she knows the real numbers. She keeps her own records because someone should know the truth. Her family carries the engineering tradition. She serves the system not from belief but from professionalism—the work is the work, regardless of who signs the orders."
         )
     }
 
-    // MARK: - Laura Erickson Biography
+    // MARK: - Liesa Erarn Biography
 
     private func createEricksonBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "erickson",
-            fullName: "Laura Marie Erickson",
-            aliases: ["Comrade Erickson"],
+            fullName: "Liesa Erarn",
+            aliases: ["Comrade Erarn"],
             ageCategory: "middle-aged",
-            birthPlace: "Zone 3, Agricultural Region",
+            birthPlace: "the Dalmar Interior, Agricultural Region",
             isDeceased: false,
             education: [
                 EducationEntry(
@@ -2318,36 +2318,36 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "before the Revolution", position: "Farm Worker", location: "Zone 3", significance: "Born to the land"),
-                BiographyCareerEvent(era: "after the Revolution", position: "Collective Farm Organizer", location: "Zone 3", significance: "Implemented collectivization"),
-                BiographyCareerEvent(era: "present day", position: "Deputy Director of Agricultural Planning", location: "The Capital", significance: "Fights for realistic harvest quotas")
+                BiographyCareerEvent(era: "before the Revolution", position: "Farm Worker", location: "the Dalmar Interior", significance: "Born to the land"),
+                BiographyCareerEvent(era: "after the Revolution", position: "Collective Farm Organizer", location: "the Dalmar Interior", significance: "Implemented collectivization"),
+                BiographyCareerEvent(era: "present day", position: "Deputy Director of Agricultural Planning", location: "Kestrane", significance: "Fights for realistic harvest quotas")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Erik Erickson",
+                    name: "Erik Erarn",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Farmer",
-                    notes: "Lost the family farm to collectivization. Died of 'heart failure'—actually starvation during the Zone 3 famine.",
+                    notes: "Lost the family farm to collectivization. Died of 'heart failure'—actually starvation during the the Dalmar Interior famine.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Ingrid Erickson (née Lindgren)",
+                    name: "Ingrid Erarn (née Lindgren)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Farm Wife",
-                    notes: "Died in the Zone 3 famine. Laura was in the Capital, organizing the collectivization that killed her.",
+                    notes: "Died in the the Dalmar Interior famine. Laura was in Kestrane, organizing the collectivization that killed her.",
                     isSecret: false
                 ),
                 spouse: nil,
                 children: [],
                 siblings: [
                     FamilyMember(
-                        name: "Karl Erickson",
+                        name: "Karl Erarn",
                         relation: "Brother",
                         status: "Deceased",
                         occupation: "Farmer",
-                        notes: "Died in the Zone 3 famine. His children were taken to state orphanages.",
+                        notes: "Died in the the Dalmar Interior famine. His children were taken to state orphanages.",
                         isSecret: false
                     )
                 ],
@@ -2364,17 +2364,17 @@ class CharacterBiographyProvider {
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "during the Revolution",
                 recruitedBy: "Rural organizing committee",
-                civilWarRole: "Collectivization organizer in Zone 3",
-                purgeExperience: "Survived because she was in the Capital while her family starved in the zone she helped collectivize",
+                civilWarRole: "Collectivization organizer in the Dalmar Interior",
+                purgeExperience: "Survived because she was in Kestrane while her family starved in the zone she helped collectivize",
                 keyMoments: []
             ),
             darkSecrets: [
                 DarkSecret(
                     id: "erickson_famine",
-                    title: "The Zone 3 Guilt",
-                    fullContent: "Laura was in the Capital organizing collectivization quotas when the Zone 3 famine struck. Her parents starved. Her brother died. His children were taken to orphanages. She has never found them. The policies she helped implement killed her own family. She has never recovered. She will never marry, never have children, never allow herself happiness. Her work on realistic quotas is her penance.",
+                    title: "The the Dalmar Interior Guilt",
+                    fullContent: "Laura was in Kestrane organizing collectivization quotas when the the Dalmar Interior famine struck. Her parents starved. Her brother died. His children were taken to orphanages. She has never found them. The policies she helped implement killed her own family. She has never recovered. She will never marry, never have children, never allow herself happiness. Her work on realistic quotas is her penance.",
                     discoveryDifficulty: 4,
-                    evidenceLocations: ["Zone 3 famine records", "Her own personnel file", "Anyone who knew the Erickson family"],
+                    evidenceLocations: ["the Dalmar Interior famine records", "Her own personnel file", "Anyone who knew the Erarn family"],
                     potentialConsequences: "Already known—the tragedy is her perpetual sentence",
                     whoKnows: ["kowalski"],
                     canBeUsedFor: ["understanding", "cruelty"]
@@ -2389,23 +2389,23 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Thin, worn, older than her years. The body of someone who forgets to eat. Eyes that have seen too much. The permanent sadness of someone who can never make amends.",
-            psychologicalProfile: "Erickson is living penance. She helped organize the collectivization that created the Zone 3 famine. Her family died while she sat in the Capital counting quotas. She has no family because she does not deserve one. She works on realistic harvest targets because she knows what happens when the numbers lie. Kowalski knows her brother died in the famine—he uses it to keep her in line. She serves because service is all she has left."
+            psychologicalProfile: "Erarn is living penance. She helped organize the collectivization that created the the Dalmar Interior famine. Her family died while she sat in Kestrane counting quotas. She has no family because she does not deserve one. She works on realistic harvest targets because she knows what happens when the numbers lie. Kovarn knows her brother died in the famine—he uses it to keep her in line. She serves because service is all she has left."
         )
     }
 
-    // MARK: - Major Spencer Biography
+    // MARK: - Major Spaneth Biography
 
     private func createSpencerBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "spencer",
-            fullName: "Thomas Andrew Spencer",
-            aliases: ["Major Spencer", "Comrade Spencer"],
+            fullName: "Sevrin Spaneth",
+            aliases: ["Major Spaneth", "Comrade Spaneth"],
             ageCategory: "young",
-            birthPlace: "Fitzgerald City, Zone 2",
+            birthPlace: "Torvesk, the Torvesk Belt",
             isDeceased: false,
             education: [
                 EducationEntry(
-                    institution: "Fitzgerald City Schools",
+                    institution: "Torvesk Schools",
                     years: "after the Revolution",
                     degree: nil,
                     notes: "Revolutionary-era education—ideology and practicality"
@@ -2418,13 +2418,13 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "after the Revolution", position: "Youth League Organizer", location: "Fitzgerald City", significance: "True believer from the start"),
+                BiographyCareerEvent(era: "after the Revolution", position: "Youth League Organizer", location: "Torvesk", significance: "True believer from the start"),
                 BiographyCareerEvent(era: "years later", position: "Junior Commissar", location: "Army Units", significance: "Ideological instruction"),
-                BiographyCareerEvent(era: "present day", position: "Major, Political Directorate", location: "The Capital", significance: "Rising star under Carter's notice")
+                BiographyCareerEvent(era: "present day", position: "Major, Political Directorate", location: "Kestrane", significance: "Rising star under Ozvane's notice")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Andrew Spencer",
+                    name: "Andrew Spaneth",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Railway Worker",
@@ -2432,7 +2432,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Helen Spencer (née O'Brien)",
+                    name: "Helen Spaneth (née O'Brien)",
                     relation: "Mother",
                     status: "Alive",
                     occupation: "Party Teacher",
@@ -2443,11 +2443,11 @@ class CharacterBiographyProvider {
                 children: [],
                 siblings: [
                     FamilyMember(
-                        name: "Catherine Spencer",
+                        name: "Catherine Spaneth",
                         relation: "Sister",
                         status: "Alive",
                         occupation: "Nurse",
-                        notes: "Works in military hospital. The Spencer children serve.",
+                        notes: "Works in military hospital. The Spaneth children serve.",
                         isSecret: false
                     )
                 ],
@@ -2472,7 +2472,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "spencer_doubt",
                     title: "The Growing Questions",
-                    fullContent: "Spencer still believes, but questions are starting. He's seen commissars who don't believe. He's heard stories about what really happened in the Purges. His father died a martyr—but for what exactly? He pushes the doubts down, but they're growing. If his faith breaks, he doesn't know what he'll become.",
+                    fullContent: "Spaneth still believes, but questions are starting. He's seen commissars who don't believe. He's heard stories about what really happened in the Purges. His father died a martyr—but for what exactly? He pushes the doubts down, but they're growing. If his faith breaks, he doesn't know what he'll become.",
                     discoveryDifficulty: 4,
                     evidenceLocations: ["His own behavior", "Private journal if he keeps one"],
                     potentialConsequences: "Crisis of faith could turn him reformer or cynic",
@@ -2489,36 +2489,36 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Young, fit, eager. The face of someone who hasn't been broken yet. Clean uniform, straight posture, earnest eyes.",
-            psychologicalProfile: "Spencer is the true believer the Revolution was supposed to produce—raised in the faith, shaped by his father's martyrdom, genuinely committed to the cause. Carter sees his younger self in Spencer and worries for him. Fletcher sees useful idealism. Spencer himself is starting to notice the gap between rhetoric and reality, but he's not ready to admit it. His mother's faith sustains him. His father's memory drives him. The system will either break him or change him."
+            psychologicalProfile: "Spaneth is the true believer the Revolution was supposed to produce—raised in the faith, shaped by his father's martyrdom, genuinely committed to the cause. Ozvane sees his younger self in Spaneth and worries for him. Fessane sees useful idealism. Spaneth himself is starting to notice the gap between rhetoric and reality, but he's not ready to admit it. His mother's faith sustains him. His father's memory drives him. The system will either break him or change him."
         )
     }
 
-    // MARK: - Colonel Bodine Biography
+    // MARK: - Colonel Bodeth Biography
 
     private func createBodineBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "bodine",
-            fullName: "Robert James Bodine",
-            aliases: ["Colonel Bodine", "Bull Bodine"],
+            fullName: "Samel Bodeth",
+            aliases: ["Colonel Bodeth", "Bull Bodeth"],
             ageCategory: "middle-aged",
-            birthPlace: "Fitzgerald City, Zone 2",
+            birthPlace: "Torvesk, the Torvesk Belt",
             isDeceased: false,
             education: [
                 EducationEntry(
                     institution: "Military Academy",
                     years: "during the Revolution",
                     degree: "Officer's Commission",
-                    notes: "Trained during the Civil War—learned in combat"
+                    notes: "Trained during the Rising—learned in combat"
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "during the Revolution", position: "Militia Officer", location: "Fitzgerald City", significance: "Street fighting during the battle"),
+                BiographyCareerEvent(era: "during the Revolution", position: "Militia Officer", location: "Torvesk", significance: "Street fighting during the battle"),
                 BiographyCareerEvent(era: "after the Revolution", position: "Battalion Commander", location: "Various", significance: "Proved himself in small unit actions"),
-                BiographyCareerEvent(era: "present day", position: "Deputy Head of Military Political Directorate", location: "The Capital", significance: "Fletcher's trusted subordinate")
+                BiographyCareerEvent(era: "present day", position: "Deputy Head of Military Political Directorate", location: "Kestrane", significance: "Fessane's trusted subordinate")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "James Bodine",
+                    name: "James Bodeth",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Army Sergeant (Pre-Revolution)",
@@ -2526,7 +2526,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Martha Bodine (née Reynolds)",
+                    name: "Martha Bodeth (née Renesk)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Army Wife",
@@ -2534,16 +2534,16 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Sarah Bodine (née Mitchell)",
+                    name: "Sarah Bodeth (née Brennane)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Military Hospital Administrator",
-                    notes: "Met during the Civil War. She ran the field hospital.",
+                    notes: "Met during the Rising. She ran the field hospital.",
                     isSecret: false
                 ),
                 children: [
                     FamilyMember(
-                        name: "James Bodine Jr.",
+                        name: "James Bodeth Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Army Captain",
@@ -2551,7 +2551,7 @@ class CharacterBiographyProvider {
                         isSecret: false
                     ),
                     FamilyMember(
-                        name: "Martha Bodine",
+                        name: "Martha Bodeth",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Military Nurse",
@@ -2573,7 +2573,7 @@ class CharacterBiographyProvider {
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "during the Revolution",
                 recruitedBy: "Followed his father's lead",
-                civilWarRole: "Street fighting commander in Battle of Fitzgerald City",
+                civilWarRole: "Street fighting commander in Battle of Torvesk",
                 purgeExperience: "Kept his head down, focused on his unit",
                 keyMoments: []
             ),
@@ -2581,9 +2581,9 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "bodine_loyalty",
                     title: "The Switched Allegiance",
-                    fullContent: "Bodine's father was a career NCO in the old regime's army. He switched sides during the Revolution when it was clear who would win. Robert was old enough to understand—they survived by betrayal. The family never speaks of it. Robert's Revolutionary credentials rest on violence in Fitzgerald City, not on original belief.",
+                    fullContent: "Bodeth's father was a career NCO in the old regime's army. He switched sides during the Revolution when it was clear who would win. Robert was old enough to understand—they survived by betrayal. The family never speaks of it. Robert's Revolutionary credentials rest on violence in Torvesk, not on original belief.",
                     discoveryDifficulty: 5,
-                    evidenceLocations: ["Old army records", "His father's personnel file", "Fitzgerald City veterans who remember"],
+                    evidenceLocations: ["Old army records", "His father's personnel file", "Torvesk veterans who remember"],
                     potentialConsequences: "Could undermine his Revolutionary authenticity",
                     whoKnows: [],
                     canBeUsedFor: ["leverage", "understanding"]
@@ -2598,19 +2598,19 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Bull-necked and powerful despite his age. Soldier's bearing, soldier's hands. The kind of man troops follow into fire.",
-            psychologicalProfile: "Bodine is the simple soldier the political apparatus needs—loyal, brave, not given to questions. He doesn't understand politics and doesn't want to. His family is military going back generations—his father switched sides, his son now serves. He follows Fletcher because Fletcher gives clear orders. He worries for his son because he knows what war costs. He is valuable precisely because he doesn't think too much."
+            psychologicalProfile: "Bodeth is the simple soldier the political apparatus needs—loyal, brave, not given to questions. He doesn't understand politics and doesn't want to. His family is military going back generations—his father switched sides, his son now serves. He follows Fessane because Fessane gives clear orders. He worries for his son because he knows what war costs. He is valuable precisely because he doesn't think too much."
         )
     }
 
-    // MARK: - Wesley Thompson Biography
+    // MARK: - Oren Tolund Biography
 
     private func createThompsonBiography() -> CharacterBiography {
         return CharacterBiography(
             id: "thompson",
-            fullName: "Wesley Thompson",
-            aliases: ["Comrade Thompson", "Wes"],
+            fullName: "Oren Tolund",
+            aliases: ["Comrade Tolund", "Wes"],
             ageCategory: "middle-aged",
-            birthPlace: "Fitzgerald City, Zone 2",
+            birthPlace: "Torvesk, the Torvesk Belt",
             isDeceased: false,
             education: [
                 EducationEntry(
@@ -2627,13 +2627,13 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "before the Revolution", position: "Machine Operator", location: "Fitzgerald City", significance: "Factory floor to Union"),
-                BiographyCareerEvent(era: "during the Revolution", position: "Workers' Militia", location: "Fitzgerald City", significance: "Street fighting in the Battle"),
-                BiographyCareerEvent(era: "present day", position: "Deputy Minister of Heavy Industry", location: "The Capital", significance: "Still represents the factory floor")
+                BiographyCareerEvent(era: "before the Revolution", position: "Machine Operator", location: "Torvesk", significance: "Factory floor to Union"),
+                BiographyCareerEvent(era: "during the Revolution", position: "Workers' Militia", location: "Torvesk", significance: "Street fighting in the Battle"),
+                BiographyCareerEvent(era: "present day", position: "Deputy Minister of Heavy Industry", location: "Kestrane", significance: "Still represents the factory floor")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "George Thompson",
+                    name: "George Tolund",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Factory Worker",
@@ -2641,7 +2641,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Ada Thompson (née Williams)",
+                    name: "Ada Tolund (née Williams)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Laundress",
@@ -2649,7 +2649,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Dorothy Thompson (née Jones)",
+                    name: "Dorothy Tolund (née Jones)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Factory Floor Supervisor",
@@ -2658,7 +2658,7 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "George Thompson Jr.",
+                        name: "George Tolund Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Factory Engineer",
@@ -2666,7 +2666,7 @@ class CharacterBiographyProvider {
                         isSecret: false
                     ),
                     FamilyMember(
-                        name: "Ada Thompson",
+                        name: "Ada Tolund",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Teacher",
@@ -2676,11 +2676,11 @@ class CharacterBiographyProvider {
                 ],
                 siblings: [
                     FamilyMember(
-                        name: "Harold Thompson",
+                        name: "Harold Tolund",
                         relation: "Brother",
                         status: "Deceased",
                         occupation: "Soldier",
-                        notes: "Killed in the Battle of Fitzgerald City. Buried in the mass grave.",
+                        notes: "Killed in the Battle of Torvesk. Buried in the mass grave.",
                         isSecret: false
                     )
                 ],
@@ -2697,8 +2697,8 @@ class CharacterBiographyProvider {
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "before the Revolution",
                 recruitedBy: "Union organizers",
-                civilWarRole: "Street fighting in Battle of Fitzgerald City—lost his brother",
-                purgeExperience: "Survived through worker support and Carter's protection",
+                civilWarRole: "Street fighting in Battle of Torvesk—lost his brother",
+                purgeExperience: "Survived through worker support and Ozvane's protection",
                 keyMoments: [
                     HistoricalMoment(
                         era: "during the Revolution",
@@ -2712,10 +2712,10 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "thompson_covering",
                     title: "The Adjusted Reports",
-                    fullContent: "Thompson has covered for Sullivan's quota adjustments—he knows she fudges the numbers to protect factory managers from impossible demands. He does the same in Heavy Industry. If exposed, both could face charges of sabotage. They do it because someone has to keep the workers alive.",
+                    fullContent: "Tolund has covered for Sulvar's quota adjustments—he knows she fudges the numbers to protect factory managers from impossible demands. He does the same in Heavy Industry. If exposed, both could face charges of sabotage. They do it because someone has to keep the workers alive.",
                     discoveryDifficulty: 5,
                     evidenceLocations: ["Ministry records", "Factory-level reports", "Managers who know"],
-                    potentialConsequences: "Could be charged with sabotage alongside Sullivan",
+                    potentialConsequences: "Could be charged with sabotage alongside Sulvar",
                     whoKnows: ["sullivan_i"],
                     canBeUsedFor: ["alliance", "blackmail", "understanding"]
                 )
@@ -2729,7 +2729,7 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Scarred hands from factory work. Solid build of a man who learned work young. Face weathered by decades of industrial labor and political struggle.",
-            psychologicalProfile: "Thompson is the authentic worker voice the Revolution needs to claim legitimacy—and he knows it. He rose from the factory floor through the Battle of Fitzgerald City, lost his brother in the fighting, and earned his position in blood. He covers for Sullivan because they share the same mission: keeping workers alive while the planners play with quotas. Carter trusts him because they fought together. He visits factories because he refuses to forget where he came from. His children have the education he never got, but he worries they'll forget the struggle."
+            psychologicalProfile: "Tolund is the authentic worker voice the Revolution needs to claim legitimacy—and he knows it. He rose from the factory floor through the Battle of Torvesk, lost his brother in the fighting, and earned his position in blood. He covers for Sulvar because they share the same mission: keeping workers alive while the planners play with quotas. Ozvane trusts him because they fought together. He visits factories because he refuses to forget where he came from. His children have the education he never got, but he worries they'll forget the struggle."
         )
     }
 }

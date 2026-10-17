@@ -171,7 +171,7 @@ class DynamicEventTriggerService {
         let texts = [
             "\(patron.name) requests a private meeting.\n\n\"Comrade General Secretary, I've identified an opportunity. The foreign affairs portfolio needs restructuring. With your support, I can ensure loyal personnel fill the vacancies.\"",
             "A message from \(patron.name): \"The Standing Committee session went well. Several members have signaled support for your economic program. I've been consolidating votes.\"",
-            "\(patron.name) catches you after the morning briefing.\n\n\"Director Kowalski is retiring. I can ensure his replacement is someone loyal to us. The Security Directorate is too important to leave to chance.\""
+            "\(patron.name) catches you after the morning briefing.\n\n\"Director Kovarn is retiring. I can ensure his replacement is someone loyal to us. The Security Directorate is too important to leave to chance.\""
         ]
 
         return DynamicEvent(
@@ -1248,7 +1248,7 @@ class DynamicEventTriggerService {
             eventType: .worldNews,
             priority: .elevated,
             title: session.newspaperHeadline,
-            briefText: "The People's Congress has convened in the Capital. \(session.delegatesPresent) delegates have assembled from all zones to affirm Party policies and demonstrate the unity of the socialist state.\n\nThe delegates await the Chairman's address.",
+            briefText: "The People's Congress has convened in Kestrane. \(session.delegatesPresent) delegates have assembled from all zones to affirm Party policies and demonstrate the unity of the socialist state.\n\nThe delegates await the Chairman's address.",
             turnGenerated: game.turnNumber,
             isUrgent: false,
             responseOptions: [
@@ -1524,7 +1524,7 @@ class DynamicEventTriggerService {
                     eventType: .urgentInterruption,
                     priority: .urgent,
                     title: "DIPLOMATIC CRISIS: World tension at critical levels",
-                    briefText: "An urgent briefing arrives from the Foreign Ministry. World tension has reached \(worldTension)/100 — the international situation is extremely dangerous.\n\nMilitary attaches report increased troop movements along borders. Radio intercepts suggest Western powers are raising their readiness levels. The Soviet ambassador has requested an emergency consultation.\n\nThe People's Congress expects a response to the deteriorating situation.",
+                    briefText: "An urgent briefing arrives from the Foreign Ministry. World tension has reached \(worldTension)/100 — the international situation is extremely dangerous.\n\nMilitary attaches report increased troop movements along borders. Radio intercepts suggest Concord powers are raising their readiness levels. The Zimograd ambassador has requested an emergency consultation.\n\nThe People's Congress expects a response to the deteriorating situation.",
                     turnGenerated: game.turnNumber,
                     isUrgent: true,
                     responseOptions: [
@@ -1586,7 +1586,7 @@ class DynamicEventTriggerService {
                     ),
                     EventResponse(
                         id: "seek_allies",
-                        text: "Request Soviet mediation in the dispute",
+                        text: "Request Zimograd mediation in the dispute",
                         shortText: "Seek Mediation",
                         effects: ["internationalStanding": 2],
                         setsFlag: cooldownFlag

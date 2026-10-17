@@ -106,11 +106,11 @@ private struct PublicationTab: View {
     private var tabColor: Color {
         switch publication {
         case .state:
-            return Color(hex: "B22234")  // Soviet red
+            return Color(hex: "B22234")  // Zimograd red
         case .samizdat:
             return Color(hex: "8B4513")  // Brown/sepia
         case .foreign:
-            return Color(hex: "1E90FF")  // Blue for Western
+            return Color(hex: "1E90FF")  // Blue for Concord
         }
     }
 
@@ -175,7 +175,7 @@ struct SamizdatUnlockBanner: View {
     let stateEdition = NewspaperEdition(
         turnNumber: 14,
         publicationDate: "Second Quarter, Year 104",
-        publicationName: "The People's Voice",
+        publicationName: "The Party Daily",
         publicationType: .state,
         headline: HeadlineStory(
             headline: "FIVE-YEAR PLAN QUOTAS EXCEEDED",
@@ -211,7 +211,7 @@ struct SamizdatUnlockBanner: View {
     let stateEdition = NewspaperEdition(
         turnNumber: 5,
         publicationDate: "First Quarter, Year 105",
-        publicationName: "The People's Voice",
+        publicationName: "The Party Daily",
         publicationType: .state,
         headline: HeadlineStory(
             headline: "HARVEST COLLECTION PROCEEDS SUCCESSFULLY",

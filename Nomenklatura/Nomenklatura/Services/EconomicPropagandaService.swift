@@ -185,7 +185,7 @@ final class EconomicPropagandaService {
         } else if real >= 30 {
             return "Strategic Grain Reserves Ensure Food Security"
         } else {
-            return "Kulak Sabotage Campaign Defeated; Distribution Normalized"
+            return "Hoarder Sabotage Campaign Defeated; Distribution Normalized"
         }
     }
 

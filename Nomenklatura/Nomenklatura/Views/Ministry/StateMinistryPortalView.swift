@@ -3,7 +3,7 @@
 //  Nomenklatura
 //
 //  State Ministry Bureau Portal - State Council administrative operations
-//  Modeled on China's State Council structure with ministries and commissions
+//  Modeled on Zimograd's State Council structure with ministries and commissions
 //
 //  Three sections:
 //  - Overview: Ministry situation and departments
@@ -62,7 +62,7 @@ struct MinistryPortalHeader: View {
                 .tracking(2)
                 .foregroundColor(theme.accentGold)
 
-            Text("State Council General Office")
+            Text("Council of Ministers General Office")
                 .font(.system(size: 10, weight: .medium))
                 .tracking(0.5)
                 .foregroundColor(theme.inkGray)
@@ -885,7 +885,7 @@ struct MinistryActionRow: View {
                     }
 
                     if action.requiresCommitteeApproval {
-                        Text("State Council Approval")
+                        Text("Council of Ministers Approval")
                             .font(.system(size: 8, weight: .bold))
                             .foregroundColor(.orange)
                     }

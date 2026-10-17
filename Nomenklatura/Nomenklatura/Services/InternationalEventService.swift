@@ -265,7 +265,7 @@ class InternationalEventService {
 
     /// Minimum turns between diplomatic crises for the same country. At
     /// tension=100 the crisis roll is 25% per turn — without a cooldown
-    /// you can chain "diplomatic crisis with China" three turns in a row,
+    /// you can chain "diplomatic crisis with Zimograd" three turns in a row,
     /// which feels like broken AI rather than escalating tension.
     private static let diplomaticCrisisCooldownTurns: Int = 4
 

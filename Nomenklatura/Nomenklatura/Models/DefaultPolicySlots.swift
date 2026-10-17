@@ -882,7 +882,7 @@ extension PolicySlot {
             PolicyOption(
                 id: "surveillance_universal",
                 name: "Universal Monitoring",
-                description: "The BPS monitors all citizens through informant networks and electronic surveillance.",
+                description: "State Security monitors all citizens through informant networks and electronic surveillance.",
                 effects: PolicyEffects(
                     stabilityModifier: 10,
                     popularSupportModifier: -15,
@@ -912,7 +912,7 @@ extension PolicySlot {
             PolicyOption(
                 id: "surveillance_elite_focus",
                 name: "Elite Focus Only",
-                description: "The BPS primarily monitors Party members and officials for loyalty.",
+                description: "State Security primarily monitors Party members and officials for loyalty.",
                 effects: PolicyEffects(
                     stabilityModifier: 0,
                     popularSupportModifier: 5,
@@ -960,7 +960,7 @@ extension PolicySlot {
             PolicyOption(
                 id: "arrest_extrajudicial",
                 name: "Extrajudicial",
-                description: "The BPS can arrest and detain citizens without judicial oversight.",
+                description: "State Security can arrest and detain citizens without judicial oversight.",
                 effects: PolicyEffects(
                     stabilityModifier: 10,
                     popularSupportModifier: -20,
@@ -991,7 +991,7 @@ extension PolicySlot {
             PolicyOption(
                 id: "arrest_presidium_approval",
                 name: "Committee Approval",
-                description: "Arrest of officials requires Standing Committee approval. Citizens still subject to BPS authority.",
+                description: "Arrest of officials requires Standing Committee approval. Citizens still subject to State Security authority.",
                 effects: PolicyEffects(
                     stabilityModifier: 5,
                     eliteLoyaltyModifier: 10
@@ -1004,7 +1004,7 @@ extension PolicySlot {
             PolicyOption(
                 id: "arrest_military_tribunal",
                 name: "Military Tribunal",
-                description: "Political arrests handled by military tribunals rather than civilian BPS.",
+                description: "Political arrests handled by military tribunals rather than civilian State Security.",
                 effects: PolicyEffects(
                     stabilityModifier: 5,
                     eliteLoyaltyModifier: -10,
@@ -1021,7 +1021,7 @@ extension PolicySlot {
         let arrestSlot = PolicySlot(
             slotId: "security_arrest_authority",
             name: "Arrest Authority",
-            description: "What authority is required for the BPS to arrest citizens.",
+            description: "What authority is required for State Security to arrest citizens.",
             institution: .security,
             category: .political,
             options: arrestOptions,
@@ -1033,8 +1033,8 @@ extension PolicySlot {
         let investigationOptions = [
             PolicyOption(
                 id: "investigation_bps_self",
-                name: "BPS Self-Policing",
-                description: "The BPS investigates its own misconduct. No external oversight.",
+                name: "State Security Self-Policing",
+                description: "State Security investigates its own misconduct. No external oversight.",
                 effects: PolicyEffects(
                     stabilityModifier: 5,
                     eliteLoyaltyModifier: -10,
@@ -1049,7 +1049,7 @@ extension PolicySlot {
             PolicyOption(
                 id: "investigation_party_commission",
                 name: "Party Commission",
-                description: "A Party commission oversees BPS conduct and investigates complaints.",
+                description: "A Party commission oversees State Security conduct and investigates complaints.",
                 effects: PolicyEffects(
                     stabilityModifier: 5,
                     eliteLoyaltyModifier: 5,
@@ -1063,7 +1063,7 @@ extension PolicySlot {
             PolicyOption(
                 id: "investigation_independent",
                 name: "Independent Prosecutor",
-                description: "An independent prosecutor can investigate any state organ, including the BPS.",
+                description: "An independent prosecutor can investigate any state organ, including State Security.",
                 effects: PolicyEffects(
                     stabilityModifier: -10,
                     popularSupportModifier: 10,
@@ -1821,7 +1821,7 @@ extension PolicySlot {
             ),
             PolicyOption(
                 id: "culture_western_banned",
-                name: "Western Influences Banned",
+                name: "Concord Influences Banned",
                 description: "Foreign cultural products prohibited. Strict cultural isolation enforced.",
                 effects: PolicyEffects(
                     stabilityModifier: 10,
@@ -2135,7 +2135,7 @@ extension PolicySlot {
             PolicyOption(
                 id: "international_parallel",
                 name: "Parallel Institutions",
-                description: "Create alternative socialist international organizations to rival Western ones.",
+                description: "Create alternative socialist international organizations to rival Concord ones.",
                 effects: PolicyEffects(
                     stabilityModifier: 0,
                     economicOutputModifier: -10,

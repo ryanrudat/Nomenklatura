@@ -60,7 +60,7 @@ final class SamizdatGenerator {
         "The Chronicle",
         "Voice of Truth",
         "The Witness",
-        "Free America",
+        "Dark Screen",
         "The Underground Bulletin",
         "Typed Pages",
         "Carbon Copy",
@@ -205,7 +205,7 @@ final class SamizdatGenerator {
                 characterTitle: character.title,
                 fateType: .disappeared,
                 euphemism: "The truth behind the official story",
-                fullReport: "\(character.name) did not simply 'retire for health reasons' as state media claims. Sources report they were taken from their home by Bureau of People's Security agents. Their current whereabouts remain unknown. We remember them.",
+                fullReport: "\(character.name) did not simply 'retire for health reasons' as state media claims. Sources report they were taken from their home by State Security Commission agents. Their current whereabouts remain unknown. We remember them.",
                 isRehabilitating: false
             )
         }

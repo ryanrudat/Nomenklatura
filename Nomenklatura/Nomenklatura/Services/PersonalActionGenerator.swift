@@ -231,7 +231,7 @@ final class PersonalActionGenerator {
                     id: "root_out_informant",
                     category: .securePosition,
                     title: "Root out the informant at home",
-                    description: "Your sources say someone in your household reports to the BPS. Confront them — whatever it costs.",
+                    description: "Your sources say someone in your household reports to State Security. Confront them — whatever it costs.",
                     costAP: 2,
                     riskLevel: .low,
                     requirements: ActionRequirements(minNetwork: 50),

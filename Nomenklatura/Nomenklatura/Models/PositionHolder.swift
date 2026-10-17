@@ -90,7 +90,7 @@ enum PositionEndReason: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// Euphemistic Soviet/CCP-style description
+    /// Euphemistic Zimograd/CCP-style description
     var euphemism: String {
         switch self {
         case .promoted: return "elevated to greater responsibilities"

@@ -2784,7 +2784,7 @@ class CharacterAgencyService {
                 if action == .curryFavor { bonus += 10 }
 
             case .exceedException:
-                // Stakhanovite overachievement behavior
+                // Pacesetter overachievement behavior
                 if action == .setProductionQuota { bonus += 30 }
                 if action == .seekProtection { bonus += 15 }
                 if action == .curryFavor { bonus += 15 }
@@ -4303,7 +4303,7 @@ enum NPCActionCategory: String {
     case scheming           // Original 12 political scheming actions
     case foreignAffairs     // MFA track governance
     case economicPlanning   // Gosplan track governance
-    case security           // BPS track governance
+    case security           // State Security track governance
     case administration     // CoM track governance
     case partyWork          // CC track governance
     case militaryPolitical  // MPA track governance

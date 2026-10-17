@@ -113,7 +113,7 @@ struct FactionDot: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("With Names").font(.headline)
             HStack(spacing: 6) {
-                Text("Wallace")
+                Text("Valesk")
                     .font(.system(size: 12))
                 FactionBadge(factionId: "old_guard")
             }

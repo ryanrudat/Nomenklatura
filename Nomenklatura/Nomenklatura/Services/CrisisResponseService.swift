@@ -552,7 +552,7 @@ final class CrisisResponseService {
             id: "western_imf_loan",
             crisisType: .treasuryCrisis,
             label: "[WESTERN LOAN]",
-            shortDescription: "Accept Western credit. The patron will hear about it.",
+            shortDescription: "Accept Concord credit. The patron will hear about it.",
             costAP: 2,
             costTreasury: 0,
             requiresDecreeCharge: false,
@@ -561,7 +561,7 @@ final class CrisisResponseService {
             onSuccess: ["treasury": 80, "patronFavor": -15, "internationalStanding": 5],
             onFailure: ["treasury": 20, "patronFavor": -10],
             setsFlags: ["western_loan_taken"],
-            narrativeSuccess: "Western lenders offered access. Your patron disapproves, but the wire clears.",
+            narrativeSuccess: "Concord lenders offered access. Your patron disapproves, but the wire clears.",
             narrativeFailure: "Terms collapse over conditions. A token disbursement lands; the patron noticed anyway."
         )
     ]

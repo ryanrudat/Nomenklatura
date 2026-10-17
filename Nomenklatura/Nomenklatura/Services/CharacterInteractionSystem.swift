@@ -513,7 +513,7 @@ class CharacterInteractionSystem {
             ))
         }
 
-        // TIER 8: Recruit as Asset (Position 5+ OR BPS at 3+)
+        // TIER 8: Recruit as Asset (Position 5+ OR State Security at 3+)
         // Turn them into an informant or active supporter
         if (playerPosition >= 5 || (isInBPS && playerPosition >= 3)) && !isPatron {
             let riskLevel: RiskLevel = isRival ? .high : .medium
@@ -537,7 +537,7 @@ class CharacterInteractionSystem {
                     "The recruitment attempt fails. Worse, \(character.name) may now view you as a threat."
                 ],
                 flavorText: isInBPS
-                    ? "Your BPS connections make recruitment easier."
+                    ? "Your State Security connections make recruitment easier."
                     : "Everyone has a price. Find theirs.",
                 minPositionIndex: isInBPS ? 3 : 5
             ))
@@ -636,7 +636,7 @@ class CharacterInteractionSystem {
             successChance += 0.1
         }
 
-        // BPS bonus for recruitment
+        // State Security bonus for recruitment
         if isInBPS && interaction.id.contains("recruit") {
             successChance += 0.15
         }
@@ -862,7 +862,7 @@ class CharacterInteractionSystem {
             ))
         }
 
-        // TIER 3: Request Surveillance (Position 3+ OR BPS member at 2+)
+        // TIER 3: Request Surveillance (Position 3+ OR State Security member at 2+)
         // Formal surveillance through security apparatus
         if playerPosition >= 3 || (isInBPS && playerPosition >= 2) {
             let riskLevel: RiskLevel = playerPosition >= 4 ? .low : .medium
@@ -886,14 +886,14 @@ class CharacterInteractionSystem {
                     "Your request goes unanswered. It seems to have disappeared into bureaucratic limbo."
                 ],
                 flavorText: isInBPS
-                    ? "Your BPS connections make this easier."
+                    ? "Your State Security connections make this easier."
                     : "The Bureau has eyes and ears everywhere—if they choose to use them.",
                 minPositionIndex: isInBPS ? 2 : 3
             ))
         }
 
-        // TIER 4: Order Full Investigation (Position 5+ OR BPS at 4+)
-        // Full BPS investigation with access to archives, interrogation of contacts
+        // TIER 4: Order Full Investigation (Position 5+ OR State Security at 4+)
+        // Full State Security investigation with access to archives, interrogation of contacts
         if playerPosition >= 5 || (isInBPS && playerPosition >= 4) {
             interactions.append(CharacterInteraction(
                 id: "investigate_full_\(character.templateId)",
@@ -919,7 +919,7 @@ class CharacterInteractionSystem {
             ))
         }
 
-        // TIER 5: Access Archives (Position 4+ OR BPS at 3+)
+        // TIER 5: Access Archives (Position 4+ OR State Security at 3+)
         // Search old files, look for skeletons in closets
         if playerPosition >= 4 || (isInBPS && playerPosition >= 3) {
             interactions.append(CharacterInteraction(
@@ -996,7 +996,7 @@ class CharacterInteractionSystem {
             successChance -= 0.1 // Full investigation is harder
         }
 
-        // BPS bonus
+        // State Security bonus
         if isInBPS {
             successChance += 0.15
         }
@@ -1223,7 +1223,7 @@ class CharacterInteractionSystem {
         return genericSecrets
     }
 
-    /// Check if player is in Bureau of People's Security track
+    /// Check if player is in State Security Commission track
     private func isPlayerInStateProtection(game: Game) -> Bool {
         // Check if player's current position track is security services
         // This would be set based on career choices
@@ -1589,7 +1589,7 @@ class CharacterInteractionSystem {
                 costAP: 1,
                 effects: [:],
                 successNarratives: [
-                    "Your complaint is reviewed by the Party Control Commission. \(character.name) is summoned for questioning.",
+                    "Your complaint is reviewed by the Central Discipline Commission. \(character.name) is summoned for questioning.",
                     "The formal channels prove effective. An official inquiry into \(character.name) begins.",
                     "'We take such matters seriously,' the commissioner says. \(character.name)'s file grows thicker."
                 ],
@@ -1607,7 +1607,7 @@ class CharacterInteractionSystem {
         }
 
         // TIER 3: Official Denunciation (Position 5+)
-        // Direct power - use BPS/Party apparatus
+        // Direct power - use State Security/Party apparatus
         if playerPosition >= 5 {
             interactions.append(CharacterInteraction(
                 id: "denounce_official_\(character.templateId)",
@@ -1921,9 +1921,9 @@ class CharacterInteractionSystem {
             costAP: 1,
             effects: ["stability": -3, "eliteLoyalty": -5],
             successNarratives: [
-                "\(character.name) will contribute to agricultural development in the Plains Zone.",
+                "\(character.name) will contribute to agricultural development in the Dalmar Interior Zone.",
                 "'For health reasons,' the announcement says. \(character.name) departs within the hour.",
-                "A one-way ticket to the Northern Reaches. \(character.name)'s career in the Capital is over."
+                "A one-way ticket to the Northern Reaches. \(character.name)'s career in Kestrane is over."
             ],
             failureNarratives: [
                 "\(character.name) has too many allies. The exile order is quietly shelved.",
@@ -3098,7 +3098,7 @@ extension CharacterInteractionSystem {
             if turnsElapsed < 2 {
                 return TrialPhaseResult(
                     phase: .confessionExtraction,
-                    narrative: "Interrogation of \(trial.defendantName) continues in the cellars of State Protection.",
+                    narrative: "Interrogation of \(trial.defendantName) continues in the cellars of State Security Commission.",
                     headline: nil,
                     nextPhase: nil
                 )

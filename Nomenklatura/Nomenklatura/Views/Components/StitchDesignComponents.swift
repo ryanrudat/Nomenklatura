@@ -3,7 +3,7 @@
 //  Nomenklatura
 //
 //  Reusable UI components inspired by Stitch designs
-//  Soviet bureaucratic aesthetic with modern polish
+//  Zimograd bureaucratic aesthetic with modern polish
 //
 
 import SwiftUI

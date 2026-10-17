@@ -261,12 +261,12 @@ struct BureauHeadInfo {
 
     private static func defaultTitle(for bureau: ExpandedCareerTrack) -> String {
         switch bureau {
-        case .securityServices: return "Director, State Protection"
+        case .securityServices: return "Director, State Security Commission"
         case .economicPlanning: return "Chairman, Planning Committee"
         case .partyApparatus: return "Head, Organization Department"
         case .foreignAffairs: return "Minister, Foreign Affairs"
         case .militaryPolitical: return "Chief, Political Department"
-        case .stateMinistry: return "Premier, State Council"
+        case .stateMinistry: return "Premier, Council of Ministers"
         default: return "Senior Official"
         }
     }

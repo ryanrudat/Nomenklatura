@@ -557,7 +557,7 @@ struct CompactTimelineWidget: View {
         events: [
             CareerEvent(turn: 1, type: .joined, title: "Joined the Party", description: "Your career begins", statSnapshot: ["standing": 50]),
             CareerEvent(turn: 5, type: .promotion, title: "Promoted to Department Head", description: "Advanced in rank", statSnapshot: ["standing": 65]),
-            CareerEvent(turn: 8, type: .patronChange, title: "Gained Patron", description: "Wallace has taken you under his protection", statSnapshot: ["standing": 70], characterName: "Gen. Wallace"),
+            CareerEvent(turn: 8, type: .patronChange, title: "Gained Patron", description: "Valesk has taken you under his protection", statSnapshot: ["standing": 70], characterName: "Gen. Valesk"),
             CareerEvent(turn: 12, type: .crisis, title: "Industrial Crisis", description: "Production targets missed", statSnapshot: ["standing": 62]),
             CareerEvent(turn: 15, type: .purge, title: "Survived Purge", description: "Close call with State Security", statSnapshot: ["standing": 58])
         ],

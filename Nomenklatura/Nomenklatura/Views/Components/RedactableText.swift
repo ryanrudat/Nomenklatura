@@ -54,7 +54,7 @@ struct RedactableText: View {
         RedactableText("Marshal Volkov is disloyal.")
 
         Text("Long text (unrevealed)").font(.caption).foregroundColor(.secondary)
-        RedactableText("The Minister of Defense reports unusual troop concentrations near the Polish border, with three divisions moving eastward under cover of a scheduled exercise.")
+        RedactableText("The Minister of Defense reports unusual troop concentrations near the Korvath border, with three divisions moving westward under cover of a scheduled exercise.")
             .frame(maxWidth: 360, alignment: .leading)
 
         Text("Custom font + color").font(.caption).foregroundColor(.secondary)
@@ -88,7 +88,7 @@ struct RedactableText: View {
     VStack(alignment: .leading, spacing: 16) {
         Text("Tap to reveal each line").font(.caption).foregroundColor(.secondary)
         RedactableText("Line one: routine border sighting.")
-        RedactableText("Line two: intercepted cipher from Warsaw.")
+        RedactableText("Line two: intercepted cipher from Varhal.")
         RedactableText("Line three: troop concentration confirmed.")
     }
     .padding()

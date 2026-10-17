@@ -389,7 +389,7 @@ struct NarrativeContinueButton: View {
         category: .routineDay,
         format: .narrative,
         briefing: "The morning passes without incident. You review agricultural reports, approve routine personnel transfers, and initial a stack of requisition forms. The rhythms of bureaucracy continue unabated.",
-        presenterName: "Secretary Peterson",
+        presenterName: "Secretary Petresk",
         presenterTitle: "Administrative Assistant",
         narrativeConclusion: "Another day in the machinery of the state."
     )
@@ -407,7 +407,7 @@ struct NarrativeContinueButton: View {
         templateId: "tension_1",
         category: .tensionBuilder,
         format: .narrative,
-        briefing: "\"Have you heard about Comrade Wallace?\" The whisper comes from nowhere and everywhere. \"They say the investigators visited his apartment last night. His wife hasn't been seen since...\"",
+        briefing: "\"Have you heard about Comrade Valesk?\" The whisper comes from nowhere and everywhere. \"They say the investigators visited his apartment last night. His wife hasn't been seen since...\"",
         presenterName: "A colleague",
         presenterTitle: nil,
         narrativeConclusion: "You file this information away, wondering what it portends."

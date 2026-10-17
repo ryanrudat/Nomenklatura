@@ -157,14 +157,14 @@ enum PartyOrgan: String, Codable, CaseIterable {
     case centralPartySchool     // Cadre training
     case secretariat            // Daily operations
     case generalOffice          // Administrative support
-    case disciplineInspection   // Internal discipline (overlaps with BPS)
+    case disciplineInspection   // Internal discipline (overlaps with State Security)
 
     var displayName: String {
         switch self {
         case .organizationDept: return "Organization Department"
         case .propagandaDept: return "Propaganda Department"
-        case .unitedFrontDept: return "United Front Work Dept"
-        case .centralPartySchool: return "Central Party School"
+        case .unitedFrontDept: return "Common Cause Department"
+        case .centralPartySchool: return "Vanguard Institute"
         case .secretariat: return "Secretariat"
         case .generalOffice: return "General Office"
         case .disciplineInspection: return "Discipline Inspection"

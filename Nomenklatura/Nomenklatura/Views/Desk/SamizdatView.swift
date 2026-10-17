@@ -278,11 +278,11 @@ private enum SamizdatColors {
             )
         ],
         characterFateReport: CharacterFateReport(
-            characterName: "Deputy Minister Kowalski",
+            characterName: "Deputy Minister Kovarn",
             characterTitle: "Ministry of Heavy Industry",
             fateType: .disappeared,
             euphemism: "The truth behind the official story",
-            fullReport: "Kowalski did not simply 'retire for health reasons' as state media claims. Sources report he was taken from his home by Bureau of People's Security agents. His current whereabouts remain unknown.",
+            fullReport: "Kovarn did not simply 'retire for health reasons' as state media claims. Sources report he was taken from his home by State Security Commission agents. His current whereabouts remain unknown.",
             isRehabilitating: false
         ),
         propagandaPiece: "DESTROY AFTER READING. Possession of this document is a crime against the state."

@@ -2,13 +2,13 @@
 //  StateMinistryAction.swift
 //  Nomenklatura
 //
-//  State Ministry Bureau action definitions following State Council structure.
+//  State Ministry Bureau action definitions following Council of Ministers structure.
 //  Models the machinery of state governance: ministries, commissions, and administration.
 //
-//  Based on China's State Council (国务院) structure:
-//  - Premier leads the State Council
+//  Based on Zimograd's Council of Ministers (国务院) structure:
+//  - Premier leads the Council of Ministers
 //  - Vice Premiers oversee policy areas
-//  - State Councilors manage coordination
+//  - Council of Ministersors manage coordination
 //  - Ministers run individual ministries
 //  - Commissions outrank ministries and coordinate across sectors
 //
@@ -17,7 +17,7 @@ import Foundation
 
 // MARK: - State Ministry Action Category
 
-/// Position-gated categories for state ministry actions following State Council hierarchy
+/// Position-gated categories for state ministry actions following Council of Ministers hierarchy
 enum StateMinistryActionCategory: String, Codable, CaseIterable {
     case clerk           // Position 1-2: Ministry clerk, junior bureaucrat
     case officer         // Position 2-3: Section officer, department staff
@@ -32,7 +32,7 @@ enum StateMinistryActionCategory: String, Codable, CaseIterable {
         case .officer: return "Section Officer"
         case .director: return "Division Director"
         case .minister: return "Vice Minister"
-        case .stateCouncilor: return "State Councilor"
+        case .stateCouncilor: return "Council of Ministersor"
         case .premier: return "Premier Level"
         }
     }
@@ -54,7 +54,7 @@ enum StateMinistryActionCategory: String, Codable, CaseIterable {
         case .officer: return "Division Staff"
         case .director: return "Bureau Director"
         case .minister: return "Vice Minister/Director-General"
-        case .stateCouncilor: return "Minister/State Councilor"
+        case .stateCouncilor: return "Minister/Council of Ministersor"
         case .premier: return "Vice Premier/Premier"
         }
     }
@@ -73,9 +73,9 @@ enum StateMinistryActionCategory: String, Codable, CaseIterable {
 
 // MARK: - Ministry Department
 
-/// Government departments and commissions under the State Council
+/// Government departments and commissions under the Council of Ministers
 enum MinistryDepartment: String, Codable, CaseIterable {
-    case generalOffice          // State Council General Office - coordination
+    case generalOffice          // Council of Ministers General Office - coordination
     case developmentReform      // National Development and Reform Commission
     case finance                // Ministry of Finance
     case industry               // Ministry of Industry and Information Technology
@@ -333,7 +333,7 @@ struct StateMinistryAction: Identifiable, Codable {
             failureEffects: MinistryEffects(standingChange: -5, patronFavorChange: -2)
         ),
 
-        // TIER 5-6: State Councilor/Minister Actions
+        // TIER 5-6: Council of Ministersor/Minister Actions
         StateMinistryAction(
             id: "coordinate_commission_work",
             name: "Coordinate Commission Work",
@@ -359,9 +359,9 @@ struct StateMinistryAction: Identifiable, Codable {
         // TIER 7+: Premier Level Actions
         StateMinistryAction(
             id: "chair_executive_meeting",
-            name: "Chair State Council Executive Meeting",
-            description: "Lead State Council executive session",
-            detailedDescription: "Chair the State Council Executive Meeting that guides government work between plenary sessions. This is the heart of executive power in the state apparatus.",
+            name: "Chair Council of Ministers Executive Meeting",
+            description: "Lead Council of Ministers executive session",
+            detailedDescription: "Chair the Council of Ministers Executive Meeting that guides government work between plenary sessions. This is the heart of executive power in the state apparatus.",
             iconName: "person.3.sequence.fill",
             actionVerb: "Chair",
             category: .premier,
@@ -381,9 +381,9 @@ struct StateMinistryAction: Identifiable, Codable {
 
         StateMinistryAction(
             id: "issue_state_council_decree",
-            name: "Issue State Council Decree",
+            name: "Issue Council of Ministers Decree",
             description: "Promulgate binding administrative decree",
-            detailedDescription: "Issue a State Council decree with the force of law throughout the state apparatus. Decrees can reshape policy and demonstrate the full weight of your authority.",
+            detailedDescription: "Issue a Council of Ministers decree with the force of law throughout the state apparatus. Decrees can reshape policy and demonstrate the full weight of your authority.",
             iconName: "scroll.fill",
             actionVerb: "Decree",
             category: .premier,

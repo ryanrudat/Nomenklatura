@@ -165,7 +165,7 @@ struct ActionCardView: View {
         PersonalAction(
             id: "plant_ally",
             category: .buildNetwork,
-            title: "Plant ally in Wallace's department",
+            title: "Plant ally in Valesk's department",
             description: "Cultivate an informant.",
             costAP: 1,
             riskLevel: .low,

@@ -572,7 +572,7 @@ enum DeathTone {
     case darklyComic    // Black humor
     case ironic         // Karma/poetic justice
     case bureaucratic   // Coldly administrative
-    case absurd         // Soviet absurdism
+    case absurd         // Zimograd absurdism
 }
 
 struct DeathNotification {

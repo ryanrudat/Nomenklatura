@@ -790,9 +790,9 @@ struct EventTypeHelpView: View {
         eventType: .patronDirective,
         priority: .elevated,
         title: "A Word of Caution",
-        briefText: "Director Wallace catches your eye across the corridor and gestures toward a private office.\n\n\"Be careful, Comrade General Secretary,\" they say quietly. \"Opposition is building. Our coalition needs to show strength.\"",
+        briefText: "Chairman Valesk catches your eye across the corridor and gestures toward a private office.\n\n\"Be careful, Comrade General Secretary,\" they say quietly. \"Opposition is building. Our coalition needs to show strength.\"",
         initiatingCharacterId: UUID(),
-        initiatingCharacterName: "Director Wallace",
+        initiatingCharacterName: "Chairman Valesk",
         turnGenerated: 5,
         isUrgent: false,
         responseOptions: [

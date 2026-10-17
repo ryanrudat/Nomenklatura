@@ -112,7 +112,7 @@ struct BriefingPaperView: View {
         // Map character names to asset names
         // Returns nil if no custom portrait exists (will use initials fallback)
         let nameToAsset: [String: String] = [
-            "Director Wallace": "WallacePortrait",
+            "Chairman Valesk": "WallacePortrait",
             "Sasha": "SashaPortrait",
             // Add more as portraits are created
         ]
@@ -417,7 +417,7 @@ struct BriefingPaperView: View {
     let scenario = Scenario(
         templateId: "test",
         briefing: "\"Comrade, we have a situation. The line workers at the Torvesk fab have stopped production. They claim the new quotas are impossible. Already the local party secretary is blaming 'counter-revolutionary elements.' If we don't act, this spreads.\"",
-        presenterName: "Director Wallace",
+        presenterName: "Chairman Valesk",
         presenterTitle: "Head of State Security",
         options: []
     )

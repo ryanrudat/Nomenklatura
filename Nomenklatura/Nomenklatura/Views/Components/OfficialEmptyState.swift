@@ -4,7 +4,7 @@
 //
 //  Themed empty-state view for lists that have no content.
 //  Replaces generic "No entries" text with brutalist-bureaucratic stamps
-//  in keeping with the Soviet political-thriller aesthetic.
+//  in keeping with the Zimograd political-thriller aesthetic.
 //
 
 import SwiftUI

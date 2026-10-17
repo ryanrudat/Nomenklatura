@@ -480,7 +480,7 @@ final class NewspaperGenerator {
             HeadlineStory(
                 headline: "WORLD TENSION RISES TO \(tensionLevel) LEVELS",
                 subheadline: "Imperialist Provocations Threaten Global Peace",
-                body: "International tensions have reached \(tensionLevel.lowercased()) levels as aggressive posturing by Western powers threatens global stability. The Socialist Republic calls on all peace-loving nations to resist imperialist warmongering. The People's Armed Forces remain vigilant.",
+                body: "International tensions have reached \(tensionLevel.lowercased()) levels as aggressive posturing by Concord powers threatens global stability. The Socialist Republic calls on all peace-loving nations to resist imperialist warmongering. The People's Armed Forces remain vigilant.",
                 category: .international
             ),
             HeadlineStory(
@@ -736,7 +736,7 @@ final class NewspaperGenerator {
             HeadlineStory(
                 headline: "ALLIANCE EXERCISES CONCLUDE SUCCESSFULLY",
                 subheadline: "Socialist Defense Capabilities Demonstrated",
-                body: "Joint military exercises with fraternal socialist nations have concluded, demonstrating the unshakeable unity of the socialist camp. Western observers noted the high readiness of participating forces.",
+                body: "Joint military exercises with fraternal socialist nations have concluded, demonstrating the unshakeable unity of the socialist camp. Concord observers noted the high readiness of participating forces.",
                 category: .military
             ),
             HeadlineStory(
@@ -748,7 +748,7 @@ final class NewspaperGenerator {
             HeadlineStory(
                 headline: "MILITARY PARADE CELEBRATES REVOLUTIONARY HERITAGE",
                 subheadline: "Modern Equipment on Display",
-                body: "Crowds gathered in the Capital to witness the annual parade showcasing the strength of the People's Army. The display underscored the nation's commitment to defending socialist achievements.",
+                body: "Crowds gathered in Kestrane to witness the annual parade showcasing the strength of the People's Army. The display underscored the nation's commitment to defending socialist achievements.",
                 category: .military
             )
         ]
@@ -760,7 +760,7 @@ final class NewspaperGenerator {
             HeadlineStory(
                 headline: "WESTERN PROVOCATIONS CONDEMNED",
                 subheadline: "The Socialist Republic Remains Committed to Peace",
-                body: "The Foreign Ministry has issued a strong protest against recent provocative actions by imperialist forces near our borders. Despite Western aggression, the People's Socialist Republic maintains its peaceful foreign policy.",
+                body: "The Foreign Ministry has issued a strong protest against recent provocative actions by imperialist forces near our borders. Despite Concord aggression, the People's Socialist Republic maintains its peaceful foreign policy.",
                 category: .international
             ),
             HeadlineStory(
@@ -880,7 +880,7 @@ final class NewspaperGenerator {
             ),
             NewspaperStory(
                 headline: "Cultural Exchange with Fraternal Nations",
-                brief: "Delegation from \(game.alliedCountries.randomElement(using: &rng)?.name ?? "Germany") begins cultural tour of the Socialist Republic.",
+                brief: "Delegation from \(game.alliedCountries.randomElement(using: &rng)?.name ?? "Zimograd") begins cultural tour of the Socialist Republic.",
                 importance: 2
             ),
             NewspaperStory(
@@ -978,7 +978,7 @@ final class NewspaperGenerator {
 
         if worldTension > 60 {
             stories.append(NewspaperStory(
-                headline: "Cold War Tensions Escalate",
+                headline: "the long frost between the blocs Tensions Escalate",
                 brief: "Global powers on edge as international tension index reaches \(worldTension). The Socialist Republic calls for peaceful resolution.",
                 importance: 4
             ))
@@ -1029,7 +1029,7 @@ final class NewspaperGenerator {
 
                 if let hostile = hostiles.randomElement(using: &rng) {
                     stories.append(NewspaperStory(
-                        headline: "Western Powers Condemn PSR Actions",
+                        headline: "Concord Powers Condemn PSR Actions",
                         brief: "\(hostile.name) and allied nations issue predictable protests against the Socialist Republic's sovereign decisions.",
                         importance: 2
                     ))
@@ -1072,7 +1072,7 @@ final class NewspaperGenerator {
             ("Comrade Baltas", "Party Secretary, Northern District"),
             ("Colonel Richter", "Border Guards Command"),
             ("Professor Moravec", "Academy of Sciences"),
-            ("Director Steinberg", "State Planning Commission")
+            ("Director Steinberg", "Central Plan Office")
         ]
 
         guard let (name, title) = names.randomElement(using: &rng) else { return nil }
@@ -1141,13 +1141,13 @@ final class NewspaperGenerator {
 
         // Fall back to dynamic news using actual country names
         let hostileCountries = game.hostileCountries
-        let hostileName1 = hostileCountries.first?.name ?? "United Kingdom"
-        let hostileName2 = hostileCountries.dropFirst().first?.name ?? "Canada"
+        let hostileName1 = hostileCountries.first?.name ?? "Commonwealth Islands"
+        let hostileName2 = hostileCountries.dropFirst().first?.name ?? "the Meridian Republic"
 
         let news = [
             "The imperialist blockade of socialist nations continues to fail as they demonstrate the resilience of revolutionary construction.",
             "Workers in \(hostileName1) and \(hostileName2) face increasing unemployment as the contradictions of the bourgeois system deepen.",
-            "Liberation forces in the Commonwealth colonies report significant advances against colonial oppressors.",
+            "Liberation forces in the Commonwealth colonies report significant advances against Regency oppressors.",
             "Economic crisis grips \(hostileName1) as inflation erodes working-class living standards.",
             "Peace advocates across the world call for an end to the imperialist arms race.",
             "Newly liberated territories look to the Socialist Republic's model for development guidance."
@@ -1282,13 +1282,13 @@ final class NewspaperGenerator {
                 HeadlineStory(
                     headline: "PEOPLE'S CONGRESS OPENS \(sessionOrdinal.uppercased()) SESSION",
                     subheadline: "\(delegateCount) Delegates Gather in Great Hall",
-                    body: "Amid scenes of revolutionary enthusiasm, the \(sessionOrdinal) session of the People's Congress opened today in the Great Hall of the People. Delegates representing workers, peasants, soldiers, and intellectuals from every province assembled to conduct the people's business. The session will hear reports from the Central Committee and approve the state budget.",
+                    body: "Amid scenes of revolutionary enthusiasm, the \(sessionOrdinal) session of the People's Congress opened today in the Assembly Hall. Delegates representing workers, peasants, soldiers, and intellectuals from every province assembled to conduct the people's business. The session will hear reports from the Central Committee and approve the state budget.",
                     category: .political
                 ),
                 HeadlineStory(
                     headline: "GREAT HALL WELCOMES PEOPLE'S REPRESENTATIVES",
                     subheadline: "Congress Session Begins with Stirring Ceremony",
-                    body: "The People's Congress convened this morning with the singing of the Internationale and a moment of remembrance for revolutionary martyrs. General Secretary's opening remarks called for unity in the face of challenges. \(delegateCount) delegates stand ready to fulfill their constitutional duty.",
+                    body: "The People's Congress convened this morning with the singing of the Anthem of Labour and a moment of remembrance for revolutionary martyrs. General Secretary's opening remarks called for unity in the face of challenges. \(delegateCount) delegates stand ready to fulfill their constitutional duty.",
                     category: .political
                 ),
                 HeadlineStory(
@@ -1423,7 +1423,7 @@ final class NewspaperGenerator {
             HeadlineStory(
                 headline: "GREAT HALL DARKENS AS CONGRESS CLOSES",
                 subheadline: "Delegates Carry the Party Line to the Provinces",
-                body: "The Great Hall of the People stands empty tonight after the close of the \(session.sessionNumber.ordinalString) Congress. The orchestra played the anthem. The newsreel cameras stopped. Delegates board trains for their provinces, the Party line in their luggage.",
+                body: "The Assembly Hall stands empty tonight after the close of the \(session.sessionNumber.ordinalString) Congress. The orchestra played the anthem. The newsreel cameras stopped. Delegates board trains for their provinces, the Party line in their luggage.",
                 category: .political
             )
         ]
@@ -1441,7 +1441,7 @@ final class NewspaperGenerator {
             HeadlineStory(
                 headline: "PREPARATIONS UNDERWAY FOR CONGRESS",
                 subheadline: "Great Hall Readied for Historic Gathering",
-                body: "Workers are preparing the Great Hall of the People for the upcoming Congress session. Accommodation has been arranged for delegates from distant provinces. The Political Bureau has approved the draft agenda, which includes reports on socialist construction progress.",
+                body: "Workers are preparing the Assembly Hall for the upcoming Congress session. Accommodation has been arranged for delegates from distant provinces. The Political Bureau has approved the draft agenda, which includes reports on socialist construction progress.",
                 category: .political
             ),
             HeadlineStory(
@@ -1691,7 +1691,7 @@ final class NewspaperGenerator {
             return HeadlineStory(
                 headline: "IMPERIALIST PLOTS THWARTED",
                 subheadline: "Foreign Ministry Vigilance Protects National Interests",
-                body: "Through decisive action by \(officialName) and the Foreign Ministry, attempts by Western powers to extend influence in \(countryName) have been successfully countered. Socialist diplomacy proves superior to bourgeois intrigue.",
+                body: "Through decisive action by \(officialName) and the Foreign Ministry, attempts by Concord powers to extend influence in \(countryName) have been successfully countered. Socialist diplomacy proves superior to bourgeois intrigue.",
                 category: .international
             )
 

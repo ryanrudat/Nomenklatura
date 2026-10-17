@@ -117,7 +117,7 @@ struct RedStarBadge: View {
     }
 }
 
-#Preview("Soviet Icons") {
+#Preview("Zimograd Icons") {
     ScrollView {
         VStack(alignment: .leading, spacing: 24) {
             Text("TAB BAR ICONS")

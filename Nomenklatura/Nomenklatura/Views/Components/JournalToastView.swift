@@ -165,8 +165,8 @@ extension View {
                 entry: JournalEntry(
                     turnDiscovered: 5,
                     category: .personalityReveal,
-                    title: "Character Insight: Director Wallace",
-                    content: "You have come to understand Director Wallace's true nature..."
+                    title: "Character Insight: Chairman Valesk",
+                    content: "You have come to understand Chairman Valesk's true nature..."
                 )
             ),
             onDismiss: {}

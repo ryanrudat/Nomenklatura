@@ -56,7 +56,7 @@ struct PersonalSecurityView: View {
                         .tracking(2)
                         .foregroundColor(theme.inkBlack)
 
-                    Text("State Protection Bureau File")
+                    Text("State Security Commission Bureau File")
                         .font(.system(size: 10))
                         .foregroundColor(theme.inkGray)
                 }
@@ -604,7 +604,7 @@ struct PersonalClassificationStamp: View {
                 .tracking(1)
                 .foregroundColor(stampColor)
 
-            Text("BPS FILE")
+            Text("State Security FILE")
                 .font(.system(size: 7, weight: .medium))
                 .tracking(0.5)
                 .foregroundColor(theme.inkGray)

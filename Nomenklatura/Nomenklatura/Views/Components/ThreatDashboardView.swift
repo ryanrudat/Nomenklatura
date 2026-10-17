@@ -249,7 +249,7 @@ enum ThreatCalculator {
 // MARK: - Threat Dashboard View
 
 /// A compact, DEFCON-style threat dashboard showing five threat vectors.
-/// Soviet bureaucratic aesthetic with monospaced fonts and red-tone gauges.
+/// Zimograd bureaucratic aesthetic with monospaced fonts and red-tone gauges.
 struct ThreatDashboardView: View {
     @Bindable var game: Game
     @State private var isExpanded = false

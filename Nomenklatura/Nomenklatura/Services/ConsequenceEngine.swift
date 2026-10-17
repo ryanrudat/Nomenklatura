@@ -685,7 +685,7 @@ class ConsequenceEngine {
 
                 \(consequence.description)
 
-                The distant zones and territories feel the effects of decisions made in the Capital. \
+                The distant zones and territories feel the effects of decisions made in Kestrane. \
                 Not all of them appreciate the attention.
                 """
 

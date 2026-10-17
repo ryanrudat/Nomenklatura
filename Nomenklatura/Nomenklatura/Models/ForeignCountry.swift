@@ -56,7 +56,7 @@ enum PoliticalBloc: String, Codable, CaseIterable {
 enum GovernmentType: String, Codable, CaseIterable {
     case communistState         // Single-party communist
     case socialistRepublic      // Socialist with some pluralism
-    case liberalDemocracy       // Western-style democracy
+    case liberalDemocracy       // Concord-style democracy
     case constitutionalMonarchy // Monarch + parliament
     case authoritarianRepublic  // Nominal republic, actual dictatorship
     case militaryJunta          // Military rule

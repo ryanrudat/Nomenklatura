@@ -3,7 +3,7 @@
 //  Nomenklatura
 //
 //  Official-looking credential/ID card showing the player's bureau identity.
-//  Soviet-inspired government aesthetic with seals, stamps, and visual hierarchy.
+//  Zimograd-inspired government aesthetic with seals, stamps, and visual hierarchy.
 //
 
 import SwiftUI

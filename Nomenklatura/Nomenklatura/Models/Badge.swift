@@ -174,7 +174,7 @@ struct BadgeRegistry {
         BadgeDefinition(
             id: "sword_and_shield",
             name: "Sword and Shield",
-            description: "Become Director of State Protection",
+            description: "Become Chair of the State Security Commission",
             tier: .elite,
             category: .position,
             iconName: "shield.fill",

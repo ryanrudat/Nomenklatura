@@ -51,7 +51,7 @@ struct MinistryEffect {
 
     var isVacant: Bool { holder == nil }
 
-    /// "Minister Collins: efficiency +2/turn" — the line the Gosplan screens show.
+    /// "Minister Kolvesk: efficiency +2/turn" — the line the Gosplan screens show.
     var headline: String {
         let drift = efficiencyDrift >= 0 ? "+\(efficiencyDrift)" : "\(efficiencyDrift)"
         guard let holder else { return "\(postTitle) vacant: efficiency \(drift)/turn" }

@@ -47,7 +47,7 @@ final class Game {
     var industrialOutput: Int
     var foodSupply: Int
     var internationalStanding: Int
-    var worldTension: Int = 30             // 0-100, Cold War baseline tension (HIGH is bad)
+    var worldTension: Int = 30             // 0-100, the long frost between the blocs baseline tension (HIGH is bad)
     var militaryReadiness: Int = 50        // 0-100, armed forces preparedness
 
     // Personal Stats (0-100)
@@ -560,13 +560,13 @@ enum GameStatus: String, Codable, CaseIterable {
 
 enum CareerTrack: String, Codable, CaseIterable, Sendable {
     case shared     // Positions before branching (Party Official, Junior Politburo) and after merging (Deputy Gen Sec, Gen Sec)
-    case capital    // Central apparatus in the Capital - ministries, Politburo politics
+    case capital    // Central apparatus in Kestrane - ministries, Politburo politics
     case regional   // Provincial/Republic governance - regional first secretaries
 
     var displayName: String {
         switch self {
         case .shared: return "Party"
-        case .capital: return "The Capital"
+        case .capital: return "Kestrane"
         case .regional: return "Provincial"
         }
     }
@@ -576,7 +576,7 @@ enum CareerTrack: String, Codable, CaseIterable, Sendable {
         case .shared:
             return "The common path all Party members travel"
         case .capital:
-            return "The halls of power in the Capital - ministries, committees, and Politburo intrigue"
+            return "The halls of power in Kestrane - ministries, committees, and Politburo intrigue"
         case .regional:
             return "The distant zones and territories - where you build your own power base"
         }

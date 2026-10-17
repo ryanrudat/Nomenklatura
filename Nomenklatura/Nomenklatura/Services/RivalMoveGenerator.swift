@@ -455,7 +455,7 @@ final class RivalMoveGenerator {
             return [
                 (
                     "\(rivalName) was seen at the foreign embassy reception.",
-                    "Longer conversations than protocol required. The Western ambassador is a careful reader of internal politics. He left with an impression, and that impression will travel."
+                    "Longer conversations than protocol required. The Concord ambassador is a careful reader of internal politics. He left with an impression, and that impression will travel."
                 ),
                 (
                     "A back-channel has opened to a neighbouring capital.",

@@ -3,7 +3,7 @@
 //  Nomenklatura
 //
 //  Visual emblems and seals for the three core bureaus.
-//  Soviet-inspired official government aesthetics.
+//  Zimograd-inspired official government aesthetics.
 //
 
 import SwiftUI

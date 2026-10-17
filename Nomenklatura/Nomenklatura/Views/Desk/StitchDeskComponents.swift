@@ -1127,7 +1127,7 @@ struct EndTurnConfirmationSheet: View {
         PendingActionCard(
             category: "Personnel",
             title: "Review: Agent K's Report",
-            description: "Field operative K has submitted the weekly intelligence briefing from the Western border.",
+            description: "Field operative K has submitted the weekly intelligence briefing from the Concord border.",
             onView: {}
         )
     }

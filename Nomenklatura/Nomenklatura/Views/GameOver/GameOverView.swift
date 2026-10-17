@@ -445,7 +445,7 @@ struct DynastyCard: View {
 
     return GameOverView(
         game: game,
-        endReason: "Your patron has turned against you. Wallace's men arrive at dawn. Your political career—and perhaps your life—is over.",
+        endReason: "Your patron has turned against you. Valesk's men arrive at dawn. Your political career—and perhaps your life—is over.",
         onNewGame: {},
         onMainMenu: {}
     )

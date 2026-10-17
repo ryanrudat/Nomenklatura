@@ -4,7 +4,7 @@
 //
 //  Renders narrative text with character names as tappable links
 //  Parses text to identify known character names and makes them interactive
-//  Also detects potential character names via Soviet/bureaucratic title patterns
+//  Also detects potential character names via Zimograd/bureaucratic title patterns
 //
 
 import SwiftUI
@@ -19,7 +19,7 @@ struct ClickableNarrativeText: View {
 
     @Environment(\.theme) var theme
 
-    // MARK: - Soviet/Bureaucratic Title Patterns
+    // MARK: - Zimograd/Bureaucratic Title Patterns
 
     /// Title patterns for detecting potential character names
     private static let titlePatterns: [String] = [
@@ -44,7 +44,7 @@ struct ClickableNarrativeText: View {
         let escapedPatterns = sortedPatterns.map { NSRegularExpression.escapedPattern(for: $0) }
         let titlePattern = escapedPatterns.joined(separator: "|")
         // Match: Title + one or two capitalized words
-        // e.g., "Minister Wallace", "Director Ivan Petrov", "Comrade Chen"
+        // e.g., "Minister Valesk", "Director Ivan Petrov", "Comrade Chen"
         let pattern = "\\b(\(titlePattern))\\s+([A-Z][a-z]+)(?:\\s+([A-Z][a-z]+))?\\b"
         return try? NSRegularExpression(pattern: pattern, options: [])
     }()
@@ -282,7 +282,7 @@ struct CharacterSheetOverlay: ViewModifier {
         if let character = game.characters.first(where: { $0.name.lowercased() == name.lowercased() }) {
             return character
         }
-        // Try partial match (e.g., "Wallace" matches "Minister Wallace")
+        // Try partial match (e.g., "Valesk" matches "Minister Valesk")
         if let character = game.characters.first(where: {
             $0.name.lowercased().contains(name.lowercased()) ||
             name.lowercased().contains($0.name.lowercased())
@@ -292,7 +292,7 @@ struct CharacterSheetOverlay: ViewModifier {
         return nil
     }
 
-    /// Parse title and name from a detected name string like "Deputy Minister Graham"
+    /// Parse title and name from a detected name string like "Deputy Minister Gravane"
     private func parsePotentialCharacter(_ fullName: String) -> (title: String?, name: String) {
         // Sort by length (longest first) to match "Deputy Minister" before "Minister"
         let sortedPatterns = Self.titlePatterns.sorted { $0.count > $1.count }
@@ -394,7 +394,7 @@ struct CharacterSheetOverlayModifier: ViewModifier {
         if let character = game.characters.first(where: { $0.name.lowercased() == name.lowercased() }) {
             return character
         }
-        // Try partial match (e.g., "Wallace" matches "Minister Wallace")
+        // Try partial match (e.g., "Valesk" matches "Minister Valesk")
         if let character = game.characters.first(where: {
             $0.name.lowercased().contains(name.lowercased()) ||
             name.lowercased().contains($0.name.lowercased())
@@ -485,7 +485,7 @@ extension View {
 // MARK: - Preview
 
 #Preview {
-    let text = "Minister Wallace approaches you after the morning briefing. Director Mercer has been asking questions about your background."
+    let text = "Minister Valesk approaches you after the morning briefing. Director Mercer has been asking questions about your background."
 
     return VStack {
         Text("Demo - names should be clickable:")

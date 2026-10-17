@@ -41,7 +41,7 @@ struct CodexEntry: Codable, Identifiable, Hashable {
 
 enum CodexCategory: String, Codable, CaseIterable, Hashable {
     case factions       // Player-selectable political factions
-    case institutions   // "The Party", "Politburo", "Bureau of People's Security"
+    case institutions   // "The Party", "Politburo", "State Security Commission"
     case concepts       // "Socialist Realism", "Five-Year Plan"
     case history        // "The Revolution", "The Great Purge"
     case characters     // NPC entries (unlocked when met)
@@ -139,7 +139,7 @@ class CodexDatabase {
 
                 Youth League cadres are respected for their abilities but often lack the elite connections that open doors in the upper echelons. They are outsiders to the aristocratic factions—meritocrats in a system that rewards bloodlines alongside achievement.
 
-                In the factional struggles of the Politburo, Youth League alumni tend toward pragmatic alliances. They support policies that reward competence and open pathways for talented commoners. Their natural enemies are the Princelings, whose inherited privilege threatens the meritocratic ideal.
+                In the factional struggles of the Politburo, Youth League alumni tend toward pragmatic alliances. They support policies that reward competence and open pathways for talented commoners. Their natural enemies are the the Red Families, whose inherited privilege threatens the meritocratic ideal.
 
                 "We earned our positions. Can they say the same?"
                 """,
@@ -149,16 +149,16 @@ class CodexDatabase {
 
             CodexEntry(
                 id: "princelings",
-                term: "Princelings",
+                term: "the Red Families",
                 shortDescription: "Red Aristocracy - descendants of revolutionary heroes",
                 fullDescription: """
-                The Princelings are descendants of the Revolution's founders and heroes—a "Red Aristocracy" whose parents fought in the Revolutionary War and built the People's Socialist Republic. Their names carry weight in every corridor of power; doors open for them that remain closed to others.
+                The the Red Families are descendants of the Revolution's founders and heroes—a "Red Aristocracy" whose parents fought in the Revolutionary War and built the People's Socialist Republic. Their names carry weight in every corridor of power; doors open for them that remain closed to others.
 
                 Princeling networks span the highest levels of Party, military, and security services. They grew up together in exclusive compounds, attended the same schools, and married into each other's families. Their loyalty is primarily to each other and to preserving their inherited status.
 
-                In factional terms, Princelings defend the privileges of the elite against reform movements and meritocratic challenges. They are vulnerable to anti-corruption campaigns—their wealth and connections make tempting targets when political winds shift.
+                In factional terms, the Red Families defend the privileges of the elite against reform movements and meritocratic challenges. They are vulnerable to anti-corruption campaigns—their wealth and connections make tempting targets when political winds shift.
 
-                "My father died storming the colonial capital. What did yours do?"
+                "My father died storming the Regency capital. What did yours do?"
                 """,
                 category: .factions,
                 relatedEntries: ["youth_league", "nomenklatura", "revolution"]
@@ -203,7 +203,7 @@ class CodexDatabase {
                 term: "People's Provincial Administration",
                 shortDescription: "Provincial Networks - power built far from the capital",
                 fullDescription: """
-                Regional faction leaders built their careers in the provinces, far from the intrigues of The Capital. They cultivated loyal networks among local officials, factory directors, and Party secretaries. When they arrived in the corridors of central power, they brought armies of supporters.
+                Regional faction leaders built their careers in the provinces, far from the intrigues of Kestrane. They cultivated loyal networks among local officials, factory directors, and Party secretaries. When they arrived in the corridors of central power, they brought armies of supporters.
 
                 The regional power base provides both strength and vulnerability. Regional patrons can mobilize resources and personnel beyond the reach of capital elites. But they are also viewed as outsiders with "provincial thinking"—unsophisticated, parochial, and potentially disloyal to central authority.
 
@@ -259,7 +259,7 @@ class CodexDatabase {
 
                 The position carries no term limits. A General Secretary rules until death, incapacitation, or—rarely—removal by his own colleagues. The succession process is notoriously opaque; when a General Secretary falls, the resulting power vacuum can reshape the entire political landscape.
 
-                The current General Secretary resides in the Mitchell Compound, a fortified estate in central The Capital. His every word is treated as policy. His favor can elevate a minor official to the heights of power; his displeasure can mean exile, imprisonment, or worse.
+                The current General Secretary resides in the Brennane Compound, a fortified estate in central Kestrane. His every word is treated as policy. His favor can elevate a minor official to the heights of power; his displeasure can mean exile, imprisonment, or worse.
 
                 "We are all servants of the Party. The General Secretary is simply the first servant."
                 """,
@@ -269,10 +269,10 @@ class CodexDatabase {
 
             CodexEntry(
                 id: "state_protection",
-                term: "Bureau of People's Security",
+                term: "State Security Commission",
                 shortDescription: "The secret police and intelligence service",
                 fullDescription: """
-                The Bureau of People's Security (BPS) is the PSR's feared security apparatus, responsible for internal surveillance, counterintelligence, and the suppression of dissent. Every citizen knows the Bureau's reputation; few speak of it openly.
+                The State Security Commission is the PSR's feared security apparatus, responsible for internal surveillance, counterintelligence, and the suppression of dissent. Every citizen knows the Bureau's reputation; few speak of it openly.
 
                 The Bureau maintains files on millions of citizens. Its informant network penetrates every workplace, apartment block, and social organization. To be "invited for a conversation" by Bureau officers is to face the possibility of never returning home.
 
@@ -306,11 +306,11 @@ class CodexDatabase {
                 term: "People's Army",
                 shortDescription: "The armed forces of the PSR",
                 fullDescription: """
-                The People's Army stands as one of the larger military forces in its region. Numbering in the hundreds of thousands, it maintains conventional forces, a modest navy, and an air force equipped with Soviet-supplied aircraft.
+                The People's Army stands as one of the larger military forces in its region. Numbering in the hundreds of thousands, it maintains conventional forces, a modest navy, and an air force equipped with Zimograd-supplied aircraft.
 
                 The Army's officer corps is deeply intertwined with the Party—political commissars serve alongside military commanders at every level, ensuring ideological reliability. Yet the military also maintains its own institutional culture and interests, sometimes at odds with civilian leadership.
 
-                Historically, the Army has been a kingmaker in the PSR's politics. No General Secretary can rule without its acquiescence; those who threaten military prerogatives do so at their peril. General Raymond Carter, the current Deputy General Secretary, exemplifies the blurred line between military and political authority.
+                Historically, the Army has been a kingmaker in the PSR's politics. No General Secretary can rule without its acquiescence; those who threaten military prerogatives do so at their peril. Arvel Ozvane, the current Deputy General Secretary, exemplifies the blurred line between military and political authority.
 
                 "The Party commands the gun, but the gun has its own ideas."
                 """,
@@ -341,7 +341,7 @@ class CodexDatabase {
                 term: "Five-Year Plan",
                 shortDescription: "The economic planning framework",
                 fullDescription: """
-                The PSR's economy operates according to Five-Year Plans—comprehensive documents setting production targets for every sector of the economy. The State Planning Commission coordinates the plan, attempting to balance competing demands for resources across thousands of enterprises.
+                The PSR's economy operates according to Five-Year Plans—comprehensive documents setting production targets for every sector of the economy. The Central Plan Office coordinates the plan, attempting to balance competing demands for resources across thousands of enterprises.
 
                 Fulfilling plan targets is the primary measure of success for economic officials. Quotas must be met—or exceeded—regardless of the human cost. Officials who fail to meet targets face disgrace; those who exceed them earn medals and promotions.
 
@@ -360,7 +360,7 @@ class CodexDatabase {
                 fullDescription: """
                 Socialist Realism is the only permitted artistic style in the Socialist Republic. Art must be "national in form, socialist in content"—depicting the heroic struggles of workers and peasants, the wise leadership of the Party, and the inevitable triumph of socialism.
 
-                The doctrine emerged from the cultural campaigns following the Revolution, which suppressed all forms of artistic experimentation as "bourgeois formalism." Approved works celebrate collective labor, military valor, and Party loyalty. Abstract art and Western influences are condemned as decadent.
+                The doctrine emerged from the cultural campaigns following the Revolution, which suppressed all forms of artistic experimentation as "bourgeois formalism." Approved works celebrate collective labor, military valor, and Party loyalty. Abstract art and Concord influences are condemned as decadent.
 
                 For artists, Socialist Realism is both constraint and protection. Those who master the approved style enjoy state patronage; those who deviate face censorship or worse. A few push boundaries carefully, encoding subtle critiques within acceptable forms.
 
@@ -376,9 +376,9 @@ class CodexDatabase {
                 term: "The Revolution",
                 shortDescription: "The founding event of the PSR",
                 fullDescription: """
-                The Revolution transformed a colonial territory into a socialist republic. Following years of exploitation by foreign powers, workers and peasants rose against the old order, establishing the People's Socialist Republic from the ashes of colonial rule.
+                The Revolution transformed a Regency territory into a socialist republic. Following years of exploitation by foreign powers, workers and peasants rose against the old order, establishing the People's Socialist Republic from the ashes of the Regency.
 
-                The Revolutionary War period saw fierce fighting between the revolutionary councils and colonial forces. The Soviet Union provided crucial aid—weapons, advisors, and supplies—turning the tide in favor of the revolutionaries.
+                The Revolutionary War period saw fierce fighting between the revolutionary councils and Regency forces. The Zimograd provided crucial aid—weapons, advisors, and supplies—turning the tide in favor of the revolutionaries.
 
                 Today, the Revolution is the founding myth of the PSR. Every citizen knows its official history—though the actual events have been revised many times to reflect current political needs. Heroes become villains, and villains become non-persons, depending on the prevailing line.
 
@@ -393,9 +393,9 @@ class CodexDatabase {
                 term: "The Consolidation Purges",
                 shortDescription: "The terror of the early years",
                 fullDescription: """
-                The Consolidation Purges were a period of mass political repression following the Revolution's victory. Hundreds of thousands were arrested, imprisoned, or executed on charges of collaboration with the colonial regime, sabotage, and counter-revolutionary conspiracy.
+                The Consolidation Purges were a period of mass political repression following the Revolution's victory. Hundreds of thousands were arrested, imprisoned, or executed on charges of collaboration with the Regency regime, sabotage, and counter-revolutionary conspiracy.
 
-                The Purges began as a campaign against colonial officials and collaborators but spiraled into generalized terror. Suspected enemies confessed to impossible crimes in show trials. Military officers were shot as spies. Ordinary citizens disappeared for a careless word.
+                The Purges began as a campaign against Regency officials and collaborators but spiraled into generalized terror. Suspected enemies confessed to impossible crimes in show trials. Military officers were shot as spies. Ordinary citizens disappeared for a careless word.
 
                 The Purges permanently traumatized society. Trust became impossible; denunciation became a survival strategy. Even decades later, the memory shapes political behavior—officials know that today's loyalty may not protect against tomorrow's terror.
 
@@ -426,16 +426,16 @@ class CodexDatabase {
 
             CodexEntry(
                 id: "fitzgerald",
-                term: "Chairman Robert Fitzgerald",
+                term: "Chairman Lorin Kest",
                 shortDescription: "First General Secretary - Father of the Republic",
                 fullDescription: """
-                Robert Fitzgerald was a factory worker who became the first General Secretary of the PSR. Born to immigrant parents in a cramped tenement in what would become Fitzgerald City, he lost his father to a factory accident at age twelve. By twenty, he was organizing wildcat strikes; by thirty, he led the largest union local in the industrial zone.
+                Lorin Kest was a factory worker who became the first General Secretary of the PSR. Born to immigrant parents in a cramped tenement in what would become Torvesk, he lost his father to a factory accident at age twelve. By twenty, he was organizing wildcat strikes; by thirty, he led the largest union local in the industrial zone.
 
-                When revolutionary ferment spread through the factories, Fitzgerald transformed from labor organizer to revolutionary leader. His gift was making revolutionary ideas sound like common sense. "We're not asking for the moon," he'd say at rallies. "We're asking for what our labor already earns." He personally led the Fitzgerald City column in the March on the Capital and stood on the steps of the People's House to proclaim the Republic.
+                When revolutionary ferment spread through the factories, Kest transformed from labor organizer to revolutionary leader. His gift was making revolutionary ideas sound like common sense. "We're not asking for the moon," he'd say at rallies. "We're asking for what our labor already earns." He personally led the Torvesk column in the March on Kestrane and stood on the steps of the People's House to proclaim the Republic.
 
-                As General Secretary, Fitzgerald walked an impossible line. He protected many during the early Purges—"These are our people, not enemies"—but signed death warrants when political necessity demanded. He built the Youth League as a meritocratic counterweight to emerging elite families. He chose Harold Mitchell as his successor.
+                As General Secretary, Kest walked an impossible line. He protected many during the early Purges—"These are our people, not enemies"—but signed death warrants when political necessity demanded. He built the Youth League as a meritocratic counterweight to emerging elite families. He chose Teodar Brennane as his successor.
 
-                Several years after the Revolution's victory, Fitzgerald collapsed at his desk. Official cause: heart attack. He was in apparent good health. Every official biography celebrates him. Every faction claims his mantle. And everyone wonders: what really happened?
+                Several years after the Revolution's victory, Kest collapsed at his desk. Official cause: heart attack. He was in apparent good health. Every official biography celebrates him. Every faction claims his mantle. And everyone wonders: what really happened?
 
                 "The Chairman lives in all of us who carry forward the Revolution."
                 """,
@@ -446,18 +446,18 @@ class CodexDatabase {
 
             CodexEntry(
                 id: "steele",
-                term: "General Marcus Steele",
-                shortDescription: "Hero of Fitzgerald City (executed during the Purges)",
+                term: "General Marcus Stavrane",
+                shortDescription: "Hero of Torvesk (executed during the Purges)",
                 fullDescription: """
-                Marcus Steele was the Revolution's greatest military commander—and its most dangerous man. A former colonial army officer who resigned in disgust after being ordered to fire on striking workers, Steele brought professional military expertise to the revolutionary militias.
+                Marcus Stavrane was the Revolution's greatest military commander—and its most dangerous man. A former Regency army officer who resigned in disgust after being ordered to fire on striking workers, Stavrane brought professional military expertise to the revolutionary militias.
 
-                The Battle of Fitzgerald City was his masterpiece. Outnumbered three to one, he turned the city's factories and tenements into death traps for colonial forces. Forty thousand died in those brutal months; when it was over, the industrial heartland belonged to the Revolution.
+                The Battle of Torvesk was his masterpiece. Outnumbered three to one, he turned the city's factories and tenements into death traps for Regency forces. Forty thousand died in those brutal months; when it was over, the industrial heartland belonged to the Revolution.
 
-                During the Border Wars that followed, Steele commanded the offensives that secured the nation's frontiers. His troops worshipped him. His officers feared him. And the Party—the civilian Party—grew increasingly nervous about a general more popular than any politician.
+                During the Border Wars that followed, Stavrane commanded the offensives that secured the nation's frontiers. His troops worshipped him. His officers feared him. And the Party—the civilian Party—grew increasingly nervous about a general more popular than any politician.
 
-                During the Purges, Steele was arrested on charges of "military conspiracy with foreign powers." The Trial of the Thirty-Six saw 36 senior officers accused. Steele alone refused to confess. "History will judge," he said as they led him to execution.
+                During the Purges, Stavrane was arrested on charges of "military conspiracy with foreign powers." The Trial of the Thirty-Six saw 36 senior officers accused. Stavrane alone refused to confess. "History will judge," he said as they led him to execution.
 
-                His legacy haunts the Princelings—the children of revolutionary families who remember what was done to their hero.
+                His legacy haunts the the Red Families—the children of revolutionary families who remember what was done to their hero.
                 """,
                 category: .history,
                 relatedEntries: ["battle_stahlgrad", "trial_thirtysix", "peoples_army"],
@@ -466,16 +466,16 @@ class CodexDatabase {
 
             CodexEntry(
                 id: "briggs",
-                term: "Commissar Thomas Briggs",
-                shortDescription: "Father of the Princelings (deceased)",
+                term: "Commissar Hollen Brekund",
+                shortDescription: "Father of the the Red Families (deceased)",
                 fullDescription: """
-                Thomas Briggs was a political commissar—a Party man who fought alongside soldiers to ensure ideological purity. At the Highland Decimation, when colonial troops opened fire on workers' families, Briggs organized the surviving men into a fighting force that held the revolutionary districts for six crucial weeks.
+                Hollen Brekund was a political commissar—a Party man who fought alongside soldiers to ensure ideological purity. At the Highland Decimation, when the Regency's troops opened fire on workers' families, Brekund organized the surviving men into a fighting force that held the revolutionary districts for six crucial weeks.
 
-                Unlike Steele, Briggs understood that politics and guns must work together. He became the model political officer: brave enough for soldiers to respect, reliable enough for the Party to trust. His three children grew up in the compounds of the revolutionary elite.
+                Unlike Stavrane, Brekund understood that politics and guns must work together. He became the model political officer: brave enough for soldiers to respect, reliable enough for the Party to trust. His three children grew up in the compounds of the revolutionary elite.
 
-                Briggs died a hero's death after the Revolution, leading a counterattack against foreign forces attempting to breach the frontier. The bullet that killed him came from enemy soldiers—not Party executioners. This made his death useful.
+                Brekund died a hero's death after the Revolution, leading a counterattack against foreign forces attempting to breach the frontier. The bullet that killed him came from enemy soldiers—not Party executioners. This made his death useful.
 
-                His children married strategically: into the Carter family, the Fletcher family, the Crawford family. The Briggs bloodline runs through the Princeling elite like a golden thread. To claim descent from Thomas Briggs opens doors that merit cannot.
+                His children married strategically: into the Ozvane family, the Fessane family, the Corveth family. The Brekund bloodline runs through the Princeling elite like a golden thread. To claim descent from Hollen Brekund opens doors that merit cannot.
 
                 "He gave his life for the Revolution. His children honor that sacrifice."
                 """,
@@ -486,12 +486,12 @@ class CodexDatabase {
 
             CodexEntry(
                 id: "novak",
-                term: "Dr. Helen Novak",
+                term: "Dr. Helen Tavarn",
                 shortDescription: "The Revolution's Conscience (executed during the Purges)",
                 fullDescription: """
-                Helen Novak was a physician who organized revolutionary field hospitals during the Revolutionary War. Trained abroad before returning to her homeland, she could have fled to comfortable exile. Instead, she set up operating theaters in factory basements and taught nurses to save lives under artillery fire.
+                Helen Tavarn was a physician who organized revolutionary field hospitals during the Revolutionary War. Trained abroad before returning to her homeland, she could have fled to comfortable exile. Instead, she set up operating theaters in factory basements and taught nurses to save lives under artillery fire.
 
-                Novak believed the Revolution would build something better—not just seize power but create justice. She wrote pamphlets on public health. She advocated for workers' safety. She treated wounded colonial prisoners over the objections of Party hardliners. "They're workers too," she said. "Just workers in the wrong uniform."
+                Tavarn believed the Revolution would build something better—not just seize power but create justice. She wrote pamphlets on public health. She advocated for workers' safety. She treated wounded Regency prisoners over the objections of Party hardliners. "They're workers too," she said. "Just workers in the wrong uniform."
 
                 This idealism made her a target. During the Intellectuals' Purge, she was arrested on charges of "conspiracy" and "sabotage of revolutionary medicine." Her trial lasted twenty minutes.
 
@@ -508,14 +508,14 @@ class CodexDatabase {
 
             CodexEntry(
                 id: "march_capital",
-                term: "The March on the Capital",
+                term: "The March on Kestrane",
                 shortDescription: "The shot that started the Revolution",
                 fullDescription: """
-                Two hundred thousand workers from Fitzgerald City, Red Harbor, Highland, and the surrounding regions began marching on the colonial capital. They demanded an end to repressive labor laws, recognition of workers' councils, and colonial withdrawal. They carried signs, not guns.
+                Two hundred thousand workers from Torvesk, Port Selveth, Highland, and the surrounding regions began marching on the Regency capital. They demanded an end to repressive labor laws, recognition of workers' councils, and Regency withdrawal. They carried signs, not guns.
 
-                Chairman Fitzgerald led the Fitzgerald City column personally. The marchers expected resistance. They did not expect massacre.
+                Chairman Kest led the Torvesk column personally. The marchers expected resistance. They did not expect massacre.
 
-                As the columns converged on the central plaza, colonial troops opened fire. Official records claim 47 dead. The true number was far higher. The March on the Capital became "Bloody Sunday"—the moment when peaceful protest became armed revolution.
+                As the columns converged on the central plaza, the Regency's troops opened fire. Official records claim 47 dead. The true number was far higher. The March on Kestrane became "Bloody Sunday"—the moment when peaceful protest became armed revolution.
 
                 Within a week, workers' councils across the industrial zones declared open rebellion. The Revolutionary War had begun.
 
@@ -528,18 +528,18 @@ class CodexDatabase {
 
             CodexEntry(
                 id: "battle_stahlgrad",
-                term: "The Battle of Fitzgerald City",
+                term: "The Battle of Torvesk",
                 shortDescription: "The bloodbath that won the war",
                 fullDescription: """
-                Fitzgerald City was the war's decisive battle—and its bloodiest. General Steele commanded revolutionary forces defending a city of hundreds of thousands against a colonial army determined to crush the uprising's heart.
+                Torvesk was the war's decisive battle—and its bloodiest. General Stavrane commanded revolutionary forces defending a city of hundreds of thousands against a Regency army determined to crush the uprising's heart.
 
                 The fighting lasted nearly three months. Colonial artillery reduced entire neighborhoods to rubble. Revolutionary fighters held individual buildings for weeks. The steel mills became fortresses; the factory districts threw up an impenetrable defensive line. An estimated 40,000 people died—soldiers, workers, civilians caught in the crossfire.
 
-                When colonial forces finally withdrew, Fitzgerald City was a ruin—but a ruin in revolutionary hands. The industrial heartland had fallen. General Steele became a legend.
+                When Regency forces finally withdrew, Torvesk was a ruin—but a ruin in revolutionary hands. The industrial heartland had fallen. General Stavrane became a legend.
 
-                Raymond Carter, then a young officer, earned his reputation in the street fighting. He carries the scars still.
+                Arvel Ozvane, then a young officer, earned his reputation in the street fighting. He carries the scars still.
 
-                "Fitzgerald City bled. Fitzgerald City held. Fitzgerald City won."
+                "Torvesk bled. Torvesk held. Torvesk won."
                 """,
                 category: .history,
                 relatedEntries: ["steele", "revolution"],
@@ -555,9 +555,9 @@ class CodexDatabase {
 
                 Colonial troops surrounded a workers' district in Highland where women and children had gathered while men fought on the front lines. Someone fired a shot—no one knows who. In response, the troops opened fire on the crowd.
 
-                Three hundred and twelve people died, including forty-seven children. Among the dead: Maria Briggs, wife of Commissar Thomas Briggs, and their youngest daughter.
+                Three hundred and twelve people died, including forty-seven children. Among the dead: Maria Brekund, wife of Commissar Hollen Brekund, and their youngest daughter.
 
-                Briggs organized the surviving men into fighting units that held the revolutionary districts through the winter. But something hardened in the Revolution that day. Prisoners began to be shot rather than captured. Colonial sympathizers were no longer detained but disappeared.
+                Brekund organized the surviving men into fighting units that held the revolutionary districts through the winter. But something hardened in the Revolution that day. Prisoners began to be shot rather than captured. Colonial sympathizers were no longer detained but disappeared.
 
                 The Highland Decimation proved that the enemy would show no mercy—so neither would the Revolution.
                 """,
@@ -568,18 +568,18 @@ class CodexDatabase {
 
             CodexEntry(
                 id: "siege_stahlgrad",
-                term: "The Siege of Fitzgerald City",
+                term: "The Siege of Torvesk",
                 shortDescription: "Ninety days that shook the world",
                 fullDescription: """
-                Fitzgerald City was supposed to fall quickly. The colonial army that surrounded the city outnumbered the defenders, controlled supply lines, and expected the harsh winter to break revolutionary resistance.
+                Torvesk was supposed to fall quickly. The Regency army that surrounded the city outnumbered the defenders, controlled supply lines, and expected the harsh winter to break revolutionary resistance.
 
                 They underestimated factory workers.
 
-                The factories became fortresses. Women ran ammunition to the lines. Children served as messengers. Workers who had built machinery now built improvised armored vehicles and homemade mortars. And somewhere beyond the borders, ships bearing Soviet weapons steamed toward friendly ports.
+                The factories became fortresses. Women ran ammunition to the lines. Children served as messengers. Workers who had built machinery now built improvised armored vehicles and homemade mortars. And somewhere beyond the borders, ships bearing Zimograd weapons steamed toward friendly ports.
 
-                Chairman Fitzgerald arrived personally, smuggled through the lines. His presence electrified the defenders. With the spring thaw approaching and Soviet equipment finally arriving, Fitzgerald led the counteroffensive that shattered the siege.
+                Chairman Kest arrived personally, smuggled through the lines. His presence electrified the defenders. With the spring thaw approaching and Zimograd equipment finally arriving, Kest led the counteroffensive that shattered the siege.
 
-                Fitzgerald City became proof that the Revolution could not be crushed by force alone.
+                Torvesk became proof that the Revolution could not be crushed by force alone.
                 """,
                 category: .history,
                 relatedEntries: ["fitzgerald", "revolution", "soviet_union"],
@@ -588,14 +588,14 @@ class CodexDatabase {
 
             CodexEntry(
                 id: "fall_capital",
-                term: "The Fall of the Capital",
+                term: "The Fall of Kestrane",
                 shortDescription: "The end and the beginning",
                 fullDescription: """
-                By the Revolution's final months, the colonial government controlled only a shrinking perimeter around the capital itself. The colonial governor refused to surrender, refused to negotiate, refused to acknowledge that his government had lost.
+                By the Revolution's final months, the Regency government controlled only a shrinking perimeter around the capital itself. The Regency governor refused to surrender, refused to negotiate, refused to acknowledge that his government had lost.
 
-                Revolutionary forces—now called the People's Army—entered the capital. Street-by-street fighting lasted four days. The Governor's Palace, symbol of colonial rule, fell. The governor and his officials fled by ship, heading for exile.
+                Revolutionary forces—now called the People's Army—entered the capital. Street-by-street fighting lasted four days. The Governor's Palace, symbol of the Regency, fell. The governor and his officials fled by ship, heading for exile.
 
-                Fitzgerald stood on the steps of the Palace—now renamed the People's House—and proclaimed the People's Socialist Republic. Behind the cheering crowds, intelligence officer Arthur Wallace and his men secured colonial archives—files that would prove useful in the years to come.
+                Kest stood on the steps of the Palace—now renamed the People's House—and proclaimed the People's Socialist Republic. Behind the cheering crowds, intelligence officer Arthur Valesk and his men secured Regency archives—files that would prove useful in the years to come.
 
                 The Revolutionary War was over. The harder work of governing had begun.
 
@@ -613,13 +613,13 @@ class CodexDatabase {
                 term: "The Trial of the Thirty-Six",
                 shortDescription: "Show trial that decapitated the military",
                 fullDescription: """
-                Thirty-six senior military officers—including General Marcus Steele—were accused of conspiring with foreign powers to overthrow the PSR. The evidence was fabricated. The confessions were coerced. Thirty-five of the accused confessed; Steele refused. "History will judge," he said.
+                Thirty-six senior military officers—including General Marcus Stavrane—were accused of conspiring with foreign powers to overthrow the PSR. The evidence was fabricated. The confessions were coerced. Thirty-five of the accused confessed; Stavrane refused. "History will judge," he said.
 
                 Thirty-four were executed. Two received labor camp sentences. The military was decapitated—and would never again threaten civilian Party control.
 
                 The Trial served multiple purposes: it eliminated popular military leaders who might challenge the Party, demonstrated that no one was safe from the Purges, and provided a narrative of constant danger from internal enemies.
 
-                Director Wallace oversaw the interrogations personally. Carter served under Steele. The rift between the Princelings and the security services has never healed.
+                Chairman Valesk oversaw the interrogations personally. Ozvane served under Stavrane. The rift between the the Red Families and the security services has never healed.
 
                 "The traitors confessed their crimes. Justice was done."
                 """,
@@ -635,7 +635,7 @@ class CodexDatabase {
                 fullDescription: """
                 Universities and academies were "cleansed" of "bourgeois influences." Twelve thousand academics were arrested, fired, or exiled. The charges ranged from "idealist deviation" to "conspiracy" to simple association with the wrong colleagues.
 
-                Dr. Helen Novak was swept up in this wave—her trial lasted twenty minutes. Her crime: treating wounded colonial prisoners with the same care as revolutionary soldiers.
+                Dr. Helen Tavarn was swept up in this wave—her trial lasted twenty minutes. Her crime: treating wounded Regency prisoners with the same care as revolutionary soldiers.
 
                 Science and education never fully recovered. An entire generation of scholars was lost. Those who remained learned to say only what was safe, to cite only approved sources, to produce research that supported Party conclusions.
 
@@ -648,18 +648,18 @@ class CodexDatabase {
 
             CodexEntry(
                 id: "blackwood",
-                term: "Director Samuel Blackwood",
-                shortDescription: "First BPS Director (deceased) - Architect of the Purges",
+                term: "Director Samuel Morrith",
+                shortDescription: "First State Security Director (deceased) - Architect of the Purges",
                 fullDescription: """
-                The first Director of the Bureau of People's Security built the machinery of terror. A former police investigator under the colonial regime who switched sides early, Blackwood believed in efficiency: systematic arrests, standardized interrogation techniques, careful record-keeping.
+                The first Director of the State Security Commission built the machinery of terror. A former police investigator under the Regency regime who switched sides early, Morrith believed in efficiency: systematic arrests, standardized interrogation techniques, careful record-keeping.
 
-                Under Blackwood, the BPS developed its network of informants, its interrogation protocols, its filing system that tracked millions of citizens. The Consolidation Purges were his masterwork—a comprehensive cleansing of suspected enemies.
+                Under Morrith, State Security developed its network of informants, its interrogation protocols, its filing system that tracked millions of citizens. The Consolidation Purges were his masterwork—a comprehensive cleansing of suspected enemies.
 
-                But eventually, the records contained too much. Blackwood knew who had denounced whom, which confessions were real and which fabricated, where the bodies were buried. He had become dangerous.
+                But eventually, the records contained too much. Morrith knew who had denounced whom, which confessions were real and which fabricated, where the bodies were buried. He had become dangerous.
 
-                His deputy, Arthur Wallace, orchestrated his downfall: accusations of "wrecking" and "anti-Party activities." Blackwood's own techniques were used against him. He confessed to everything and was executed.
+                His deputy, Arthur Valesk, orchestrated his downfall: accusations of "wrecking" and "anti-Party activities." Morrith's own techniques were used against him. He confessed to everything and was executed.
 
-                Wallace inherited his position—and his files.
+                Valesk inherited his position—and his files.
 
                 "The first servant of socialist justice."
                 """,
@@ -672,14 +672,14 @@ class CodexDatabase {
 
             CodexEntry(
                 id: "warren_secret",
-                term: "Elizabeth 'Red Betty' Warren",
+                term: "Elizabeth 'Red Betty' Selmeth",
                 shortDescription: "The Voice They Couldn't Silence",
                 fullDescription: """
-                Elizabeth Warren was the Revolution's firebrand—an orator whose voice could turn a crowd into an army. A former schoolteacher from the coastal towns, she discovered her gift during the labor struggles before the Revolution. By the time of the uprising, she was the most famous woman in the country.
+                Elizabeth Selmeth was the Revolution's firebrand—an orator whose voice could turn a crowd into an army. A former schoolteacher from the coastal towns, she discovered her gift during the labor struggles before the Revolution. By the time of the uprising, she was the most famous woman in the country.
 
-                The Red Harbor General Strike was her triumph. For three weeks, the port city ceased to function. Workers controlled the streets, the docks, the warehouses. The Revolutionary Council—with Warren as its public face—became a parallel government.
+                The Port Selveth General Strike was her triumph. For three weeks, the port city ceased to function. Workers controlled the streets, the docks, the warehouses. The Revolutionary Council—with Selmeth as its public face—became a parallel government.
 
-                But Warren's independence made her dangerous. She criticized the early Purges. She questioned the Party's direction. She was accused of "factionalism" and "deviation."
+                But Selmeth's independence made her dangerous. She criticized the early Purges. She questioned the Party's direction. She was accused of "factionalism" and "deviation."
 
                 The official record says she was executed. But there are whispers—rumors that she was exiled rather than killed. That somewhere in the Mountain Zone, in a mining town where no one asks questions, an old woman lives under a false name.
 
@@ -694,18 +694,18 @@ class CodexDatabase {
 
             CodexEntry(
                 id: "fitzgerald_death",
-                term: "The Fitzgerald Question",
+                term: "The Kest Question",
                 shortDescription: "What really happened to the Chairman?",
                 fullDescription: """
-                Several years after the Revolution's victory, Chairman Robert Fitzgerald collapsed at his desk. The official cause of death was a heart attack. He was in apparent good health.
+                Several years after the Revolution's victory, Chairman Lorin Kest collapsed at his desk. The official cause of death was a heart attack. He was in apparent good health.
 
                 The medical records were sealed. Rumors persisted.
 
-                Everyone who rose under Fitzgerald owes their position to him—Mitchell, Patterson, Henderson, dozens of others. And everyone who rose under Fitzgerald has reason to wonder: who betrayed him?
+                Everyone who rose under Kest owes their position to him—Brennane, Morvesk, Kadesk, dozens of others. And everyone who rose under Kest has reason to wonder: who betrayed him?
 
-                Some whisper Wallace arranged the poison, eliminating a leader who might have reformed the system. Others suspect Patterson, ambitious even then, who advanced rapidly after his death. A few believe Mitchell himself—the chosen successor who inherited too conveniently.
+                Some whisper Valesk arranged the poison, eliminating a leader who might have reformed the system. Others suspect Morvesk, ambitious even then, who advanced rapidly after his death. A few believe Brennane himself—the chosen successor who inherited too conveniently.
 
-                The truth is buried with the Chairman. But the uncertainty poisons relationships at the highest levels. If anyone could betray Fitzgerald, anyone could betray anyone.
+                The truth is buried with the Chairman. But the uncertainty poisons relationships at the highest levels. If anyone could betray Kest, anyone could betray anyone.
 
                 "The Chairman's heart gave out. The Party mourns. There is nothing more to say."
                 """,

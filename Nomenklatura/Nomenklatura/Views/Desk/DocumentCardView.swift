@@ -310,7 +310,7 @@ private struct DocumentCardPreview: View {
             templateId: "test_001",
             documentType: .memo,
             title: "Production Quota Review",
-            sender: "Director Wallace",
+            sender: "Chairman Valesk",
             senderTitle: "Head of State Security",
             turnReceived: 5,
             urgency: .urgent,

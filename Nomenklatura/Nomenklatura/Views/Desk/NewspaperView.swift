@@ -2,7 +2,7 @@
 //  NewspaperView.swift
 //  Nomenklatura
 //
-//  Newspaper display view - Stitch-inspired Soviet press aesthetic
+//  Newspaper display view - Stitch-inspired Zimograd press aesthetic
 //
 
 import SwiftUI
@@ -550,7 +550,7 @@ private enum NewspaperColors {
     static let paper = Color(hex: "F5F0E1")           // Aged newsprint
     static let paperLight = Color(hex: "FDFBF7")      // Light paper for dark backgrounds
     static let ink = Color(hex: "141414")             // Deep ink (Stitch)
-    static let red = Color(hex: "B82E2E")             // Soviet red (Stitch)
+    static let red = Color(hex: "B82E2E")             // Zimograd red (Stitch)
 }
 
 // MARK: - Previews
@@ -563,13 +563,13 @@ private enum NewspaperColors {
         headline: HeadlineStory(
             headline: "PREMIER ANNOUNCES FIVE-YEAR PLAN TRIUMPH",
             subheadline: "Steel Production Rises 12% Across the Northern Zones",
-            body: "In a decisive address to the People's Congress, the Premier declared the latest industrial quotas not merely met, but shattered. Steel production has risen by 12% across the northern industrial zones, signaling a new era of dominance against Western imperialism.",
+            body: "In a decisive address to the People's Congress, the Premier declared the latest industrial quotas not merely met, but shattered. Steel production has risen by 12% across the northern industrial zones, signaling a new era of dominance against Concord imperialism.",
             category: .political
         ),
         secondaryStories: [
             NewspaperStory(
                 headline: "Border Security Tightened",
-                brief: "New directives from the Politburo authorize increased patrols along the Western frontier. Citizens are reminded to report suspicious activity.",
+                brief: "New directives from the Politburo authorize increased patrols along the Concord frontier. Citizens are reminded to report suspicious activity.",
                 importance: 3
             ),
             NewspaperStory(
@@ -579,15 +579,15 @@ private enum NewspaperColors {
             )
         ],
         characterFateReport: CharacterFateReport(
-            characterName: "Deputy Minister Kowalski",
+            characterName: "Deputy Minister Kovarn",
             characterTitle: "Ministry of Heavy Industry",
             fateType: .reassigned,
             euphemism: "transferred to other important work",
-            fullReport: "Deputy Minister Kowalski has been reassigned to contribute his expertise to agricultural mechanization efforts in the Virgin Lands.",
+            fullReport: "Deputy Minister Kovarn has been reassigned to contribute his expertise to agricultural mechanization efforts in the Virgin Lands.",
             isRehabilitating: false
         ),
-        internationalNews: "Western powers continue to refuse reasonable proposals for nuclear disarmament, exposing the aggressive nature of imperialist policy.",
-        propagandaPiece: "\"Vigilance is our weapon against the West.\""
+        internationalNews: "Concord powers continue to refuse reasonable proposals for nuclear disarmament, exposing the aggressive nature of imperialist policy.",
+        propagandaPiece: "\"Vigilance is our weapon against the Concord.\""
     )
 
     return NewspaperView(edition: edition) {
@@ -599,7 +599,7 @@ private enum NewspaperColors {
     let edition = NewspaperEdition(
         turnNumber: 5,
         publicationDate: "Y105·Q1",
-        publicationName: "The People's Voice",
+        publicationName: "The Party Daily",
         headline: HeadlineStory(
             headline: "HARVEST COLLECTION PROCEEDS SUCCESSFULLY",
             subheadline: "Collective Farms Report Strong Yields",

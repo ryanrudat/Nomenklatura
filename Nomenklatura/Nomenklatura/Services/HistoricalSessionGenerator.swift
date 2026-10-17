@@ -320,7 +320,7 @@ final class HistoricalSessionGenerator {
         let significantPlenums: [(year: Int, title: String, summary: String)] = [
             (61, "The Kestrane Plenum",
              "The Central Committee adopted market reform under Party control. The Selveth Special Economic Zone was chartered the following year. The Old Guard called it a retreat and voted for it."),
-            (99, "Plenum on the Events in the Capital",
+            (99, "Plenum on the Events in Kestrane",
              "Meeting after the square was cleared, the Committee endorsed the Garrison's conduct and the identification of every participant by their records. The depositors' claim was settled at sixty percent. The word \"massacre\" appears nowhere; there was none."),
             (103, "The Succession Plenum",
              "After the General Secretary's stroke, the Committee accepted his retirement for reasons of health and elected a compromise candidate in his place. Brennane was made Chair of the Central Advisory Council. The vote was unanimous, and nobody in the hall believed it.")

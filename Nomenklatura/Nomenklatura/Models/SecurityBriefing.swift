@@ -19,7 +19,7 @@ enum SecurityClassification: String, Codable, CaseIterable, Comparable {
     case confidential = "CONFIDENTIAL"          // Position 4+ (directorate)
     case secret = "SECRET"                      // Position 5+ (command level)
     case topSecret = "TOP SECRET"               // Position 6+ (senior command)
-    case directorsEyes = "DIRECTOR'S EYES"      // Position 7+ (BPS Director only)
+    case directorsEyes = "DIRECTOR'S EYES"      // Position 7+ (State Security Director only)
 
     var minimumPositionIndex: Int {
         switch self {
