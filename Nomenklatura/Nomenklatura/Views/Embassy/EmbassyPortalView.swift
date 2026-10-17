@@ -89,9 +89,11 @@ struct NationDossiersSection: View {
     @Environment(\.theme) var theme
     @State private var selectedCountry: ForeignCountry?
 
-    private var countriesByBloc: [(bloc: String, countries: [ForeignCountry])] {
-        let grouped = Dictionary(grouping: game.foreignCountries) { $0.politicalBloc.rawValue }
-        let order = ["socialist", "rivalSocialist", "nonAligned", "capitalist"]
+    /// Grouped by the bloc enum, so every bloc's states show (the old string
+    /// key never matched the rival bloc's raw value and dropped it).
+    private var countriesByBloc: [(bloc: PoliticalBloc, countries: [ForeignCountry])] {
+        let grouped = Dictionary(grouping: game.foreignCountries) { $0.politicalBloc }
+        let order: [PoliticalBloc] = [.socialist, .rival, .nonAligned, .capitalist]
         return order.compactMap { bloc in
             guard let countries = grouped[bloc], !countries.isEmpty else { return nil }
             return (bloc, countries.sorted { $0.name < $1.name })
@@ -130,23 +132,21 @@ struct NationDossiersSection: View {
         }
     }
 
-    private func blocDisplayName(_ bloc: String) -> String {
+    private func blocDisplayName(_ bloc: PoliticalBloc) -> String {
         switch bloc {
-        case "socialist": return "SOCIALIST BLOC"
-        case "rivalSocialist": return "RIVAL SOCIALIST STATES"
-        case "nonAligned": return "NON-ALIGNED NATIONS"
-        case "capitalist": return "CAPITALIST POWERS"
-        default: return bloc.uppercased()
+        case .socialist: return "SOCIALIST BLOC"
+        case .rival: return "RIVAL SOCIALIST STATES"
+        case .nonAligned: return "NON-ALIGNED NATIONS"
+        case .capitalist: return "CAPITALIST POWERS"
         }
     }
 
-    private func blocColor(_ bloc: String) -> Color {
+    private func blocColor(_ bloc: PoliticalBloc) -> Color {
         switch bloc {
-        case "socialist": return Color(hex: "CD5C5C")
-        case "rivalSocialist": return Color(hex: "FF8C00")
-        case "nonAligned": return Color(hex: "808080")
-        case "capitalist": return Color(hex: "4169E1")
-        default: return .gray
+        case .socialist: return Color(hex: "CD5C5C")
+        case .rival: return Color(hex: "FF8C00")
+        case .nonAligned: return Color(hex: "808080")
+        case .capitalist: return Color(hex: "4169E1")
         }
     }
 }
@@ -318,7 +318,7 @@ struct CountryDossierDetailView: View {
                     // Treaties
                     if !country.treaties.isEmpty {
                         dossierSection(title: "ACTIVE TREATIES") {
-                            ForEach(country.treaties, id: \.type) { treaty in
+                            ForEach(country.treaties, id: \.id) { treaty in
                                 dossierRow(treaty.type.displayName, "Active")
                             }
                         }
@@ -390,16 +390,74 @@ struct CountryDossierDetailView: View {
     }
 }
 
+// MARK: - Signing a directive from the portal
+
+/// The portal signs an action the way the directive phase does: one price,
+/// 1 directive point, spent in `TurnCoordinator.executeDirective` (R17).
+/// Until the directive plumbing carries a `DirectiveTarget` and the Committee
+/// route, the treaty choice and *Put to the Committee* are staged on the
+/// service, which the next execution consumes.
+@MainActor
+enum EmbassyDirectiveSigner {
+    struct Outcome {
+        let succeeded: Bool
+        let message: String
+    }
+
+    static func sign(
+        _ action: DiplomaticAction,
+        country: ForeignCountry?,
+        treatyId: String? = nil,
+        viaCommittee: Bool = false,
+        game: Game,
+        modelContext: ModelContext
+    ) -> Outcome {
+        guard game.directivePoints > 0 else {
+            return Outcome(succeeded: false, message: "No directive point is left this turn. The Ministry files the draft for the next directive phase.")
+        }
+        let service = DiplomaticActionService.shared
+        let task = service.directiveTask(for: action, game: game)
+        service.stageDirectiveOptions(treatyId: treatyId, viaCommittee: viaCommittee)
+        let result = TurnCoordinator.shared.executeDirective(
+            task,
+            game: game,
+            modelContext: modelContext,
+            targetCountry: country
+        )
+        // Clear anything the coordinator did not consume (a refusal before execution).
+        service.stageDirectiveOptions()
+        return Outcome(succeeded: result.succeeded, message: result.description)
+    }
+}
+
 // MARK: - Treaties Section
 
 struct TreatiesSection: View {
     @Bindable var game: Game
+    @Environment(\.modelContext) var modelContext
     @Environment(\.theme) var theme
+    @State private var withdrawalCandidate: TreatyRow?
+    @State private var showingResultAlert = false
+    @State private var resultMessage = ""
+    @State private var resultSuccess = false
 
-    private var allTreaties: [(countryName: String, treaty: ActiveTreaty)] {
+    struct TreatyRow: Identifiable {
+        let country: ForeignCountry
+        let treaty: ActiveTreaty
+        var id: String { treaty.id }
+    }
+
+    private var allTreaties: [TreatyRow] {
         game.foreignCountries.flatMap { country in
-            country.treaties.map { (country.name, $0) }
-        }.sorted { $0.countryName < $1.countryName }
+            country.treaties.map { TreatyRow(country: country, treaty: $0) }
+        }.sorted {
+            ($0.country.name, $0.treaty.signedTurn, $0.treaty.type.rawValue)
+                < ($1.country.name, $1.treaty.signedTurn, $1.treaty.type.rawValue)
+        }
+    }
+
+    private var withdrawAction: DiplomaticAction? {
+        DiplomaticAction.action(withId: "abrogate_treaty")
     }
 
     var body: some View {
@@ -418,44 +476,105 @@ struct TreatiesSection: View {
                     .background(theme.parchmentDark)
                     .cornerRadius(8)
             } else {
-                ForEach(allTreaties, id: \.treaty.type) { item in
-                    HStack(spacing: 12) {
-                        Image(systemName: "doc.text.fill")
-                            .font(.system(size: 14))
-                            .foregroundColor(theme.inkGray)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.treaty.type.displayName)
-                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                                .foregroundColor(theme.inkBlack)
-
-                            Text("with \(item.countryName)")
-                                .font(theme.tagFont)
-                                .foregroundColor(theme.inkGray)
-                        }
-
-                        Spacer()
-
-                        Text("ACTIVE")
-                            .font(.system(size: 8, weight: .bold, design: .monospaced))
-                            .foregroundColor(Color(hex: "228B22"))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color(hex: "228B22").opacity(0.1))
-                            .cornerRadius(3)
-                    }
-                    .padding(12)
-                    .background(theme.parchmentDark)
-                    .cornerRadius(8)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(theme.borderTan, lineWidth: 1)
-                    )
+                ForEach(allTreaties) { row in
+                    treatyRow(row)
                 }
             }
         }
         .padding(.horizontal, 15)
         .padding(.bottom, 120)
+        .confirmationDialog(
+            withdrawalCandidate.map { "Withdraw from the \($0.treaty.type.displayName) with \($0.country.name)?" } ?? "",
+            isPresented: Binding(
+                get: { withdrawalCandidate != nil },
+                set: { if !$0 { withdrawalCandidate = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            if let row = withdrawalCandidate, let action = withdrawAction {
+                let chance = DiplomaticActionService.shared.calculateSuccessChance(action, targetCountry: row.country, game: game)
+                Button("Withdraw (1 DP, \(chance)%)", role: .destructive) {
+                    let outcome = EmbassyDirectiveSigner.sign(
+                        action, country: row.country, treatyId: row.treaty.id,
+                        game: game, modelContext: modelContext
+                    )
+                    resultMessage = outcome.message
+                    resultSuccess = outcome.succeeded
+                    showingResultAlert = true
+                    withdrawalCandidate = nil
+                }
+            }
+            Button("Cancel", role: .cancel) { withdrawalCandidate = nil }
+        } message: {
+            if let action = withdrawAction {
+                Text(action.description)
+            }
+        }
+        .alert(resultSuccess ? "Action Succeeded" : "Action Failed", isPresented: $showingResultAlert) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(resultMessage)
+        }
+    }
+
+    private func treatyRow(_ row: TreatyRow) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "doc.text.fill")
+                .font(.system(size: 14))
+                .foregroundColor(theme.inkGray)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.treaty.type.displayName)
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .foregroundColor(theme.inkBlack)
+
+                Text("with \(row.country.name)")
+                    .font(theme.tagFont)
+                    .foregroundColor(theme.inkGray)
+
+                if let expiry = row.treaty.expirationTurn {
+                    Text("Exp: T\(expiry)")
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundColor(theme.inkLight)
+                }
+            }
+
+            Spacer()
+
+            Text("ACTIVE")
+                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                .foregroundColor(Color(hex: "228B22"))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(Color(hex: "228B22").opacity(0.1))
+                .cornerRadius(3)
+
+            if let action = withdrawAction {
+                let lock = DiplomaticActionService.shared.availability(of: action.id, target: .treaty(row.treaty.id), game: game)
+                Button {
+                    withdrawalCandidate = row
+                } label: {
+                    Text("WITHDRAW")
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .foregroundColor(lock == nil ? theme.sovietRed : theme.inkLight)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 3)
+                                .stroke(lock == nil ? theme.sovietRed : theme.inkLight.opacity(0.4), lineWidth: 1)
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(lock != nil)
+            }
+        }
+        .padding(12)
+        .background(theme.parchmentDark)
+        .cornerRadius(8)
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(theme.borderTan, lineWidth: 1)
+        )
     }
 }
 
@@ -593,13 +712,20 @@ struct IntelligenceSection: View {
 
 // MARK: - Diplomatic Actions Section
 
+/// An action with its target chosen, waiting for the price confirmation.
+struct PendingDiplomaticDirective: Identifiable {
+    let action: DiplomaticAction
+    let country: ForeignCountry?
+    let treatyId: String?
+    var id: String { "\(action.id):\(country?.countryId ?? "none"):\(treatyId ?? "none")" }
+}
+
 struct DiplomaticActionsSection: View {
     @Bindable var game: Game
     @Environment(\.modelContext) var modelContext
     @Environment(\.theme) var theme
     @State private var selectedAction: DiplomaticAction?
-    @State private var selectedCountry: ForeignCountry?
-    @State private var showingActionSheet = false
+    @State private var pendingDirective: PendingDiplomaticDirective?
     @State private var showingResultAlert = false
     @State private var resultMessage = ""
     @State private var resultSuccess = false
@@ -608,10 +734,6 @@ struct DiplomaticActionsSection: View {
 
     private var availableActions: [DiplomaticAction] {
         actionService.availableActions(for: game)
-    }
-
-    private var lockedActions: [DiplomaticAction] {
-        actionService.lockedActions(for: game)
     }
 
     private var cooldowns: [String: Int] {
@@ -631,58 +753,69 @@ struct DiplomaticActionsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            // Position indicator
-            PositionIndicatorBanner(game: game)
+            DirectivePointsBanner(game: game)
 
-            if availableActions.isEmpty {
-                // No actions available - show locked message
-                PortalEmptyStateView(
-                    icon: "lock.fill",
-                    title: "No Diplomatic Actions Available",
-                    message: lockedActions.first.map { "Advance to Position \($0.minimumPositionIndex) to unlock \"\($0.name)\"" } ?? "Advance in rank to unlock diplomatic actions."
-                )
-            } else {
-                // Available actions by category
-                ForEach(actionsByCategory, id: \.category) { category, actions in
-                    ActionCategorySection(
-                        category: category,
-                        actions: actions,
-                        cooldowns: cooldowns,
-                        game: game
-                    ) { action in
+            ForEach(actionsByCategory, id: \.category) { category, actions in
+                ActionCategorySection(
+                    category: category,
+                    actions: actions,
+                    cooldowns: cooldowns,
+                    game: game
+                ) { action in
+                    switch action.targetType {
+                    case .country, .treaty:
                         selectedAction = action
-                        if action.targetType == .country {
-                            showingActionSheet = true
-                        } else {
-                            // Execute immediately for non-country actions
-                            executeAction(action, targetCountry: nil)
-                        }
+                    case .bloc, .organization, .none:
+                        pendingDirective = PendingDiplomaticDirective(action: action, country: nil, treatyId: nil)
                     }
-                }
-
-                // Locked actions preview
-                if !lockedActions.isEmpty {
-                    LockedActionsPreview(actions: lockedActions, currentPosition: game.currentPositionIndex)
                 }
             }
         }
         .padding(.horizontal, 15)
         .padding(.bottom, 120)
-        .sheet(isPresented: $showingActionSheet) {
-            if let action = selectedAction {
+        .sheet(item: $selectedAction) { action in
+            if action.targetType == .treaty {
+                TreatySelectionSheet(
+                    action: action,
+                    game: game,
+                    onSelect: { country, treaty in
+                        selectedAction = nil
+                        pendingDirective = PendingDiplomaticDirective(action: action, country: country, treatyId: treaty.id)
+                    },
+                    onCancel: { selectedAction = nil }
+                )
+            } else {
                 CountrySelectionSheet(
                     action: action,
                     game: game,
                     onSelect: { country in
-                        selectedCountry = country
-                        showingActionSheet = false
-                        executeAction(action, targetCountry: country)
-                    },
-                    onCancel: {
-                        showingActionSheet = false
                         selectedAction = nil
-                    }
+                        pendingDirective = PendingDiplomaticDirective(action: action, country: country, treatyId: nil)
+                    },
+                    onCancel: { selectedAction = nil }
                 )
+            }
+        }
+        .confirmationDialog(
+            pendingDirective.map { confirmationTitle(for: $0) } ?? "",
+            isPresented: Binding(
+                get: { pendingDirective != nil },
+                set: { if !$0 { pendingDirective = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            if let pending = pendingDirective {
+                if pending.action.requiresCommitteeApproval {
+                    Button("Put to the Committee (1 DP)") { sign(pending, viaCommittee: true) }
+                    Button("Act now (1 DP; the Committee notes it)") { sign(pending, viaCommittee: false) }
+                } else {
+                    Button("Sign (1 DP)") { sign(pending, viaCommittee: false) }
+                }
+            }
+            Button("Cancel", role: .cancel) { pendingDirective = nil }
+        } message: {
+            if let pending = pendingDirective {
+                Text(confirmationMessage(for: pending))
             }
         }
         .alert(resultSuccess ? "Action Succeeded" : "Action Failed", isPresented: $showingResultAlert) {
@@ -692,55 +825,68 @@ struct DiplomaticActionsSection: View {
         }
     }
 
-    private func executeAction(_ action: DiplomaticAction, targetCountry: ForeignCountry?) {
-        let result = actionService.executeAction(
-            action,
-            targetCountry: targetCountry,
-            for: game,
+    private func confirmationTitle(for pending: PendingDiplomaticDirective) -> String {
+        if let country = pending.country {
+            return "\(pending.action.name): \(country.name)"
+        }
+        return pending.action.name
+    }
+
+    private func confirmationMessage(for pending: PendingDiplomaticDirective) -> String {
+        let chance = actionService.calculateSuccessChance(pending.action, targetCountry: pending.country, game: game)
+        var lines = ["Success chance \(chance)%."]
+        if let costs = actionService.fourCosts(for: pending.action.id) {
+            lines.append("Fiscal: \(costs.fiscal)")
+            lines.append("Backlash: \(costs.backlash)")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private func sign(_ pending: PendingDiplomaticDirective, viaCommittee: Bool) {
+        let outcome = EmbassyDirectiveSigner.sign(
+            pending.action,
+            country: pending.country,
+            treatyId: pending.treatyId,
+            viaCommittee: viaCommittee,
+            game: game,
             modelContext: modelContext
         )
-
-        resultMessage = result.description
-        resultSuccess = result.succeeded
+        resultMessage = outcome.message
+        resultSuccess = outcome.succeeded
         showingResultAlert = true
-        selectedAction = nil
-        selectedCountry = nil
+        pendingDirective = nil
     }
 }
 
-// MARK: - Position Indicator Banner
+// MARK: - Directive Points Banner
 
-struct PositionIndicatorBanner: View {
+/// The one price: every action here signs for 1 directive point from the
+/// general pool, the same point the directive phase spends (R17).
+struct DirectivePointsBanner: View {
     let game: Game
     @Environment(\.theme) var theme
-
-    private var positionTitle: String {
-        let config = CampaignLoader.shared.getColdWarCampaign()
-        return config.ladder.first { $0.index == game.currentPositionIndex }?.title ?? "Unknown"
-    }
 
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("YOUR AUTHORITY")
+                Text("DIRECTIVE POINTS")
                     .font(.system(size: 10, weight: .semibold))
                     .tracking(1)
                     .foregroundColor(theme.inkGray)
 
-                Text(positionTitle)
-                    .font(theme.bodyFont)
-                    .fontWeight(.semibold)
-                    .foregroundColor(theme.inkBlack)
+                Text("Each action signs for 1 DP from the general pool.")
+                    .font(theme.tagFont)
+                    .foregroundColor(theme.inkGray)
             }
 
             Spacer()
 
-            Text("Position \(game.currentPositionIndex)")
+            Text("\(game.directivePoints) DP")
                 .font(theme.tagFont)
                 .foregroundColor(.white)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(theme.sovietRed)
+                .background(game.directivePoints > 0 ? theme.sovietRed : theme.inkLight)
                 .cornerRadius(4)
         }
         .padding(12)
@@ -766,18 +912,10 @@ struct ActionCategorySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             // Category header
-            HStack {
-                Text(category.displayName.uppercased())
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(1)
-                    .foregroundColor(theme.inkGray)
-
-                Spacer()
-
-                Text("Position \(category.minimumPositionIndex)+")
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundColor(Color(hex: category.color))
-            }
+            Text(category.displayName.uppercased())
+                .font(.system(size: 11, weight: .semibold))
+                .tracking(1)
+                .foregroundColor(theme.inkGray)
 
             // Actions grid
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
@@ -807,8 +945,26 @@ struct ActionButton: View {
         cooldownTurns != nil && cooldownTurns! > 0
     }
 
-    private var validation: ActionValidationResult {
-        DiplomaticActionService.shared.validateAction(action, targetCountry: nil, for: game)
+    /// Availability with no target (item 17's nil-target mode): locked while
+    /// no country can take the action, with the reason.
+    private var lockReason: String? {
+        guard let lock = DiplomaticActionService.shared.availability(of: action.id, target: nil, game: game) else {
+            return nil
+        }
+        switch lock {
+        case .cooldownActive(let remaining): return "\(remaining) turns"
+        case .other(let reason): return reason
+        default: return "Unavailable"
+        }
+    }
+
+    /// The chance with no target: the shared terms, before any country's.
+    private var baseChance: Int {
+        DiplomaticActionService.shared.calculateSuccessChance(action, targetCountry: nil, game: game)
+    }
+
+    private var isLocked: Bool {
+        isOnCooldown || lockReason != nil
     }
 
     var body: some View {
@@ -818,11 +974,11 @@ struct ActionButton: View {
                 HStack(spacing: 6) {
                     Image(systemName: action.iconName)
                         .font(.system(size: 14))
-                        .foregroundColor(isOnCooldown ? theme.inkLight : Color(hex: action.category.color))
+                        .foregroundColor(isLocked ? theme.inkLight : Color(hex: action.category.color))
 
                     Text(action.name)
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(isOnCooldown ? theme.inkLight : theme.inkBlack)
+                        .foregroundColor(isLocked ? theme.inkLight : theme.inkBlack)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
@@ -833,9 +989,18 @@ struct ActionButton: View {
                         Text("\(turns) turns")
                             .font(.system(size: 9))
                             .foregroundColor(.orange)
-                    } else {
-                        Text("\(validation.successChance)%")
+                    } else if let reason = lockReason {
+                        Text(reason)
                             .font(.system(size: 9))
+                            .foregroundColor(theme.inkLight)
+                            .lineLimit(1)
+                    } else {
+                        Text("\(baseChance)%")
+                            .font(.system(size: 9))
+                            .foregroundColor(theme.inkGray)
+
+                        Text("1 DP")
+                            .font(.system(size: 9, weight: .semibold))
                             .foregroundColor(theme.inkGray)
                     }
 
@@ -854,90 +1019,15 @@ struct ActionButton: View {
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isOnCooldown ? theme.parchmentDark.opacity(0.5) : theme.parchmentDark)
+            .background(isLocked ? theme.parchmentDark.opacity(0.5) : theme.parchmentDark)
             .cornerRadius(8)
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(isOnCooldown ? theme.inkLight.opacity(0.3) : theme.borderTan, lineWidth: 1)
+                    .stroke(isLocked ? theme.inkLight.opacity(0.3) : theme.borderTan, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
-        .disabled(isOnCooldown)
-    }
-}
-
-// MARK: - Locked Actions Preview
-
-struct LockedActionsPreview: View {
-    let actions: [DiplomaticAction]
-    let currentPosition: Int
-    @Environment(\.theme) var theme
-    @State private var isExpanded = false
-
-    // Group by required position
-    private var actionsByPosition: [(position: Int, actions: [DiplomaticAction])] {
-        var grouped: [Int: [DiplomaticAction]] = [:]
-        for action in actions {
-            grouped[action.minimumPositionIndex, default: []].append(action)
-        }
-        return grouped.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button(action: { withAnimation { isExpanded.toggle() } }) {
-                HStack {
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 12))
-                        .foregroundColor(theme.inkLight)
-
-                    Text("LOCKED ACTIONS")
-                        .font(.system(size: 11, weight: .semibold))
-                        .tracking(1)
-                        .foregroundColor(theme.inkGray)
-
-                    Spacer()
-
-                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 10))
-                        .foregroundColor(theme.inkLight)
-                }
-            }
-            .buttonStyle(.plain)
-
-            if isExpanded {
-                ForEach(actionsByPosition, id: \.position) { position, positionActions in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Position \(position)")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundColor(theme.inkGray)
-
-                        ForEach(positionActions, id: \.id) { action in
-                            HStack(spacing: 8) {
-                                Image(systemName: action.iconName)
-                                    .font(.system(size: 12))
-                                    .foregroundColor(theme.inkLight)
-
-                                Text(action.name)
-                                    .font(theme.tagFont)
-                                    .foregroundColor(theme.inkLight)
-
-                                Spacer()
-
-                                Text("+\(position - currentPosition) levels")
-                                    .font(.system(size: 9))
-                                    .foregroundColor(theme.inkLight)
-                            }
-                            .padding(.vertical, 4)
-                        }
-                    }
-                    .padding(.leading, 16)
-                }
-            }
-        }
-        .padding(12)
-        .background(theme.parchmentDark.opacity(0.5))
-        .cornerRadius(8)
+        .disabled(isLocked)
     }
 }
 
@@ -965,6 +1055,7 @@ struct CountrySelectionSheet: View {
 
                 Section("Select Target Nation") {
                     ForEach(sortedCountries, id: \.id) { country in
+                        let validation = DiplomaticActionService.shared.validateAction(action, targetCountry: country, for: game)
                         Button {
                             onSelect(country)
                         } label: {
@@ -976,26 +1067,24 @@ struct CountrySelectionSheet: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(country.name)
                                         .font(theme.bodyFont)
-                                        .foregroundColor(theme.inkBlack)
+                                        .foregroundColor(validation.canExecute ? theme.inkBlack : theme.inkLight)
 
-                                    Text(country.relationshipCategory)
+                                    Text(validation.canExecute ? country.relationshipCategory : (validation.reason ?? "Unavailable"))
                                         .font(theme.tagFont)
                                         .foregroundColor(theme.inkGray)
                                 }
 
                                 Spacer()
 
-                                // Success chance preview
-                                let chance = DiplomaticActionService.shared.calculateSuccessChance(
-                                    action,
-                                    targetCountry: country,
-                                    game: game
-                                )
-                                Text("\(chance)%")
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundColor(chanceColor(chance))
+                                if validation.canExecute {
+                                    // Success chance preview: the chance that will be rolled.
+                                    Text("\(validation.successChance)%")
+                                        .font(.system(size: 12, weight: .medium))
+                                        .foregroundColor(chanceColor(validation.successChance))
+                                }
                             }
                         }
+                        .disabled(!validation.canExecute)
                     }
                 }
             }
@@ -1015,6 +1104,90 @@ struct CountrySelectionSheet: View {
         case .capitalist: return .blue
         case .nonAligned: return .gray
         case .rival: return .orange
+        }
+    }
+
+    private func chanceColor(_ chance: Int) -> Color {
+        if chance >= 70 { return .green }
+        if chance >= 50 { return .orange }
+        return .red
+    }
+}
+
+// MARK: - Treaty Selection Sheet
+
+/// The picker for Withdraw from a Treaty: the countries that hold treaties,
+/// then their treaties, so the directive carries one treaty id (item 7).
+struct TreatySelectionSheet: View {
+    let action: DiplomaticAction
+    let game: Game
+    let onSelect: (ForeignCountry, ActiveTreaty) -> Void
+    let onCancel: () -> Void
+    @Environment(\.theme) var theme
+
+    private var countriesWithTreaties: [ForeignCountry] {
+        game.foreignCountries
+            .filter { !$0.treaties.isEmpty }
+            .sorted { $0.name < $1.name }
+    }
+
+    private func sortedTreaties(of country: ForeignCountry) -> [ActiveTreaty] {
+        country.treaties.sorted { ($0.signedTurn, $0.type.rawValue) < ($1.signedTurn, $1.type.rawValue) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text(action.description)
+                        .font(theme.tagFont)
+                        .foregroundColor(theme.inkGray)
+                }
+
+                if countriesWithTreaties.isEmpty {
+                    Section {
+                        Text("No treaty is held.")
+                            .font(theme.bodyFont)
+                            .foregroundColor(theme.inkLight)
+                    }
+                } else {
+                    ForEach(countriesWithTreaties, id: \.id) { country in
+                        Section(country.name) {
+                            let chance = DiplomaticActionService.shared.calculateSuccessChance(action, targetCountry: country, game: game)
+                            ForEach(sortedTreaties(of: country), id: \.id) { treaty in
+                                Button {
+                                    onSelect(country, treaty)
+                                } label: {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(treaty.type.displayName)
+                                                .font(theme.bodyFont)
+                                                .foregroundColor(theme.inkBlack)
+
+                                            Text(treaty.expirationTurn.map { "Signed T\(treaty.signedTurn) · Exp: T\($0)" } ?? "Signed T\(treaty.signedTurn)")
+                                                .font(theme.tagFont)
+                                                .foregroundColor(theme.inkGray)
+                                        }
+
+                                        Spacer()
+
+                                        Text("\(chance)%")
+                                            .font(.system(size: 12, weight: .medium))
+                                            .foregroundColor(chanceColor(chance))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(action.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Cancel") { onCancel() }
+                }
+            }
         }
     }
 
