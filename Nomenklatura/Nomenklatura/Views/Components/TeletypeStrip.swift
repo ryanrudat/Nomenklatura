@@ -82,7 +82,7 @@ private struct TeletypeCycleWidthKey: PreferenceKey {
     VStack(spacing: 12) {
         TeletypeStrip(items: [
             "PSRA SECURE WIRE",
-            "DOC BSS-1952-0211",
+            "DOC SSC-104-Q1-0211",
             "CLASSIFICATION: SECRET",
             "BUREAU OF STATE SECURITY",
             "ORIGIN: PETRENKO/K"

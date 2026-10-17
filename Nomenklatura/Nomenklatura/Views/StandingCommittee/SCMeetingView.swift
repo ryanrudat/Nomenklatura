@@ -141,7 +141,7 @@ struct SCMeetingView: View {
                         .tracking(2)
                         .foregroundColor(theme.accentGold)
 
-                    Text(RevolutionaryCalendar.formatTurnWithMonth(game.turnNumber))
+                    Text(RevolutionaryCalendar.formatTurnWithQuarter(game.turnNumber))
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundColor(theme.schemeText.opacity(0.6))
                 }

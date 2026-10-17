@@ -261,7 +261,7 @@ private enum SamizdatColors {
 #Preview("Samizdat") {
     let edition = NewspaperEdition(
         turnNumber: 14,
-        publicationDate: "III.1960",
+        publicationDate: "II.104",
         publicationName: "The Chronicle",
         publicationType: .samizdat,
         headline: HeadlineStory(

@@ -229,11 +229,8 @@ final class SamizdatGenerator {
     // MARK: - Date Formatting
 
     private func formatSamizdatDate(for turn: Int) -> String {
-        // Underground publications use simpler dating
-        let baseYear = 1953
-        let year = baseYear + (turn / 12)
-        let month = ((turn - 1) % 12) + 1
-        let months = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"]
-        return "\(months[month - 1]).\(year)"
+        // Underground feeds date themselves by quarter and Revolutionary year
+        let quarters = ["I", "II", "III", "IV"]
+        return "\(quarters[RevolutionaryCalendar.quarterFromTurn(turn) - 1]).\(RevolutionaryCalendar.yearFromTurn(turn))"
     }
 }

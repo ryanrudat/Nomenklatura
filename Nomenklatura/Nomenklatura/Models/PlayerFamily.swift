@@ -454,16 +454,18 @@ final class PlayerFamily {
             familyHarmony = max(0, familyHarmony - 2)
         }
 
-        // Children age
-        var updatedChildren = children
-        for i in updatedChildren.indices {
-            updatedChildren[i].age += 1
-            // Young adults develop more party loyalty (youth organizations)
-            if updatedChildren[i].age >= 14 && updatedChildren[i].age <= 25 {
-                updatedChildren[i].loyaltyToParty = min(100, updatedChildren[i].loyaltyToParty + 2)
+        // Children age once a year (a turn is a quarter)
+        if game.turnNumber % RevolutionaryCalendar.turnsPerYear == 0 {
+            var updatedChildren = children
+            for i in updatedChildren.indices {
+                updatedChildren[i].age += 1
+                // Young adults develop more party loyalty (youth organizations)
+                if updatedChildren[i].age >= 14 && updatedChildren[i].age <= 25 {
+                    updatedChildren[i].loyaltyToParty = min(100, updatedChildren[i].loyaltyToParty + 2)
+                }
             }
+            children = updatedChildren
         }
-        children = updatedChildren
 
         recalculateVulnerability()
     }

@@ -369,9 +369,10 @@ final class Game {
         // Economic system
         self.economicSystemType = EconomicSystemType.marketSocialism.rawValue
 
-        // Five-Year Plan (game starts early in first plan)
-        self.currentFiveYearPlan = 1
-        self.fiveYearPlanYear = 3     // Year 3 of first plan
+        // Five-Year Plan: the game opens in the third year of the 20th plan
+        // (Years 102–106), which completes at turn 12.
+        self.currentFiveYearPlan = RevolutionaryCalendar.openingFiveYearPlan
+        self.fiveYearPlanYear = 3     // Year 3 of the opening plan
         self.planTargetsMet = 0
 
         self.flags = []
@@ -3195,18 +3196,7 @@ extension Game {
     var fiveYearPlanStatus: String {
         let year = fiveYearPlanYear
         let plan = currentFiveYearPlan
-        return "Year \(year) of the \(ordinal(plan)) Five-Year Plan"
-    }
-
-    private func ordinal(_ n: Int) -> String {
-        switch n {
-        case 1: return "First"
-        case 2: return "Second"
-        case 3: return "Third"
-        case 4: return "Fourth"
-        case 5: return "Fifth"
-        default: return "\(n)th"
-        }
+        return "Year \(year) of the \(RevolutionaryCalendar.ordinal(plan)) Five-Year Plan"
     }
 
     /// Advance Five-Year Plan year (call every 4 turns = 1 year)

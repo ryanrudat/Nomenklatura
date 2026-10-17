@@ -22,7 +22,7 @@ struct BriefingPaperView: View {
     @State private var hasInitialized: Bool = false
 
     /// Generate formatted date using Revolutionary Calendar
-    /// Each turn = 2 weeks, date is consistent for the turn
+    /// Each turn = one quarter; the date is consistent for the turn
     private func generateFormattedDate() -> String {
         return RevolutionaryCalendar.formatTurnFull(turnNumber)
     }
@@ -64,10 +64,9 @@ struct BriefingPaperView: View {
         default:            prefix = "DIR"   // Directive
         }
         let serial = abs(scenario.templateId.hashValue) % 10000
-        // Filing year follows the Revolutionary Calendar ("Year 43"), the
-        // only calendar the apparatus recognizes — never a Gregorian year.
-        let year = RevolutionaryCalendar.yearFromTurn(turnNumber)
-        return String(format: "%@-%d-%04d", prefix, year, serial)
+        // Filing stamps follow the Revolutionary Calendar ("104-Q1-0211"),
+        // the only calendar the apparatus recognizes — never a Gregorian year.
+        return "\(prefix)-\(RevolutionaryCalendar.formatStamp(turn: turnNumber, serial: serial))"
     }
 
     /// Classification tier. Shown in the formal document header — a Red

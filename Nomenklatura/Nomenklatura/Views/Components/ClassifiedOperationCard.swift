@@ -208,7 +208,7 @@ struct ClassifiedOperationCard: View {
     }
 
     private var formattedDate: String {
-        RevolutionaryCalendar.formatTurnWithMonth(game.turnNumber)
+        RevolutionaryCalendar.formatTurnWithQuarter(game.turnNumber)
     }
 
     // MARK: - Decision Header

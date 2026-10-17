@@ -318,6 +318,18 @@ struct BalanceConfig {
     /// Turns per Five-Year-Plan year (plan-cycle pacing clock)
     static var turnsPerPlanYear: Int = 4
 
+    // MARK: - Calendar (RevolutionaryCalendar)
+
+    /// The Revolutionary year the game opens in: Year 104 of the Revolution.
+    /// RevolutionaryCalendar is the single date source; one turn is a quarter.
+    static var openingRevolutionaryYear: Int = 104
+
+    /// Turns at the start of a game during which neither the Revolution's
+    /// anniversary (Q1) nor the Red Pass Spring's (Q2) rolls an anniversary
+    /// protest, draws a tightening line or offers the spectacle. Covers the
+    /// onboarding window; the first live anniversaries are turns 5 and 6.
+    static var anniversaryQuietTurns: Int = 4
+
     // MARK: - Sector Engine & Ministries (EconomyService, MinistryEconomy)
 
     // Steady state: each turn a sector's production, morale and efficiency

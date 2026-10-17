@@ -174,7 +174,7 @@ struct SamizdatUnlockBanner: View {
 #Preview("Multi-Newspaper with Samizdat") {
     let stateEdition = NewspaperEdition(
         turnNumber: 14,
-        publicationDate: "15 March 1960",
+        publicationDate: "Second Quarter, Year 104",
         publicationName: "The People's Voice",
         publicationType: .state,
         headline: HeadlineStory(
@@ -187,7 +187,7 @@ struct SamizdatUnlockBanner: View {
 
     let samizdatEdition = NewspaperEdition(
         turnNumber: 14,
-        publicationDate: "III.1960",
+        publicationDate: "II.104",
         publicationName: "The Chronicle",
         publicationType: .samizdat,
         headline: HeadlineStory(

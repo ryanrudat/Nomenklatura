@@ -59,7 +59,7 @@ extension View {
 
 #Preview {
     VStack(alignment: .leading, spacing: 10) {
-        Text("MEMO 1952-0211")
+        Text("MEMO 104-Q1-0211")
             .font(.system(size: 12, weight: .heavy, design: .monospaced))
             .tracking(2)
         Text("Unauthorized broadcast detected. Four city blocks from the Tribune press building. Authorize sweep.")

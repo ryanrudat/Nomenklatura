@@ -246,7 +246,7 @@ struct SecurityBriefingContent {
 struct DailySecurityBriefing: Codable, Identifiable {
     let id: String
     let turnNumber: Int
-    let dateString: String              // "March 15, 1953"
+    let dateString: String              // "Second Quarter, Year 104"
     let items: [SecurityBriefingItem]
 
     /// Priority items that should be highlighted

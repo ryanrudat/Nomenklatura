@@ -440,7 +440,7 @@ struct DeskView: View {
     // MARK: - Computed Properties
 
     var formattedDate: String {
-        RevolutionaryCalendar.formatTurnWithMonth(game.turnNumber)
+        RevolutionaryCalendar.formatTurnWithQuarter(game.turnNumber)
     }
 
     var playerTitle: String {

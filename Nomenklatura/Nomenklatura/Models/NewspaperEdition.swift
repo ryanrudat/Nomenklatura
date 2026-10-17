@@ -214,7 +214,6 @@ enum CharacterFateType: String, Codable, CaseIterable, Sendable {
 struct NewspaperConfig: Codable, Sendable {
     var publicationName: String        // "The People's Voice", "People's Daily"
     var masthead: String?              // Motto/slogan under name
-    var dateFormat: String             // How dates appear
     var currency: String               // For economic stories
     var leaderTitle: String            // "Comrade General Secretary"
 
@@ -222,7 +221,6 @@ struct NewspaperConfig: Codable, Sendable {
         NewspaperConfig(
             publicationName: "The People's Voice",
             masthead: "Organ of the Central Committee of the Communist Party",
-            dateFormat: "MMMM d, yyyy",
             currency: "dollars",
             leaderTitle: "Comrade General Secretary"
         )
@@ -232,7 +230,6 @@ struct NewspaperConfig: Codable, Sendable {
         NewspaperConfig(
             publicationName: "People's Daily",
             masthead: "Organ of the CPC Central Committee",
-            dateFormat: "yyyy年M月d日",
             currency: "yuan",
             leaderTitle: "General Secretary"
         )

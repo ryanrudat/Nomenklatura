@@ -134,7 +134,7 @@ struct WorldHeader: View {
                 Text("Turn \(game.turnNumber)")
                     .font(theme.tagFont)
                 Spacer()
-                Text("Year \(1950 + (game.turnNumber / 4))")
+                Text(RevolutionaryCalendar.formatTurnShort(game.turnNumber))
                     .font(theme.tagFont)
             }
             .foregroundColor(theme.inkLight)

@@ -881,7 +881,7 @@ struct FiftiesButton: View {
 
 #Preview("Briefing Paper") {
     BriefingPaperHeader(
-        date: "12 OCT 1952",
+        date: "Q4 Y103",
         subject: "Sector 7 Unrest",
         from: "STRATEGIC COMMAND",
         classification: "URGENT",
