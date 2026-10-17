@@ -136,6 +136,14 @@ struct SecurityOperationsSection: View {
         pendingActions.filter { $0.status == .completed }
     }
 
+    private var sources: [SourceRecord] {
+        SecurityActionService.shared.sourceRoster(for: game)
+    }
+
+    private var heldPassports: [PassportHold] {
+        SecurityActionService.shared.passportHolds(for: game).filter { $0.isActive }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             // Position indicator
@@ -149,6 +157,24 @@ struct SecurityOperationsSection: View {
                 OperationsSubsection(title: "ACTIVE INVESTIGATIONS", icon: "magnifyingglass") {
                     ForEach(activeInvestigations, id: \.id) { action in
                         InvestigationCard(action: action, game: game)
+                    }
+                }
+            }
+
+            // Placed sources (§10.2.3)
+            if !sources.isEmpty {
+                OperationsSubsection(title: "SOURCES", icon: "person.badge.key.fill") {
+                    ForEach(sources, id: \.sourceId) { source in
+                        SourceRow(source: source, game: game)
+                    }
+                }
+            }
+
+            // Held exit papers (§10.2.3)
+            if !heldPassports.isEmpty {
+                OperationsSubsection(title: "HELD EXITS", icon: "wallet.pass.fill") {
+                    ForEach(heldPassports, id: \.targetId) { hold in
+                        PassportHoldRow(hold: hold, game: game)
                     }
                 }
             }
@@ -380,6 +406,92 @@ struct CompletedActionCard: View {
         .padding(8)
         .background(theme.parchment.opacity(0.5))
         .cornerRadius(4)
+    }
+}
+
+/// A placed source (§10.2.3): the official it sits beside and when it last reported.
+struct SourceRow: View {
+    let source: SourceRecord
+    let game: Game
+    @Environment(\.theme) var theme
+
+    private var target: GameCharacter? {
+        game.character(withId: source.targetId)
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "person.badge.key.fill")
+                .font(.system(size: 12))
+                .foregroundColor(theme.sovietRed)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(target?.name ?? "Unknown")
+                    .font(theme.bodyFont)
+                    .fontWeight(.semibold)
+                    .foregroundColor(theme.inkBlack)
+                Text("Placed turn \(source.placedTurn)")
+                    .font(theme.tagFont)
+                    .foregroundColor(theme.inkGray)
+            }
+
+            Spacer()
+
+            Text(source.lastReportTurn.map { "Reported turn \($0)" } ?? "No report yet")
+                .font(.system(size: 9))
+                .foregroundColor(theme.inkLight)
+        }
+        .padding(10)
+        .background(theme.parchment)
+        .cornerRadius(6)
+        .overlay(
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(theme.borderTan, lineWidth: 1)
+        )
+    }
+}
+
+/// An official whose exit papers are held (§10.2.3).
+struct PassportHoldRow: View {
+    let hold: PassportHold
+    let game: Game
+    @Environment(\.theme) var theme
+
+    private var target: GameCharacter? {
+        game.character(withId: hold.targetId)
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "wallet.pass.fill")
+                .font(.system(size: 12))
+                .foregroundColor(theme.sovietRed)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(target?.name ?? "Unknown")
+                    .font(theme.bodyFont)
+                    .fontWeight(.semibold)
+                    .foregroundColor(theme.inkBlack)
+                Text("Held since turn \(hold.heldTurn)")
+                    .font(theme.tagFont)
+                    .foregroundColor(theme.inkGray)
+            }
+
+            Spacer()
+
+            if hold.leaked {
+                Text("LEAKED")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundColor(.orange)
+            }
+        }
+        .padding(10)
+        .background(theme.parchment)
+        .cornerRadius(6)
+        .overlay(
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(theme.borderTan, lineWidth: 1)
+        )
     }
 }
 
@@ -744,9 +856,25 @@ struct DetentionStat: View {
 
 struct DetentionCard: View {
     let detention: ShuangguiDetention
-    let game: Game
+    @Bindable var game: Game
     @Environment(\.theme) var theme
     @State private var isExpanded = false
+    // Press the Case (§10.2.3): a control on the live hold, 1 AP + treasury,
+    // executed at once. Full Pressure is the renamed harsher toggle.
+    @State private var fullPressure = false
+    @State private var pressResult: SecurityActionService.PressResult?
+
+    private var pressBlockedReason: String? {
+        SecurityActionService.shared.pressAvailability(detention, game: game)
+    }
+
+    /// Hidden on a founder's hold (those run through Firms) and outside the
+    /// interrogation and confession phases.
+    private var showsPressControl: Bool {
+        guard detention.canBePressed else { return false }
+        if let reason = pressBlockedReason, reason == "Founders are handled under Firms" { return false }
+        return true
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -807,14 +935,76 @@ struct DetentionCard: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     PortalDetailRow(label: "Location", value: detention.location.displayName)
-                    PortalDetailRow(label: "Duration", value: "\(detention.turnsInDetention * 2) weeks")
+                    PortalDetailRow(label: "Duration", value: "\(detention.turnsInDetention) of \(detention.maxDetentionTurns) turns")
                     PortalDetailRow(label: "Guards", value: "\(detention.accompanyingProtectors)")
                     PortalDetailRow(label: "Confession", value: detention.confessionObtained ? "OBTAINED" : "Not yet")
                     PortalDetailRow(label: "Suicide Watch", value: detention.suicideWatchActive ? "Active" : "Inactive")
                     PortalDetailRow(label: "Lawyer Access", value: detention.lawyerAccessDenied ? "DENIED" : "Allowed")
 
+                    if let bonus = detention.pressBonus, bonus > 0 {
+                        PortalDetailRow(label: "Pressure", value: "+\(bonus) confession")
+                    }
+
                     if !detention.implicatedCharacterIds.isEmpty {
                         PortalDetailRow(label: "Implicated", value: "\(detention.implicatedCharacterIds.count) others")
+                    }
+                }
+            }
+
+            // Press the Case
+            if showsPressControl {
+                Divider()
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle(isOn: $fullPressure) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(SecurityAction.Press.fullPressureLabel.uppercased())
+                                .font(.system(size: 10, weight: .bold))
+                                .tracking(1)
+                                .foregroundColor(fullPressure ? theme.sovietRed : theme.inkBlack)
+
+                            Text(SecurityAction.Press.fullPressureDescription)
+                                .font(.system(size: 9))
+                                .foregroundColor(theme.inkGray)
+                        }
+                    }
+                    .toggleStyle(SwitchToggleStyle(tint: theme.sovietRed))
+
+                    Button(action: {
+                        pressResult = SecurityActionService.shared.pressCase(detentionId: detention.id, fullPressure: fullPressure, game: game)
+                    }) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "hand.raised.fill")
+                                .font(.system(size: 11, weight: .bold))
+                            Text(SecurityAction.Press.name.uppercased())
+                                .font(.system(size: 11, weight: .heavy))
+                                .tracking(1.2)
+                            Spacer()
+                            Text("1 AP")
+                                .font(.system(size: 10, weight: .bold))
+                                .opacity(0.85)
+                        }
+                        .foregroundColor(pressBlockedReason == nil ? .white : theme.inkLight)
+                        .padding(.vertical, 8)
+                        .padding(.horizontal, 12)
+                        .background(pressBlockedReason == nil ? theme.sovietRed : theme.parchmentDark.opacity(0.4))
+                        .cornerRadius(6)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(pressBlockedReason == nil ? theme.inkBlack : theme.borderTan, lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(pressBlockedReason != nil)
+
+                    if let reason = pressBlockedReason {
+                        Text(reason)
+                            .font(.system(size: 9))
+                            .foregroundColor(theme.inkGray)
+                    } else if let result = pressResult {
+                        Text(result.description)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundColor(result.succeeded ? .green : .red)
                     }
                 }
             }
@@ -992,13 +1182,20 @@ struct SecurityActionCard: View {
     @Environment(\.theme) var theme
     @State private var showingConfirmation = false
     @State private var showingTargetSheet = false
+    @State private var showingFactionSheet = false
     @State private var showingDecreeConfirm = false
     @State private var decreeTargetSheet = false
+    @State private var decreeFactionSheet = false
     @State private var pendingViaDecree = false
+    // Put to the Committee (R21): the faction picker is shared; this flag
+    // routes the confirmation to the Committee instead of acting now.
+    @State private var pendingCommitteeRoute = false
     @State private var selectedTarget: GameCharacter?
+    @State private var selectedFaction: GameFaction?
     @State private var lastResult: SecurityActionService.ExecutionResult?
-    // Intensified variant opt-in (Tier B merge) — e.g. Enhanced Methods on
-    // conduct_interrogation, Mass Detentions on launch_anti_corruption_campaign.
+    @State private var committeeNotice: String?
+    // Intensified variant opt-in (Tier B merge) — e.g. Mass Detentions on
+    // launch_anti_corruption_campaign.
     @State private var intensified = false
 
     private let actionService = SecurityActionService.shared
@@ -1007,22 +1204,42 @@ struct SecurityActionCard: View {
         action.canBeDecree && game.decreeChargesRemaining > 0 && !isOnCooldown
     }
 
-    /// Success chance shown in previews — includes the intensified bonus when toggled.
+    private var committeeAvailable: Bool {
+        action.requiresCommitteeApproval && game.standingCommittee != nil && !isOnCooldown
+    }
+
+    /// The one chance the service shows, stores and rolls (§10.1 rule 5):
+    /// operator, network, standing, risk and the intensified bonus included.
     private var previewSuccessChance: Int {
-        guard intensified, action.hasIntensifiedVariant else { return action.baseSuccessChance }
-        return min(100, max(0, action.baseSuccessChance + action.intensifiedSuccessBonus))
+        actionService.calculateSuccessChance(action, targetCharacter: selectedTarget, for: game, intensified: intensified && action.hasIntensifiedVariant)
+    }
+
+    /// The post that runs this action and who holds it.
+    private var operatorLine: String? {
+        guard let postId = action.operatorPostId,
+              let post = NomenklaturaCatalog.posts.first(where: { $0.id == postId }) else { return nil }
+        let holder = NomenklaturaService.shared.holder(of: postId, in: game)
+        return "Operator: \(post.title)\(holder.map { " — \($0.name)" } ?? " (vacant)")"
+    }
+
+    private func beginTargeting(viaDecree: Bool, toCommittee: Bool = false) {
+        pendingViaDecree = viaDecree
+        pendingCommitteeRoute = toCommittee
+        switch action.targetType {
+        case .character:
+            if viaDecree { decreeTargetSheet = true } else { showingTargetSheet = true }
+        case .faction:
+            if viaDecree { decreeFactionSheet = true } else { showingFactionSheet = true }
+        default:
+            if viaDecree { showingDecreeConfirm = true } else { showingConfirmation = true }
+        }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button(action: {
                 if !isOnCooldown {
-                    pendingViaDecree = false
-                    if action.targetType == .character {
-                        showingTargetSheet = true
-                    } else {
-                        showingConfirmation = true
-                    }
+                    beginTargeting(viaDecree: false)
                 }
             }) {
                 HStack(spacing: 12) {
@@ -1051,6 +1268,13 @@ struct SecurityActionCard: View {
                             .font(theme.tagFont)
                             .foregroundColor(theme.inkGray)
                             .lineLimit(1)
+
+                        if let operatorLine {
+                            Text(operatorLine)
+                                .font(.system(size: 9))
+                                .foregroundColor(theme.inkLight)
+                                .lineLimit(1)
+                        }
                     }
 
                     Spacer()
@@ -1070,7 +1294,7 @@ struct SecurityActionCard: View {
                             Text("\(previewSuccessChance)%")
                                 .font(.system(size: 14, weight: .bold))
                                 .foregroundColor(intensified && action.hasIntensifiedVariant ? theme.sovietRed : theme.inkBlack)
-                            Text("base")
+                            Text(action.noRoll ? "no roll" : "chance")
                                 .font(.system(size: 8))
                                 .foregroundColor(theme.inkGray)
                         }
@@ -1111,17 +1335,42 @@ struct SecurityActionCard: View {
                 .padding(.horizontal, 12)
             }
 
+            // Put to the Committee (R21): the vote replaces the bypass toll; a
+            // pass executes with no toll, a rejection lapses the item.
+            if action.requiresCommitteeApproval {
+                Button(action: {
+                    guard committeeAvailable else { return }
+                    beginTargeting(viaDecree: false, toCommittee: true)
+                }) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "person.3.fill")
+                            .font(.system(size: 11, weight: .bold))
+                        Text("PUT TO THE COMMITTEE")
+                            .font(.system(size: 11, weight: .heavy))
+                            .tracking(1.2)
+                        Spacer()
+                    }
+                    .foregroundColor(committeeAvailable ? theme.inkBlack : theme.inkLight)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 12)
+                    .background(committeeAvailable ? theme.parchmentDark : theme.parchmentDark.opacity(0.4))
+                    .cornerRadius(6)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(committeeAvailable ? theme.inkBlack : theme.borderTan, lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(!committeeAvailable)
+                .padding(.horizontal, 12)
+            }
+
             // Secondary Chairman's Decree button — bypass Standing Committee at steep cost.
             // Only surfaces on actions flagged canBeDecree AND when player has charges.
             if action.canBeDecree {
                 Button(action: {
                     guard decreeAvailable else { return }
-                    pendingViaDecree = true
-                    if action.targetType == .character {
-                        decreeTargetSheet = true
-                    } else {
-                        showingDecreeConfirm = true
-                    }
+                    beginTargeting(viaDecree: true)
                 }) {
                     HStack(spacing: 8) {
                         Image(systemName: "seal.fill")
@@ -1155,6 +1404,11 @@ struct SecurityActionCard: View {
                     .font(.system(size: 10, weight: .medium))
                     .foregroundColor(result.succeeded ? .green : .red)
                     .padding(.horizontal, 12)
+            } else if let committeeNotice {
+                Text(committeeNotice)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(theme.inkGray)
+                    .padding(.horizontal, 12)
             }
         }
         .sheet(isPresented: $showingTargetSheet) {
@@ -1170,6 +1424,7 @@ struct SecurityActionCard: View {
                 },
                 onCancel: {
                     showingTargetSheet = false
+                    pendingCommitteeRoute = false
                 }
             )
         }
@@ -1193,24 +1448,64 @@ struct SecurityActionCard: View {
                 viaDecree: true
             )
         }
+        .sheet(isPresented: $showingFactionSheet) {
+            // Faction actions (the campaign, the plot) run with a faction on
+            // every path; the picker is how the portal names it.
+            FactionSelectionSheet(
+                action: action,
+                game: game,
+                onSelect: { faction in
+                    selectedFaction = faction
+                    showingFactionSheet = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        showingConfirmation = true
+                    }
+                },
+                onCancel: {
+                    showingFactionSheet = false
+                    pendingCommitteeRoute = false
+                }
+            )
+        }
+        .sheet(isPresented: $decreeFactionSheet) {
+            FactionSelectionSheet(
+                action: action,
+                game: game,
+                onSelect: { faction in
+                    selectedFaction = faction
+                    decreeFactionSheet = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        showingDecreeConfirm = true
+                    }
+                },
+                onCancel: {
+                    decreeFactionSheet = false
+                    pendingViaDecree = false
+                }
+            )
+        }
         .sheet(isPresented: $showingConfirmation) {
             ActionConfirmationSheet(
-                title: intensified && action.hasIntensifiedVariant
-                    ? "\(action.name) — \(action.intensifiedLabel ?? "")"
-                    : action.name,
+                title: confirmationTitle,
                 description: action.detailedDescription,
                 successChance: previewSuccessChance,
                 riskLevel: action.riskLevel.displayName,
                 riskColor: riskColor(action.riskLevel),
                 accentColor: theme.sovietRed,
-                actionVerb: action.actionVerb,
+                actionVerb: pendingCommitteeRoute ? "Put to the Committee" : action.actionVerb,
                 onConfirm: {
                     showingConfirmation = false
-                    executeAction()
+                    if pendingCommitteeRoute {
+                        putToCommittee()
+                    } else {
+                        executeAction()
+                    }
                 },
                 onCancel: {
                     showingConfirmation = false
                     selectedTarget = nil
+                    selectedFaction = nil
+                    pendingCommitteeRoute = false
                 }
             )
             .presentationDetents([.height(380)])
@@ -1221,6 +1516,7 @@ struct SecurityActionCard: View {
             Button("CANCEL", role: .cancel) {
                 pendingViaDecree = false
                 selectedTarget = nil
+                selectedFaction = nil
             }
             Button("ISSUE DECREE", role: .destructive) {
                 executeAction()
@@ -1230,10 +1526,22 @@ struct SecurityActionCard: View {
         }
     }
 
+    private var confirmationTitle: String {
+        var title = intensified && action.hasIntensifiedVariant
+            ? "\(action.name) — \(action.intensifiedLabel ?? "")"
+            : action.name
+        if let faction = selectedFaction {
+            title += ": \(faction.name)"
+        }
+        return title
+    }
+
     private var decreeAlertMessage: String {
         let targetClause: String
         if let target = selectedTarget {
             targetClause = "Target: \(target.name)"
+        } else if let faction = selectedFaction {
+            targetClause = "Target: \(faction.name)"
         } else {
             targetClause = "No specific target."
         }
@@ -1260,17 +1568,40 @@ struct SecurityActionCard: View {
     }
 
     private func executeAction() {
+        // P0-merge: draft via DirectiveDraftStore (R17: the portal drafts at
+        // 1 DP and the directive phase signs through executeDirective; until
+        // the plumbing lane's store lands, the portal executes as before).
         lastResult = actionService.executeAction(
             action,
             targetCharacter: selectedTarget,
-            targetFaction: nil,
+            targetFaction: selectedFaction,
             for: game,
             modelContext: modelContext,
             viaDecree: pendingViaDecree,
             intensified: intensified && action.hasIntensifiedVariant
         )
+        committeeNotice = nil
         selectedTarget = nil
+        selectedFaction = nil
         pendingViaDecree = false
+        pendingCommitteeRoute = false
+    }
+
+    private func putToCommittee() {
+        let queued = actionService.putToCommittee(
+            action,
+            targetCharacter: selectedTarget,
+            targetFaction: selectedFaction,
+            intensified: intensified && action.hasIntensifiedVariant,
+            for: game
+        )
+        lastResult = nil
+        committeeNotice = queued
+            ? "Put to the Standing Committee. It executes with no toll if it passes."
+            : "The Committee cannot take it up now."
+        selectedTarget = nil
+        selectedFaction = nil
+        pendingCommitteeRoute = false
     }
 
     private func riskColor(_ risk: SecurityRiskLevel) -> Color {
@@ -1338,16 +1669,26 @@ struct TargetSelectionSheet: View {
     var viaDecree: Bool = false
     @Environment(\.theme) var theme
 
+    /// Cadres only (contacts and informants are your network, not targets);
+    /// detainees are listed for the trial referral alone (§10.2.4).
     private var eligibleTargets: [GameCharacter] {
         let playerPosition = game.currentPositionIndex
         let maxTargetPosition = viaDecree ? 10 : (action.maxTargetPosition ?? 10)
+        let listsDetainees = action.id == "recommend_prosecution"
+        let order = NomenklaturaService.shared.castOrder(game)
 
         return game.characters.filter { character in
             character.isAlive &&
-            !character.isDetained &&
+            NomenklaturaService.shared.isPoliticalActor(character) &&
+            (listsDetainees ? character.isDetained || character.isActive : (!character.isDetained && character.isActive)) &&
             (character.positionIndex ?? 0) <= maxTargetPosition &&
             (character.positionIndex ?? 0) <= playerPosition // Can't target superiors
-        }.sorted { ($0.positionIndex ?? 0) > ($1.positionIndex ?? 0) }
+        }.sorted {
+            let lhs = $0.positionIndex ?? 0
+            let rhs = $1.positionIndex ?? 0
+            if lhs != rhs { return lhs > rhs }
+            return (order[$0.id] ?? 0) < (order[$1.id] ?? 0)
+        }
     }
 
     var body: some View {
@@ -1421,6 +1762,94 @@ struct TargetSelectionSheet: View {
                 }
             }
             .navigationTitle("Select Target")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        onCancel()
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Faction Selection Sheet (§5.9, §10.2.2)
+
+/// The faction a campaign or a plot is aimed at. Every faction is listed in
+/// factionId order so the portal, the decree path and the card agree.
+struct FactionSelectionSheet: View {
+    let action: SecurityAction
+    let game: Game
+    let onSelect: (GameFaction) -> Void
+    let onCancel: () -> Void
+    @Environment(\.theme) var theme
+
+    private var factions: [GameFaction] {
+        game.factions.sorted { $0.factionId < $1.factionId }
+    }
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 0) {
+                // Action info
+                VStack(spacing: 8) {
+                    Image(systemName: action.iconName)
+                        .font(.system(size: 24))
+                        .foregroundColor(theme.sovietRed)
+
+                    Text(action.name)
+                        .font(theme.headerFont)
+                        .foregroundColor(theme.inkBlack)
+
+                    Text("Name the faction")
+                        .font(theme.tagFont)
+                        .foregroundColor(theme.inkGray)
+                }
+                .padding()
+                .frame(maxWidth: .infinity)
+                .background(theme.parchmentDark)
+
+                if factions.isEmpty {
+                    VStack(spacing: 12) {
+                        Image(systemName: "person.3.sequence")
+                            .font(.system(size: 32))
+                            .foregroundColor(theme.inkLight)
+
+                        Text("No Factions")
+                            .font(theme.bodyFont)
+                            .foregroundColor(theme.inkBlack)
+                    }
+                    .padding(40)
+                } else {
+                    List(factions, id: \.factionId) { faction in
+                        Button {
+                            onSelect(faction)
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(faction.name)
+                                        .font(theme.bodyFont)
+                                        .foregroundColor(theme.inkBlack)
+
+                                    Text(faction.factionId == game.playerFactionId ? "Your faction" : "Standing with you: \(faction.playerStanding)")
+                                        .font(theme.tagFont)
+                                        .foregroundColor(theme.inkGray)
+                                }
+
+                                Spacer()
+
+                                Text("Power \(faction.power)")
+                                    .font(.system(size: 9))
+                                    .foregroundColor(theme.inkLight)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+                    .listStyle(.plain)
+                }
+            }
+            .navigationTitle("Select Faction")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
