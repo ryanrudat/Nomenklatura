@@ -438,7 +438,7 @@ class ConsequenceEngine {
     private func applyDocumentConsequence(_ consequence: ScheduledConsequence, game: Game) -> ProcessedConsequence {
         // Apply stat effects if any
         if let effects = consequence.statEffects {
-            for (stat, change) in effects {
+            for (stat, change) in effects.sorted(by: { $0.key < $1.key }) {
                 game.applyStat(stat, change: change)
             }
         }
@@ -590,7 +590,7 @@ class ConsequenceEngine {
     private func applyConsequence(_ consequence: ScheduledConsequence, law: Law, game: Game) -> ProcessedConsequence {
         // Apply stat effects if any
         if let effects = consequence.statEffects {
-            for (stat, change) in effects {
+            for (stat, change) in effects.sorted(by: { $0.key < $1.key }) {
                 game.applyStat(stat, change: change)
             }
         }

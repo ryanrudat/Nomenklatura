@@ -78,7 +78,7 @@ final class EmergencyDecreeService {
         }
 
         // Stats
-        for (stat, change) in decree.statEffects {
+        for (stat, change) in decree.statEffects.sorted(by: { $0.key < $1.key }) {
             game.applyStat(stat, change: change)
         }
 

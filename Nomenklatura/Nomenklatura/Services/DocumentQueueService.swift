@@ -74,11 +74,29 @@ class DocumentQueueService: ObservableObject {
         return game.deskDocuments
             .filter { validStatuses.contains($0.status) }
             .sorted { doc1, doc2 in
-                // Sort by urgency (highest first), then by turn received (oldest first)
+                // Sort by urgency (highest first), then by turn received (oldest
+                // first). Ties break on title, then id: `game.deskDocuments` is
+                // a SwiftData relationship whose order is not stable across
+                // runs, and two documents decided in one turn apply their
+                // effects in this order (the clamp at 100 makes it matter).
                 if doc1.urgencyEnum != doc2.urgencyEnum {
                     return doc1.urgencyEnum > doc2.urgencyEnum
                 }
-                return doc1.turnReceived < doc2.turnReceived
+                if doc1.turnReceived != doc2.turnReceived {
+                    return doc1.turnReceived < doc2.turnReceived
+                }
+                if doc1.templateId != doc2.templateId {
+                    return doc1.templateId < doc2.templateId
+                }
+                if doc1.title != doc2.title {
+                    return doc1.title < doc2.title
+                }
+                // `rotation` is a seeded draw at creation: the same seed gives
+                // the same value, and two documents almost never share one.
+                if doc1.rotation != doc2.rotation {
+                    return doc1.rotation < doc2.rotation
+                }
+                return doc1.id.uuidString < doc2.id.uuidString
             }
     }
 
@@ -3645,7 +3663,7 @@ class DocumentQueueService: ObservableObject {
 
                 // Apply consequences
                 if let effects = document.consequenceEffects {
-                    for (stat, change) in effects {
+                    for (stat, change) in effects.sorted(by: { $0.key < $1.key }) {
                         game.applyStat(stat, change: change)
                     }
                 }
@@ -3719,7 +3737,7 @@ class DocumentQueueService: ObservableObject {
         }
 
         // Apply effects
-        for (stat, change) in option.effects {
+        for (stat, change) in option.effects.sorted(by: { $0.key < $1.key }) {
             game.applyStat(stat, change: change)
         }
 

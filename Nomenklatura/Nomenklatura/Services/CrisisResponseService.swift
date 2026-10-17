@@ -196,7 +196,7 @@ final class CrisisResponseService {
 
         // 4. Apply stat deltas from the appropriate branch.
         let deltas = didSucceed ? option.onSuccess : option.onFailure
-        for (key, change) in deltas where change != 0 {
+        for (key, change) in deltas.sorted(by: { $0.key < $1.key }) where change != 0 {
             game.applyStat(key, change: change)
         }
 

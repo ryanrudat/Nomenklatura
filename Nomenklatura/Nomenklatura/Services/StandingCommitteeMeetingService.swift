@@ -301,7 +301,7 @@ final class StandingCommitteeMeetingService {
 
     /// Apply the effects of a passed agenda item to the game
     func applyItemEffects(item: CommitteeAgendaItem, game: Game) {
-        for (stat, change) in item.effects {
+        for (stat, change) in item.effects.sorted(by: { $0.key < $1.key }) {
             game.applyStat(stat, change: change)
         }
     }

@@ -103,7 +103,7 @@ class ProjectService {
     func applyCompletionEffects(completion: ProjectCompletion, game: Game) {
         let effects = completion.project.completionEffects
 
-        for (stat, change) in effects {
+        for (stat, change) in effects.sorted(by: { $0.key < $1.key }) {
             applyStat(stat, change: change, game: game)
         }
     }
