@@ -110,7 +110,80 @@ enum MinistryEconomy {
                 efficiencyDrift: efficiencyDrift(competence: minister.personalityCompetent, corruption: minister.personalityCorrupt),
                 investmentPercent: investmentPercent(competence: minister.personalityCompetent, corruption: minister.personalityCorrupt),
                 paddingChance: paddingChance(competence: minister.personalityCompetent, corruption: minister.personalityCorrupt)
+                    + paddingTerms(for: sector, in: game)
             )
+        }
+    }
+
+    // MARK: - Padding order terms (design §10.4.2)
+
+    /// One standing order on a ministry's padding chance: the Meter Check's
+    /// "+5 for 6 turns on the checked post's other sectors", the Ministry
+    /// Audit's backlash, the Statistics Order, the Dashboard Session. Saved
+    /// JSON-encoded (sorted keys) under `game.variables["ministry_padding_terms"]`,
+    /// keyed by `source`, so a repeat from the same source refreshes rather
+    /// than stacks.
+    struct PaddingOrderTerm: Codable, Equatable {
+        var source: String
+        /// The post it bears on; nil for every ministry.
+        var postId: String? = nil
+        /// A sector of that post it spares (the Meter Check's checked sector).
+        var excludedSector: String? = nil
+        var amount: Int
+        /// Live while `turn < untilTurn`; nil while in force indefinitely
+        /// (the Statistics Order).
+        var untilTurn: Int? = nil
+
+        func applies(to sector: EconomicSector, turn: Int) -> Bool {
+            if let untilTurn, turn >= untilTurn { return false }
+            if let postId, postId != MinistryEconomy.postId(for: sector) { return false }
+            if let excludedSector, excludedSector == sector.rawValue { return false }
+            return true
+        }
+    }
+
+    static let paddingTermsKey = "ministry_padding_terms"
+
+    /// The order terms on a sector's ministry, summed in sorted source order
+    /// and capped at `econPaddingOrderTermCap`. Added to the minister's own
+    /// chance in `effect(for:in:)`; the Plan Office pressure, §4.6's line and
+    /// §5.8's growth weight are separate terms in `processMinistryPadding`.
+    static func paddingTerms(for sector: EconomicSector, in game: Game) -> Int {
+        let terms = paddingOrderTerms(in: game)
+        let sum = terms.keys.sorted().reduce(0) { total, key in
+            guard let term = terms[key], term.applies(to: sector, turn: game.turnNumber) else { return total }
+            return total + term.amount
+        }
+        return min(BalanceConfig.econPaddingOrderTermCap, max(0, sum))
+    }
+
+    /// Every stored order term, live or not, by source.
+    static func paddingOrderTerms(in game: Game) -> [String: PaddingOrderTerm] {
+        guard let raw = game.variables[paddingTermsKey], let data = raw.data(using: .utf8),
+              let terms = try? JSONDecoder().decode([String: PaddingOrderTerm].self, from: data) else { return [:] }
+        return terms
+    }
+
+    /// Write (or refresh) an order term. Expired entries are dropped on the way.
+    static func setPaddingTerm(_ term: PaddingOrderTerm, in game: Game) {
+        var terms = paddingOrderTerms(in: game).filter { $0.value.untilTurn.map { $0 > game.turnNumber } ?? true }
+        terms[term.source] = term
+        savePaddingOrderTerms(terms, in: game)
+    }
+
+    static func removePaddingTerm(source: String, in game: Game) {
+        var terms = paddingOrderTerms(in: game)
+        guard terms.removeValue(forKey: source) != nil else { return }
+        savePaddingOrderTerms(terms, in: game)
+    }
+
+    private static func savePaddingOrderTerms(_ terms: [String: PaddingOrderTerm], in game: Game) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        if terms.isEmpty {
+            game.variables[paddingTermsKey] = nil
+        } else if let data = try? encoder.encode(terms), let raw = String(data: data, encoding: .utf8) {
+            game.variables[paddingTermsKey] = raw
         }
     }
 

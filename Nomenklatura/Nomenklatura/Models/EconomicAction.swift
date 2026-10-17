@@ -349,6 +349,17 @@ enum EconomicRiskLevel: String, Codable {
     }
 }
 
+// MARK: - Resolution kind (design §10.4.3)
+
+/// How a row resolves when it executes. Every row rolled until Year 104;
+/// the Meter Check is `.certain` (one noise draw, never a failure) and the
+/// Compute Program is `.toggle` (switching it off charges nothing).
+enum EconomicResolution: String, Codable {
+    case roll
+    case certain
+    case toggle
+}
+
 // MARK: - Economic Action
 
 /// A position-gated economic planning action
@@ -373,14 +384,21 @@ struct EconomicAction: Identifiable, Codable {
     /// same per-turn AP pool as every other action surface (flat 1 by default;
     /// omitted from the definitions below so all 31 actions inherit it).
     var costAP: Int = 1
-    let baseSuccessChance: Int          // 0-100
+    /// 0-100. Since Year 104 the base carries the General Secretary's
+    /// position bonus (+10 folded in, design §10.4.3); the sector minister's
+    /// or planning chief's modifier is applied inside the chance.
+    let baseSuccessChance: Int
     let riskLevel: EconomicRiskLevel
 
+    /// A Committee-flagged row offers Put to the Committee or Act now (the
+    /// bypass toll). No economic row can be a decree (ruling R21).
     let requiresCommitteeApproval: Bool
-    let canBeDecree: Bool               // Can be issued as General Secretary decree
 
     let successEffects: EconomicEffects
     let failureEffects: EconomicEffects
+
+    /// How the row resolves: a roll (default), a certain outcome, or a toggle.
+    var resolution: EconomicResolution = .roll
 
     /// Alternate execution profiles (ambition toggle / source choice).
     /// Empty for single-profile actions; omitted from most definitions below.
@@ -408,7 +426,7 @@ struct EconomicAction: Identifiable, Codable {
 
 extension EconomicAction {
 
-    /// All defined economic actions (15 actions; several carry selectable variants)
+    /// All defined economic actions (13 actions; several carry selectable variants)
     static let allActions: [EconomicAction] = [
         // TIER 1-2: Production Actions (Factory Manager Level)
         EconomicAction(
@@ -425,10 +443,9 @@ extension EconomicAction {
             requiredTrack: nil,
             cooldownTurns: 1,
             executionTurns: 1,
-            baseSuccessChance: 70,
+            baseSuccessChance: 80,
             riskLevel: .moderate,
             requiresCommitteeApproval: false,
-            canBeDecree: false,
             successEffects: EconomicEffects(industrialOutputChange: 2, standingChange: 5),
             failureEffects: EconomicEffects(stabilityChange: -1, standingChange: -5),
             variants: [
@@ -436,7 +453,7 @@ extension EconomicAction {
                     id: "stakhanovite",
                     name: "Stakhanovite Push",
                     detail: "Emulate Stakhanovite heroes by dramatically exceeding quotas. High risk of burnout and quality issues, but great rewards if successful.",
-                    baseSuccessChance: 45,
+                    baseSuccessChance: 55,
                     riskLevel: .significant,
                     successEffects: EconomicEffects(industrialOutputChange: 5, popularSupportChange: 2, standingChange: 10),
                     failureEffects: EconomicEffects(industrialOutputChange: -3, popularSupportChange: -3, standingChange: -8)
@@ -458,10 +475,9 @@ extension EconomicAction {
             requiredTrack: nil,
             cooldownTurns: 2,
             executionTurns: 1,
-            baseSuccessChance: 75,
+            baseSuccessChance: 85,
             riskLevel: .significant,
             requiresCommitteeApproval: false,
-            canBeDecree: false,
             successEffects: EconomicEffects(standingChange: 5, createsFlag: "falsified_reports"),
             failureEffects: EconomicEffects(stabilityChange: -2, standingChange: -15)
         ),
@@ -481,10 +497,9 @@ extension EconomicAction {
             requiredTrack: nil,
             cooldownTurns: 4,
             executionTurns: 1,
-            baseSuccessChance: 60,
+            baseSuccessChance: 70,
             riskLevel: .significant,
             requiresCommitteeApproval: false,
-            canBeDecree: false,
             successEffects: EconomicEffects(treasuryChange: 3, eliteLoyaltyChange: -2, standingChange: 3),
             failureEffects: EconomicEffects(eliteLoyaltyChange: -3, standingChange: -5),
             variants: [
@@ -492,7 +507,7 @@ extension EconomicAction {
                     id: "imports",
                     name: "Foreign Imports",
                     detail: "Grant permission to import foreign machinery or technology. May be seen as admitting domestic shortcomings.",
-                    baseSuccessChance: 65,
+                    baseSuccessChance: 75,
                     riskLevel: .moderate,
                     successEffects: EconomicEffects(treasuryChange: -3, industrialOutputChange: 4, internationalStandingChange: 2),
                     failureEffects: EconomicEffects(standingChange: -3)
@@ -501,7 +516,7 @@ extension EconomicAction {
                     id: "labor",
                     name: "Labor Transfer",
                     detail: "Transfer workers between sectors based on plan priorities. May cause resentment but fulfills directives.",
-                    baseSuccessChance: 75,
+                    baseSuccessChance: 85,
                     riskLevel: .moderate,
                     successEffects: EconomicEffects(industrialOutputChange: 3, popularSupportChange: -2),
                     failureEffects: EconomicEffects(stabilityChange: -2, popularSupportChange: -5)
@@ -524,10 +539,9 @@ extension EconomicAction {
             requiredTrack: "economicPlanning",
             cooldownTurns: 5,
             executionTurns: 3,
-            baseSuccessChance: 55,
+            baseSuccessChance: 65,
             riskLevel: .significant,
             requiresCommitteeApproval: true,
-            canBeDecree: false,
             successEffects: EconomicEffects(treasuryChange: -5, industrialOutputChange: 8, standingChange: 10, startsProject: true),
             failureEffects: EconomicEffects(treasuryChange: -3, standingChange: -8)
         ),
@@ -546,10 +560,9 @@ extension EconomicAction {
             requiredTrack: nil,
             cooldownTurns: 6,
             executionTurns: 3,
-            baseSuccessChance: 50,
+            baseSuccessChance: 60,
             riskLevel: .major,
             requiresCommitteeApproval: true,
-            canBeDecree: false,
             successEffects: EconomicEffects(foodSupplyChange: 10, popularSupportChange: 5, standingChange: 8, regionalAgricultureChange: 10),
             failureEffects: EconomicEffects(stabilityChange: -3, standingChange: -10)
         ),
@@ -568,35 +581,15 @@ extension EconomicAction {
             requiredTrack: nil,
             cooldownTurns: 4,
             executionTurns: 1,
-            baseSuccessChance: 60,
+            baseSuccessChance: 70,
             riskLevel: .significant,
             requiresCommitteeApproval: true,
-            canBeDecree: false,
             successEffects: EconomicEffects(treasuryChange: 5, popularSupportChange: -3, standingChange: 5),
             failureEffects: EconomicEffects(stabilityChange: -3, popularSupportChange: -8)
         ),
 
-        EconomicAction(
-            id: "create_enterprise",
-            name: "Create New State Enterprise",
-            description: "Establish new production facility",
-            detailedDescription: "Propose creation of new state enterprise. Requires substantial investment and labor allocation.",
-            iconName: "building.fill",
-            actionVerb: "Create",
-            category: .reform,
-            minimumPositionIndex: 5,
-            targetType: .region,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 8,
-            executionTurns: 5,
-            baseSuccessChance: 60,
-            riskLevel: .major,
-            requiresCommitteeApproval: true,
-            canBeDecree: false,
-            successEffects: EconomicEffects(treasuryChange: -10, industrialOutputChange: 10, standingChange: 10, startsProject: true),
-            failureEffects: EconomicEffects(treasuryChange: -5, standingChange: -10)
-        ),
+        // `create_enterprise` merged into the State Ministry's Flagship Project
+        // (design §10.4.5); the portal keeps a link row until the Flagship lands.
 
         // TIER 5-6: Strategic Actions (Gosplan Deputy Chairman Level)
         EconomicAction(
@@ -613,10 +606,9 @@ extension EconomicAction {
             requiredTrack: "economicPlanning",
             cooldownTurns: 26,  // Once per "year"
             executionTurns: 3,
-            baseSuccessChance: 65,
+            baseSuccessChance: 75,
             riskLevel: .systemic,
             requiresCommitteeApproval: true,
-            canBeDecree: false,
             // The Plan's real payoff/punishment comes at cycle end, when the
             // per-sector targets set at adoption are reviewed (see
             // EconomicActionService.evaluateFiveYearPlanIfDue). Adoption
@@ -628,7 +620,7 @@ extension EconomicAction {
                     id: "ambitious",
                     name: "Ambitious Targets",
                     detail: "Announce heroic targets well above realistic output. The cycle-end review is doubled in both directions: triumph brings twice the glory, failure twice the blame.",
-                    baseSuccessChance: 45,
+                    baseSuccessChance: 55,
                     riskLevel: .major,
                     successEffects: EconomicEffects(popularSupportChange: -3, standingChange: 12),
                     failureEffects: EconomicEffects(stabilityChange: -5, popularSupportChange: -8, standingChange: -15)
@@ -650,10 +642,9 @@ extension EconomicAction {
             requiredTrack: nil,
             cooldownTurns: 10,
             executionTurns: 1,
-            baseSuccessChance: 80,
+            baseSuccessChance: 90,
             riskLevel: .systemic,
             requiresCommitteeApproval: true,
-            canBeDecree: true,
             successEffects: EconomicEffects(treasuryChange: 5, industrialOutputChange: 10, stabilityChange: -3, popularSupportChange: -5, standingChange: 10),
             failureEffects: EconomicEffects(stabilityChange: -10, standingChange: -15)
         ),
@@ -673,10 +664,9 @@ extension EconomicAction {
             requiredTrack: nil,
             cooldownTurns: 15,
             executionTurns: 3,
-            baseSuccessChance: 85,
+            baseSuccessChance: 95,
             riskLevel: .systemic,
             requiresCommitteeApproval: true,
-            canBeDecree: true,
             successEffects: EconomicEffects(treasuryChange: 10, industrialOutputChange: -3, stabilityChange: -5, popularSupportChange: -10, standingChange: 8),
             failureEffects: EconomicEffects(stabilityChange: -10, popularSupportChange: -15, standingChange: -15)
         ),
@@ -695,10 +685,9 @@ extension EconomicAction {
             requiredTrack: nil,
             cooldownTurns: 10,
             executionTurns: 1,
-            baseSuccessChance: 100,
+            baseSuccessChance: 110,
             riskLevel: .major,
             requiresCommitteeApproval: true,
-            canBeDecree: true,
             successEffects: EconomicEffects(treasuryChange: 8, standingChange: -10),
             failureEffects: EconomicEffects()
         ),
@@ -717,10 +706,9 @@ extension EconomicAction {
             requiredTrack: nil,
             cooldownTurns: 26,
             executionTurns: 5,
-            baseSuccessChance: 40,
+            baseSuccessChance: 50,
             riskLevel: .systemic,
             requiresCommitteeApproval: true,
-            canBeDecree: false,
             // Success routes through the ReformLaws economic-constitution
             // ladder (see EconomicActionService.advanceEconomicConstitution):
             // the axis change applies its own regime shocks and scheduled
@@ -750,10 +738,9 @@ extension EconomicAction {
             requiredTrack: nil,
             cooldownTurns: 8,
             executionTurns: 2,
-            baseSuccessChance: 70,
+            baseSuccessChance: 80,
             riskLevel: .significant,
             requiresCommitteeApproval: true,
-            canBeDecree: false,
             successEffects: EconomicEffects(
                 industrialOutputChange: -2,
                 stabilityChange: 5,
@@ -768,44 +755,8 @@ extension EconomicAction {
             )
         ),
 
-        EconomicAction(
-            id: "establish_industrial_zone",
-            name: "Establish Industrial Development Zone",
-            description: "Create zone for foreign trade and investment",
-            detailedDescription: """
-                Designate a coastal or border region as an Industrial Development Zone \
-                with special provisions for foreign trade and joint ventures. Attracts \
-                foreign capital and technology while containing capitalist influences \
-                to a defined area. A pragmatic approach that may draw ideological fire.
-                """,
-            iconName: "building.2.fill",
-            actionVerb: "Establish",
-            category: .strategic,
-            minimumPositionIndex: 6,
-            targetType: .region,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 12,
-            executionTurns: 4,
-            baseSuccessChance: 50,
-            riskLevel: .major,
-            requiresCommitteeApproval: true,
-            canBeDecree: false,
-            successEffects: EconomicEffects(
-                treasuryChange: 10,
-                industrialOutputChange: 8,
-                stabilityChange: -2,
-                standingChange: 10,
-                internationalStandingChange: 5,
-                createsFlag: "industrial_development_zone",
-                startsProject: true
-            ),
-            failureEffects: EconomicEffects(
-                treasuryChange: -5,
-                stabilityChange: -5,
-                standingChange: -10
-            )
-        ),
+        // `establish_industrial_zone` merged into the Special Development Zone
+        // (PilotZone; design §10.4.5): the portal links to Plan → FISCAL.
 
         EconomicAction(
             id: "launch_electrification_campaign",
@@ -826,10 +777,9 @@ extension EconomicAction {
             requiredTrack: nil,
             cooldownTurns: 20,
             executionTurns: 6,
-            baseSuccessChance: 55,
+            baseSuccessChance: 65,
             riskLevel: .systemic,
             requiresCommitteeApproval: true,
-            canBeDecree: true,
             successEffects: EconomicEffects(
                 treasuryChange: -15,
                 industrialOutputChange: 15,
@@ -906,111 +856,66 @@ struct ForeignLoan: Codable, Identifiable {
     }
 }
 
-// MARK: - Loan Source
+// The six-lender `LoanSource` catalog was deleted (design §10.4.5): it was
+// never Codable, nothing read it since the 2026-06 loan removal, and lending
+// abroad is Foreign Affairs' job. `ForeignLoan` above stays for the stored
+// `Game.foreignLoansData`.
 
-/// Available loan sources with their terms and conditions
-struct LoanSource: Identifiable {
-    let id: String
-    let lenderId: String
-    let lenderName: String
-    let category: LoanCategory
-    let minInterestRate: Int
-    let maxInterestRate: Int
-    let maxAmount: Int
-    let durationTurns: Int
-    let requiredRelationship: Int    // Minimum relationship score needed
-    let conditions: [String]         // Human-readable conditions
+// MARK: - Action history (design §10.4.3)
 
-    enum LoanCategory: String {
-        case socialist      // Low interest, few conditions
-        case western        // Medium interest, economic conditions
-        case institutional  // Higher interest, strict conditions
+/// What the bureau has done lately, saved JSON-encoded (sorted keys) in
+/// `game.variables["econ_action_history"]`. Every repeat window (the Growth
+/// Push streak, the stockpile's price, the stimulus's bubble term, the Meter
+/// Check's per-sector cooldown) reads it; neglect does not — that reads
+/// `bureau_last_directed`.
+struct EconomicActionHistory: Codable {
+    /// "actionId" or "actionId.variantId" → the turns it was used, pruned
+    /// to the last `BalanceConfig.econHistoryWindowTurns`.
+    var uses: [String: [Int]] = [:]
+    /// Sector raw value → the Meter Check reading shown beside AS REPORTED
+    /// (P2; the row lands with §2.8's band factor).
+    var meterChecks: [String: MeterCheckReading] = [:]
+    /// Every Meter Check: which post was checked, and when.
+    var meterCheckPosts: [MeterCheckPost] = []
+    /// `.toggle` rows that are switched on.
+    var toggles: [String: Bool] = [:]
+    /// The last turn any priced act of the bureau happened.
+    var lastActionTurn: Int? = nil
+
+    struct MeterCheckReading: Codable, Equatable {
+        var untilTurn: Int
+        var center: Int
+        var band: Int
+        var biasNote: String
+        var postId: String
     }
 
-    /// Calculate actual interest rate based on relationship
-    func interestRate(forRelationship relationship: Int) -> Int {
-        let range = maxInterestRate - minInterestRate
-        let relationshipFactor = max(0, min(100, relationship + 100)) // Normalize -100..100 to 0..200
-        let reduction = range * relationshipFactor / 200
-        return max(minInterestRate, maxInterestRate - reduction)
+    struct MeterCheckPost: Codable, Equatable {
+        var turn: Int
+        var postId: String
     }
 
-    /// All available loan sources
-    static let allSources: [LoanSource] = [
-        // Socialist bloc
-        LoanSource(
-            id: "ussr_loan",
-            lenderId: "soviet_union",
-            lenderName: "Soviet Union",
-            category: .socialist,
-            minInterestRate: 2,
-            maxInterestRate: 3,
-            maxAmount: 30,
-            durationTurns: 20,
-            requiredRelationship: 20,
-            conditions: ["Maintain socialist economic system"]
-        ),
-        LoanSource(
-            id: "china_loan",
-            lenderId: "china",
-            lenderName: "People's Republic of China",
-            category: .socialist,
-            minInterestRate: 2,
-            maxInterestRate: 4,
-            maxAmount: 20,
-            durationTurns: 16,
-            requiredRelationship: 20,
-            conditions: ["Fraternal socialist solidarity"]
-        ),
-        // Western countries
-        LoanSource(
-            id: "usa_loan",
-            lenderId: "usa",
-            lenderName: "United States",
-            category: .western,
-            minInterestRate: 4,
-            maxInterestRate: 5,
-            maxAmount: 40,
-            durationTurns: 12,
-            requiredRelationship: 0,
-            conditions: ["Permit licensed businesses", "Open foreign trade"]
-        ),
-        LoanSource(
-            id: "uk_loan",
-            lenderId: "uk",
-            lenderName: "United Kingdom",
-            category: .western,
-            minInterestRate: 4,
-            maxInterestRate: 5,
-            maxAmount: 25,
-            durationTurns: 12,
-            requiredRelationship: 0,
-            conditions: ["Permit licensed businesses"]
-        ),
-        // International institutions
-        LoanSource(
-            id: "imf_loan",
-            lenderId: "imf",
-            lenderName: "International Monetary Fund",
-            category: .institutional,
-            minInterestRate: 5,
-            maxInterestRate: 8,
-            maxAmount: 50,
-            durationTurns: 16,
-            requiredRelationship: -50,
-            conditions: ["Market reforms required", "Austerity measures", "Quarterly reporting"]
-        ),
-        LoanSource(
-            id: "world_bank_loan",
-            lenderId: "world_bank",
-            lenderName: "World Bank",
-            category: .institutional,
-            minInterestRate: 5,
-            maxInterestRate: 7,
-            maxAmount: 35,
-            durationTurns: 20,
-            requiredRelationship: -30,
-            conditions: ["Infrastructure investment mandate", "Transparency requirements"]
-        )
-    ]
+    /// The history key an action (or one of its variants) is counted under.
+    static func key(actionId: String, variantId: String?) -> String {
+        guard let variantId, !variantId.isEmpty else { return actionId }
+        return "\(actionId).\(variantId)"
+    }
+
+    /// Turns the key was used on, most recent last.
+    func turns(for key: String) -> [Int] {
+        uses[key] ?? []
+    }
+
+    /// Consecutive turns ending at `turn` on which any of `keys` was used
+    /// (the Growth Push streak reads this across both profiles).
+    func streak(of keys: [String], endingAt turn: Int) -> Int {
+        let used = Set(keys.flatMap { turns(for: $0) })
+        var streak = 0
+        var cursor = turn
+        while used.contains(cursor) {
+            streak += 1
+            cursor -= 1
+        }
+        return streak
+    }
 }
