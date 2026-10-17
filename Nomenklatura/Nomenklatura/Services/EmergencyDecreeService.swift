@@ -106,7 +106,7 @@ final class EmergencyDecreeService {
         // Deduct the charge AFTER successful application (skip when an
         // upstream caller, e.g. Crisis Response, already paid).
         if !viaChargeAlreadyPaid {
-            game.decreeChargesRemaining = max(0, game.decreeChargesRemaining - 1)
+            game.decreeChargesRemaining = max(0, game.decreeChargesRemaining - BalanceConfig.emergencyDecreeChargeCost)
         }
 
         return true

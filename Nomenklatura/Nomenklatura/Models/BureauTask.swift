@@ -127,12 +127,12 @@ extension BureauTask {
                 briefDescription: "Place a target under surveillance",
                 fullDescription: "Submit a surveillance request through proper channels. Higher positions can approve their own requests.",
                 iconName: "eye.fill",
-                actionId: "request_surveillance_warrant",
+                actionId: "conduct_surveillance",
                 actionCategory: "security",
                 minimumPosition: 2,
                 networkCost: 5,
                 cooldownTurns: 1,
-                estimatedDuration: 2,
+                estimatedDuration: 1,
                 riskLevel: .low,
                 potentialEffects: ["-Network", "Evidence"]
             ),
@@ -143,7 +143,7 @@ extension BureauTask {
                 briefDescription: "Authorize the detention of a suspect",
                 fullDescription: "Issue an order to detain an individual for questioning. High-risk action with significant consequences.",
                 iconName: "lock.fill",
-                actionId: "request_shuanggui",
+                actionId: "order_shuanggui",
                 actionCategory: "security",
                 minimumPosition: 4,
                 networkCost: 15,
@@ -173,140 +173,17 @@ extension BureauTask {
     // MARK: - Economic Planning Tasks
 
     static func economicTasks() -> [BureauTask] {
-        [
-            BureauTask(
-                id: "econ_adjust_quota",
-                bureauTrack: ExpandedCareerTrack.economicPlanning.rawValue,
-                name: "Set Regional Quota",
-                briefDescription: "Modify production targets for a region",
-                fullDescription: "Submit quota adjustments through the planning bureaucracy. Can ease pressure or demand greater output.",
-                iconName: "chart.bar.fill",
-                actionId: "set_regional_quota",
-                actionCategory: "economic",
-                minimumPosition: 3,
-                networkCost: 5,
-                cooldownTurns: 2,
-                riskLevel: .low,
-                potentialEffects: ["±Industrial Output", "±Treasury", "±Standing"]
-            ),
-            BureauTask(
-                id: "econ_allocate_resources",
-                bureauTrack: ExpandedCareerTrack.economicPlanning.rawValue,
-                name: "Reallocate Budget",
-                briefDescription: "Redirect resources to priority sectors",
-                fullDescription: "Use your authority to reallocate scarce resources. Creates winners and losers in the system.",
-                iconName: "shippingbox.fill",
-                actionId: "reallocate_budget",
-                actionCategory: "economic",
-                minimumPosition: 4,
-                networkCost: 10,
-                cooldownTurns: 3,
-                riskLevel: .moderate,
-                potentialEffects: ["±Treasury", "±Industrial Output", "±Food Supply"]
-            ),
-            BureauTask(
-                id: "econ_launch_project",
-                bureauTrack: ExpandedCareerTrack.economicPlanning.rawValue,
-                name: "Propose Modernization",
-                briefDescription: "Initiate a major modernization initiative",
-                fullDescription: "Begin a modernization project for industrial capacity. Long-term investment with significant resource commitment.",
-                iconName: "building.2.fill",
-                actionId: "propose_modernization",
-                actionCategory: "economic",
-                minimumPosition: 5,
-                networkCost: 20,
-                cooldownTurns: 5,
-                estimatedDuration: 8,
-                riskLevel: .moderate,
-                potentialEffects: ["-Treasury", "+Industrial Output (future)", "±Standing"]
-            ),
-            BureauTask(
-                id: "econ_inspection",
-                bureauTrack: ExpandedCareerTrack.economicPlanning.rawValue,
-                name: "Request Resources",
-                briefDescription: "Submit resource requisition to central planning",
-                fullDescription: "Request additional resources from central planning for your jurisdiction. Success depends on standing and connections.",
-                iconName: "checklist",
-                actionId: "request_resources",
-                actionCategory: "economic",
-                minimumPosition: 3,
-                networkCost: 8,
-                cooldownTurns: 2,
-                estimatedDuration: 2,
-                riskLevel: .low,
-                potentialEffects: ["-Network", "+Treasury", "±Standing"]
-            )
-        ]
+        // Economic bureau wrappers were duplicates of the portal's own actions;
+        // economic directives now route through the portal actions directly.
+        []
     }
 
     // MARK: - Party Apparatus Tasks
 
     static func partyTasks() -> [BureauTask] {
-        [
-            BureauTask(
-                id: "party_personnel_review",
-                bureauTrack: ExpandedCareerTrack.partyApparatus.rawValue,
-                name: "Democratic Evaluation",
-                briefDescription: "Review the political reliability of cadres",
-                fullDescription: "Begin formal review of personnel in a department. Can identify loyal supporters or expose unreliable elements.",
-                iconName: "person.text.rectangle",
-                actionId: "democratic_evaluation",
-                actionCategory: "party",
-                minimumPosition: 3,
-                networkCost: 10,
-                cooldownTurns: 3,
-                estimatedDuration: 3,
-                riskLevel: .moderate,
-                potentialEffects: ["-Network", "±Elite Loyalty", "Intelligence"]
-            ),
-            BureauTask(
-                id: "party_launch_campaign",
-                bureauTrack: ExpandedCareerTrack.partyApparatus.rawValue,
-                name: "Launch Study Campaign",
-                briefDescription: "Start a political education campaign",
-                fullDescription: "Mobilize Party resources for mass political education. Shapes public opinion and reinforces ideological orthodoxy.",
-                iconName: "megaphone.fill",
-                actionId: "launch_study_campaign",
-                actionCategory: "party",
-                minimumPosition: 4,
-                networkCost: 15,
-                cooldownTurns: 4,
-                estimatedDuration: 4,
-                riskLevel: .low,
-                potentialEffects: ["-Network", "±Popular Support", "±Standing"]
-            ),
-            BureauTask(
-                id: "party_faction_maneuver",
-                bureauTrack: ExpandedCareerTrack.partyApparatus.rawValue,
-                name: "Discipline Inspection",
-                briefDescription: "Conduct party discipline inspection",
-                fullDescription: "Use Party discipline mechanisms to investigate and potentially sanction cadres. High-stakes political action.",
-                iconName: "person.3.fill",
-                actionId: "discipline_inspection",
-                actionCategory: "party",
-                minimumPosition: 5,
-                networkCost: 20,
-                cooldownTurns: 5,
-                riskLevel: .high,
-                potentialEffects: ["-Network", "±Rival Threat", "±Patron Favor", "±Elite Loyalty"]
-            ),
-            BureauTask(
-                id: "party_rectification",
-                bureauTrack: ExpandedCareerTrack.partyApparatus.rawValue,
-                name: "Launch Nationwide Campaign",
-                briefDescription: "Begin mass political campaign",
-                fullDescription: "Initiate a Party-wide campaign to correct ideological deviations. Powerful but dangerous tool.",
-                iconName: "arrow.triangle.2.circlepath",
-                actionId: "launch_nationwide_campaign",
-                actionCategory: "party",
-                minimumPosition: 6,
-                networkCost: 25,
-                cooldownTurns: 8,
-                estimatedDuration: 6,
-                riskLevel: .critical,
-                potentialEffects: ["-Network", "-Elite Loyalty", "±Stability", "±Standing"]
-            )
-        ]
+        // Party bureau wrappers were duplicates of the portal's own actions;
+        // party directives now route through the portal actions directly.
+        []
     }
 
     // MARK: - Get All Tasks for Bureau

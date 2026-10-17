@@ -244,207 +244,6 @@ struct StateMinistryAction: Identifiable, Codable {
     // MARK: - All Actions
 
     static let allActions: [StateMinistryAction] = [
-        // TIER 1-2: Clerk Actions (Ministry Staff Level)
-        StateMinistryAction(
-            id: "compile_statistics",
-            name: "Compile Ministry Statistics",
-            description: "Gather and organize departmental data",
-            detailedDescription: "Collect statistical data from various departments and compile reports for senior officials. This work gives insight into ministry operations and can reveal useful information.",
-            iconName: "chart.bar.doc.horizontal.fill",
-            actionVerb: "Compile",
-            category: .clerk,
-            minimumPositionIndex: 1,
-            targetType: .ministry,
-            department: nil,
-            requiredTrack: nil,
-            cooldownTurns: 2,
-            executionTurns: 1,
-            baseSuccessChance: 85,
-            riskLevel: .routine,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MinistryEffects(standingChange: 2, networkChange: 2),
-            failureEffects: MinistryEffects(standingChange: -1)
-        ),
-
-        StateMinistryAction(
-            id: "assist_inspection",
-            name: "Assist Ministry Inspection",
-            description: "Support official inspection teams",
-            detailedDescription: "Provide administrative support to inspection teams reviewing ministry operations. A good opportunity to demonstrate competence and make connections.",
-            iconName: "magnifyingglass",
-            actionVerb: "Assist",
-            category: .clerk,
-            minimumPositionIndex: 1,
-            targetType: .ministry,
-            department: .audit,
-            requiredTrack: nil,
-            cooldownTurns: 3,
-            executionTurns: 1,
-            baseSuccessChance: 80,
-            riskLevel: .moderate,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MinistryEffects(standingChange: 3, networkChange: 3),
-            failureEffects: MinistryEffects(standingChange: -2)
-        ),
-
-        // TIER 2-3: Section Officer Actions
-        StateMinistryAction(
-            id: "draft_regulations",
-            name: "Draft Administrative Regulations",
-            description: "Prepare regulatory documents",
-            detailedDescription: "Draft administrative regulations and implementation guidelines for ministry policies. Well-crafted regulations can shape how policies are actually implemented.",
-            iconName: "doc.badge.gearshape.fill",
-            actionVerb: "Draft",
-            category: .officer,
-            minimumPositionIndex: 2,
-            targetType: .policy,
-            department: nil,
-            requiredTrack: nil,
-            cooldownTurns: 2,
-            executionTurns: 1,
-            baseSuccessChance: 75,
-            riskLevel: .moderate,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MinistryEffects(stabilityChange: 1, standingChange: 3, networkChange: 2),
-            failureEffects: MinistryEffects(standingChange: -2)
-        ),
-
-        StateMinistryAction(
-            id: "coordinate_departments",
-            name: "Coordinate Between Departments",
-            description: "Facilitate inter-departmental cooperation",
-            detailedDescription: "Serve as liaison between different ministry departments, resolving conflicts and ensuring smooth cooperation. This builds a broad network across the bureaucracy.",
-            iconName: "arrow.triangle.branch",
-            actionVerb: "Coordinate",
-            category: .officer,
-            minimumPositionIndex: 2,
-            targetType: .ministry,
-            department: .generalOffice,
-            requiredTrack: nil,
-            cooldownTurns: 2,
-            executionTurns: 1,
-            baseSuccessChance: 70,
-            riskLevel: .moderate,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MinistryEffects(standingChange: 4, networkChange: 5),
-            failureEffects: MinistryEffects(standingChange: -3, networkChange: -2)
-        ),
-
-        StateMinistryAction(
-            id: "prepare_budget_proposal",
-            name: "Prepare Budget Proposal",
-            description: "Draft departmental budget requests",
-            detailedDescription: "Prepare budget proposals and funding requests for your department. Successful budgeting demonstrates competence and secures resources for your ministry.",
-            iconName: "dollarsign.circle.fill",
-            actionVerb: "Prepare",
-            category: .officer,
-            minimumPositionIndex: 2,
-            targetType: .ministry,
-            department: .finance,
-            requiredTrack: nil,
-            cooldownTurns: 4,
-            executionTurns: 1,
-            baseSuccessChance: 65,
-            riskLevel: .significant,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MinistryEffects(treasuryChange: 2, standingChange: 5, patronFavorChange: 2),
-            failureEffects: MinistryEffects(standingChange: -4, patronFavorChange: -2)
-        ),
-
-        // TIER 3-4: Division Director Actions
-        StateMinistryAction(
-            id: "implement_policy",
-            name: "Implement State Council Policy",
-            description: "Execute policies in your jurisdiction",
-            detailedDescription: "Take charge of implementing State Council policies within your area of responsibility. Success demonstrates administrative capability and loyalty to central directives.",
-            iconName: "checkmark.seal.fill",
-            actionVerb: "Implement",
-            category: .director,
-            minimumPositionIndex: 3,
-            targetType: .policy,
-            department: nil,
-            requiredTrack: nil,
-            cooldownTurns: 3,
-            executionTurns: 2,
-            baseSuccessChance: 65,
-            riskLevel: .significant,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MinistryEffects(stabilityChange: 3, popularSupportChange: 2, standingChange: 6),
-            failureEffects: MinistryEffects(stabilityChange: -2, standingChange: -5)
-        ),
-
-        StateMinistryAction(
-            id: "conduct_inspection",
-            name: "Conduct Ministry Inspection",
-            description: "Lead inspection of subordinate units",
-            detailedDescription: "Lead an official inspection of subordinate departments or local implementation. Inspections can reveal problems—or create opportunities to gain leverage over others.",
-            iconName: "doc.text.magnifyingglass",
-            actionVerb: "Inspect",
-            category: .director,
-            minimumPositionIndex: 3,
-            targetType: .ministry,
-            department: .audit,
-            requiredTrack: nil,
-            cooldownTurns: 4,
-            executionTurns: 1,
-            baseSuccessChance: 70,
-            riskLevel: .significant,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MinistryEffects(stabilityChange: 2, standingChange: 5, networkChange: 4),
-            failureEffects: MinistryEffects(standingChange: -4)
-        ),
-
-        StateMinistryAction(
-            id: "propose_administrative_reform",
-            name: "Propose Administrative Reform",
-            description: "Suggest improvements to ministry operations",
-            detailedDescription: "Develop and propose reforms to administrative procedures or organizational structure. Reform proposals are risky but can demonstrate vision and capability.",
-            iconName: "arrow.triangle.2.circlepath",
-            actionVerb: "Propose",
-            category: .director,
-            minimumPositionIndex: 3,
-            targetType: .ministry,
-            department: nil,
-            requiredTrack: nil,
-            cooldownTurns: 5,
-            executionTurns: 1,
-            baseSuccessChance: 55,
-            riskLevel: .major,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MinistryEffects(stabilityChange: 2, standingChange: 8, networkChange: 3, initiatesReform: true),
-            failureEffects: MinistryEffects(standingChange: -6, patronFavorChange: -3)
-        ),
-
-        StateMinistryAction(
-            id: "allocate_resources",
-            name: "Allocate Ministry Resources",
-            description: "Distribute resources among departments",
-            detailedDescription: "Exercise authority over resource allocation within your jurisdiction. Fair allocation builds goodwill; strategic allocation builds power.",
-            iconName: "square.grid.3x3.fill",
-            actionVerb: "Allocate",
-            category: .director,
-            minimumPositionIndex: 3,
-            targetType: .ministry,
-            department: .finance,
-            requiredTrack: nil,
-            cooldownTurns: 3,
-            executionTurns: 1,
-            baseSuccessChance: 75,
-            riskLevel: .moderate,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MinistryEffects(treasuryChange: 1, standingChange: 5, networkChange: 5),
-            failureEffects: MinistryEffects(standingChange: -3, networkChange: -3)
-        ),
-
         // TIER 4-5: Vice Minister Actions
         StateMinistryAction(
             id: "direct_major_project",
@@ -536,28 +335,6 @@ struct StateMinistryAction: Identifiable, Codable {
 
         // TIER 5-6: State Councilor/Minister Actions
         StateMinistryAction(
-            id: "propose_state_council_policy",
-            name: "Propose State Council Policy",
-            description: "Submit major policy proposal",
-            detailedDescription: "Develop and submit a major policy proposal for State Council consideration. Successfully adopted policies can reshape governance and cement your reputation.",
-            iconName: "doc.badge.plus",
-            actionVerb: "Propose",
-            category: .stateCouncilor,
-            minimumPositionIndex: 5,
-            targetType: .policy,
-            department: nil,
-            requiredTrack: nil,
-            cooldownTurns: 6,
-            executionTurns: 2,
-            baseSuccessChance: 50,
-            riskLevel: .major,
-            requiresCommitteeApproval: true,
-            canBeDecree: false,
-            successEffects: MinistryEffects(stabilityChange: 5, popularSupportChange: 3, standingChange: 12),
-            failureEffects: MinistryEffects(standingChange: -8, patronFavorChange: -5)
-        ),
-
-        StateMinistryAction(
             id: "coordinate_commission_work",
             name: "Coordinate Commission Work",
             description: "Lead cross-ministry coordination",
@@ -579,50 +356,6 @@ struct StateMinistryAction: Identifiable, Codable {
             failureEffects: MinistryEffects(stabilityChange: -2, standingChange: -6)
         ),
 
-        StateMinistryAction(
-            id: "issue_ministry_directive",
-            name: "Issue Ministry Directive",
-            description: "Issue binding orders to subordinate units",
-            detailedDescription: "Exercise your authority to issue binding directives to all units under your ministry's jurisdiction. Effective use of directive power demonstrates command capability.",
-            iconName: "doc.fill.badge.ellipsis",
-            actionVerb: "Issue",
-            category: .stateCouncilor,
-            minimumPositionIndex: 5,
-            targetType: .ministry,
-            department: nil,
-            requiredTrack: nil,
-            cooldownTurns: 3,
-            executionTurns: 1,
-            baseSuccessChance: 80,
-            riskLevel: .moderate,
-            requiresCommitteeApproval: false,
-            canBeDecree: true,
-            successEffects: MinistryEffects(stabilityChange: 2, standingChange: 8),
-            failureEffects: MinistryEffects(stabilityChange: -2, standingChange: -4)
-        ),
-
-        StateMinistryAction(
-            id: "present_state_council_report",
-            name: "Present to State Council",
-            description: "Report directly to State Council meeting",
-            detailedDescription: "Present your ministry's work and proposals directly to a State Council meeting. This high-visibility opportunity can significantly enhance your standing if successful.",
-            iconName: "person.wave.2.fill",
-            actionVerb: "Present",
-            category: .stateCouncilor,
-            minimumPositionIndex: 5,
-            targetType: .none,
-            department: .generalOffice,
-            requiredTrack: nil,
-            cooldownTurns: 6,
-            executionTurns: 1,
-            baseSuccessChance: 60,
-            riskLevel: .major,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MinistryEffects(standingChange: 12, patronFavorChange: 5),
-            failureEffects: MinistryEffects(standingChange: -8, patronFavorChange: -4)
-        ),
-
         // TIER 7+: Premier Level Actions
         StateMinistryAction(
             id: "chair_executive_meeting",
@@ -636,7 +369,7 @@ struct StateMinistryAction: Identifiable, Codable {
             targetType: .none,
             department: .generalOffice,
             requiredTrack: nil,
-            cooldownTurns: 3,
+            cooldownTurns: 5,
             executionTurns: 1,
             baseSuccessChance: 85,
             riskLevel: .moderate,
@@ -708,7 +441,10 @@ struct StateMinistryAction: Identifiable, Codable {
             riskLevel: .extreme,
             requiresCommitteeApproval: true,
             canBeDecree: true,
-            successEffects: MinistryEffects(stabilityChange: 8, popularSupportChange: 10, industrialOutputChange: 8, standingChange: 20),
+            // TIER D: initiatesProject makes this the real 4-turn campaign it
+            // claims to be — executeAction routes it through initiateProject and
+            // the outcome resolves via advanceProjects (was an instant-resolve bug).
+            successEffects: MinistryEffects(stabilityChange: 8, popularSupportChange: 10, industrialOutputChange: 8, standingChange: 20, initiatesProject: true),
             failureEffects: MinistryEffects(stabilityChange: -10, popularSupportChange: -8, standingChange: -15)
         )
     ]

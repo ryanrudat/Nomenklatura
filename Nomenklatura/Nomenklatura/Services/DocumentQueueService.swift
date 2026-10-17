@@ -33,13 +33,13 @@ class DocumentQueueService: ObservableObject {
     // MARK: - Configuration
 
     /// Maximum documents visible on desk at once
-    let maxVisibleDocuments = 5
+    let maxVisibleDocuments = BalanceConfig.documentsVisibleOnDesk
 
     /// Maximum total documents in queue before oldest get auto-filed
-    let maxQueueSize = 12
+    let maxQueueSize = BalanceConfig.documentQueueMaxSize
 
     /// Chance of generating a new document each turn (base rate)
-    let baseDocumentChance: Double = 0.7
+    let baseDocumentChance: Double = BalanceConfig.documentBaseChance
 
     // MARK: - Template cooldowns
 
@@ -123,6 +123,15 @@ class DocumentQueueService: ObservableObject {
     /// Track the last turn we generated documents for (to prevent reset on multiple calls same turn)
     private var lastGenerationTurn: Int = -1
 
+    /// Reset all cross-game mutable state when a new game is created.
+    func resetForNewGame() {
+        templateLastFiredTurn = [:]
+        generatedThisTurn = []
+        categoriesGeneratedThisTurn = []
+        crisisDocumentGeneratedThisTurn = false
+        lastGenerationTurn = -1
+    }
+
     // MARK: - Name Generation for Document Lists
 
     /// Eastern European/Soviet-style first names
@@ -162,19 +171,19 @@ class DocumentQueueService: ObservableObject {
         return game.characters.first { $0.name.lowercased().contains(lowered) }
     }
 
-    private func generateNameList(count: Int, includeUnits: Bool = false) -> [String] {
+    private func generateNameList(count: Int, includeUnits: Bool = false, using rng: inout SeededRNG) -> [String] {
         var names: Set<String> = []
         var attempts = 0
         let maxAttempts = count * 3
 
         while names.count < count && attempts < maxAttempts {
             attempts += 1
-            let first = firstNames.randomElement()!
-            let last = lastNames.randomElement()!
+            let first = firstNames.randomElement(using: &rng)!
+            let last = lastNames.randomElement(using: &rng)!
             let fullName: String
 
             if includeUnits {
-                let unit = workUnits.randomElement()!
+                let unit = workUnits.randomElement(using: &rng)!
                 fullName = "\(first) \(last) (\(unit))"
             } else {
                 fullName = "\(first) \(last)"
@@ -197,7 +206,7 @@ class DocumentQueueService: ObservableObject {
     }
 
     /// Get a random location from actual game regions for document context
-    private func getRandomLocation(for game: Game, preferType: RegionType? = nil) -> DocumentLocation {
+    private func getRandomLocation(for game: Game, preferType: RegionType? = nil, using rng: inout SeededRNG) -> DocumentLocation {
         // Prefer regions matching the requested type if specified
         let matchingRegions: [Region]
         if let preferType = preferType {
@@ -210,7 +219,7 @@ class DocumentQueueService: ObservableObject {
         let regions = matchingRegions.isEmpty ? Array(game.regions) : matchingRegions
 
         // If no game regions exist, use fallback data
-        guard let region = regions.randomElement() else {
+        guard let region = regions.randomElement(using: &rng) else {
             return DocumentLocation(
                 zoneName: "Zone 2: Industrial Zone",
                 cityName: "Fitzgerald City",
@@ -250,10 +259,12 @@ class DocumentQueueService: ObservableObject {
 
     /// Get multiple locations for documents that reference multiple areas
     private func getMultipleLocations(for game: Game, count: Int) -> [DocumentLocation] {
+        var rng = game.rng
+        defer { game.rng = rng }
         var locations: [DocumentLocation] = []
         var usedRegionIds: Set<String> = []
 
-        for region in game.regions.shuffled() {
+        for region in game.regions.shuffled(using: &rng) {
             guard locations.count < count else { break }
             guard !usedRegionIds.contains(region.regionId) else { continue }
 
@@ -356,7 +367,7 @@ class DocumentQueueService: ObservableObject {
         }
 
         // Generate 1-3 new documents based on game state
-        let docsToGenerate = calculateDocumentsToGenerate(game: game, maxNew: min(roomForMore, 3))
+        let docsToGenerate = calculateDocumentsToGenerate(game: game, maxNew: min(roomForMore, BalanceConfig.maxNewDocsPerTurn))
 
         var attempts = 0
         var generated = 0
@@ -410,17 +421,17 @@ class DocumentQueueService: ObservableObject {
 
         // Additional documents based on game state
         // High tension = more documents
-        if game.stability < 40 && Double.random(in: 0...1, using: &rng) < 0.5 {
+        if game.stability < BalanceConfig.lowStabilityExtraDocThreshold && Double.random(in: 0...1, using: &rng) < BalanceConfig.lowStabilityExtraDocChance {
             count += 1
         }
 
         // Crisis situations generate more paperwork
-        if game.flags.contains("active_crisis") && Double.random(in: 0...1, using: &rng) < 0.6 {
+        if game.flags.contains("active_crisis") && Double.random(in: 0...1, using: &rng) < BalanceConfig.activeCrisisExtraDocChance {
             count += 1
         }
 
         // General Secretary always gets the extra document load
-        if Double.random(in: 0...1, using: &rng) < 0.4 {
+        if Double.random(in: 0...1, using: &rng) < BalanceConfig.generalSecretaryExtraDocChance {
             count += 1
         }
 
@@ -439,7 +450,8 @@ class DocumentQueueService: ObservableObject {
     private func pickAvailableTemplate(
         from templates: [DocTemplateEntry],
         clearanceLevel: Int,
-        currentTurn: Int
+        currentTurn: Int,
+        using rng: inout SeededRNG
     ) -> DocTemplateEntry? {
         let available = templates.filter { template in
             guard template.minClearance <= clearanceLevel else { return false }
@@ -453,7 +465,7 @@ class DocumentQueueService: ObservableObject {
             let weight = max(1, 3 - (clearanceLevel - template.minClearance))
             return Array(repeating: template, count: weight)
         }
-        return weighted.randomElement()
+        return weighted.randomElement(using: &rng)
     }
 
     /// Record that `key` fired on `turn` so its cooldown applies to future
@@ -507,12 +519,12 @@ class DocumentQueueService: ObservableObject {
         ]
 
         // Adjust weights based on game state
-        if game.stability < 30 {
+        if game.stability < BalanceConfig.crisisDocStabilityThreshold {
             weights[.crisis] = 15
             weights[.security] = 25
         }
 
-        if game.treasury < 40 {
+        if game.treasury < BalanceConfig.lowTreasuryDocThreshold {
             weights[.economic] = 30
         }
 
@@ -523,8 +535,8 @@ class DocumentQueueService: ObservableObject {
         let totalWeight = weights.values.reduce(0, +)
         var random = Double.random(in: 0..<totalWeight, using: &rng)
 
-        for (category, weight) in weights {
-            random -= weight
+        for category in DocumentCategory.allCases {
+            random -= weights[category] ?? 0
             if random <= 0 {
                 return category
             }
@@ -656,20 +668,20 @@ class DocumentQueueService: ObservableObject {
     /// Calculate current world tension from diplomatic state.
     /// NOTE: Mirrors SituationMapView.calculateWorldTension() -- keep in sync.
     private func calculateWorldTension(for game: Game) -> Int {
-        var tension = 30 // Base Cold War tension
+        var tension = BalanceConfig.worldTensionBase // Base Cold War tension
 
         let hostileCount = game.foreignCountries.filter {
             $0.status == .hostile || $0.status == .atWar
         }.count
-        tension += hostileCount * 8
+        tension += hostileCount * BalanceConfig.worldTensionPerHostileCountry
 
         let activeCrises = game.recentWorldEvents(turns: 3).filter {
             $0.severity == .critical || $0.severity == .major
         }.count
-        tension += activeCrises * 5
+        tension += activeCrises * BalanceConfig.worldTensionPerActiveCrisis
 
         if game.stability < 40 {
-            tension += 10
+            tension += BalanceConfig.worldTensionLowStabilityBonus
         }
 
         return min(100, max(0, tension))
@@ -688,8 +700,8 @@ class DocumentQueueService: ObservableObject {
         let turn = game.turnNumber
 
         // 1. High World Tension → Diplomatic Crisis Document
-        if worldTension > 70 && clearanceLevel >= 4 {
-            let cooldownFlag = "world_tension_doc_turn_\(turn / 3)" // Once per 3 turns
+        if worldTension > BalanceConfig.tensionCrisisDocThreshold && clearanceLevel >= 4 {
+            let cooldownFlag = "world_tension_doc_turn_\(turn / BalanceConfig.worldTensionDocCooldownTurns)" // Once per 3 turns
             if !game.flags.contains(cooldownFlag)
                 && !categoriesGeneratedThisTurn.contains(.diplomatic) {
                 let mostHostile = game.foreignCountries
@@ -711,7 +723,7 @@ class DocumentQueueService: ObservableObject {
         // 2. Hostile Country Crisis → Country-Specific Document
         if clearanceLevel >= 5,
            let hostileCountry = game.foreignCountries.first(where: {
-               $0.relationshipScore < -60 && $0.diplomaticTension > 70
+               $0.relationshipScore < BalanceConfig.hostileCrisisRelationshipThreshold && $0.diplomaticTension > BalanceConfig.hostileCrisisTensionThreshold
            }) {
             let cooldownFlag = "hostile_crisis_\(hostileCountry.countryId)_turn_\(turn / 4)" // Once per 4 turns per country
             if !game.flags.contains(cooldownFlag) {
@@ -731,7 +743,7 @@ class DocumentQueueService: ObservableObject {
         if clearanceLevel >= 3,
            !categoriesGeneratedThisTurn.contains(.economic) {
             let collapsedTrade = game.foreignCountries.filter {
-                $0.tradeVolume < 5 && $0.politicalBloc == .socialist
+                $0.tradeVolume < BalanceConfig.tradeCollapseVolumeThreshold && $0.politicalBloc == .socialist
             }
             let cooldownFlag = "trade_collapse_doc_turn_\(turn / 5)" // Once per 5 turns
             if collapsedTrade.count >= 2
@@ -846,10 +858,13 @@ class DocumentQueueService: ObservableObject {
         for game: Game,
         hostileCountry: ForeignCountry
     ) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let hasBorder = hostileCountry.borderingRegionId != nil
         let isMilitaryThreat = hostileCountry.militaryStrength > 60
 
-        let templateVariant = Int.random(in: 0...2)
+        let templateVariant = Int.random(in: 0...2, using: &rng)
         let title: String
         let docType: DocumentType
         let body: String
@@ -1064,7 +1079,10 @@ class DocumentQueueService: ObservableObject {
             ("intelligence_handler",    5, 8, generateIntelligenceHandlerReport)
         ]
 
-        if let selected = pickAvailableTemplate(from: templates, clearanceLevel: clearanceLevel, currentTurn: game.turnNumber) {
+        var rng = game.rng
+        let picked = pickAvailableTemplate(from: templates, clearanceLevel: clearanceLevel, currentTurn: game.turnNumber, using: &rng)
+        game.rng = rng
+        if let selected = picked {
             markTemplateFired(key: selected.key, on: game.turnNumber)
             return selected.generator(game)
         }
@@ -1073,8 +1091,11 @@ class DocumentQueueService: ObservableObject {
     }
 
     private func generateDenunciationLetter(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         // Get a random location for context
-        let location = getRandomLocation(for: game)
+        let location = getRandomLocation(for: game, using: &rng)
 
         let subjects = [
             ("Marcus Henderson", "Factory Worker", "Textile Mill #7, \(location.cityName)"),
@@ -1084,7 +1105,7 @@ class DocumentQueueService: ObservableObject {
             ("Samuel Wallace", "Engineer", "Power Station #3, \(location.cityName)")
         ]
 
-        let (name, job, workplace) = subjects.randomElement()!
+        let (name, job, workplace) = subjects.randomElement(using: &rng)!
 
         let accusations = [
             "makes jokes about bread lines when supervisors aren't present",
@@ -1096,7 +1117,7 @@ class DocumentQueueService: ObservableObject {
             "associates with known unreliable elements"
         ]
 
-        let accusation = accusations.randomElement()!
+        let accusation = accusations.randomElement(using: &rng)!
 
         let body = """
         FOR THE ATTENTION OF THE GENERAL SECRETARY
@@ -1108,7 +1129,7 @@ class DocumentQueueService: ObservableObject {
 
         BPS Assessment: A citizen denunciation has been received alleging that \(name) \(accusation). Multiple corroborating reports from workplace informants suggest the behavior has continued for several weeks.
 
-        This matter has been forwarded to your office as the subject has connections to \(["a Standing Committee member's family", "the Foreign Ministry", "a regional Party organization", "the Defense Ministry"].randomElement()!), making disposition politically sensitive.
+        This matter has been forwarded to your office as the subject has connections to \(["a Standing Committee member's family", "the Foreign Ministry", "a regional Party organization", "the Defense Ministry"].randomElement(using: &rng)!), making disposition politically sensitive.
 
         Comrade General Secretary, we require your guidance on how to proceed.
 
@@ -1163,6 +1184,9 @@ class DocumentQueueService: ObservableObject {
     }
 
     private func generateSurveillanceReport(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let targets = [
             ("Deputy Minister Kowalski", "meeting privately with foreign diplomats"),
             ("Colonel Andrew Peterson", "making unauthorized phone calls"),
@@ -1170,7 +1194,7 @@ class DocumentQueueService: ObservableObject {
             ("Professor Whitmore", "contacting local academics")
         ]
 
-        let (target, activity) = targets.randomElement()!
+        let (target, activity) = targets.randomElement(using: &rng)!
 
         let body = """
         SURVEILLANCE REPORT - CLASSIFIED
@@ -1232,13 +1256,16 @@ class DocumentQueueService: ObservableObject {
     }
 
     private func generateArrestAuthorization(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let suspects = [
             ("Ellen Vance", "Secretary", "Suspicion of espionage"),
             ("Dr. Paul Orlando", "Researcher", "Unauthorized foreign contacts"),
             ("Mary Anderson", "Journalist", "Anti-state propaganda")
         ]
 
-        let (name, position, charge) = suspects.randomElement()!
+        let (name, position, charge) = suspects.randomElement(using: &rng)!
 
         // Use position-aware language
         let authority = AuthorityLanguage(game: game)
@@ -1323,6 +1350,9 @@ class DocumentQueueService: ObservableObject {
 
     /// Level 2+: Minor security concerns requiring basic judgment
     private func generateSecurityConcernReport(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let concerns = [
             ("Unauthorized Photographs", "A visitor was observed photographing building exteriors near the loading dock.", "maintenance worker"),
             ("After-Hours Access", "An employee badge was used to access the building at 3:47 AM last Tuesday.", "junior clerk"),
@@ -1330,7 +1360,7 @@ class DocumentQueueService: ObservableObject {
             ("Suspicious Inquiry", "A telephone caller asked detailed questions about shift schedules.", "unknown")
         ]
 
-        let concern = concerns.randomElement()!
+        let concern = concerns.randomElement(using: &rng)!
 
         let body = """
         SECURITY CONCERN REPORT
@@ -1471,7 +1501,10 @@ class DocumentQueueService: ObservableObject {
             ("military_readiness",      5, 8, generateMilitaryReadinessAssessment)
         ]
 
-        if let selected = pickAvailableTemplate(from: templates, clearanceLevel: clearanceLevel, currentTurn: game.turnNumber) {
+        var rng = game.rng
+        let picked = pickAvailableTemplate(from: templates, clearanceLevel: clearanceLevel, currentTurn: game.turnNumber, using: &rng)
+        game.rng = rng
+        if let selected = picked {
             markTemplateFired(key: selected.key, on: game.turnNumber)
             return selected.generator(game)
         }
@@ -1481,10 +1514,13 @@ class DocumentQueueService: ObservableObject {
 
     /// Level 5+: Strategic military readiness assessment
     private func generateMilitaryReadinessAssessment(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let authority = AuthorityLanguage(game: game)
 
-        let readinessPercent = Int.random(in: 55...78)
-        let criticalShortage = ["ammunition", "medical supplies", "winter gear", "vehicle parts"].randomElement()!
+        let readinessPercent = Int.random(in: 55...78, using: &rng)
+        let criticalShortage = ["ammunition", "medical supplies", "winter gear", "vehicle parts"].randomElement(using: &rng)!
 
         let body = """
         CLASSIFIED - STRATEGIC ASSESSMENT
@@ -1547,13 +1583,16 @@ class DocumentQueueService: ObservableObject {
     }
 
     private func generateRequisitionRequest(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let units = [
             ("4th Armored Division", "Col. Andrew Peterson"),
             ("12th Infantry Battalion", "Maj. Victor Reynolds"),
             ("7th Artillery Regiment", "Col. Maria Sullivan")
         ]
 
-        let (unit, commander) = units.randomElement()!
+        let (unit, commander) = units.randomElement(using: &rng)!
 
         let items = [
             "200 winter uniforms",
@@ -1569,7 +1608,7 @@ class DocumentQueueService: ObservableObject {
         TO: Defense Ministry Logistics
 
         REQUEST:
-        \(items.shuffled().prefix(3).map { "- \($0)" }.joined(separator: "\n"))
+        \(items.shuffled(using: &rng).prefix(3).map { "- \($0)" }.joined(separator: "\n"))
 
         JUSTIFICATION: Division readiness currently at 67% due to equipment shortages. Inspection scheduled for next month.
 
@@ -1773,7 +1812,10 @@ class DocumentQueueService: ObservableObject {
             ("resource_allocation",     5, 8, generateResourceAllocationRequest)
         ]
 
-        if let selected = pickAvailableTemplate(from: templates, clearanceLevel: clearanceLevel, currentTurn: game.turnNumber) {
+        var rng = game.rng
+        let picked = pickAvailableTemplate(from: templates, clearanceLevel: clearanceLevel, currentTurn: game.turnNumber, using: &rng)
+        game.rng = rng
+        if let selected = picked {
             markTemplateFired(key: selected.key, on: game.turnNumber)
             return selected.generator(game)
         }
@@ -1787,13 +1829,16 @@ class DocumentQueueService: ObservableObject {
     // MARK: - Simple Economic Documents (Level 1-2)
 
     private func generateRoutineBudgetReport(for game: Game) -> DeskDocument {
-        let surplus = Int.random(in: -15...25)
+        var rng = game.rng
+        defer { game.rng = rng }
+
+        let surplus = Int.random(in: -15...25, using: &rng)
         let status = surplus >= 0 ? "SURPLUS" : "DEFICIT"
         let body = """
         MONTHLY BUDGET SUMMARY - YOUR DEPARTMENT
 
-        Operating Budget: $\(Int.random(in: 50...150)),000
-        Expenditures: $\(Int.random(in: 45...140)),000
+        Operating Budget: $\(Int.random(in: 50...150, using: &rng)),000
+        Expenditures: $\(Int.random(in: 45...140, using: &rng)),000
         Status: \(status) of $\(abs(surplus)),000
 
         Review and initial below to confirm receipt.
@@ -1835,15 +1880,18 @@ class DocumentQueueService: ObservableObject {
     }
 
     private func generateSupplyShortageNotice(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let items = ["paper", "typewriter ribbons", "filing folders", "ink", "carbon paper"]
-        let item = items.randomElement()!
+        let item = items.randomElement(using: &rng)!
 
         let body = """
         SUPPLY NOTICE
 
         Item: \(item.capitalized)
         Status: LOW STOCK
-        Current Supply: \(Int.random(in: 1...3)) weeks remaining
+        Current Supply: \(Int.random(in: 1...3, using: &rng)) weeks remaining
 
         Requisition has been submitted. This is for your awareness.
 
@@ -1886,8 +1934,11 @@ class DocumentQueueService: ObservableObject {
     }
 
     private func generateQuotaAdjustmentRequest(for game: Game) -> DeskDocument {
-        let percentage = Int.random(in: 5...15)
-        let direction = Bool.random() ? "increase" : "decrease"
+        var rng = game.rng
+        defer { game.rng = rng }
+
+        let percentage = Int.random(in: 5...15, using: &rng)
+        let direction = Bool.random(using: &rng) ? "increase" : "decrease"
 
         let body = """
         QUOTA ADJUSTMENT REQUEST
@@ -1937,15 +1988,18 @@ class DocumentQueueService: ObservableObject {
     }
 
     private func generateResourceAllocationRequest(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         // Use position-aware language
         let authority = AuthorityLanguage(game: game)
         let resourceLang = authority.resourceAllocationLanguage(resource: "coal", amount: "40,000 tonnes")
 
         // Get actual regions for location references
-        let industrialLoc = getRandomLocation(for: game, preferType: .industrial)
-        let capitalLoc = getRandomLocation(for: game, preferType: .capital)
-        let coastalLoc = getRandomLocation(for: game, preferType: .coastal)
-        let northernLoc = getRandomLocation(for: game, preferType: .extractive)
+        let industrialLoc = getRandomLocation(for: game, preferType: .industrial, using: &rng)
+        let capitalLoc = getRandomLocation(for: game, preferType: .capital, using: &rng)
+        let coastalLoc = getRandomLocation(for: game, preferType: .coastal, using: &rng)
+        let northernLoc = getRandomLocation(for: game, preferType: .extractive, using: &rng)
 
         let actionLine = authority.hasStrategicResourceAuthority ?
             "YOU HAVE 40,000 TONNES TO DISTRIBUTE." :
@@ -2029,8 +2083,11 @@ class DocumentQueueService: ObservableObject {
     }
 
     private func generateProductionDiscrepancy(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         // Get actual industrial region for context
-        let industrialLoc = getRandomLocation(for: game, preferType: .industrial)
+        let industrialLoc = getRandomLocation(for: game, preferType: .industrial, using: &rng)
 
         let body = """
         INTERNAL MEMO - DO NOT DISTRIBUTE
@@ -2102,8 +2159,11 @@ class DocumentQueueService: ObservableObject {
     }
 
     private func generateFactoryDirectorAppeal(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         // Get actual industrial region for context
-        let industrialLoc = getRandomLocation(for: game, preferType: .industrial)
+        let industrialLoc = getRandomLocation(for: game, preferType: .industrial, using: &rng)
 
         let body = """
         [HANDWRITTEN LETTER - not official channels]
@@ -2194,7 +2254,10 @@ class DocumentQueueService: ObservableObject {
             ("propaganda_directive",    3, 6, generatePropagandaDirective)
         ]
 
-        if let selected = pickAvailableTemplate(from: templates, clearanceLevel: clearanceLevel, currentTurn: game.turnNumber) {
+        var rng = game.rng
+        let picked = pickAvailableTemplate(from: templates, clearanceLevel: clearanceLevel, currentTurn: game.turnNumber, using: &rng)
+        game.rng = rng
+        if let selected = picked {
             markTemplateFired(key: selected.key, on: game.turnNumber)
             return selected.generator(game)
         }
@@ -2203,13 +2266,16 @@ class DocumentQueueService: ObservableObject {
     }
 
     private func generateMeetingAttendanceNotice(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let meetings = [
             "Weekly Party Study Circle",
             "Monthly Self-Criticism Session",
             "Quarterly Production Review",
             "Department Political Education"
         ]
-        let meeting = meetings.randomElement()!
+        let meeting = meetings.randomElement(using: &rng)!
 
         let body = """
         ATTENDANCE NOTICE
@@ -2251,6 +2317,9 @@ class DocumentQueueService: ObservableObject {
     }
 
     private func generateSloganUpdateMemo(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let slogans = [
             "Forward to Victory!",
             "Unity Through Labor!",
@@ -2262,7 +2331,7 @@ class DocumentQueueService: ObservableObject {
         SLOGAN UPDATE
 
         The approved slogan for this quarter:
-        "\(slogans.randomElement()!)"
+        "\(slogans.randomElement(using: &rng)!)"
 
         Please ensure all departmental materials reflect this update.
 
@@ -2400,7 +2469,10 @@ class DocumentQueueService: ObservableObject {
             ("diplomatic_incident",     6, 8, generateDiplomaticIncidentReport)
         ]
 
-        if let selected = pickAvailableTemplate(from: templates, clearanceLevel: clearanceLevel, currentTurn: game.turnNumber) {
+        var rng = game.rng
+        let picked = pickAvailableTemplate(from: templates, clearanceLevel: clearanceLevel, currentTurn: game.turnNumber, using: &rng)
+        game.rng = rng
+        if let selected = picked {
             markTemplateFired(key: selected.key, on: game.turnNumber)
             return selected.generator(game)
         }
@@ -2410,6 +2482,9 @@ class DocumentQueueService: ObservableObject {
 
     /// Level 1+: Basic translation filing
     private func generateTranslationFiling(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let documents = [
             ("Trade Circular #127", "French", "Commercial Division"),
             ("Technical Manual Excerpt", "German", "Industrial Bureau"),
@@ -2417,7 +2492,7 @@ class DocumentQueueService: ObservableObject {
             ("Cultural Bulletin", "Italian", "Propaganda Office")
         ]
 
-        let (docName, language, requestor) = documents.randomElement()!
+        let (docName, language, requestor) = documents.randomElement(using: &rng)!
 
         let body = """
         TRANSLATION REQUEST FILING
@@ -2462,13 +2537,16 @@ class DocumentQueueService: ObservableObject {
 
     /// Level 3+: Visa application processing
     private func generateVisaApplicationReview(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let applicants = [
             ("Prof. Erik Lindqvist", "Sweden", "Academic exchange program"),
             ("Mr. Antonio Silva", "Portugal", "Trade delegation member"),
             ("Ms. Maria Kowalczyk", "Poland (emigre)", "Family reunification claim")
         ]
 
-        let (name, nationality, purpose) = applicants.randomElement()!
+        let (name, nationality, purpose) = applicants.randomElement(using: &rng)!
 
         let body = """
         VISA APPLICATION REVIEW
@@ -2523,17 +2601,20 @@ class DocumentQueueService: ObservableObject {
 
     /// Level 4+: Cultural exchange program coordination
     private func generateCulturalExchangeCoordination(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let programs = [
             ("Youth Orchestra Exchange", "Vienna", "Austrian Cultural Ministry"),
             ("Technical Student Program", "Dresden", "Technical University"),
             ("Athletic Delegation Visit", "Prague", "Sports Committee")
         ]
 
-        let (program, city, partner) = programs.randomElement()!
+        let (program, city, partner) = programs.randomElement(using: &rng)!
 
         // Generate participant lists - 23 cleared, 2 pending
-        let clearedNames = generateNameList(count: 23, includeUnits: false)
-        let pendingNames = generateNameList(count: 2, includeUnits: false)
+        let clearedNames = generateNameList(count: 23, includeUnits: false, using: &rng)
+        let pendingNames = generateNameList(count: 2, includeUnits: false, using: &rng)
 
         let clearedList = formatNameListAsAttachment(names: clearedNames, title: "Cleared Participants")
         let pendingSection = """
@@ -2604,13 +2685,16 @@ class DocumentQueueService: ObservableObject {
 
     /// Level 5+: Embassy cable (the original diplomatic template)
     private func generateEmbassyCable(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let embassies = [
             ("London", "Ambassador Mitchell", "British academics propose cultural symposium"),
             ("Paris", "Ambassador Rousseau", "French trade delegation requests expanded access"),
             ("Vienna", "Ambassador Hartmann", "Austrian officials suggest bilateral talks")
         ]
 
-        let (city, ambassador, topic) = embassies.randomElement()!
+        let (city, ambassador, topic) = embassies.randomElement(using: &rng)!
 
         let body = """
         DECODED CABLE - CONFIDENTIAL
@@ -2676,6 +2760,9 @@ class DocumentQueueService: ObservableObject {
 
     /// Level 6+: Diplomatic incident requiring senior attention
     private func generateDiplomaticIncidentReport(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let authority = AuthorityLanguage(game: game)
 
         let incidents = [
@@ -2684,7 +2771,7 @@ class DocumentQueueService: ObservableObject {
             ("Trade attaché expelled", "Host government", "alleged 'activities incompatible with status'")
         ]
 
-        let (incident, actor, detail) = incidents.randomElement()!
+        let (incident, actor, detail) = incidents.randomElement(using: &rng)!
 
         let body = """
         DIPLOMATIC INCIDENT REPORT - URGENT
@@ -2758,7 +2845,10 @@ class DocumentQueueService: ObservableObject {
             ("nepotism_transfer",       5, 8, generateNepotismTransferRequest)
         ]
 
-        if let selected = pickAvailableTemplate(from: templates, clearanceLevel: clearanceLevel, currentTurn: game.turnNumber) {
+        var rng = game.rng
+        let picked = pickAvailableTemplate(from: templates, clearanceLevel: clearanceLevel, currentTurn: game.turnNumber, using: &rng)
+        game.rng = rng
+        if let selected = picked {
             markTemplateFired(key: selected.key, on: game.turnNumber)
             let doc = selected.generator(game)
             documentLog.info("📋 [Personnel] Generated document: \(doc.title)")
@@ -2770,17 +2860,20 @@ class DocumentQueueService: ObservableObject {
 
     /// Level 2+: Training program assignment
     private func generateTrainingAssignment(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let programs = [
             ("Industrial Safety Certification", "Factory Supervisors", "3 days"),
             ("Administrative Procedures Update", "Office Staff", "1 day"),
             ("Ideological Education Seminar", "All Personnel", "2 days")
         ]
 
-        let (program, target, duration) = programs.randomElement()!
-        let slots = Int.random(in: 15...30)
+        let (program, target, duration) = programs.randomElement(using: &rng)!
+        let slots = Int.random(in: 15...30, using: &rng)
 
         // Generate actual participant names
-        let participantNames = generateNameList(count: slots, includeUnits: true)
+        let participantNames = generateNameList(count: slots, includeUnits: true, using: &rng)
         let participantList = formatNameListAsAttachment(names: participantNames, title: "Nominated Participants")
 
         let body = """
@@ -2836,7 +2929,7 @@ class DocumentQueueService: ObservableObject {
     }
 
     /// Generate realistic participant names for training programs
-    private func generateParticipantList(count: Int, targetGroup: String) -> [String] {
+    private func generateParticipantList(count: Int, targetGroup: String, using rng: inout SeededRNG) -> [String] {
         let surnames = [
             "Petrov", "Ivanov", "Sokolov", "Volkov", "Kozlov", "Novikov", "Morozov",
             "Pavlov", "Semenov", "Golubev", "Vinogradov", "Bogdanov", "Voronov",
@@ -2859,13 +2952,13 @@ class DocumentQueueService: ObservableObject {
         var usedSurnames = Set<String>()
 
         for _ in 0..<count {
-            var surname = surnames.randomElement()!
+            var surname = surnames.randomElement(using: &rng)!
             while usedSurnames.contains(surname) && usedSurnames.count < surnames.count {
-                surname = surnames.randomElement()!
+                surname = surnames.randomElement(using: &rng)!
             }
             usedSurnames.insert(surname)
 
-            let rank = ranks.randomElement()!
+            let rank = ranks.randomElement(using: &rng)!
             participants.append("\(rank) \(surname)")
         }
 
@@ -2874,6 +2967,9 @@ class DocumentQueueService: ObservableObject {
 
     /// Level 3+: Standard transfer request
     private func generateMinorTransferRequest(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let clearance = min(game.currentPositionIndex + 1, 8)
 
         // FAILSAFE: This requires clearance 3+
@@ -2888,7 +2984,7 @@ class DocumentQueueService: ObservableObject {
             ("Tech. Dmitri Kozlov", "Maintenance Unit", "Motor Pool", "skill utilization")
         ]
 
-        let (name, from, to, reason) = transfers.randomElement()!
+        let (name, from, to, reason) = transfers.randomElement(using: &rng)!
 
         let body = """
         PERSONNEL TRANSFER REQUEST
@@ -2942,6 +3038,9 @@ class DocumentQueueService: ObservableObject {
 
     /// Level 4+: Senior or sensitive transfer
     private func generateSeniorTransferRequest(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let clearance = min(game.currentPositionIndex + 1, 8)
 
         // FAILSAFE: This requires clearance 4+
@@ -2956,7 +3055,7 @@ class DocumentQueueService: ObservableObject {
             ("Commissar Alexei Volkov", "District Party Office", "Central Committee Staff", "career development")
         ]
 
-        let (name, from, to, reason) = transfers.randomElement()!
+        let (name, from, to, reason) = transfers.randomElement(using: &rng)!
 
         let body = """
         SENIOR PERSONNEL TRANSFER REQUEST
@@ -3101,7 +3200,10 @@ class DocumentQueueService: ObservableObject {
             ("regional_unrest",         6, 8, generateRegionalUnrestCrisis)
         ]
 
-        if let selected = pickAvailableTemplate(from: templates, clearanceLevel: clearanceLevel, currentTurn: game.turnNumber) {
+        var rng = game.rng
+        let picked = pickAvailableTemplate(from: templates, clearanceLevel: clearanceLevel, currentTurn: game.turnNumber, using: &rng)
+        game.rng = rng
+        if let selected = picked {
             markTemplateFired(key: selected.key, on: game.turnNumber)
             return selected.generator(game)
         }
@@ -3111,13 +3213,16 @@ class DocumentQueueService: ObservableObject {
 
     /// Level 3+: Equipment failure requiring immediate action
     private func generateEquipmentFailureCrisis(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let incidents = [
             ("Boiler explosion", "Heating Plant #12", "3 workers injured"),
             ("Power generator failure", "Factory District 7", "production halted"),
             ("Crane collapse", "Construction Site 4", "1 fatality, 2 injured")
         ]
 
-        let (incident, location, casualties) = incidents.randomElement()!
+        let (incident, location, casualties) = incidents.randomElement(using: &rng)!
 
         let body = """
         URGENT INCIDENT REPORT
@@ -3177,13 +3282,16 @@ class DocumentQueueService: ObservableObject {
 
     /// Level 3+: Supply chain disruption
     private func generateSupplyDisruptionCrisis(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let disruptions = [
             ("Coal shipment delayed", "Power Station 3", "48-hour reserves remaining"),
             ("Food distribution breakdown", "District 14", "delivery trucks unavailable"),
             ("Medical supplies shortage", "Regional Hospital", "critical medications low")
         ]
 
-        let (issue, location, impact) = disruptions.randomElement()!
+        let (issue, location, impact) = disruptions.randomElement(using: &rng)!
 
         let body = """
         SUPPLY EMERGENCY - URGENT
@@ -3241,13 +3349,16 @@ class DocumentQueueService: ObservableObject {
 
     /// Level 4+: Local disturbance
     private func generateLocalDisturbanceCrisis(for game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let disturbances = [
             ("Workers demanding overtime pay", "Textile Factory #23", "50 workers"),
             ("Students protesting cafeteria conditions", "Technical Institute", "100 students"),
             ("Residents complaining about water quality", "Housing Block 7", "200 residents")
         ]
 
-        let (issue, location, scale) = disturbances.randomElement()!
+        let (issue, location, scale) = disturbances.randomElement(using: &rng)!
 
         let body = """
         DISTURBANCE REPORT - PRIORITY
@@ -3696,26 +3807,29 @@ class DocumentQueueService: ObservableObject {
     /// Schedule delayed consequences for a document decision
     /// These consequences will fire in future turns, reflecting real-world effects of bureaucratic decisions
     private func scheduleDocumentConsequences(document: DeskDocument, option: DocumentOption, game: Game) {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let currentTurn = game.turnNumber
         var consequences: [ScheduledConsequence] = []
 
         // Base delay for consequences (2-5 turns)
-        let baseDelay = Int.random(in: 2...5)
+        let baseDelay = Int.random(in: BalanceConfig.consequenceDelayRange, using: &rng)
 
         // Check if this decision has significant effects worth scheduling consequences for
         let totalEffectMagnitude = option.effects.values.reduce(0) { $0 + abs($1) }
-        guard totalEffectMagnitude >= 10 else { return }  // Only schedule for impactful decisions
+        guard totalEffectMagnitude >= BalanceConfig.consequenceMagnitudeFloor else { return }  // Only schedule for impactful decisions
 
         // Generate consequences based on document category
         switch document.categoryEnum {
         case .military:
             consequences.append(contentsOf: generateMilitaryConsequences(
-                document: document, option: option, currentTurn: currentTurn, baseDelay: baseDelay, game: game
+                document: document, option: option, currentTurn: currentTurn, baseDelay: baseDelay, game: game, using: &rng
             ))
 
         case .security:
             consequences.append(contentsOf: generateSecurityConsequences(
-                document: document, option: option, currentTurn: currentTurn, baseDelay: baseDelay, game: game
+                document: document, option: option, currentTurn: currentTurn, baseDelay: baseDelay, game: game, using: &rng
             ))
 
         case .economic:
@@ -3740,13 +3854,13 @@ class DocumentQueueService: ObservableObject {
 
         case .crisis:
             consequences.append(contentsOf: generateCrisisConsequences(
-                document: document, option: option, currentTurn: currentTurn, baseDelay: baseDelay, game: game
+                document: document, option: option, currentTurn: currentTurn, baseDelay: baseDelay, game: game, using: &rng
             ))
 
         case .personal:
             // Personal matters can lead to gratitude or resentment
             consequences.append(contentsOf: generatePersonalConsequences(
-                document: document, option: option, currentTurn: currentTurn, baseDelay: baseDelay, game: game
+                document: document, option: option, currentTurn: currentTurn, baseDelay: baseDelay, game: game, using: &rng
             ))
         }
 
@@ -3826,29 +3940,37 @@ class DocumentQueueService: ObservableObject {
             // Decisions that set sensitive flags should trigger character awareness
             let sensitiveFlags = ["covered_up", "suppressed", "falsified", "negotiated_with", "arrested"]
             if sensitiveFlags.contains(where: { flag.contains($0) }) {
+                var rng = game.rng
                 // Patron may find out about sensitive decisions
-                if let patron = game.patron, Bool.random() {
+                if let patron = game.patron, Bool.random(using: &rng) {
+                    let discoveryDelay = Int.random(in: 2...4, using: &rng)  // Delayed discovery
+                    game.rng = rng
                     CodexService.shared.scheduleDecisionReaction(
                         character: patron,
                         decision: document,
                         option: option,
-                        delay: Int.random(in: 2...4),  // Delayed discovery
+                        delay: discoveryDelay,
                         game: game,
                         context: context
                     )
+                    rng = game.rng
                 }
 
                 // Rival may use sensitive decisions against player
-                if let rival = game.primaryRival, Bool.random() {
+                if let rival = game.primaryRival, Bool.random(using: &rng) {
+                    let discoveryDelay = Int.random(in: 3...5, using: &rng)  // Even more delayed
+                    game.rng = rng
                     CodexService.shared.scheduleDecisionReaction(
                         character: rival,
                         decision: document,
                         option: option,
-                        delay: Int.random(in: 3...5),  // Even more delayed
+                        delay: discoveryDelay,
                         game: game,
                         context: context
                     )
+                    rng = game.rng
                 }
+                game.rng = rng
             }
         }
     }
@@ -3863,7 +3985,7 @@ class DocumentQueueService: ObservableObject {
         character.disposition = max(-100, min(100, character.disposition + reaction.dispositionChange))
 
         // Queue a follow-up event if reaction is significant (disposition change >= 15 or <= -15)
-        if abs(reaction.dispositionChange) >= 15 {
+        if abs(reaction.dispositionChange) >= BalanceConfig.significantReactionThreshold {
             let reactionType = reaction.dispositionChange > 0 ? "positive" : "negative"
             let triggerId = "character_reaction_\(character.id.uuidString.prefix(8))_\(reactionType)"
             if !game.flags.contains("pending_doc_\(triggerId)") {
@@ -3971,13 +4093,16 @@ class DocumentQueueService: ObservableObject {
 
     /// Generate an investigation report following an investigation request
     private func generateInvestigationFollowUp(triggerId: String, parentId: String?, chainId: String?, game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let outcomes = [
             ("evidence_found", "Investigation has uncovered concerning evidence", true),
             ("nothing_found", "Investigation concluded with no actionable findings", false),
             ("inconclusive", "Investigation results are inconclusive - more time needed", false)
         ]
 
-        let (outcomeId, summary, requiresAction) = outcomes.randomElement()!
+        let (outcomeId, summary, requiresAction) = outcomes.randomElement(using: &rng)!
 
         let body = """
         INVESTIGATION REPORT
@@ -4055,6 +4180,9 @@ class DocumentQueueService: ObservableObject {
 
     /// Generate a detention/arrest update following an arrest authorization
     private func generateArrestFollowUp(triggerId: String, parentId: String?, chainId: String?, game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let subjectName = triggerId
             .replacingOccurrences(of: "arrested_", with: "")
             .replacingOccurrences(of: "arrest_", with: "")
@@ -4068,7 +4196,7 @@ class DocumentQueueService: ObservableObject {
             ("new_leads", "Subject has implicated additional individuals", "EXPANDED INVESTIGATION")
         ]
 
-        let (outcomeType, summary, nextStep) = outcomes.randomElement()!
+        let (outcomeType, summary, nextStep) = outcomes.randomElement(using: &rng)!
 
         let body = """
         DETENTION UPDATE
@@ -4146,13 +4274,16 @@ class DocumentQueueService: ObservableObject {
 
     /// Generate an appeal letter following a denial
     private func generateAppealFollowUp(triggerId: String, parentId: String?, chainId: String?, game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let appealTypes = [
             ("resource", "Resource Allocation Appeal", "Our department is struggling without the requested resources."),
             ("personnel", "Personnel Decision Appeal", "We respectfully request reconsideration of the personnel decision."),
             ("quota", "Quota Appeal", "The current targets are physically impossible to achieve.")
         ]
 
-        let (appealType, title, opening) = appealTypes.randomElement()!
+        let (appealType, title, opening) = appealTypes.randomElement(using: &rng)!
 
         let body = """
         [FORMAL APPEAL - SECOND REQUEST]
@@ -4201,13 +4332,16 @@ class DocumentQueueService: ObservableObject {
 
     /// Generate a consequence report showing effects of a previous decision
     private func generateConsequenceFollowUp(triggerId: String, parentId: String?, chainId: String?, game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let consequences = [
             ("positive", "POSITIVE OUTCOMES REPORT", "The decision has yielded favorable results beyond expectations."),
             ("negative", "COMPLICATIONS REPORT", "Unforeseen complications have arisen from the recent decision."),
             ("mixed", "SITUATION ASSESSMENT", "The decision has produced mixed results requiring your attention.")
         ]
 
-        let (consequenceType, title, opening) = consequences.randomElement()!
+        let (consequenceType, title, opening) = consequences.randomElement(using: &rng)!
 
         let body = """
         \(title)
@@ -4383,6 +4517,9 @@ class DocumentQueueService: ObservableObject {
 
     /// Generate a verification follow-up (leave balance, credentials, etc.)
     private func generateVerificationFollowUp(triggerId: String, parentId: String?, chainId: String?, game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let subjectName = triggerId
             .replacingOccurrences(of: "verification_leave_", with: "")
             .replacingOccurrences(of: "verification_", with: "")
@@ -4395,7 +4532,7 @@ class DocumentQueueService: ObservableObject {
             ("discrepancy", "Verification Alert: Discrepancy Detected", "Accounting discrepancy detected. Records show 8 days unaccounted for. Possible clerical error or falsification.", true)
         ]
 
-        let (outcomeId, title, details, _) = outcomes.randomElement()!
+        let (outcomeId, title, details, _) = outcomes.randomElement(using: &rng)!
 
         let body = """
         PERSONNEL VERIFICATION REPORT
@@ -4455,6 +4592,9 @@ class DocumentQueueService: ObservableObject {
 
     /// Generate an interrogation follow-up
     private func generateInterrogationFollowUp(triggerId: String, parentId: String?, chainId: String?, game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let subjectRef = triggerId
             .replacingOccurrences(of: "interrogation_border_", with: "Border Subject ")
             .replacingOccurrences(of: "interrogation_", with: "Subject ")
@@ -4468,7 +4608,7 @@ class DocumentQueueService: ObservableObject {
             ("cover_story", "Interrogation Report: Cover Story Verified", "Investigation confirms subject's cover story. Appears to be legitimate border worker with proper documentation.", false)
         ]
 
-        let (outcomeId, title, summary, requiresAction) = outcomes.randomElement()!
+        let (outcomeId, title, summary, requiresAction) = outcomes.randomElement(using: &rng)!
 
         let body = """
         INTERROGATION SUMMARY
@@ -4535,6 +4675,9 @@ class DocumentQueueService: ObservableObject {
 
     /// Generate a visit/inspection follow-up
     private func generateVisitFollowUp(triggerId: String, parentId: String?, chainId: String?, game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let locationName = triggerId
             .replacingOccurrences(of: "visit_factory_", with: "")
             .replacingOccurrences(of: "visit_", with: "")
@@ -4548,7 +4691,7 @@ class DocumentQueueService: ObservableObject {
             ("model", "Inspection Report: Model Facility", "Contrary to appeal, facility exceeds standards. Director may be attempting to secure resources for personal gain. Current quotas achievable.", "deny")
         ]
 
-        let (outcomeId, title, summary, _) = outcomes.randomElement()!
+        let (outcomeId, title, summary, _) = outcomes.randomElement(using: &rng)!
 
         let body = """
         FACILITY INSPECTION REPORT
@@ -4616,6 +4759,9 @@ class DocumentQueueService: ObservableObject {
 
     /// Generate an evidence update follow-up
     private func generateEvidenceUpdateFollowUp(triggerId: String, parentId: String?, chainId: String?, game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let subjectName = triggerId
             .replacingOccurrences(of: "evidence_update_", with: "")
             .replacingOccurrences(of: "_", with: " ")
@@ -4628,7 +4774,7 @@ class DocumentQueueService: ObservableObject {
             ("exonerated", "Evidence Update: Subject Cleared", "Further investigation reveals subject is innocent. Original accusation appears to be personal vendetta.", false)
         ]
 
-        let (outcomeId, title, summary, urgent) = outcomes.randomElement()!
+        let (outcomeId, title, summary, urgent) = outcomes.randomElement(using: &rng)!
 
         let body = """
         CASE EVIDENCE UPDATE
@@ -4695,6 +4841,9 @@ class DocumentQueueService: ObservableObject {
 
     /// Generate a compliance follow-up (quota, policy implementation)
     private func generateComplianceFollowUp(triggerId: String, parentId: String?, chainId: String?, game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let subjectRef = triggerId
             .replacingOccurrences(of: "compliance_quota_", with: "Quota - ")
             .replacingOccurrences(of: "compliance_factory_", with: "Factory - ")
@@ -4709,7 +4858,7 @@ class DocumentQueueService: ObservableObject {
             ("over_performance", "Compliance Report: Exceptional Results", "Targets exceeded by 140%. Possible indication of previously set quotas being too low, or heroic worker effort.", false)
         ]
 
-        let (outcomeId, title, summary, requiresAction) = outcomes.randomElement()!
+        let (outcomeId, title, summary, requiresAction) = outcomes.randomElement(using: &rng)!
 
         let body = """
         COMPLIANCE STATUS REPORT
@@ -4777,6 +4926,9 @@ class DocumentQueueService: ObservableObject {
 
     /// Generate a reallocation impact follow-up
     private func generateReallocationImpactFollowUp(triggerId: String, parentId: String?, chainId: String?, game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let unitName = triggerId
             .replacingOccurrences(of: "reallocation_", with: "")
             .replacingOccurrences(of: "_", with: " ")
@@ -4789,7 +4941,7 @@ class DocumentQueueService: ObservableObject {
             ("morale_impact", "Reallocation Report: Morale Concerns", "Donor unit experiencing low morale following transfer. Personnel retention concerns reported.", false)
         ]
 
-        let (outcomeId, title, summary, requiresAction) = outcomes.randomElement()!
+        let (outcomeId, title, summary, requiresAction) = outcomes.randomElement(using: &rng)!
 
         let body = """
         RESOURCE REALLOCATION IMPACT REPORT
@@ -4855,6 +5007,9 @@ class DocumentQueueService: ObservableObject {
 
     /// Generate a surveillance result follow-up
     private func generateSurveillanceResultFollowUp(triggerId: String, parentId: String?, chainId: String?, game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let subjectName = triggerId
             .replacingOccurrences(of: "surveillance_", with: "")
             .replacingOccurrences(of: "_", with: " ")
@@ -4867,7 +5022,7 @@ class DocumentQueueService: ObservableObject {
             ("asset_identified", "Surveillance Report: Recruitment Opportunity", "Subject displays disillusionment with current situation. May be receptive to recruitment as informant.", true)
         ]
 
-        let (outcomeId, title, summary, requiresAction) = outcomes.randomElement()!
+        let (outcomeId, title, summary, requiresAction) = outcomes.randomElement(using: &rng)!
 
         let body = """
         ENHANCED SURVEILLANCE REPORT
@@ -4935,6 +5090,9 @@ class DocumentQueueService: ObservableObject {
 
     /// Generate a case outcome follow-up (discipline, sentencing)
     private func generateCaseOutcomeFollowUp(triggerId: String, parentId: String?, chainId: String?, game: Game) -> DeskDocument {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let isExecution = triggerId.contains("execution")
         let isReeducation = triggerId.contains("reeducation")
 
@@ -4951,7 +5109,7 @@ class DocumentQueueService: ObservableObject {
                 ("complications", "Execution Report: Complications Arose", "Execution was delayed due to procedural issues. Subject's family has filed appeal to higher authority.", true),
                 ("message_sent", "Execution Report: Deterrent Effect Noted", "Public announcement of execution has had visible effect on discipline. Reported incidents down 40% this week.", false)
             ]
-            let (outcomeId, title, summary, requiresAction) = outcomes.randomElement()!
+            let (outcomeId, title, summary, requiresAction) = outcomes.randomElement(using: &rng)!
 
             let body = """
             CASE DISPOSITION REPORT
@@ -5013,7 +5171,7 @@ class DocumentQueueService: ObservableObject {
                 ("resistance", "Reeducation Report: Resistance Continues", "Subject maintains defiant attitude. Additional measures may be required.", true),
                 ("completed", "Reeducation Report: Program Complete", "Subject has completed reeducation program. Instructors recommend return to duty with monitoring.", false)
             ]
-            let (outcomeId, title, summary, requiresAction) = outcomes.randomElement()!
+            let (outcomeId, title, summary, requiresAction) = outcomes.randomElement(using: &rng)!
 
             let body = """
             REEDUCATION STATUS REPORT
@@ -5110,14 +5268,15 @@ class DocumentQueueService: ObservableObject {
         option: DocumentOption,
         currentTurn: Int,
         baseDelay: Int,
-        game: Game
+        game: Game,
+        using rng: inout SeededRNG
     ) -> [ScheduledConsequence] {
         var consequences: [ScheduledConsequence] = []
 
         // Approved military spending can succeed or fail
         if let treasuryCost = option.effects["treasury"], treasuryCost < -20 {
             // High-cost military decisions have operational outcomes
-            if Bool.random() { // 50% chance of success
+            if Bool.random(using: &rng) { // 50% chance of success
                 consequences.append(ScheduledConsequence(
                     triggerTurn: currentTurn + baseDelay,
                     type: .operationalSuccess,
@@ -5162,14 +5321,15 @@ class DocumentQueueService: ObservableObject {
         option: DocumentOption,
         currentTurn: Int,
         baseDelay: Int,
-        game: Game
+        game: Game,
+        using rng: inout SeededRNG
     ) -> [ScheduledConsequence] {
         var consequences: [ScheduledConsequence] = []
 
         // Approving arrests/investigations creates political fallout
         if option.text.lowercased().contains("approve") || option.text.lowercased().contains("authorize") {
             // Security actions can backfire
-            if Int.random(in: 1...100) <= 30 { // 30% chance of blowback
+            if Int.random(in: 1...100, using: &rng) <= BalanceConfig.arrestBlowbackChancePercent { // 30% chance of blowback
                 consequences.append(ScheduledConsequence(
                     triggerTurn: currentTurn + baseDelay,
                     type: .investigationOpened,
@@ -5184,7 +5344,7 @@ class DocumentQueueService: ObservableObject {
 
         // Denying security requests may let threats fester
         if option.text.lowercased().contains("deny") || option.text.lowercased().contains("reject") {
-            if Int.random(in: 1...100) <= 40 { // 40% chance
+            if Int.random(in: 1...100, using: &rng) <= 40 { // 40% chance
                 consequences.append(ScheduledConsequence(
                     triggerTurn: currentTurn + baseDelay + 2,
                     type: .bureaucraticBlowback,
@@ -5367,7 +5527,8 @@ class DocumentQueueService: ObservableObject {
         option: DocumentOption,
         currentTurn: Int,
         baseDelay: Int,
-        game: Game
+        game: Game,
+        using rng: inout SeededRNG
     ) -> [ScheduledConsequence] {
         var consequences: [ScheduledConsequence] = []
 
@@ -5377,7 +5538,7 @@ class DocumentQueueService: ObservableObject {
 
         if wasPositiveAction {
             // Addressing crisis can succeed or partially succeed
-            if Bool.random() {
+            if Bool.random(using: &rng) {
                 consequences.append(ScheduledConsequence(
                     triggerTurn: currentTurn + baseDelay,
                     type: .operationalSuccess,
@@ -5419,7 +5580,8 @@ class DocumentQueueService: ObservableObject {
         option: DocumentOption,
         currentTurn: Int,
         baseDelay: Int,
-        game: Game
+        game: Game,
+        using rng: inout SeededRNG
     ) -> [ScheduledConsequence] {
         var consequences: [ScheduledConsequence] = []
 
@@ -5440,7 +5602,7 @@ class DocumentQueueService: ObservableObject {
             ))
 
             // But helping one may slight another
-            if Bool.random() {
+            if Bool.random(using: &rng) {
                 consequences.append(ScheduledConsequence(
                     triggerTurn: currentTurn + baseDelay + 2,
                     type: .resentment,

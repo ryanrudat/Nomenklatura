@@ -380,6 +380,20 @@ struct DeskView: View {
                         }
                         .foregroundColor(resentment >= 60 ? theme.sovietRed : theme.bronzeGold)
                     }
+
+                    // The Chairman's own body — surfaces only once the decline
+                    // has begun and become noticeable, so the early game stays
+                    // clean and the late game carries the mortality clock.
+                    if game.chairmanAgingBegun && game.chairmanHealth < 85 {
+                        HStack(spacing: 4) {
+                            Image(systemName: "waveform.path.ecg")
+                                .font(.system(size: 7))
+                            Text("HEALTH \(healthLabel(game.chairmanHealth))\(game.flags.contains(ChairmanHealthService.publicIllnessFlag) ? " — PUBLIC" : "")")
+                                .font(.system(size: 7, weight: .bold))
+                                .tracking(0.5)
+                        }
+                        .foregroundColor(game.chairmanHealth < 45 ? theme.sovietRed : theme.bronzeGold)
+                    }
                 }
 
                 Text(tier.label)
@@ -411,6 +425,15 @@ struct DeskView: View {
         case .paramountChairman: return .statMedium
         case .firstAmongEquals: return theme.bronzeGold
         case .compromiseChairman: return theme.inkGray
+        }
+    }
+
+    private func healthLabel(_ health: Int) -> String {
+        switch health {
+        case ..<20: return "CRITICAL"
+        case ..<45: return "FAILING"
+        case ..<70: return "DECLINING"
+        default: return "STRAINED"
         }
     }
 

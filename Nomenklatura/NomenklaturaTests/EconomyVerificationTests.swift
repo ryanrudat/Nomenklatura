@@ -265,9 +265,11 @@ final class EconomyVerificationTests: XCTestCase {
         seedRegions(into: game)
 
         let region = try XCTUnwrap(game.regions.first(where: { $0.regionId == "zone_3" }))
-        var governor = RegionGovernor(characterId: "gov_padder", turn: 1, loyaltyToPlayer: 50, competence: 20)
+        var initRNG = game.rng
+        var governor = RegionGovernor(characterId: "gov_padder", turn: 1, loyaltyToPlayer: 50, competence: 20, using: &initRNG)
+        game.rng = initRNG
         governor.corruption = 90
-        governor.localPopularity = 50 // deterministic (init randomizes this via system PRNG)
+        governor.localPopularity = 50 // deterministic (init randomizes this)
         region.governor = governor
 
         // Run up to 15 turns; stop once distortion is comfortably past the

@@ -266,6 +266,21 @@ class ScenarioManager {
         }
     }
 
+    /// Reset all cross-game mutable state when a new game is created.
+    @MainActor
+    func resetForNewGame() {
+        backgroundTask?.cancel()
+        backgroundTask = nil
+        isLoadingInProgress = false
+        recentlyUsedIds = []
+        lastWasAIGenerated = false
+        lastNarrativeMetadata = nil
+        loadingState.clearCache()
+        loadingState.isLoading = false
+        loadingState.turnNumber = 0
+        loadingState.loadingMessage = "Preparing briefing..."
+    }
+
     /// Cancel any in-progress background loading
     func cancelBackgroundLoading() {
         backgroundTask?.cancel()
@@ -294,12 +309,15 @@ class ScenarioManager {
             return getIntroductionScenario(for: game)
         }
 
+        var rng = game.rng
+        defer { game.rng = rng }
+
         // Step 1: Select category with weighted randomness and pacing logic
-        let category = selectCategory(for: game)
+        let category = selectCategory(for: game, rng: &rng)
 
         // Step 2: Handle non-decision categories
         if !category.requiresDecision {
-            return getNonDecisionScenario(for: game, category: category)
+            return getNonDecisionScenario(for: game, category: category, rng: &rng)
         }
 
         // Step 3: Get scenarios for that category (exclude introduction)
@@ -317,14 +335,14 @@ class ScenarioManager {
 
         // Step 5: Score by relevance to game state
         let scored = candidates.map { scenario -> (Scenario, Int) in
-            let score = calculateRelevanceScore(scenario: scenario, game: game)
+            let score = calculateRelevanceScore(scenario: scenario, game: game, rng: &rng)
             return (scenario, score)
         }.sorted { $0.1 > $1.1 }
 
         // Step 6: Pick from top candidates with randomness
         let topCount = min(3, scored.count)
         let topCandidates = Array(scored.prefix(topCount))
-        guard let selected = topCandidates.randomElement()?.0 ?? allScenarios.first(where: { $0.category != .introduction }) else {
+        guard let selected = topCandidates.randomElement(using: &rng)?.0 ?? allScenarios.first(where: { $0.category != .introduction }) else {
             return allScenarios[0]
         }
 
@@ -335,7 +353,7 @@ class ScenarioManager {
     }
 
     /// Get a non-decision scenario for pacing/atmosphere
-    private func getNonDecisionScenario(for game: Game, category: ScenarioCategory) -> Scenario {
+    private func getNonDecisionScenario(for game: Game, category: ScenarioCategory, rng: inout SeededRNG) -> Scenario {
         let scenarios: [Scenario]
 
         switch category {
@@ -360,7 +378,7 @@ class ScenarioManager {
         }
 
         // Random selection from candidates
-        guard let selected = candidates.randomElement() ?? scenarios.first else {
+        guard let selected = candidates.randomElement(using: &rng) ?? scenarios.first else {
             return createNewspaperPlaceholder(for: game)
         }
 
@@ -477,24 +495,24 @@ class ScenarioManager {
 
     /// Weighted category selection that avoids obvious patterns
     /// Now includes pacing logic to force variety after consecutive decision events
-    private func selectCategory(for game: Game) -> ScenarioCategory {
+    private func selectCategory(for game: Game, rng: inout SeededRNG) -> ScenarioCategory {
         // Onboarding window: avoid high-chaos categories while the player is still learning.
         if game.turnNumber <= onboardingTurns {
-            return selectOnboardingCategory(for: game)
+            return selectOnboardingCategory(for: game, rng: &rng)
         }
 
         // Check if we should force a non-decision event for pacing
         // Use the game's persisted counter
         if game.consecutiveDecisionEvents >= maxConsecutiveDecisions {
             // Force a breather - pick from non-decision categories
-            return selectNonDecisionCategory()
+            return selectNonDecisionCategory(rng: &rng)
         }
 
         // Check for random newspaper chance (but not back-to-back)
         // Use the game's persisted last newspaper turn
         if game.turnNumber > game.lastNewspaperTurn + 1 {
             let newspaperChance = calculateNewspaperChance(for: game)
-            if Double.random(in: 0...1) < newspaperChance {
+            if Double.random(in: 0...1, using: &rng) < newspaperChance {
                 return .newspaper
             }
         }
@@ -535,9 +553,10 @@ class ScenarioManager {
         let totalWeight = weights.values.reduce(0, +)
         guard totalWeight > 0 else { return .routine }
 
-        var random = Int.random(in: 0..<totalWeight)
+        var random = Int.random(in: 0..<totalWeight, using: &rng)
 
-        for (category, weight) in weights {
+        for category in ScenarioCategory.allCases {
+            guard let weight = weights[category] else { continue }
             random -= weight
             if random < 0 {
                 return category
@@ -549,7 +568,7 @@ class ScenarioManager {
 
     /// Curated category selection for the first few turns.
     /// As General Secretary, early turns introduce crisis, governance, and intrigue.
-    private func selectOnboardingCategory(for game: Game) -> ScenarioCategory {
+    private func selectOnboardingCategory(for game: Game, rng: inout SeededRNG) -> ScenarioCategory {
         if game.turnNumber == 2 {
             return .crisis  // Turn 2: A border crisis or intelligence briefing — teaches desk/document mechanics
         }
@@ -568,7 +587,7 @@ class ScenarioManager {
         ]
 
         let totalWeight = onboardingCategories.reduce(0) { $0 + $1.1 }
-        var random = Int.random(in: 0..<totalWeight)
+        var random = Int.random(in: 0..<totalWeight, using: &rng)
 
         for (category, weight) in onboardingCategories {
             random -= weight
@@ -581,7 +600,7 @@ class ScenarioManager {
     }
 
     /// Select from non-decision categories to break up decision fatigue
-    private func selectNonDecisionCategory() -> ScenarioCategory {
+    private func selectNonDecisionCategory(rng: inout SeededRNG) -> ScenarioCategory {
         let nonDecisionCategories: [(ScenarioCategory, Int)] = [
             (.routineDay, 40),
             (.characterMoment, 30),
@@ -589,7 +608,7 @@ class ScenarioManager {
         ]
 
         let totalWeight = nonDecisionCategories.reduce(0) { $0 + $1.1 }
-        var random = Int.random(in: 0..<totalWeight)
+        var random = Int.random(in: 0..<totalWeight, using: &rng)
 
         for (category, weight) in nonDecisionCategories {
             random -= weight
@@ -652,7 +671,7 @@ class ScenarioManager {
         }
     }
 
-    private func calculateRelevanceScore(scenario: Scenario, game: Game) -> Int {
+    private func calculateRelevanceScore(scenario: Scenario, game: Game, rng: inout SeededRNG) -> Int {
         var score = 10 // Base score
 
         // Reduced relevance bonuses to prevent crisis domination
@@ -742,7 +761,7 @@ class ScenarioManager {
         }
 
         // Add randomness to prevent predictability
-        score += Int.random(in: 0...15)
+        score += Int.random(in: 0...15, using: &rng)
 
         return score
     }

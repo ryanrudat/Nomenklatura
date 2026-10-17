@@ -24,7 +24,12 @@ final class GoalDrivenAgencyService {
 
     // Track recently used goal types to prevent repetitive events
     private var recentGoalTypes: [NPCGoalType] = []
-    private let maxRecentGoalTypes = 5
+    private let maxRecentGoalTypes = BalanceConfig.goalVarietyWindowSize
+
+    /// Reset all cross-game mutable state when a new game is created.
+    func resetForNewGame() {
+        recentGoalTypes = []
+    }
 
     // MARK: - Main Evaluation
 
@@ -82,7 +87,7 @@ final class GoalDrivenAgencyService {
             if let event = evaluateCharacterGoals(character, game: game, using: &rng) {
                 // Position filtering is relaxed for General Secretary:
                 // As GS, you see events at ALL levels (you're at the top)
-                if game.currentPositionIndex < 7 {
+                if game.currentPositionIndex < BalanceConfig.positionFilterExemptIndex {
                     guard event.eventType.isAppropriate(forPositionIndex: game.currentPositionIndex) else {
                         goalLogger.debug("Event type \(event.eventType.rawValue) not appropriate for position \(game.currentPositionIndex), skipping")
                         continue
@@ -143,7 +148,7 @@ final class GoalDrivenAgencyService {
 
         // High-grudge NPCs are more likely to act even if the decision maker said no
         if !shouldAct && character.grudgeMagnitude >= BalanceConfig.npcHighGrudgeThreshold {
-            let grudgeOverrideChance = Double(character.grudgeMagnitude - BalanceConfig.npcHighGrudgeThreshold) / 100.0
+            let grudgeOverrideChance = Double(character.grudgeMagnitude - BalanceConfig.npcHighGrudgeThreshold) / BalanceConfig.grudgeOverrideDivisor
             if Double.random(in: 0...1, using: &rng) < grudgeOverrideChance {
                 goalLogger.info("\(character.name) grudge override (grudge: \(character.grudgeLevel)) — acting despite risk assessment")
                 shouldAct = true
@@ -152,7 +157,7 @@ final class GoalDrivenAgencyService {
 
         // High-aggression NPCs are also more likely to push through
         if !shouldAct && character.aggressionLevel > BalanceConfig.npcHighAggressionThreshold {
-            let aggressionOverrideChance = Double(character.aggressionLevel - BalanceConfig.npcHighAggressionThreshold) / 150.0
+            let aggressionOverrideChance = Double(character.aggressionLevel - BalanceConfig.npcHighAggressionThreshold) / BalanceConfig.aggressionOverrideDivisor
             if Double.random(in: 0...1, using: &rng) < aggressionOverrideChance {
                 goalLogger.info("\(character.name) aggression override (aggression: \(character.aggressionLevel)) — forcing action")
                 shouldAct = true
@@ -161,7 +166,7 @@ final class GoalDrivenAgencyService {
 
         // Low-fear NPCs are bolder: slight boost to act
         if !shouldAct && character.fearLevel < BalanceConfig.npcLowFearThreshold {
-            let boldnessChance = Double(BalanceConfig.npcLowFearThreshold - character.fearLevel) / 200.0
+            let boldnessChance = Double(BalanceConfig.npcLowFearThreshold - character.fearLevel) / BalanceConfig.lowFearBoldnessDivisor
             if Double.random(in: 0...1, using: &rng) < boldnessChance {
                 goalLogger.info("\(character.name) bold action (low fear: \(character.fearLevel))")
                 shouldAct = true
@@ -373,7 +378,7 @@ final class GoalDrivenAgencyService {
         let frustrated = goal.isFrustrated
 
         // Check if character might approach player for help
-        guard character.disposition >= 50 && !character.isRival else { return nil }
+        guard character.disposition >= BalanceConfig.promotionApproachDispositionMin && !character.isRival else { return nil }
 
         // CRITICAL: Only NPCs at LOWER positions should seek player's endorsement
         // A level 4 NPC shouldn't come to a level 2 player for career help
@@ -423,7 +428,7 @@ final class GoalDrivenAgencyService {
     }
 
     private func generatePowerGrabEvent(character: GameCharacter, goal: NPCGoal, game: Game) -> DynamicEvent? {
-        guard goal.effectivePriority(currentTurn: game.turnNumber) > 60 else { return nil }
+        guard goal.effectivePriority(currentTurn: game.turnNumber) > BalanceConfig.powerGrabPriorityMin else { return nil }
 
         let positionName = goal.goalType == .joinPolitburo ? "Politburo" : "Track Leadership"
 
@@ -506,12 +511,12 @@ final class GoalDrivenAgencyService {
               let target = game.characters.first(where: { $0.id.uuidString == targetId }) else { return nil }
 
         // Character is moving against their rival
-        guard character.disposition >= 40 && target.id.uuidString != "player" else { return nil }
+        guard character.disposition >= BalanceConfig.plotShareDispositionMin && target.id.uuidString != "player" else { return nil }
 
         // High-level NPCs wouldn't share plots with junior officials
         // Allow up to 2 levels above player (some cross-level scheming is realistic)
         let npcPosition = character.positionIndex ?? 0
-        guard npcPosition <= game.currentPositionIndex + 2 else {
+        guard npcPosition <= game.currentPositionIndex + BalanceConfig.npcApproachLevelGap else {
             goalLogger.debug("\(character.name) at position \(npcPosition) won't share plots with player at position \(game.currentPositionIndex)")
             return nil
         }
@@ -557,7 +562,7 @@ final class GoalDrivenAgencyService {
         // High-level NPCs wouldn't ask junior officials for opinions on advancement
         // Allow up to 2 levels above player
         let npcPosition = character.positionIndex ?? 0
-        guard npcPosition <= game.currentPositionIndex + 2 else {
+        guard npcPosition <= game.currentPositionIndex + BalanceConfig.npcApproachLevelGap else {
             goalLogger.debug("\(character.name) at position \(npcPosition) won't ask player at position \(game.currentPositionIndex) for opinion")
             return nil
         }
@@ -725,7 +730,7 @@ final class GoalDrivenAgencyService {
 
     private func generateCorruptionEvent(character: GameCharacter, goal: NPCGoal, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
         // Only generate if player might discover
-        guard Int.random(in: 0...100, using: &rng) < 30 else { return nil }
+        guard Int.random(in: 0...100, using: &rng) < BalanceConfig.corruptionDiscoveryChancePercent else { return nil }
 
         return DynamicEvent(
             eventType: .networkIntel,
@@ -876,7 +881,7 @@ final class GoalDrivenAgencyService {
 
     private func generatePurgeInitiationEvent(character: GameCharacter, goal: NPCGoal, game: Game) -> DynamicEvent? {
         // Only if character has high position and low stability
-        guard (character.positionIndex ?? 0) >= 5 && game.stability < 50 else { return nil }
+        guard (character.positionIndex ?? 0) >= 5 && game.stability < BalanceConfig.purgeInitiationStabilityMax else { return nil }
 
         return DynamicEvent(
             eventType: .urgentInterruption,
@@ -1068,7 +1073,7 @@ final class GoalDrivenAgencyService {
         guard character.foreignAgentStatus.isForeignAgent else { return nil }
 
         // Spy attempting to recruit player
-        guard character.disposition >= 30 && game.patronFavor < 40 else { return nil }
+        guard character.disposition >= 30 && game.patronFavor < BalanceConfig.spyRecruitmentPatronFavorMax else { return nil }
 
         return DynamicEvent(
             eventType: .characterMessage,
@@ -1144,7 +1149,7 @@ final class GoalDrivenAgencyService {
     private func generateCoverMaintenanceEvent(character: GameCharacter, goal: NPCGoal, game: Game) -> DynamicEvent? {
         // Usually invisible to player - only if very close
         guard character.foreignAgentStatus.isForeignAgent else { return nil }
-        guard character.disposition >= 60 else { return nil }
+        guard character.disposition >= BalanceConfig.coverRequestDispositionMin else { return nil }
 
         return DynamicEvent(
             eventType: .characterMessage,
@@ -1294,7 +1299,7 @@ final class GoalDrivenAgencyService {
 
     private func generateProtectorSearchEvent(character: GameCharacter, goal: NPCGoal, game: Game) -> DynamicEvent? {
         // Character seeking a patron relationship
-        guard character.npcNeeds.securityCritical || goal.effectivePriority(currentTurn: game.turnNumber) > 70 else { return nil }
+        guard character.npcNeeds.securityCritical || goal.effectivePriority(currentTurn: game.turnNumber) > BalanceConfig.protectorSearchPriorityMin else { return nil }
 
         // CRITICAL: Only NPCs at LOWER positions would seek the player as a patron
         // Patronage flows downward - you can't be a patron to someone above you
@@ -1463,7 +1468,7 @@ final class GoalDrivenAgencyService {
     private func generateCrisisDefusalEvent(character: GameCharacter, goal: NPCGoal, game: Game) -> DynamicEvent? {
         // Find a country with high tension
         guard let crisisCountry = game.foreignCountries.first(where: {
-            $0.diplomaticTension > 60
+            $0.diplomaticTension > BalanceConfig.crisisDiplomaticTensionMin
         }) else { return nil }
 
         return DynamicEvent(
@@ -1636,7 +1641,7 @@ final class GoalDrivenAgencyService {
         let corruptOfficials = game.characters.filter { other in
             other.isActive &&
             other.id != character.id &&
-            other.personality.corrupt > 60 &&
+            other.personality.corrupt > BalanceConfig.investigableCorruptionMin &&
             (other.positionIndex ?? 0) >= 3
         }
         guard let target = corruptOfficials.randomElement(using: &rng) else { return nil }
@@ -1724,7 +1729,7 @@ final class GoalDrivenAgencyService {
         guard (character.positionIndex ?? 0) >= 5 else { return nil }
 
         // Find a faction or sector to target
-        let factions = game.factions.filter { $0.power > 30 }
+        let factions = game.factions.filter { $0.power > BalanceConfig.purgeTargetFactionPowerMin }
         guard let targetFaction = factions.randomElement(using: &rng) else { return nil }
 
         return DynamicEvent(
@@ -1887,7 +1892,7 @@ final class GoalDrivenAgencyService {
         // Security officials wouldn't ask junior players for cooperation
         // Player must be at least position 2 and NPC can be at most 2 levels above
         let npcPosition = character.positionIndex ?? 0
-        guard game.currentPositionIndex >= 2 && npcPosition <= game.currentPositionIndex + 2 else {
+        guard game.currentPositionIndex >= 2 && npcPosition <= game.currentPositionIndex + BalanceConfig.npcApproachLevelGap else {
             goalLogger.debug("\(character.name) at position \(npcPosition) won't ask player at position \(game.currentPositionIndex) for security cooperation")
             return nil
         }
@@ -1933,7 +1938,7 @@ final class GoalDrivenAgencyService {
         }
 
         // Random chance to discover a real spy or create false accusation
-        let hasRealSpy = !potentialSpies.isEmpty && Int.random(in: 0...100, using: &rng) < 50
+        let hasRealSpy = !potentialSpies.isEmpty && Int.random(in: 0...100, using: &rng) < BalanceConfig.spyHuntRealSpyChancePercent
         let suspect = hasRealSpy
             ? potentialSpies.randomElement(using: &rng)
             : game.characters.filter { $0.isActive && $0.disposition < 40 }.randomElement(using: &rng)
@@ -1985,7 +1990,7 @@ final class GoalDrivenAgencyService {
     private func generateMeetQuotasEvent(character: GameCharacter, goal: NPCGoal, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
         // Production officials reporting on quota progress
         let frustrated = goal.isFrustrated
-        let success = Int.random(in: 0...100, using: &rng) < (frustrated ? 40 : 70)
+        let success = Int.random(in: 0...100, using: &rng) < (frustrated ? BalanceConfig.quotaFrustratedSuccessChancePercent : BalanceConfig.quotaSuccessChancePercent)
 
         let title = success ? "Quota Fulfillment Report" : "Production Shortfall Alert"
         let text = success
@@ -2022,7 +2027,7 @@ final class GoalDrivenAgencyService {
 
     private func generateExceedQuotaEvent(character: GameCharacter, goal: NPCGoal, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
         // Stakhanovite-style overachievement
-        let success = Int.random(in: 0...100, using: &rng) < 45
+        let success = Int.random(in: 0...100, using: &rng) < BalanceConfig.stakhanoviteSuccessChancePercent
 
         guard success else { return nil }
 
@@ -2131,7 +2136,7 @@ final class GoalDrivenAgencyService {
     }
 
     private func generateAcquireResourcesEvent(character: GameCharacter, goal: NPCGoal, game: Game) -> DynamicEvent? {
-        let urgent = game.industrialOutput < 40
+        let urgent = game.industrialOutput < BalanceConfig.lowIndustrialOutputUrgencyThreshold
 
         return DynamicEvent(
             eventType: .characterMessage,
@@ -2562,7 +2567,7 @@ final class GoalDrivenAgencyService {
         // High-level officials wouldn't recruit junior players into their networks
         // Allow up to 2 levels above player (lateral and somewhat senior recruitment is realistic)
         let npcPosition = character.positionIndex ?? 0
-        guard npcPosition <= game.currentPositionIndex + 2 else {
+        guard npcPosition <= game.currentPositionIndex + BalanceConfig.npcApproachLevelGap else {
             goalLogger.debug("\(character.name) at position \(npcPosition) won't recruit player at position \(game.currentPositionIndex) into network")
             return nil
         }

@@ -162,249 +162,16 @@ struct ContentView: View {
         // Clear all existing data before creating new game
         deleteAllGameData()
 
-        // Create new game
-        let newGame = Game(campaignId: campaignId)
-        newGame.playerFactionId = factionId
-
-        // Load campaign config and initialize game state
-        let config = CampaignLoader.shared.getColdWarCampaign()
-
-        // Set starting stats (base values)
-        newGame.stability = config.startingStats.stability
-        newGame.popularSupport = config.startingStats.popularSupport
-        newGame.militaryLoyalty = config.startingStats.militaryLoyalty
-        newGame.eliteLoyalty = config.startingStats.eliteLoyalty
-        newGame.treasury = config.startingStats.treasury
-        newGame.industrialOutput = config.startingStats.industrialOutput
-        newGame.foodSupply = config.startingStats.foodSupply
-        newGame.internationalStanding = config.startingStats.internationalStanding
-
-        newGame.standing = config.startingPersonalStats.standing
-        newGame.patronFavor = config.startingPersonalStats.patronFavor
-        newGame.rivalThreat = config.startingPersonalStats.rivalThreat
-        newGame.network = config.startingPersonalStats.network
-
-        newGame.currentPositionIndex = config.startingPosition
-
-        // Apply player faction bonuses/penalties
-        if let playerFaction = PlayerFactionConfig.faction(withId: factionId) {
-            applyFactionModifiers(to: newGame, faction: playerFaction)
-        }
-
-        // Randomize General Secretary faction at start of each new game.
-        // Falls back through the hardcoded list defensively so an empty array
-        // — which should be impossible, but the game must never crash here —
-        // still yields a usable faction id.
-        let possibleGSFactions = ["youth_league", "princelings", "reformists", "old_guard", "regional"]
-        let randomGSFaction = possibleGSFactions.randomElement() ?? possibleGSFactions.first ?? "old_guard"
-
-        // Create starting characters - explicitly insert each to ensure SwiftData persistence
-        for template in config.startingCharacters {
-            let character = GameCharacter(
-                templateId: template.id,
-                name: template.name,
-                title: template.title,
-                role: CharacterRole(rawValue: template.role) ?? .neutral
-            )
-            character.positionIndex = template.positionIndex
-            character.positionTrack = template.positionTrack
-            character.isPatron = template.isPatron
-            character.isRival = template.isRival
-            character.disposition = template.startingDisposition
-            character.speechPattern = template.speechPattern
-
-            // Randomize General Secretary's faction each new game
-            if template.id == "brenner" {
-                character.factionId = randomGSFaction
-            } else {
-                character.factionId = template.factionId
-            }
-
-            character.personalityAmbitious = template.personality.ambitious
-            character.personalityParanoid = template.personality.paranoid
-            character.personalityRuthless = template.personality.ruthless
-            character.personalityCompetent = template.personality.competent
-            character.personalityLoyal = template.personality.loyal
-            character.personalityCorrupt = template.personality.corrupt
-
-            // Copy biographical data from template
-            character.backstory = template.backstory
-            character.ageCategory = template.ageCategory
-            character.originLocation = template.originLocation
-            character.familyBackground = template.familyBackground
-
-            // Copy historical connections
-            character.historicalConnections = template.historicalConnections ?? []
-
-            // Explicitly insert character into context to ensure persistence
-            modelContext.insert(character)
-            character.game = newGame
-            newGame.characters.append(character)
-        }
-
-        // One-time disposition bias so the player's own faction starts warmer and
-        // opposing factions start cooler. Idempotent via Game.flags — safe even if
-        // start-of-game seeding is ever re-invoked.
-        FactionService.shared.applyFactionStartingDisposition(game: newGame)
-
-        // Designate the principal rival at random from the senior cast (rather than
-        // a fixed seeded character) so the antagonist varies each game. Run AFTER
-        // the faction bias so the rival stays antagonistic. (Rival rework 2026-06.)
-        GameEngine.shared.designatePrimaryRival(game: newGame)
-
-        // Create factions and apply player faction relationship modifiers
-        let playerFaction = PlayerFactionConfig.faction(withId: factionId)
-        for factionConfig in config.factions {
-            let faction = GameFaction(
-                factionId: factionConfig.id,
-                name: factionConfig.name,
-                description: factionConfig.description
-            )
-            faction.power = factionConfig.startingPower
-
-            // Base standing + any modifier from player's faction choice
-            var standing = factionConfig.startingPlayerStanding
-            if let pf = playerFaction {
-                if let modifier = pf.factionRelationshipModifiers.first(where: { $0.targetFactionId == factionConfig.id }) {
-                    standing += modifier.standingModifier
-                }
-            }
-            faction.playerStanding = max(0, min(100, standing))
-
-            // Explicitly insert faction into context to ensure persistence
-            modelContext.insert(faction)
-            faction.game = newGame
-            newGame.factions.append(faction)
-        }
-
-        // Add start event with faction flavor
-        let factionName = playerFaction?.name ?? "the Party"
-        let startEvent = GameEvent(
-            turnNumber: 1,
-            eventType: .gameStart,
-            summary: "You have been elected General Secretary by a divided Standing Committee. As a figure from the \(factionName), your hold on power is fragile. The real work begins now."
+        GameBootstrapService.shared.createNewGame(
+            campaignId: campaignId,
+            factionId: factionId,
+            modelContext: modelContext
         )
-        startEvent.importance = 10
-        modelContext.insert(startEvent)
-        startEvent.game = newGame
-        newGame.events.append(startEvent)
-
-        // Insert into context
-        modelContext.insert(newGame)
-
-        // Initialize position history tracking
-        PositionHistoryService.shared.initializePositionHistory(
-            game: newGame,
-            ladder: config.ladder
-        )
-
-        // Initialize NPC-to-NPC relationships for autonomous actions
-        CharacterAgencyService.shared.initializeNPCRelationships(game: newGame)
-
-        // Initialize NPC behavior system (goals, needs)
-        CharacterAgencyService.shared.initializeBehaviorSystem(game: newGame)
-
-        // Initialize laws
-        let defaultLaws = Law.createDefaultLaws()
-        for law in defaultLaws {
-            modelContext.insert(law)
-            law.game = newGame
-            newGame.laws.append(law)
-        }
-
-        // Initialize regions (domestic zones)
-        let defaultRegions = Region.createDefaultRegions()
-        for region in defaultRegions {
-            modelContext.insert(region)
-            region.game = newGame
-            newGame.regions.append(region)
-        }
-
-        // Initialize foreign countries (international relations)
-        let defaultCountries = ForeignCountry.createDefaultCountries()
-        for country in defaultCountries {
-            modelContext.insert(country)
-            country.game = newGame
-            newGame.foreignCountries.append(country)
-        }
-
-        // Seed starter trade agreements so the Trade view has data from turn 1
-        let starterAgreements = TradeAgreement.createStarterAgreements(countries: defaultCountries)
-        for agreement in starterAgreements {
-            modelContext.insert(agreement)
-            agreement.game = newGame
-            newGame.tradeAgreements.append(agreement)
-        }
-
-        // Initialize policies for all bureaus/institutions
-        PolicyService.shared.initializePolicies(for: newGame)
-        for slot in newGame.policySlots {
-            modelContext.insert(slot)
-        }
-
-        // Initialize Standing Committee with player as Chairman
-        let committee = StandingCommitteeService.shared.initializeCommittee(for: newGame)
-        committee.addPlayer(as: .chairman)
-        modelContext.insert(committee)
-        newGame.standingCommittee = committee
-
-        // Generate initial pending agenda items
-        InitialAgendaGenerator.shared.generateInitialAgenda(for: committee, game: newGame)
-
-        // Generate 43 years of historical sessions
-        HistoricalSessionGenerator.shared.generateAllHistoricalSessions(for: newGame, context: modelContext)
-
-        // Record initial stats for sparkline history (so graphs have a starting point)
-        newGame.recordAllStatHistory()
-
-        // Seed a modest starting buffer of foundational resources so the strategic
-        // supply chain isn't self-starved on turn 1 while default sector focuses ramp
-        // up production. Without this, default steel-consuming focuses ran at 0% and
-        // bled loyalty before the player made a single choice. (Economy audit 2026-06.)
-        newGame.strategicReserves = [.steel: 14, .grain: 16, .energy: 16]
-
-        // The Chairman's household — an attack surface, not a sanctuary.
-        newGame.playerFamily = PlayerFamily.generateRandomFamily()
-
-        // Generate Turn 0 economic report so the economy view has data from game start
-        EconomyService.shared.snapshotEconomicReport(game: newGame)
-
-        // Generate initial Codex messages (welcome message from patron)
-        Task {
-            await CodexService.shared.generateMessagesForTurn(game: newGame, context: modelContext)
-        }
 
         // Note: setupState is managed by GamePreparationView now - don't set .playing here
     }
-
-    /// Apply faction stat modifiers to the new game
-    private func applyFactionModifiers(to game: Game, faction: PlayerFactionConfig) {
-        // Apply bonuses
-        for (stat, bonus) in faction.statBonuses {
-            game.applyStat(stat, change: bonus)
-        }
-
-        // Apply penalties
-        for (stat, penalty) in faction.statPenalties {
-            game.applyStat(stat, change: penalty)
-        }
-
-        // Add faction-specific event targeting tags as flags
-        for tag in faction.eventTargetingTags {
-            if !game.flags.contains(tag) {
-                game.flags.append(tag)
-            }
-        }
-
-        // Store ability and vulnerability IDs for later reference
-        if let ability = faction.specialAbility {
-            game.flags.append("ability_\(ability.id)")
-        }
-        if let vulnerability = faction.vulnerability {
-            game.flags.append("vulnerability_\(vulnerability.id)")
-        }
-    }
 }
+
 
 // MARK: - Game View (with tab navigation)
 
@@ -718,44 +485,30 @@ struct GameView: View {
     /// Check if a Standing Committee meeting is due this turn.
     /// Flow: SC (if due) → Directives → Personal Action
     private func transitionToStandingCommitteeOrDirective() {
-        let endCheck = GameEngine.shared.checkGameEndConditions(game: game, ladder: campaignConfig.ladder)
-        if endCheck.gameOver {
-            endGame(result: endCheck.result ?? .lost, reason: endCheck.reason ?? "Your journey has ended.", victoryType: endCheck.victoryType)
-            return
+        let advance = withAnimation(.easeInOut(duration: 0.3)) {
+            TurnCoordinator.shared.advanceAfterDecision(game: game, ladder: campaignConfig.ladder)
         }
-
-        if StandingCommitteeMeetingService.shared.shouldHaveMeeting(game: game) {
-            withAnimation(.easeInOut(duration: 0.3)) {
-                game.phase = GamePhase.standingCommittee.rawValue
-            }
-        } else {
-            transitionToDirectivePhase()
+        if case .gameEnded(let endCheck) = advance {
+            endGame(result: endCheck.result ?? .lost, reason: endCheck.reason ?? "Your journey has ended.", victoryType: endCheck.victoryType)
         }
     }
 
     private func transitionToDirectivePhase() {
         withAnimation(.easeInOut(duration: 0.3)) {
-            // audit-tuning: directives now feel like a resource, not a free 2-per-turn.
-            // Regenerate +1/turn capped at 2. Stockpile by skipping, but spend both
-            // and you only have 1 next turn — forces real prioritization between bureaus.
-            game.directivePoints = min(game.directivePoints + 1, 2)
-            game.phase = GamePhase.directive.rawValue
+            _ = TurnCoordinator.shared.beginDirectivePhase(game: game)
         }
     }
 
     private func transitionToPersonalAction() {
         // Check for game end conditions after directive phase
-        let endCheck = GameEngine.shared.checkGameEndConditions(game: game, ladder: campaignConfig.ladder)
-        if endCheck.gameOver {
+        let advance = withAnimation(.easeInOut(duration: 0.3)) {
+            TurnCoordinator.shared.beginPersonalActionPhase(game: game, ladder: campaignConfig.ladder)
+        }
+        if case .gameEnded(let endCheck) = advance {
             if trySuccessionRecovery(from: endCheck, requiresEndTurnProcessing: true) {
                 return
             }
             endGame(result: endCheck.result ?? .lost, reason: endCheck.reason ?? "Your journey has ended.")
-            return
-        }
-
-        withAnimation(.easeInOut(duration: 0.3)) {
-            game.phase = GamePhase.personalAction.rawValue
         }
     }
 
@@ -881,52 +634,23 @@ struct GameView: View {
     }
 
     private func advanceToNextTurn(countCompletedTurnTowardPosition: Bool = true) {
-        if countCompletedTurnTowardPosition {
-            // Count the completed turn before evaluating promotion timing.
-            game.turnsInCurrentPosition += 1
+        let result = TurnCoordinator.shared.advanceToNextTurn(
+            game: game,
+            ladder: campaignConfig.ladder,
+            countCompletedTurnTowardPosition: countCompletedTurnTowardPosition
+        )
 
-            // Check for promotion eligibility
-            let promotionCheck = GameEngine.shared.checkPromotionEligibility(game: game, ladder: campaignConfig.ladder)
-            if promotionCheck.canPromote, let nextPosition = promotionCheck.nextPosition {
-                // Execute promotion and show notification
-                GameEngine.shared.executePromotion(game: game, to: nextPosition)
-                promotionPosition = nextPosition
-                withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) {
-                    showPromotionNotification = true
-                }
+        if let nextPosition = result.promotedTo {
+            promotionPosition = nextPosition
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) {
+                showPromotionNotification = true
             }
         }
 
         currentOutcome = nil
 
-        // Advance turn
-        game.phase = GamePhase.briefing.rawValue
-        game.turnNumber += 1
-        game.actionPoints = BalanceConfig.actionPointsPerTurn  // Reset AP for next turn
-        game.usedActionsThisTurn = []  // Clear used actions for new turn
-
-        // Turn fully advanced — clear the interruption sentinel so a later
-        // launch doesn't try to resume this (finished) pipeline.
-        GameEngine.shared.completeTurnPipeline(game: game)
-
-        // Log the new turn only after progression state is finalized.
-        let turnEvent = GameEvent(
-            turnNumber: game.turnNumber,
-            eventType: .narrative,
-            summary: "Turn \(game.turnNumber) begins."
-        )
-        turnEvent.importance = 3
-        turnEvent.game = game
-        game.events.append(turnEvent)
-
-        // Offer optional "retire with honor" (Survival victory) once tenure is
-        // reached, instead of force-ending the game. Re-offered every 15 turns if
-        // declined so it nudges without nagging. (Endgame rework 2026-06.)
-        if GameEngine.shared.survivalRetirementAvailable(game: game) {
-            let declinedTurn = game.intVariable("retirement_declined_turn")
-            if declinedTurn == 0 || (game.turnNumber - declinedTurn) >= 15 {
-                showRetirementOffer = true
-            }
+        if result.retirementOfferAvailable {
+            showRetirementOffer = true
         }
     }
 

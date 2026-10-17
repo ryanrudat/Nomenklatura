@@ -15,7 +15,7 @@ struct StanceTagView: View {
     private var backgroundColor: Color {
         switch stance {
         case .patron: return .stancePatronBg
-        case .rival: return .stanceRivalBg
+        case .rival, .returned: return .stanceRivalBg
         case .ally: return .stanceAllyBg
         case .neutral: return .stanceNeutralBg
         }
@@ -24,7 +24,7 @@ struct StanceTagView: View {
     private var textColor: Color {
         switch stance {
         case .patron: return .stancePatronText
-        case .rival: return .stanceRivalText
+        case .rival, .returned: return .stanceRivalText
         case .ally: return .stanceAllyText
         case .neutral: return .stanceNeutralText
         }

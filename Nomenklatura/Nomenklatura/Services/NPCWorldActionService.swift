@@ -30,9 +30,9 @@ class NPCWorldActionService {
     // MARK: - Visibility Thresholds (shared with NPCLifeEventsService)
 
     private struct VisibilityThresholds {
-        static let rumor = 30
-        static let intel = 50
-        static let secret = 70
+        static let rumor = BalanceConfig.networkVisibilityRumorThreshold
+        static let intel = BalanceConfig.networkVisibilityIntelThreshold
+        static let secret = BalanceConfig.networkVisibilitySecretThreshold
     }
 
     // MARK: - Main Processing
@@ -45,7 +45,7 @@ class NPCWorldActionService {
         var results: [NPCWorldActionResult] = []
 
         // Only process after early game
-        guard game.turnNumber > 2 else { return [] }
+        guard game.turnNumber > BalanceConfig.worldActionsStartTurn else { return [] }
 
         // Check for various NPC-to-NPC interactions
 
@@ -110,7 +110,7 @@ class NPCWorldActionService {
         }
 
         // 9. Trust-based coalition formation from CharacterAgencyService
-        let coalitionEvents = CharacterAgencyService.shared.evaluateCoalitionFormation(game: game)
+        let coalitionEvents = CharacterAgencyService.shared.evaluateCoalitionFormation(game: game, using: &rng)
         for event in coalitionEvents {
             if shouldPlayerSeeEvent(event: event, game: game) {
                 results.append(event)
@@ -118,7 +118,7 @@ class NPCWorldActionService {
         }
 
         // 10. Fear-driven informing from CharacterAgencyService
-        let informingEvents = CharacterAgencyService.shared.evaluateFearDrivenInforming(game: game)
+        let informingEvents = CharacterAgencyService.shared.evaluateFearDrivenInforming(game: game, using: &rng)
         for event in informingEvents {
             if shouldPlayerSeeEvent(event: event, game: game) {
                 results.append(event)
@@ -126,7 +126,7 @@ class NPCWorldActionService {
         }
 
         // Allow up to 4 events per turn for a livelier political world
-        let limitedResults = Array(results.shuffled(using: &rng).prefix(4))
+        let limitedResults = Array(results.shuffled(using: &rng).prefix(BalanceConfig.maxWorldActionEventsPerTurn))
 
         // Log visible events to journal
         for event in limitedResults {
@@ -154,12 +154,12 @@ class NPCWorldActionService {
     private func checkGrudgeActions(game: Game, using rng: inout SeededRNG) -> NPCWorldActionResult? {
         // Find NPCs with grudges against other NPCs (lowered threshold for more activity)
         let grudgeRelationships = game.npcRelationships.filter { rel in
-            rel.grudgeLevel >= 40 && rel.disposition < -10
+            rel.grudgeLevel >= BalanceConfig.grudgeAttackMinGrudge && rel.disposition < BalanceConfig.grudgeAttackMaxDisposition
         }
 
         guard !grudgeRelationships.isEmpty else { return nil }
 
-        guard Int.random(in: 1...100, using: &rng) <= 12 else { return nil }
+        guard Int.random(in: 1...100, using: &rng) <= BalanceConfig.grudgeAttackChancePercent else { return nil }
 
         // Pick a random grudge relationship
         guard let relationship = grudgeRelationships.randomElement(using: &rng),
@@ -198,7 +198,7 @@ class NPCWorldActionService {
 
     private func checkAllianceEvents(game: Game, using rng: inout SeededRNG) -> NPCWorldActionResult? {
         // 8% chance per turn - alliances form more readily
-        guard Int.random(in: 1...100, using: &rng) <= 8 else { return nil }
+        guard Int.random(in: 1...100, using: &rng) <= BalanceConfig.allianceEventChancePercent else { return nil }
 
         // Check for alliance formation (shared enemies create alliances)
         if let formationEvent = checkAllianceFormation(game: game) {
@@ -259,7 +259,7 @@ class NPCWorldActionService {
 
     private func checkAllianceBetrayal(game: Game, using rng: inout SeededRNG) -> NPCWorldActionResult? {
         // Find existing alliances
-        let alliances = game.npcRelationships.filter { $0.isAllied && $0.allianceStrength < 40 }
+        let alliances = game.npcRelationships.filter { $0.isAllied && $0.allianceStrength < BalanceConfig.weakAllianceBetrayalThreshold }
 
         guard let weakAlliance = alliances.randomElement(using: &rng),
               let betrayer = game.characters.first(where: { $0.templateId == weakAlliance.sourceCharacterId && $0.isActive }),
@@ -269,7 +269,7 @@ class NPCWorldActionService {
 
         // Ambitious and low-loyalty characters are more likely to betray
         // Range: 0-100, where 100 = max ambitious + min loyal, 0 = min ambitious + max loyal
-        let betrayalChance = (betrayer.personalityAmbitious + (100 - betrayer.personalityLoyal)) / 2
+        let betrayalChance = (betrayer.personalityAmbitious + (100 - betrayer.personalityLoyal)) / BalanceConfig.betrayalChanceDivisor
         guard Int.random(in: 1...100, using: &rng) <= betrayalChance else { return nil }
 
         return NPCWorldActionResult(
@@ -285,13 +285,13 @@ class NPCWorldActionService {
 
     private func checkPositionCompetition(game: Game, using rng: inout SeededRNG) -> NPCWorldActionResult? {
         // 10% chance per turn - ambitious NPCs compete openly
-        guard Int.random(in: 1...100, using: &rng) <= 10 else { return nil }
+        guard Int.random(in: 1...100, using: &rng) <= BalanceConfig.positionCompetitionChancePercent else { return nil }
 
         // Find NPCs with seekPromotion goal at similar position levels
         let promotionSeekers = game.characters.filter { character in
             character.isActive &&
             character.primaryGoal?.goalType == .seekPromotion &&
-            (character.positionIndex ?? 0) >= 3  // Mid-level or higher
+            (character.positionIndex ?? 0) >= BalanceConfig.competitionMinPositionIndex  // Mid-level or higher
         }
 
         guard promotionSeekers.count >= 2 else { return nil }
@@ -322,10 +322,10 @@ class NPCWorldActionService {
 
     private func checkFactionManeuvering(game: Game, using rng: inout SeededRNG) -> NPCWorldActionResult? {
         // 8% chance per turn - factions are always maneuvering
-        guard Int.random(in: 1...100, using: &rng) <= 8 else { return nil }
+        guard Int.random(in: 1...100, using: &rng) <= BalanceConfig.factionManeuverChancePercent else { return nil }
 
         // Find factions with significant power differences
-        let factions = game.factions.filter { $0.power > 20 }
+        let factions = game.factions.filter { $0.power > BalanceConfig.factionManeuverMinPower }
         guard factions.count >= 2 else { return nil }
 
         let strongestFaction = factions.max(by: { $0.power < $1.power })
@@ -364,7 +364,7 @@ class NPCWorldActionService {
 
     private func checkPatronageActions(game: Game, using rng: inout SeededRNG) -> NPCWorldActionResult? {
         // 7% chance per turn - patronage networks are active
-        guard Int.random(in: 1...100, using: &rng) <= 7 else { return nil }
+        guard Int.random(in: 1...100, using: &rng) <= BalanceConfig.patronageEventChancePercent else { return nil }
 
         // Find patron-client relationships
         let patronRelations = game.npcRelationships.filter { $0.isPatron }
@@ -406,7 +406,7 @@ class NPCWorldActionService {
 
     private func checkPrivateMeetings(game: Game, using rng: inout SeededRNG) -> NPCWorldActionResult? {
         // 10% chance per turn
-        guard Int.random(in: 1...100, using: &rng) <= 10 else { return nil }
+        guard Int.random(in: 1...100, using: &rng) <= BalanceConfig.privateMeetingChancePercent else { return nil }
 
         let activeNPCs = game.characters.filter { $0.isActive && !$0.isPatron }
         guard activeNPCs.count >= 2 else { return nil }
@@ -445,13 +445,13 @@ class NPCWorldActionService {
 
     private func checkPolicyCriticism(game: Game, using rng: inout SeededRNG) -> NPCWorldActionResult? {
         // 8% chance per turn, higher during instability
-        let baseChance = game.stability < 50 ? 15 : 8
+        let baseChance = game.stability < BalanceConfig.policyCriticismStabilityThreshold ? BalanceConfig.policyCriticismCrisisChance : BalanceConfig.policyCriticismBaseChance
         guard Int.random(in: 1...100, using: &rng) <= baseChance else { return nil }
 
         // Find NPCs with low disposition or high aggression who might criticize
         let critics = game.characters.filter { npc in
             npc.isActive &&
-            (npc.disposition < 40 || npc.aggressionLevel > BalanceConfig.npcHighAggressionThreshold) &&
+            (npc.disposition < BalanceConfig.criticDispositionThreshold || npc.aggressionLevel > BalanceConfig.npcHighAggressionThreshold) &&
             npc.fearLevel < BalanceConfig.npcHighFearThreshold  // Not too afraid to speak up
         }
 
@@ -493,7 +493,7 @@ class NPCWorldActionService {
         // Find NPCs with corrupt personality traits
         let suspects = game.characters.filter { npc in
             npc.isActive &&
-            npc.personalityCorrupt > 40 &&
+            npc.personalityCorrupt > BalanceConfig.corruptionSuspectThreshold &&
             (npc.positionIndex ?? 0) >= 2  // Must have enough position to embezzle
         }
 

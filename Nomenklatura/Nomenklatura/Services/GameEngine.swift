@@ -22,9 +22,7 @@ class GameEngine {
     /// — kept in lockstep with that file.
     fileprivate static let purgeStartingActionIds: Set<String> = [
         "order_show_trial",
-        "authorize_detention",
-        "launch_anticorruption",
-        "purge_bureau"
+        "launch_anticorruption"
     ]
 
     // MARK: - Personal Action Execution
@@ -57,8 +55,8 @@ class GameEngine {
         }
 
         // Prosecution pipeline registration: purge-style personal actions
-        // (order_show_trial, authorize_detention, launch_anticorruption,
-        // purge_bureau) all open a prosecution lane. The target is the
+        // (order_show_trial, launch_anticorruption) open a prosecution
+        // lane. The target is the
         // player's current primary rival (this category targets rivals by
         // design). If a prosecution already exists, the UI is responsible
         // for having surfaced the Reinforce / Cancel prompt; this call is
@@ -171,6 +169,20 @@ class GameEngine {
                     let charges: [TrialCharge] = [.counterRevolutionary, .economicSabotage]
                     _ = ShowTrialService.shared.initiateTrial(against: rival, charges: charges, game: game)
                 }
+            case "pack_standing_committee":
+                // Tier D hook: real roster mutation — swap the committee's most
+                // hostile member for a loyalist. Mechanics live in
+                // PersonalActionGenerator.applyPackStandingCommittee.
+                if let packNarrative = PersonalActionGenerator.applyPackStandingCommittee(game: game) {
+                    outcomeText += "\n\n" + packNarrative
+                }
+            case "modify_constitution":
+                // Tier D hook: force the next amendment on the slate through the
+                // Laws registry (one-time per law). Mechanics live in
+                // PersonalActionGenerator.applyModifyConstitution.
+                if let amendNarrative = PersonalActionGenerator.applyModifyConstitution(game: game) {
+                    outcomeText += "\n\n" + amendNarrative
+                }
             default:
                 break
             }
@@ -182,7 +194,6 @@ class GameEngine {
                 case .undermineRivals: return .securityServices
                 case .controlInformation: return .partyApparatus
                 case .securePosition: return .partyApparatus
-                case .cultivateSuccessor: return .partyApparatus
                 case .consolidatePower: return .stateMinistry
                 case .buildNetwork, .makeYourPlay: return nil
                 }
@@ -364,9 +375,9 @@ class GameEngine {
         // Base discovery chance based on risk level
         var discoveryChance: Int
         switch action.riskLevel {
-        case .low: discoveryChance = 5
-        case .medium: discoveryChance = 15
-        case .high: discoveryChance = 30
+        case .low: discoveryChance = BalanceConfig.discoveryChanceLowRisk
+        case .medium: discoveryChance = BalanceConfig.discoveryChanceMediumRisk
+        case .high: discoveryChance = BalanceConfig.discoveryChanceHighRisk
         }
 
         // Modifiers
@@ -452,12 +463,6 @@ class GameEngine {
             effects["reputationLoyal"] = -20
             flags.append("exposed_ambition")
 
-        case .cultivateSuccessor:
-            text = "\(discoverer) has noticed your succession preparations. They question whether you are planning to leave your position - or worse."
-            effects["patronFavor"] = -15
-            effects["rivalThreat"] = 15
-            effects["reputationCunning"] = 5
-
         case .purgeEnemies:
             text = "\(discoverer) has learned of your purge preparations. Potential targets are now on high alert and building counter-alliances."
             effects["rivalThreat"] = 20
@@ -538,7 +543,7 @@ class GameEngine {
 
     /// Default minimum turns in a position before promotion (if not specified in config)
     /// With 2 weeks per turn, 6 turns = ~3 months minimum in each position
-    private let defaultMinimumTurnsInPosition = 6
+    private let defaultMinimumTurnsInPosition = BalanceConfig.defaultMinTurnsInPosition
 
     /// Check if player can be promoted and return available positions
     func checkPromotionEligibility(game: Game, ladder: [LadderPosition]) -> PromotionCheck {
@@ -635,7 +640,7 @@ class GameEngine {
         }
 
         // Check rival threat - if too high, rival blocks promotion
-        if game.rivalThreat >= 80 {
+        if game.rivalThreat >= BalanceConfig.rivalPromotionBlockThreshold {
             return PromotionCheck(
                 canPromote: false,
                 nextPosition: nextPosition,
@@ -803,13 +808,13 @@ class GameEngine {
         // EARLY GAME PROTECTION: Don't trigger loss conditions in first 5 turns
         // This gives players time to understand the game and recover from initial events
         // Exception: Catastrophic failures (state collapse) can still end the game
-        let earlyGameProtection = game.turnNumber <= 5
+        let earlyGameProtection = game.turnNumber <= BalanceConfig.earlyGameProtectionTurns
         let canUseImmediateHeirSuccession = hasImmediateHeirSuccessionPath(game: game)
 
         // LOSS: Patron turns on you (purge)
         // Threshold lowered to 10 (from 15) to give more margin
         // Early game protection applies - patron wouldn't act this fast
-        if !earlyGameProtection && game.patronFavor < 10 {
+        if !earlyGameProtection && game.patronFavor < BalanceConfig.patronPurgeLossThreshold {
             let patronName = game.patron?.name ?? "Your patron"
             return GameEndCheck(
                 gameOver: true,
@@ -821,7 +826,7 @@ class GameEngine {
 
         // LOSS: Standing collapses (dismissed)
         // Early game protection applies - takes time to be fully dismissed
-        if !earlyGameProtection && game.standing < 5 {
+        if !earlyGameProtection && game.standing < BalanceConfig.standingDismissalThreshold {
             return GameEndCheck(
                 gameOver: true,
                 result: .lost,
@@ -852,8 +857,8 @@ class GameEngine {
             game.popularSupport,
             game.foodSupply
         ]
-        let criticalCount = criticalStats.filter { $0 < 10 }.count
-        if criticalCount >= 2 {
+        let criticalCount = criticalStats.filter { $0 < BalanceConfig.stateCollapseCriticalStatThreshold }.count
+        if criticalCount >= BalanceConfig.stateCollapseCriticalStatCount {
             return GameEndCheck(
                 gameOver: true,
                 result: .lost,
@@ -972,7 +977,7 @@ class GameEngine {
     /// player as an optional honorable retirement (see the retirement offer in the
     /// UI). Ambition victories below take precedence and end the game outright.
     func survivalRetirementAvailable(game: Game) -> Bool {
-        game.intVariable("turns_as_leader") >= 40
+        game.intVariable("turns_as_leader") >= BalanceConfig.survivalRetirementTurns
     }
 
     private func checkWinConditions(game: Game, ladder: [LadderPosition]) -> GameEndCheck? {
@@ -983,7 +988,7 @@ class GameEngine {
         // of these greater endings. (Endgame rework 2026-06.)
 
         // Legacy: all national stats above 70 for 5 consecutive turns
-        if game.intVariable("consecutive_high_stat_turns") >= 5 {
+        if game.intVariable("consecutive_high_stat_turns") >= BalanceConfig.legacyVictoryStreakTurns {
             return GameEndCheck(
                 gameOver: true,
                 result: .won,
@@ -993,7 +998,7 @@ class GameEngine {
         }
 
         // Absolute Power: power consolidation >= 90 for 10 consecutive turns
-        if game.intVariable("consecutive_supreme_leader_turns") >= 10 {
+        if game.intVariable("consecutive_supreme_leader_turns") >= BalanceConfig.absolutePowerStreakTurns {
             return GameEndCheck(
                 gameOver: true,
                 result: .won,
@@ -1077,7 +1082,7 @@ class GameEngine {
         // Track consecutive supreme leader turns for Absolute Power Victory
         runStep("trackPowerConsolidation") {
             game.updatePowerConsolidation()
-            if game.powerConsolidationScore >= 90 {
+            if game.powerConsolidationScore >= BalanceConfig.absolutePowerScoreThreshold {
                 game.setIntVariable("consecutive_supreme_leader_turns", game.intVariable("consecutive_supreme_leader_turns") + 1)
             } else {
                 game.setIntVariable("consecutive_supreme_leader_turns", 0)
@@ -1133,44 +1138,20 @@ class GameEngine {
         // proteges turn rival. Previously never called, so turnsActive stayed
         // 0 (the mentoring/neglect mechanic + the_mentor achievement were inert).
         runStep("processSuccessionRelationships") {
+            var rng = game.rng
+            defer { game.rng = rng }
             for relationship in game.successorRelationships where relationship.isActive {
-                relationship.processTurn(currentTurn: game.turnNumber)
+                relationship.processTurn(currentTurn: game.turnNumber, using: &rng)
             }
         }
 
         // Returns from disgrace — fallen cadres flagged "may resurface"
         // (canReturnFlag + returnProbability) finally get their roll; the
         // Dossier has advertised this for a while with nothing behind it.
-        // After a quiet period (6+ turns since the fall) each eligible cadre
-        // rolls returnProbability once per turn. On success they are
-        // rehabilitated — restored to good standing, but to no position.
-        // Rare by design: at most one return per turn.
+        // See processFallenReturns for the revenge-loop wiring: rehabilitation
+        // restores standing, not forgiveness.
         runStep("processFallenReturns") {
-            var rng = game.rng
-            defer { game.rng = rng }
-
-            for character in game.characters {
-                guard character.mightReturn,
-                      character.returnProbability > 0,
-                      let fellTurn = character.statusChangedTurn,
-                      game.turnNumber - fellTurn >= 6 else { continue }
-                guard Int.random(in: 1...100, using: &rng) <= character.returnProbability else { continue }
-
-                character.status = CharacterStatus.rehabilitated.rawValue
-                character.statusChangedTurn = game.turnNumber
-                character.canReturnFlag = false
-                character.returnProbability = 0
-
-                let event = GameEvent(
-                    turnNumber: game.turnNumber,
-                    eventType: .narrative,
-                    summary: "\(character.name) has been rehabilitated and returned to public life. Errors, it is announced, have been corrected. What they remember of their fall is another matter."
-                )
-                event.importance = 6
-                event.game = game
-                game.events.append(event)
-                break   // cap: one return per turn keeps rehabilitations rare
-            }
+            processFallenReturns(game: game)
         }
 
         // Character actions (rivals plotting, etc.)
@@ -1243,7 +1224,7 @@ class GameEngine {
             // not the passive pre-import figure processEconomy recorded.
             if realDelta > 0 {
                 game.consecutiveSurplusTurns += 1
-                if game.consecutiveSurplusTurns >= 3 {
+                if game.consecutiveSurplusTurns >= BalanceConfig.surplusStreakForLoyaltyBonus {
                     game.applyStat("eliteLoyalty", change: 1)
                     game.consecutiveSurplusTurns = 0
                 }
@@ -1389,6 +1370,15 @@ class GameEngine {
                 game.applyStat("corruptionEvidence", change: 2)
                 game.applyStat("rivalThreat", change: 1)
             }
+        }
+
+        // The Chairman ages — seeded decline from an onset turn, health scares
+        // with conceal/treat/appear stances, and death-in-office that routes
+        // through the existing player_death_imminent succession machinery.
+        // Publicly failing health feeds conspiracy formation (the succession
+        // question). See ChairmanHealthService.
+        runStep("processChairmanHealth") {
+            ChairmanHealthService.shared.processTurn(game: game)
         }
 
         // Position offers - check expirations and generate new offers
@@ -1608,7 +1598,7 @@ class GameEngine {
 
         // Total power, total exposure: accumulated resentment bites at the top.
         if tier >= .theCore {
-            if resentment >= 75 {
+            if resentment >= BalanceConfig.eliteResentmentSevereThreshold {
                 game.applyStat("eliteLoyalty", change: -2)
                 game.applyStat("stability", change: -1)
             } else if resentment >= 50 {
@@ -1732,14 +1722,14 @@ class GameEngine {
     /// Apply political consequences of economic conditions
     private func applyEconomicPoliticalFeedback(game: Game) {
         // Treasury crisis erodes elite confidence
-        if game.treasury < 20 {
+        if game.treasury < BalanceConfig.treasuryCrisisThreshold {
             game.applyStat("eliteLoyalty", change: -2)
         } else if game.treasury < 35 {
             game.applyStat("eliteLoyalty", change: -1)
         }
 
         // Food shortages destroy popular support
-        if game.foodSupply < 25 {
+        if game.foodSupply < BalanceConfig.foodShortageSevereThreshold {
             game.applyStat("popularSupport", change: -3)
         } else if game.foodSupply < 40 {
             game.applyStat("popularSupport", change: -1)
@@ -1787,7 +1777,7 @@ class GameEngine {
         // If the treasury can't cover the emergency import, THEN the shortage bites
         // the constituency that depends on it. (Economy simplification 2026-06.)
         let deficits = Set(game.lastSupplyChainResult?.deficitResources ?? [])
-        let importCost = 6
+        let importCost = BalanceConfig.strategicImportCost
         var unmetShortages = 0
 
         for resource in [StrategicResource.steel, .grain, .energy] where deficits.contains(resource.rawValue) {
@@ -2055,7 +2045,7 @@ class GameEngine {
         for (key, value) in driftStats {
             var drift = 0
             if value < 25 {
-                drift = -2 // Crisis situations spiral
+                drift = BalanceConfig.crisisStatDriftPerTurn // Crisis situations spiral
             } else if value > 75 {
                 drift = -1 // Hard to maintain excellence
             } else if value < 35 {
@@ -2075,7 +2065,7 @@ class GameEngine {
         // Rivals always scheming
         if let rival = game.primaryRival, rival.isAlive {
             // Rival threat naturally increases if not addressed
-            let threatIncrease = Int.random(in: 1...3, using: &rng)
+            let threatIncrease = Int.random(in: BalanceConfig.rivalThreatGrowthRange, using: &rng)
             game.applyStat("rivalThreat", change: threatIncrease)
         }
 
@@ -2195,8 +2185,8 @@ class GameEngine {
             game.flags.append(baseFlag)
         }
         // Live rival-threat floor so the antagonist matters from the start.
-        if game.rivalThreat < 55 {
-            game.rivalThreat = 55
+        if game.rivalThreat < BalanceConfig.rivalDesignationThreatFloor {
+            game.rivalThreat = BalanceConfig.rivalDesignationThreatFloor
         }
 
         let portfolio = rival.title ?? "a senior member of the apparatus"
@@ -2220,6 +2210,59 @@ class GameEngine {
         )
 
         return rival
+    }
+
+    /// Returns from disgrace, with teeth (revenge loop 2026-07). After a quiet
+    /// period (6+ turns since the fall) each eligible fallen cadre rolls
+    /// returnProbability once per turn; at most one return fires per turn so
+    /// rehabilitations stay rare. The returnee is restored to good standing but
+    /// no position — and rehabilitation restores standing, NOT forgiveness:
+    /// they come back carrying a grudge scaled to how they fell, which makes
+    /// them prime conspiracy material (see ConspiracyService's embittered-
+    /// returnee wiring). Every purge is a loan against the future.
+    /// Internal (not private) so the regression suite can drive it directly.
+    func processFallenReturns(game: Game) {
+        var rng = game.rng
+        defer { game.rng = rng }
+
+        for character in game.characters {
+            guard character.mightReturn,
+                  character.returnProbability > 0,
+                  let fellTurn = character.statusChangedTurn,
+                  game.turnNumber - fellTurn >= 6 else { continue }
+            guard Int.random(in: 1...100, using: &rng) <= character.returnProbability else { continue }
+
+            // Capture how they fell BEFORE the status flips — the harsher the
+            // fall, the deeper the grudge they bring back with them.
+            let fallStatus = character.currentStatus
+            let grudgeFloor: Int
+            switch fallStatus {
+            case .imprisoned, .detained, .disappeared:
+                grudgeFloor = -60   // broken in a cell; they remember every name
+            default:
+                grudgeFloor = -40   // exile / investigation — humiliated, not broken
+            }
+
+            character.status = CharacterStatus.rehabilitated.rawValue
+            character.statusChangedTurn = game.turnNumber
+            character.canReturnFlag = false
+            character.returnProbability = 0
+
+            // grudgeLevel is -100..100 with negative = grudge; floor, never
+            // erase an even deeper existing grudge.
+            character.grudgeLevel = max(-100, min(character.grudgeLevel, grudgeFloor))
+            character.disposition = max(-100, min(character.disposition, -15))
+
+            let event = GameEvent(
+                turnNumber: game.turnNumber,
+                eventType: .narrative,
+                summary: "\(character.name) has been rehabilitated and returned to public life. Errors, it is announced, have been corrected. \(character.name) remembers precisely who made them."
+            )
+            event.importance = 7
+            event.game = game
+            game.events.append(event)
+            break   // cap: one return per turn keeps rehabilitations rare
+        }
     }
 
     /// Power abhors a vacuum: if the principal rival has been removed (purged,
@@ -2348,7 +2391,8 @@ class GameEngine {
         let notification = CharacterDeathSystem.shared.generateDeathNotification(
             character: character,
             cause: cause,
-            game: game
+            game: game,
+            using: &rng
         )
 
         // Store the narrative on the character
@@ -2562,7 +2606,7 @@ extension GameEngine {
         let riskScore = calculateAssassinationRisk(game: game)
 
         // Threshold: if risk > 60, assassination attempt possible (10% per check)
-        guard riskScore > 60 else { return nil }
+        guard riskScore > BalanceConfig.assassinationAttemptRiskThreshold else { return nil }
 
         var rng = game.rng
         defer { game.rng = rng }

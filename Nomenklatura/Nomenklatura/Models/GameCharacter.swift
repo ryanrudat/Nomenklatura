@@ -318,6 +318,14 @@ extension GameCharacter {
         canReturnFlag && currentStatus.canReturn
     }
 
+    /// A rehabilitated cadre who still carries the grudge of their fall.
+    /// Rehabilitation restores standing, not forgiveness — these are the
+    /// people most likely to conspire, drawing on the networks of the
+    /// position they used to hold (`previousPositionIndex`).
+    var isEmbitteredReturnee: Bool {
+        currentStatus == .rehabilitated && grudgeMagnitude >= 30
+    }
+
     var personality: CharacterPersonality {
         CharacterPersonality(
             ambitious: personalityAmbitious,
@@ -343,6 +351,9 @@ extension GameCharacter {
         }
         if !isPatron && !isRival && disposition < 60 && disposition > 40 {
             tags.append(.neutral)
+        }
+        if isEmbitteredReturnee {
+            tags.append(.returned)
         }
 
         return tags
@@ -387,11 +398,12 @@ enum StanceTag: String, CaseIterable {
     case rival = "Rival"
     case ally = "Ally"
     case neutral = "Neutral"
+    case returned = "Returned — Watch"
 
     var backgroundColor: String {
         switch self {
         case .patron: return "stancePatronBg"
-        case .rival: return "stanceRivalBg"
+        case .rival, .returned: return "stanceRivalBg"
         case .ally: return "stanceAllyBg"
         case .neutral: return "stanceNeutralBg"
         }
@@ -400,7 +412,7 @@ enum StanceTag: String, CaseIterable {
     var textColor: String {
         switch self {
         case .patron: return "stancePatronText"
-        case .rival: return "stanceRivalText"
+        case .rival, .returned: return "stanceRivalText"
         case .ally: return "stanceAllyText"
         case .neutral: return "stanceNeutralText"
         }
@@ -923,50 +935,6 @@ extension GameCharacter {
                 description: "Professional detachment"
             )
         }
-    }
-
-    /// Check if character would join a coalition against player
-    func wouldJoinCoalition(coalitionStrength: Int, playerPower: Int) -> Bool {
-        // Factors that increase coalition joining
-        var joinChance = 0
-
-        // Grudge increases chance
-        if grudgeLevel < -30 {
-            joinChance += abs(grudgeLevel) / 2
-        }
-
-        // Low fear + resentment = likely to join
-        if fearLevel < 40 && emotionalStance == .resentful {
-            joinChance += 30
-        }
-
-        // Coalition strength matters
-        if coalitionStrength > playerPower {
-            joinChance += 20
-        }
-
-        // Personal ambition matters
-        if personalityAmbitious > 70 && !isPatron {
-            joinChance += 15
-        }
-
-        // Factors that decrease joining
-        // Gratitude
-        if gratitudeLevel > 30 {
-            joinChance -= gratitudeLevel / 2
-        }
-
-        // High fear prevents action
-        if fearLevel > 70 {
-            joinChance -= 40
-        }
-
-        // Trust
-        if trustLevel > 60 {
-            joinChance -= 20
-        }
-
-        return Int.random(in: 1...100) <= joinChance
     }
 
     /// AI context including emotional state

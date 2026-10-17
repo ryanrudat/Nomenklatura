@@ -49,7 +49,7 @@ final class FactionService {
 
         // Merit shield reduces corruption damage
         let reduction = Double(ability.effectMagnitude) / 100.0
-        return max(0.1, 1.0 - reduction)  // Always take at least 10% damage
+        return max(BalanceConfig.shieldMinDamageMultiplier, 1.0 - reduction)  // Always take at least 10% damage
     }
 
     // MARK: - Ideological Shield
@@ -63,7 +63,7 @@ final class FactionService {
         }
 
         let reduction = Double(ability.effectMagnitude) / 100.0
-        return max(0.1, 1.0 - reduction)
+        return max(BalanceConfig.shieldMinDamageMultiplier, 1.0 - reduction)
     }
 
     // MARK: - Economic Bonus
@@ -76,7 +76,7 @@ final class FactionService {
         }
 
         // Return percentage bonus
-        return ability.effectMagnitude / 4  // 25% of magnitude as direct bonus
+        return ability.effectMagnitude / BalanceConfig.economicBonusMagnitudeDivisor  // 25% of magnitude as direct bonus
     }
 
     // MARK: - Network Bonus
@@ -88,7 +88,7 @@ final class FactionService {
             return 0
         }
 
-        return ability.effectMagnitude / 5  // e.g., +6 from 30 magnitude
+        return ability.effectMagnitude / BalanceConfig.networkBonusMagnitudeDivisor  // e.g., +6 from 30 magnitude
     }
 
     // MARK: - Promotion Modifier
@@ -115,7 +115,7 @@ final class FactionService {
             return 0
         }
 
-        return vulnerability.penaltyMagnitude / 4  // Convert to reasonable stat damage
+        return vulnerability.penaltyMagnitude / BalanceConfig.vulnerabilityDamageDivisor  // Convert to reasonable stat damage
     }
 
     // MARK: - Event Targeting
@@ -196,10 +196,10 @@ final class FactionService {
             }
 
             if charFactionId == playerFactionId {
-                character.disposition = min(100, character.disposition + 15)
+                character.disposition = min(100, character.disposition + BalanceConfig.sameFactionStartingDispositionBonus)
                 sameFactionCount += 1
             } else if opposingFactionIds.contains(charFactionId) {
-                character.disposition = max(0, character.disposition - 10)
+                character.disposition = max(0, character.disposition - BalanceConfig.opposingFactionStartingDispositionPenalty)
                 opposingFactionCount += 1
             } else {
                 neutralCount += 1

@@ -2,8 +2,9 @@
 //  MilitaryAction.swift
 //  Nomenklatura
 //
-//  Military-Political Bureau action model following CCP/PLA structure.
-//  Based on the "Party commands the gun" principle with dual command system.
+//  Military-Political Bureau action model.
+//  Built on the "Party commands the armed forces" principle with a dual
+//  command system.
 //
 //  Key concepts:
 //  - Central Military Commission (CMC) as supreme body
@@ -16,7 +17,7 @@ import Foundation
 
 // MARK: - Military Action
 
-/// A position-gated military-political action in the PLA-style system
+/// A position-gated military-political action in the commissar system
 struct MilitaryAction: Identifiable, Codable {
     let id: String
     let name: String
@@ -42,9 +43,9 @@ struct MilitaryAction: Identifiable, Codable {
     let failureEffects: MilitaryEffects
 }
 
-// MARK: - Action Categories (PLA Political Work Hierarchy)
+// MARK: - Action Categories (Political Work Hierarchy)
 
-/// Categories of military-political actions based on PLA structure
+/// Categories of military-political actions based on the political-work hierarchy
 enum MilitaryActionCategory: String, Codable, CaseIterable {
     case politicalEducation     // Position 1-2: Basic political work
     case unitCommissar          // Position 2-3: Company/battalion level
@@ -75,7 +76,7 @@ enum MilitaryActionCategory: String, Codable, CaseIterable {
         }
     }
 
-    /// PLA equivalent rank/role
+    /// Commissariat rank/role equivalent
     var plaEquivalent: String {
         switch self {
         case .politicalEducation: return "Political Instructor"
@@ -177,14 +178,14 @@ struct MilitaryEffects: Codable {
 
 // MARK: - Service Arm
 
-/// PLA service branches
+/// Service branches of the armed forces
 enum ServiceArm: String, Codable, CaseIterable {
-    case groundForce        // PLAGF - Army
-    case navy               // PLAN - Navy
-    case airForce           // PLAAF - Air Force
-    case rocketForce        // PLARF - Strategic missiles
-    case strategicSupport   // PLASSF - Cyber, space, EW
-    case armedPolice        // PAP - People's Armed Police
+    case groundForce        // Army ground formations
+    case navy               // Navy
+    case airForce           // Air Force
+    case rocketForce        // Strategic missile forces
+    case strategicSupport   // Cyber, space, electronic warfare
+    case armedPolice        // Internal security troops
 
     var displayName: String {
         switch self {
@@ -211,12 +212,12 @@ enum ServiceArm: String, Codable, CaseIterable {
 
 // MARK: - Theater Command
 
-/// PLA Theater Commands (战区)
+/// Theater commands of the armed forces
 enum TheaterCommand: String, Codable, CaseIterable {
-    case eastern    // Taiwan/East China Sea focus
-    case southern   // South China Sea focus
-    case western    // India/Central Asia focus
-    case northern   // Russia/Korea focus
+    case eastern    // Maritime frontier focus
+    case southern   // Southern sea lanes focus
+    case western    // Mountain border focus
+    case northern   // Northern frontier focus
     case central    // Capital/strategic reserve
 
     var displayName: String {
@@ -231,10 +232,10 @@ enum TheaterCommand: String, Codable, CaseIterable {
 
     var strategicFocus: String {
         switch self {
-        case .eastern: return "Taiwan Strait operations"
-        case .southern: return "South China Sea defense"
-        case .western: return "Border security (India/Central Asia)"
-        case .northern: return "Korean Peninsula/Russia relations"
+        case .eastern: return "Maritime frontier operations"
+        case .southern: return "Southern sea lanes defense"
+        case .western: return "Western border security"
+        case .northern: return "Northern frontier defense"
         case .central: return "Capital defense/Strategic reserve"
         }
     }
@@ -246,71 +247,6 @@ extension MilitaryAction {
 
     /// All available military-political actions
     static let allActions: [MilitaryAction] = [
-
-        // MARK: - Tier 1-2: Political Education (Position 1-2)
-
-        MilitaryAction(
-            id: "conduct_study_session",
-            name: "Conduct Study Session",
-            description: "Lead political education session",
-            detailedDescription: "Organize and lead a study session on the Chairman's Doctrine or other Party doctrine. Essential political work for maintaining ideological purity in the ranks.",
-            iconName: "book.fill",
-            actionVerb: "Conduct",
-            category: .politicalEducation,
-            minimumPositionIndex: 1,
-            targetType: .none,
-            requiredTrack: nil,
-            cooldownTurns: 1,
-            executionTurns: 1,
-            baseSuccessChance: 90,
-            riskLevel: .routine,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(militaryLoyaltyChange: 2, standingChange: 2),
-            failureEffects: MilitaryEffects(standingChange: -3)
-        ),
-
-        MilitaryAction(
-            id: "report_political_attitude",
-            name: "Report Political Attitudes",
-            description: "File report on unit's political reliability",
-            detailedDescription: "Submit a report to superiors on the political attitudes and ideological soundness of personnel in your unit. These reports form the basis of political dossiers used in promotion decisions.",
-            iconName: "doc.text.fill",
-            actionVerb: "Report",
-            category: .politicalEducation,
-            minimumPositionIndex: 1,
-            targetType: .none,
-            requiredTrack: nil,
-            cooldownTurns: 2,
-            executionTurns: 1,
-            baseSuccessChance: 85,
-            riskLevel: .routine,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(standingChange: 3, networkChange: 2),
-            failureEffects: MilitaryEffects(standingChange: -2)
-        ),
-
-        MilitaryAction(
-            id: "flag_suspicious_behavior",
-            name: "Flag Suspicious Behavior",
-            description: "Report potential disloyalty to superiors",
-            detailedDescription: "File a confidential report flagging potentially disloyal or ideologically unsound behavior by a fellow officer. This information goes into their political dossier and may trigger investigation.",
-            iconName: "exclamationmark.triangle.fill",
-            actionVerb: "Flag",
-            category: .politicalEducation,
-            minimumPositionIndex: 2,
-            targetType: .officer,
-            requiredTrack: nil,
-            cooldownTurns: 3,
-            executionTurns: 1,
-            baseSuccessChance: 70,
-            riskLevel: .moderate,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(standingChange: 5, targetDispositionChange: -20),
-            failureEffects: MilitaryEffects(standingChange: -8, networkChange: -5)
-        ),
 
         // MARK: - Tier 2-3: Unit Commissar (Position 2-3)
 
@@ -336,31 +272,10 @@ extension MilitaryAction {
         ),
 
         MilitaryAction(
-            id: "evaluate_officer_loyalty",
-            name: "Evaluate Officer Loyalty",
-            description: "Conduct loyalty assessment",
-            detailedDescription: "Conduct a formal political reliability evaluation of an officer. As commissar, you control personnel dossiers and your assessment directly impacts their career prospects. The Party committee relies on your judgment.",
-            iconName: "person.badge.shield.checkmark.fill",
-            actionVerb: "Evaluate",
-            category: .unitCommissar,
-            minimumPositionIndex: 2,
-            targetType: .officer,
-            requiredTrack: nil,
-            cooldownTurns: 3,
-            executionTurns: 1,
-            baseSuccessChance: 70,
-            riskLevel: .moderate,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(standingChange: 5, networkChange: 3),
-            failureEffects: MilitaryEffects(standingChange: -5)
-        ),
-
-        MilitaryAction(
             id: "recommend_promotion",
             name: "Recommend Promotion",
             description: "Submit promotion recommendation",
-            detailedDescription: "Submit a formal recommendation to promote an officer. In the dual command system, the political commissar's recommendation carries significant weight - often more than the military commander's. Building allies through patronage is key.",
+            detailedDescription: "Submit a formal recommendation to promote an officer. In the dual command system, the political commissar's recommendation carries significant weight - often more than the military commander's. Building allies through patronage is key. Recommendations for senior officers carry higher stakes and require committee approval.",
             iconName: "arrow.up.circle.fill",
             actionVerb: "Recommend",
             category: .unitCommissar,
@@ -404,7 +319,7 @@ extension MilitaryAction {
             id: "investigate_corruption",
             name: "Investigate Corruption",
             description: "Launch anti-corruption investigation",
-            detailedDescription: "Initiate an investigation into suspected corruption - selling ranks, bribery, or misappropriation. Anti-corruption work is a priority of the current leadership. Success can remove rivals; failure may expose your own networks.",
+            detailedDescription: "Initiate an investigation into suspected corruption - selling ranks, bribery, or misappropriation. Anti-corruption work is a priority of the current leadership. A successful case is forwarded to the procuracy, opening formal prosecution proceedings; failure may expose your own networks.",
             iconName: "magnifyingglass",
             actionVerb: "Investigate",
             category: .regimentCommand,
@@ -445,8 +360,8 @@ extension MilitaryAction {
         MilitaryAction(
             id: "publish_political_report",
             name: "Publish Political Report",
-            description: "Write article for Liberation Army Daily",
-            detailedDescription: "Author an article for the PLA Daily (解放军报) on political work or Party theory. Publication in the official military newspaper demonstrates ideological soundness and raises your profile among the leadership.",
+            description: "Author article for the military press",
+            detailedDescription: "Author an article on political work or Party doctrine for the armed forces' official newspaper. Publication documents the political reliability of the ranks, demonstrates ideological soundness, and raises your profile among the leadership.",
             iconName: "newspaper.fill",
             actionVerb: "Publish",
             category: .regimentCommand,
@@ -486,69 +401,6 @@ extension MilitaryAction {
             failureEffects: MilitaryEffects(stabilityChange: -3, standingChange: -15, networkChange: -10)
         ),
 
-        MilitaryAction(
-            id: "appoint_commissar",
-            name: "Appoint Political Commissar",
-            description: "Assign commissar to subordinate unit",
-            detailedDescription: "Exercise your authority to appoint a political commissar to a subordinate unit. Placing allies in commissar positions builds your network and ensures loyal political work in subordinate commands.",
-            iconName: "person.badge.plus",
-            actionVerb: "Appoint",
-            category: .divisionCommand,
-            minimumPositionIndex: 4,
-            targetType: .officer,
-            requiredTrack: nil,
-            cooldownTurns: 5,
-            executionTurns: 1,
-            baseSuccessChance: 65,
-            riskLevel: .moderate,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(standingChange: 8, networkChange: 10, targetDispositionChange: 40),
-            failureEffects: MilitaryEffects(standingChange: -8)
-        ),
-
-        MilitaryAction(
-            id: "assess_unit_readiness",
-            name: "Assess Unit Readiness",
-            description: "Conduct political readiness inspection",
-            detailedDescription: "Lead an inspection team to assess the political readiness and ideological soundness of subordinate units. The political organ system exists to hold the PLA accountable through inspection. Your report goes to higher headquarters.",
-            iconName: "checklist",
-            actionVerb: "Assess",
-            category: .divisionCommand,
-            minimumPositionIndex: 4,
-            targetType: .unit,
-            requiredTrack: nil,
-            cooldownTurns: 4,
-            executionTurns: 2,
-            baseSuccessChance: 70,
-            riskLevel: .moderate,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(militaryLoyaltyChange: 5, militaryReadinessChange: 5, standingChange: 8),
-            failureEffects: MilitaryEffects(militaryReadinessChange: -3, standingChange: -5)
-        ),
-
-        MilitaryAction(
-            id: "coordinate_dual_command",
-            name: "Coordinate Dual Command",
-            description: "Resolve commander-commissar conflicts",
-            detailedDescription: "Mediate disputes between military commanders and political commissars in the dual command system. The Party committee should provide collective leadership, but conflicts arise. Your arbitration shapes command relationships.",
-            iconName: "arrow.triangle.merge",
-            actionVerb: "Coordinate",
-            category: .divisionCommand,
-            minimumPositionIndex: 4,
-            targetType: .unit,
-            requiredTrack: nil,
-            cooldownTurns: 3,
-            executionTurns: 1,
-            baseSuccessChance: 60,
-            riskLevel: .moderate,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(militaryLoyaltyChange: 5, stabilityChange: 5, standingChange: 8, networkChange: 5),
-            failureEffects: MilitaryEffects(stabilityChange: -5, standingChange: -5)
-        ),
-
         // MARK: - Tier 5-6: Theater Command (Position 5-6)
 
         MilitaryAction(
@@ -570,48 +422,6 @@ extension MilitaryAction {
             canBeDecree: false,
             successEffects: MilitaryEffects(militaryLoyaltyChange: 10, stabilityChange: 5, standingChange: 12),
             failureEffects: MilitaryEffects(militaryLoyaltyChange: -5, standingChange: -10)
-        ),
-
-        MilitaryAction(
-            id: "recommend_general_promotion",
-            name: "Recommend General Promotion",
-            description: "Nominate officer for general rank",
-            detailedDescription: "Submit a recommendation to the CMC for an officer to be promoted to general rank. General promotions require CMC approval and are highly political. Your recommendation can make careers - or reveal your factional alignments.",
-            iconName: "star.circle.fill",
-            actionVerb: "Recommend",
-            category: .theaterCommand,
-            minimumPositionIndex: 5,
-            targetType: .officer,
-            requiredTrack: nil,
-            cooldownTurns: 6,
-            executionTurns: 2,
-            baseSuccessChance: 45,
-            riskLevel: .significant,
-            requiresCommitteeApproval: true,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(standingChange: 15, networkChange: 12, targetDispositionChange: 50, initiatesPromotion: true),
-            failureEffects: MilitaryEffects(standingChange: -10, networkChange: -5)
-        ),
-
-        MilitaryAction(
-            id: "anti_corruption_sweep",
-            name: "Launch Anti-Corruption Sweep",
-            description: "Initiate theater-wide anti-corruption campaign",
-            detailedDescription: "Launch a comprehensive anti-corruption campaign across your theater command. The leadership has made anti-corruption in the military a priority. This can remove entire networks of corrupt officers - including your rivals.",
-            iconName: "shield.lefthalf.filled",
-            actionVerb: "Launch",
-            category: .theaterCommand,
-            minimumPositionIndex: 5,
-            targetType: .theater,
-            requiredTrack: nil,
-            cooldownTurns: 8,
-            executionTurns: 3,
-            baseSuccessChance: 50,
-            riskLevel: .major,
-            requiresCommitteeApproval: true,
-            canBeDecree: false,
-            successEffects: MilitaryEffects(militaryLoyaltyChange: -5, stabilityChange: -8, eliteLoyaltyChange: -15, standingChange: 20, startsCampaign: true),
-            failureEffects: MilitaryEffects(stabilityChange: -5, standingChange: -20, networkChange: -15)
         ),
 
         MilitaryAction(
@@ -638,31 +448,10 @@ extension MilitaryAction {
         // MARK: - Tier 7+: CMC Authority (Position 7+)
 
         MilitaryAction(
-            id: "cmc_personnel_directive",
-            name: "CMC Personnel Directive",
-            description: "Issue CMC directive on military personnel",
-            detailedDescription: "Issue a directive from the Central Military Commission on military personnel matters. As a CMC member, your directives reshape the entire PLA leadership structure. This is the highest level of military-political authority.",
-            iconName: "building.columns.fill",
-            actionVerb: "Issue",
-            category: .cmcAuthority,
-            minimumPositionIndex: 7,
-            targetType: .none,
-            requiredTrack: nil,
-            cooldownTurns: 8,
-            executionTurns: 2,
-            baseSuccessChance: 70,
-            riskLevel: .major,
-            requiresCommitteeApproval: false,
-            canBeDecree: true,
-            successEffects: MilitaryEffects(militaryLoyaltyChange: 15, stabilityChange: 5, eliteLoyaltyChange: 10, standingChange: 20),
-            failureEffects: MilitaryEffects(stabilityChange: -10, standingChange: -15)
-        ),
-
-        MilitaryAction(
             id: "nationwide_military_purge",
             name: "Nationwide Military Purge",
-            description: "Launch PLA-wide anti-corruption purge",
-            detailedDescription: "Initiate a nationwide purge of the PLA targeting corruption networks, disloyal officers, and factional enemies. This is the ultimate demonstration of power over the military.",
+            description: "Launch military-wide anti-corruption purge",
+            detailedDescription: "Initiate a purge of the armed forces targeting corruption networks, disloyal officers, and factional enemies. Can be scoped to a single theater command or unleashed nationwide. On a successful conclusion the least loyal senior officers are detained and their commands fall vacant. This is the ultimate demonstration of power over the military.",
             iconName: "flame.fill",
             actionVerb: "Launch",
             category: .cmcAuthority,
@@ -680,31 +469,10 @@ extension MilitaryAction {
         ),
 
         MilitaryAction(
-            id: "appoint_theater_commander",
-            name: "Appoint Theater Commander",
-            description: "Name new theater command leadership",
-            detailedDescription: "Exercise CMC authority to appoint new theater command leadership - both military commander and political commissar. The CMC directly controls all senior military appointments. This shapes the PLA's operational readiness.",
-            iconName: "person.2.badge.gearshape.fill",
-            actionVerb: "Appoint",
-            category: .cmcAuthority,
-            minimumPositionIndex: 7,
-            targetType: .theater,
-            requiredTrack: nil,
-            cooldownTurns: 6,
-            executionTurns: 1,
-            baseSuccessChance: 75,
-            riskLevel: .significant,
-            requiresCommitteeApproval: false,
-            canBeDecree: true,
-            successEffects: MilitaryEffects(militaryLoyaltyChange: 10, standingChange: 15, networkChange: 15),
-            failureEffects: MilitaryEffects(standingChange: -12, networkChange: -8)
-        ),
-
-        MilitaryAction(
             id: "military_political_reform",
             name: "Military-Political Reform",
-            description: "Restructure PLA political work system",
-            detailedDescription: "Initiate comprehensive reform of the PLA's political work system. Xi's 2016 reforms transformed the four headquarters into 15 CMC agencies. Such restructuring demonstrates supreme authority and reshapes power relationships throughout the military.",
+            description: "Restructure the military political work system",
+            detailedDescription: "Initiate comprehensive reform of the military's political work system. Restructuring the high command demonstrates supreme authority and reshapes power relationships throughout the armed forces. Success establishes a reformed political-work doctrine under which readiness steadily consolidates.",
             iconName: "arrow.3.trianglepath",
             actionVerb: "Reform",
             category: .cmcAuthority,
@@ -717,7 +485,7 @@ extension MilitaryAction {
             riskLevel: .extreme,
             requiresCommitteeApproval: true,
             canBeDecree: true,
-            successEffects: MilitaryEffects(militaryLoyaltyChange: 10, militaryReadinessChange: 10, stabilityChange: -10, eliteLoyaltyChange: -10, standingChange: 25),
+            successEffects: MilitaryEffects(militaryLoyaltyChange: 10, militaryReadinessChange: 10, stabilityChange: -10, eliteLoyaltyChange: -10, standingChange: 25, createsFlag: doctrineReformFlag),
             failureEffects: MilitaryEffects(militaryLoyaltyChange: -10, stabilityChange: -15, standingChange: -25)
         )
     ]
@@ -731,4 +499,50 @@ extension MilitaryAction {
     static func action(withId id: String) -> MilitaryAction? {
         allActions.first { $0.id == id }
     }
+}
+
+// MARK: - Tier D Hook Constants
+
+extension MilitaryAction {
+
+    /// Flag set by a successful `military_political_reform`: the reformed
+    /// political-work doctrine. Read once per turn by
+    /// `MilitaryActionService.advanceCampaigns`, which consolidates
+    /// `militaryReadiness` toward `BalanceConfig.militaryDoctrineReadinessCeiling`
+    /// while the doctrine holds.
+    static let doctrineReformFlag = "military_doctrine_reformed"
+}
+
+// MARK: - Merged-Action Profiles
+
+extension MilitaryAction {
+
+    /// Target rank at or above which `recommend_promotion` uses the senior
+    /// profile and requires committee approval (rank-scaled merge of the old
+    /// general-promotion and appointment actions).
+    static let seniorPromotionRankThreshold = 4
+
+    /// Senior-officer success profile for `recommend_promotion`.
+    static let seniorPromotionSuccessEffects = MilitaryEffects(
+        standingChange: 15, networkChange: 12, targetDispositionChange: 50, initiatesPromotion: true
+    )
+
+    /// Senior-officer failure profile for `recommend_promotion`.
+    static let seniorPromotionFailureEffects = MilitaryEffects(
+        standingChange: -10, networkChange: -5
+    )
+
+    /// Campaign duration when `nationwide_military_purge` is scoped to a single theater.
+    static let theaterPurgeExecutionTurns = 3
+
+    /// Theater-scoped success profile for `nationwide_military_purge`.
+    static let theaterPurgeSuccessEffects = MilitaryEffects(
+        militaryLoyaltyChange: -5, stabilityChange: -8, eliteLoyaltyChange: -15,
+        standingChange: 20, startsCampaign: true
+    )
+
+    /// Theater-scoped failure profile for `nationwide_military_purge`.
+    static let theaterPurgeFailureEffects = MilitaryEffects(
+        stabilityChange: -5, standingChange: -20, networkChange: -15
+    )
 }

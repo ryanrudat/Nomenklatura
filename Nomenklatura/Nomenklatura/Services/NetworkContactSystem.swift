@@ -15,6 +15,22 @@ class NetworkContactSystem {
 
     // Contact templates by action type
     private let contactTemplates: [String: [ContactTemplate]] = [
+        "cultivate_informants": [
+            ContactTemplate(
+                namePool: ["Walter Hughes", "Cyril Barnes", "Edmund Foster", "Leonard Mercer"],
+                titlePool: ["Records Clerk, Central Committee Secretariat", "Telephone Exchange Supervisor", "Motor-Pool Dispatcher, Government Quarter"],
+                role: .informant,
+                personalityPreset: .nervous,
+                flavorText: "He hears everything and is believed by no one — the perfect source."
+            ),
+            ContactTemplate(
+                namePool: ["Victor Halloway", "Stanley Groves", "Rupert Ashford"],
+                titlePool: ["Junior Aide, Ministry Liaison Office", "Canteen Manager, Party Headquarters"],
+                role: .informant,
+                personalityPreset: .opportunist,
+                flavorText: "Information flows to whoever pays for the second round."
+            )
+        ],
         "plant_ally_security": [
             ContactTemplate(
                 namePool: ["Daniel O'Brien", "Andrew Morrison", "Eugene Kelly", "Paul Simpson", "Nathan Pierce"],
@@ -62,12 +78,15 @@ class NetworkContactSystem {
 
     /// Attempt to spawn a new contact character from a network action
     func trySpawnContact(actionId: String, game: Game) -> GameCharacter? {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         // Only spawn contacts sometimes (40% chance for immersion, not every action)
-        guard Double.random(in: 0...1) < 0.4 else { return nil }
+        guard Double.random(in: 0...1, using: &rng) < 0.4 else { return nil }
 
         // Check if we have templates for this action
         guard let templates = contactTemplates[actionId],
-              let template = templates.randomElement() else {
+              let template = templates.randomElement(using: &rng) else {
             return nil
         }
 
@@ -76,7 +95,7 @@ class NetworkContactSystem {
         guard existingContacts.count < 5 else { return nil }
 
         // Generate the contact
-        let contact = template.generateCharacter()
+        let contact = template.generateCharacter(using: &rng)
         contact.game = game
 
         return contact
@@ -91,9 +110,9 @@ class NetworkContactSystem {
         let personalityPreset: PersonalityPreset
         let flavorText: String
 
-        func generateCharacter() -> GameCharacter {
-            let name = namePool.randomElement() ?? "Unknown Contact"
-            let title = titlePool.randomElement() ?? "Contact"
+        func generateCharacter(using rng: inout SeededRNG) -> GameCharacter {
+            let name = namePool.randomElement(using: &rng) ?? "Unknown Contact"
+            let title = titlePool.randomElement(using: &rng) ?? "Contact"
 
             let character = GameCharacter(
                 templateId: "contact_\(UUID().uuidString.prefix(8))",
@@ -105,33 +124,33 @@ class NetworkContactSystem {
             // Apply personality preset
             switch personalityPreset {
             case .nervous:
-                character.personalityParanoid = Int.random(in: 60...80)
-                character.personalityAmbitious = Int.random(in: 20...40)
-                character.personalityLoyal = Int.random(in: 50...70)
-                character.personalityCompetent = Int.random(in: 40...60)
+                character.personalityParanoid = Int.random(in: 60...80, using: &rng)
+                character.personalityAmbitious = Int.random(in: 20...40, using: &rng)
+                character.personalityLoyal = Int.random(in: 50...70, using: &rng)
+                character.personalityCompetent = Int.random(in: 40...60, using: &rng)
             case .opportunist:
-                character.personalityAmbitious = Int.random(in: 70...90)
-                character.personalityCorrupt = Int.random(in: 60...80)
-                character.personalityLoyal = Int.random(in: 20...40)
-                character.personalityCompetent = Int.random(in: 50...70)
+                character.personalityAmbitious = Int.random(in: 70...90, using: &rng)
+                character.personalityCorrupt = Int.random(in: 60...80, using: &rng)
+                character.personalityLoyal = Int.random(in: 20...40, using: &rng)
+                character.personalityCompetent = Int.random(in: 50...70, using: &rng)
             case .pragmatic:
-                character.personalityCompetent = Int.random(in: 70...90)
-                character.personalityLoyal = Int.random(in: 40...60)
-                character.personalityAmbitious = Int.random(in: 40...60)
-                character.personalityParanoid = Int.random(in: 30...50)
+                character.personalityCompetent = Int.random(in: 70...90, using: &rng)
+                character.personalityLoyal = Int.random(in: 40...60, using: &rng)
+                character.personalityAmbitious = Int.random(in: 40...60, using: &rng)
+                character.personalityParanoid = Int.random(in: 30...50, using: &rng)
             case .ambitious:
-                character.personalityAmbitious = Int.random(in: 80...100)
-                character.personalityRuthless = Int.random(in: 50...70)
-                character.personalityCompetent = Int.random(in: 60...80)
-                character.personalityLoyal = Int.random(in: 30...50)
+                character.personalityAmbitious = Int.random(in: 80...100, using: &rng)
+                character.personalityRuthless = Int.random(in: 50...70, using: &rng)
+                character.personalityCompetent = Int.random(in: 60...80, using: &rng)
+                character.personalityLoyal = Int.random(in: 30...50, using: &rng)
             case .paranoid:
-                character.personalityParanoid = Int.random(in: 80...100)
-                character.personalityLoyal = Int.random(in: 30...50)
-                character.personalityAmbitious = Int.random(in: 20...40)
+                character.personalityParanoid = Int.random(in: 80...100, using: &rng)
+                character.personalityLoyal = Int.random(in: 30...50, using: &rng)
+                character.personalityAmbitious = Int.random(in: 20...40, using: &rng)
             }
 
             // Set initial disposition (contacts start friendly)
-            character.disposition = Int.random(in: 55...75)
+            character.disposition = Int.random(in: 55...75, using: &rng)
 
             // Store flavor text in notes or speechPattern
             character.speechPattern = flavorText
@@ -151,9 +170,9 @@ class CharacterDeathSystem {
     static let shared = CharacterDeathSystem()
 
     /// Generate a death/removal notification with appropriate tone
-    func generateDeathNotification(character: GameCharacter, cause: DeathCause, game: Game) -> DeathNotification {
-        let tone = determineTone(character: character, cause: cause, game: game)
-        let (headline, details) = generateNarrativeText(character: character, cause: cause, tone: tone)
+    func generateDeathNotification(character: GameCharacter, cause: DeathCause, game: Game, using rng: inout SeededRNG) -> DeathNotification {
+        let tone = determineTone(character: character, cause: cause, game: game, using: &rng)
+        let (headline, details) = generateNarrativeText(character: character, cause: cause, tone: tone, using: &rng)
 
         return DeathNotification(
             characterName: character.name,
@@ -168,7 +187,7 @@ class CharacterDeathSystem {
         )
     }
 
-    private func determineTone(character: GameCharacter, cause: DeathCause, game: Game) -> DeathTone {
+    private func determineTone(character: GameCharacter, cause: DeathCause, game: Game, using rng: inout SeededRNG) -> DeathTone {
         // Rivals dying can be darkly humorous
         if character.isRival {
             return cause == .naturalCauses ? .ironic : .darklyComic
@@ -187,22 +206,22 @@ class CharacterDeathSystem {
         // Random deaths of minor characters can vary
         if !character.isPatron && !character.isRival {
             let tones: [DeathTone] = [.grim, .bureaucratic, .ironic, .absurd]
-            return tones.randomElement() ?? .bureaucratic
+            return tones.randomElement(using: &rng) ?? .bureaucratic
         }
 
         return .grim
     }
 
-    private func generateNarrativeText(character: GameCharacter, cause: DeathCause, tone: DeathTone) -> (headline: String, details: String) {
+    private func generateNarrativeText(character: GameCharacter, cause: DeathCause, tone: DeathTone, using rng: inout SeededRNG) -> (headline: String, details: String) {
         switch cause {
         case .executed, .executionByMilitary:
-            return generateExecutionText(character: character, tone: tone)
+            return generateExecutionText(character: character, tone: tone, using: &rng)
         case .executionByPurge, .purged:
             return generatePurgeText(character: character, tone: tone)
         case .naturalCauses, .illness:
             return generateNaturalDeathText(character: character, tone: tone)
         case .accident, .carAccident, .planeAccident, .fallingAccident:
-            return generateAccidentText(character: character, tone: tone)
+            return generateAccidentText(character: character, tone: tone, using: &rng)
         case .heartAttack:
             return generateNaturalDeathText(character: character, tone: tone)
         case .suicide:
@@ -214,7 +233,7 @@ class CharacterDeathSystem {
         case .disappeared:
             return generateDisappearanceText(character: character, tone: tone)
         case .exiled:
-            return generateExileText(character: character, tone: tone)
+            return generateExileText(character: character, tone: tone, using: &rng)
         }
     }
 
@@ -252,7 +271,7 @@ class CharacterDeathSystem {
         }
     }
 
-    private func generateExecutionText(character: GameCharacter, tone: DeathTone) -> (String, String) {
+    private func generateExecutionText(character: GameCharacter, tone: DeathTone, using rng: inout SeededRNG) -> (String, String) {
         switch tone {
         case .darklyComic:
             let headlines = [
@@ -265,7 +284,7 @@ class CharacterDeathSystem {
                 "His last words were reportedly about meeting quotas. Some habits die hard.",
                 "The paperwork was filed correctly, which he would have appreciated."
             ]
-            return (headlines.randomElement()!, details.randomElement()!)
+            return (headlines.randomElement(using: &rng)!, details.randomElement(using: &rng)!)
 
         case .ironic:
             return (
@@ -290,7 +309,7 @@ class CharacterDeathSystem {
                 "\(character.name) Tragically Shot While Attempting to Flee (While Seated)",
                 "\(character.name) Succumbs to Acute Lead Poisoning"
             ]
-            return (headlines.randomElement()!, "The official report contains certain... inconsistencies.")
+            return (headlines.randomElement(using: &rng)!, "The official report contains certain... inconsistencies.")
         }
     }
 
@@ -328,14 +347,14 @@ class CharacterDeathSystem {
         }
     }
 
-    private func generateAccidentText(character: GameCharacter, tone: DeathTone) -> (String, String) {
+    private func generateAccidentText(character: GameCharacter, tone: DeathTone, using rng: inout SeededRNG) -> (String, String) {
         let accidents = [
             "fell from a window",
             "suffered a car accident",
             "had an unfortunate encounter with stairs",
             "experienced mechanical difficulties in an elevator"
         ]
-        let accident = accidents.randomElement()!
+        let accident = accidents.randomElement(using: &rng)!
 
         switch tone {
         case .darklyComic, .absurd:
@@ -408,9 +427,9 @@ class CharacterDeathSystem {
         }
     }
 
-    private func generateExileText(character: GameCharacter, tone: DeathTone) -> (String, String) {
+    private func generateExileText(character: GameCharacter, tone: DeathTone, using rng: inout SeededRNG) -> (String, String) {
         let destinations = ["Highland", "a remote collective farm in the Plains", "Upton on Tye", "the Northern Reaches"]
-        let destination = destinations.randomElement()!
+        let destination = destinations.randomElement(using: &rng)!
 
         switch tone {
         case .darklyComic:

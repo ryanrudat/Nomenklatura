@@ -50,7 +50,7 @@ final class ShowTrialService {
         ProsecutionPipelineService.shared.updateStage(
             for: character.id,
             stage: .trial,
-            evidenceLevel: min(100, charges.reduce(0) { $0 + $1.severity * 5 }),
+            evidenceLevel: min(100, charges.reduce(0) { $0 + $1.severity * BalanceConfig.trialChargeEvidenceMultiplier }),
             in: game
         )
 
@@ -115,7 +115,7 @@ final class ShowTrialService {
             case .accusation:
                 shouldAdvance = turnsInPhase >= 1
             case .confessionExtraction:
-                shouldAdvance = turnsInPhase >= 2  // Takes longer for "questioning"
+                shouldAdvance = turnsInPhase >= BalanceConfig.confessionExtractionPhaseTurns  // Takes longer for "questioning"
             case .publicTrial:
                 shouldAdvance = turnsInPhase >= 1
             case .sentencing:
@@ -186,41 +186,41 @@ final class ShowTrialService {
             return ConfessionResult(
                 obtained: false,
                 type: .resisted,
-                narrativeDetails: generateResistanceNarrative(defendant: defendant)
+                narrativeDetails: generateResistanceNarrative(defendant: defendant, using: &rng)
             )
         }
     }
 
     private func calculateResistance(for character: GameCharacter) -> Int {
         // High loyalty + low paranoid + moderate competence = more likely to resist
-        var resistance = 30  // Base resistance
+        var resistance = BalanceConfig.confessionBaseResistance  // Base resistance
 
         // Loyal characters resist betraying principles
-        resistance += character.personalityLoyal / 3
+        resistance += character.personalityLoyal / BalanceConfig.loyaltyResistanceDivisor
 
         // Less paranoid = less likely to break under pressure
-        resistance += (100 - character.personalityParanoid) / 4
+        resistance += (100 - character.personalityParanoid) / BalanceConfig.paranoiaResistanceDivisor
 
         // Competent characters may calculate odds better
-        if character.personalityCompetent > 70 {
-            resistance -= 10  // Smart enough to know resistance is futile
+        if character.personalityCompetent > BalanceConfig.competentSurrenderThreshold {
+            resistance -= BalanceConfig.competentResistancePenalty  // Smart enough to know resistance is futile
         }
 
         // Ruthless characters look out for themselves
-        if character.personalityRuthless > 60 {
-            resistance -= 15  // More likely to implicate others
+        if character.personalityRuthless > BalanceConfig.ruthlessCooperationThreshold {
+            resistance -= BalanceConfig.ruthlessResistancePenalty  // More likely to implicate others
         }
 
-        return max(10, min(90, resistance))
+        return max(BalanceConfig.resistanceMin, min(BalanceConfig.resistanceMax, resistance))
     }
 
     private func determineConfessionType(for character: GameCharacter, roll: Int, resistance: Int) -> ConfessionType {
         let margin = roll - resistance
 
         // Large margin = full cooperation
-        if margin > 40 && character.personalityRuthless > 50 {
+        if margin > BalanceConfig.implicateOthersMarginThreshold && character.personalityRuthless > BalanceConfig.implicateOthersRuthlessThreshold {
             return .implicatedOthers  // Named others to save themselves
-        } else if margin > 20 {
+        } else if margin > BalanceConfig.scriptedConfessionMargin {
             return .scripted  // Read prepared confession
         } else if margin > 0 && roll < 80 {
             return .recanted  // Confessed but later tried to withdraw
@@ -284,7 +284,7 @@ final class ShowTrialService {
             let years = trial.sentence == .imprisonment25 ? 25 : (trial.sentence == .imprisonment15 ? 15 : 10)
             defendant.fateNarrative = "Sentenced to \(years) years in labor camp for \(formatCharges(trial.charges))."
             defendant.canReturnFlag = trial.sentence == .imprisonment10  // Only 10-year sentences might return
-            defendant.returnProbability = trial.sentence == .imprisonment10 ? 20 : 0
+            defendant.returnProbability = trial.sentence == .imprisonment10 ? BalanceConfig.imprisonedReturnProbability : 0
             // vacancy fix: position must clear so successor mechanics see the slot as open
             if defendant.positionIndex != nil {
                 defendant.previousPositionIndex = defendant.positionIndex
@@ -296,7 +296,7 @@ final class ShowTrialService {
             defendant.status = CharacterStatus.exiled.rawValue
             defendant.fateNarrative = "Exiled to remote region following conviction for \(formatCharges(trial.charges))."
             defendant.canReturnFlag = true
-            defendant.returnProbability = 30
+            defendant.returnProbability = BalanceConfig.exiledReturnProbability
             // vacancy fix: position must clear so successor mechanics see the slot as open
             if defendant.positionIndex != nil {
                 defendant.previousPositionIndex = defendant.positionIndex
@@ -306,7 +306,7 @@ final class ShowTrialService {
 
         case .demotion:
             defendant.status = CharacterStatus.active.rawValue
-            defendant.positionIndex = max(0, (defendant.positionIndex ?? 1) - 2)
+            defendant.positionIndex = max(0, (defendant.positionIndex ?? 1) - BalanceConfig.demotionRankDrop)
             defendant.fateNarrative = "Demoted and publicly reprimanded for \(formatCharges(trial.charges))."
 
         case .none:
@@ -320,12 +320,12 @@ final class ShowTrialService {
 
         // Intimidation from trial
         trialCopy.intimidationGained = calculateIntimidation(trial: trial)
-        game.applyStat("eliteLoyalty", change: trialCopy.intimidationGained / 10)  // Fear breeds compliance
+        game.applyStat("eliteLoyalty", change: trialCopy.intimidationGained / BalanceConfig.intimidationToEliteLoyaltyDivisor)  // Fear breeds compliance
 
         // Martyr effect
         if trial.confessionType == .resisted || trial.confessionType == .recanted {
             trialCopy.martyrCreated = true
-            game.applyStat("popularSupport", change: -5)  // Some sympathy for the defiant
+            game.applyStat("popularSupport", change: BalanceConfig.martyrPopularSupportPenalty)  // Some sympathy for the defiant
         }
 
         // International condemnation
@@ -630,16 +630,16 @@ final class ShowTrialService {
         var condemnation = 0
 
         // Higher position = more international attention
-        condemnation += (character.positionIndex ?? 0) * 2
+        condemnation += (character.positionIndex ?? 0) * BalanceConfig.condemnationPerPositionRank
 
         // Execution-worthy charges draw more scrutiny
         for charge in charges {
-            if charge.severity >= 8 {
-                condemnation += 3
+            if charge.severity >= BalanceConfig.severeChargeSeverityThreshold {
+                condemnation += BalanceConfig.severeChargeCondemnationBonus
             }
         }
 
-        return min(20, condemnation)
+        return min(BalanceConfig.maxInternationalCondemnation, condemnation)
     }
 
     private func calculateIntimidation(trial: ShowTrial) -> Int {
@@ -648,7 +648,7 @@ final class ShowTrialService {
         // Sentence severity
         switch trial.sentence {
         case .execution:
-            intimidation += 30
+            intimidation += BalanceConfig.executionIntimidationScore
         case .imprisonment25:
             intimidation += 20
         case .imprisonment15:
@@ -704,7 +704,7 @@ final class ShowTrialService {
         }
     }
 
-    private func generateResistanceNarrative(defendant: GameCharacter) -> String {
+    private func generateResistanceNarrative(defendant: GameCharacter, using rng: inout SeededRNG) -> String {
         let name = defendant.name
 
         let narratives = [
@@ -725,6 +725,6 @@ final class ShowTrialService {
             """
         ]
 
-        return narratives.randomElement()!
+        return narratives.randomElement(using: &rng)!
     }
 }

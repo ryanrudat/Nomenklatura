@@ -3,7 +3,7 @@
 //  Nomenklatura
 //
 //  Position-gated diplomatic actions following CCP-style hierarchy.
-//  ~25 actions across 5 tiers from observer to supreme authority.
+//  18 actions across 4 tiers from departmental to supreme authority.
 //
 
 import Foundation
@@ -236,6 +236,31 @@ struct DiplomaticActionRecord: Codable, Identifiable {
     }
 }
 
+// MARK: - Military Occupation
+
+/// Persistent state for an authorized military intervention. Created when
+/// `authorize_intervention` resolves successfully; drains treasury and
+/// military loyalty each turn until the player executes `withdraw_forces`.
+/// After `decisionTurn` a withdrawal-decision event fires, but the drain
+/// keeps running until the player actually withdraws.
+struct MilitaryOccupation: Codable, Identifiable {
+    let id: String
+    let countryId: String
+    let countryName: String
+    let startedTurn: Int
+    let decisionTurn: Int
+    var decisionEventFired: Bool
+
+    init(countryId: String, countryName: String, startedTurn: Int, decisionTurn: Int) {
+        self.id = UUID().uuidString
+        self.countryId = countryId
+        self.countryName = countryName
+        self.startedTurn = startedTurn
+        self.decisionTurn = decisionTurn
+        self.decisionEventFired = false
+    }
+}
+
 // MARK: - Action Cooldown Tracker
 
 /// Tracks cooldowns for diplomatic actions
@@ -267,38 +292,6 @@ extension DiplomaticAction {
 
     /// All available diplomatic actions organized by tier
     static let allActions: [DiplomaticAction] = [
-        // === TIER 1-2: OBSERVER/ANALYST ===
-
-        DiplomaticAction(
-            id: "draft_cable",
-            name: "Draft Diplomatic Cable",
-            description: "Draft a diplomatic cable recommending a course of action to superiors.",
-            category: .analyst,
-            minimumPositionIndex: 2,
-            targetType: .country,
-            cooldownTurns: 1,
-            baseSuccessChance: 85,
-            riskLevel: .low,
-            successEffects: DiplomaticEffects(standingChange: 2),
-            iconName: "envelope.fill",
-            actionVerb: "Draft"
-        ),
-
-        DiplomaticAction(
-            id: "request_intel",
-            name: "Request Intelligence Assessment",
-            description: "Request an intelligence assessment on a foreign power's intentions.",
-            category: .analyst,
-            minimumPositionIndex: 2,
-            targetType: .country,
-            cooldownTurns: 2,
-            baseSuccessChance: 80,
-            riskLevel: .low,
-            successEffects: DiplomaticEffects(intelligenceChange: 5),
-            iconName: "eye.fill",
-            actionVerb: "Request"
-        ),
-
         // === TIER 3: DEPARTMENTAL ===
 
         DiplomaticAction(
@@ -317,21 +310,6 @@ extension DiplomaticAction {
             failureEffects: DiplomaticEffects(standingChange: -2),
             iconName: "theatermasks.fill",
             actionVerb: "Propose"
-        ),
-
-        DiplomaticAction(
-            id: "lobby_trade_policy",
-            name: "Lobby for Trade Policy",
-            description: "Lobby the Standing Committee for a specific trade policy with a nation.",
-            category: .departmental,
-            targetType: .country,
-            cooldownTurns: 3,
-            baseSuccessChance: 60,
-            riskLevel: .moderate,
-            successEffects: DiplomaticEffects(standingChange: 5),
-            failureEffects: DiplomaticEffects(standingChange: -3),
-            iconName: "chart.bar.fill",
-            actionVerb: "Lobby"
         ),
 
         DiplomaticAction(
@@ -385,23 +363,6 @@ extension DiplomaticAction {
             failureEffects: DiplomaticEffects(relationshipChange: -5, standingChange: -3),
             iconName: "dollarsign.circle.fill",
             actionVerb: "Negotiate"
-        ),
-
-        DiplomaticAction(
-            id: "sponsor_treaty",
-            name: "Sponsor Treaty Proposal",
-            description: "Sponsor a treaty proposal in the Standing Committee.",
-            category: .senior,
-            targetType: .country,
-            cooldownTurns: 8,
-            executionTurns: 2,
-            baseSuccessChance: 55,
-            riskLevel: .high,
-            requiresCommitteeApproval: true,
-            successEffects: DiplomaticEffects(relationshipChange: 15, standingChange: 8),
-            failureEffects: DiplomaticEffects(standingChange: -5),
-            iconName: "doc.text.fill",
-            actionVerb: "Sponsor"
         ),
 
         DiplomaticAction(
@@ -464,26 +425,6 @@ extension DiplomaticAction {
         ),
 
         DiplomaticAction(
-            id: "direct_espionage",
-            name: "Direct Espionage Operations",
-            description: "Direct intelligence operations against a foreign target.",
-            category: .executive,
-            targetType: .country,
-            cooldownTurns: 3,
-            baseSuccessChance: 60,
-            riskLevel: .high,
-            successEffects: DiplomaticEffects(intelligenceChange: 15),
-            failureEffects: DiplomaticEffects(
-                relationshipChange: -15,
-                tensionChange: 20,
-                counterIntelChange: 10
-            ),
-            iconName: "eye.trianglebadge.exclamationmark.fill",
-            actionVerb: "Direct",
-            requiredTrack: "security"
-        ),
-
-        DiplomaticAction(
             id: "issue_ultimatum",
             name: "Issue Diplomatic Ultimatum",
             description: "Issue an ultimatum demanding specific concessions from a nation.",
@@ -528,24 +469,6 @@ extension DiplomaticAction {
             ),
             iconName: "gift.fill",
             actionVerb: "Negotiate"
-        ),
-
-        DiplomaticAction(
-            id: "recall_ambassador",
-            name: "Recall Ambassador",
-            description: "Recall the ambassador from a foreign nation as a diplomatic signal.",
-            category: .executive,
-            targetType: .country,
-            cooldownTurns: 5,
-            baseSuccessChance: 100,
-            riskLevel: .high,
-            successEffects: DiplomaticEffects(
-                relationshipChange: -20,
-                tensionChange: 15,
-                intelligenceChange: -10
-            ),
-            iconName: "airplane.departure",
-            actionVerb: "Recall"
         ),
 
         DiplomaticAction(
@@ -616,6 +539,25 @@ extension DiplomaticAction {
         ),
 
         DiplomaticAction(
+            id: "lift_sanctions",
+            name: "Lift Economic Sanctions",
+            description: "End the sanctions regime against a nation, restoring trade.",
+            detailedDescription: "Rescind active sanctions against a nation. Ends the per-turn trade losses on both sides and begins diplomatic normalization.",
+            category: .supreme,
+            targetType: .country,
+            cooldownTurns: 3,
+            baseSuccessChance: 100,
+            riskLevel: .minimal,
+            canBeDecree: true,
+            successEffects: DiplomaticEffects(
+                relationshipChange: 10,
+                tensionChange: -15
+            ),
+            iconName: "checkmark.seal.fill",
+            actionVerb: "Lift"
+        ),
+
+        DiplomaticAction(
             id: "authorize_intervention",
             name: "Authorize Military Intervention",
             description: "Authorize military intervention in a foreign conflict.",
@@ -643,6 +585,26 @@ extension DiplomaticAction {
             ),
             iconName: "airplane.circle.fill",
             actionVerb: "Authorize"
+        ),
+
+        DiplomaticAction(
+            id: "withdraw_forces",
+            name: "Withdraw Forces",
+            description: "End a military occupation and bring the troops home.",
+            detailedDescription: "Order withdrawal from an active intervention. Stops the per-turn treasury and military-loyalty drain of the occupation, at a cost to your standing.",
+            category: .supreme,
+            targetType: .country,
+            cooldownTurns: 5,
+            baseSuccessChance: 100,
+            riskLevel: .low,
+            canBeDecree: true,
+            successEffects: DiplomaticEffects(
+                relationshipChange: 5,
+                tensionChange: -10,
+                standingChange: -5
+            ),
+            iconName: "arrow.uturn.backward.circle.fill",
+            actionVerb: "Withdraw"
         ),
 
         DiplomaticAction(

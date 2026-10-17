@@ -224,9 +224,21 @@ struct SecurityAction: Identifiable, Codable {
     let successEffects: SecurityEffects
     let failureEffects: SecurityEffects
 
+    // Intensified variant (Tier B merge): some actions carry a second, harsher
+    // effect profile behind a toggle — e.g. enhanced interrogation methods or
+    // sweeping mass detentions. Trades success chance / severity for political cost.
+    let intensifiedLabel: String?           // Toggle label shown in UI; nil = no variant
+    let intensifiedSuccessBonus: Int        // Added to success chance when intensified
+    let intensifiedSuccessEffects: SecurityEffects?
+    let intensifiedFailureEffects: SecurityEffects?
+
     // Computed properties
     var effectiveMinimumPosition: Int {
         return max(minimumPositionIndex, category.minimumPositionIndex)
+    }
+
+    var hasIntensifiedVariant: Bool {
+        return intensifiedLabel != nil
     }
 
     init(
@@ -249,7 +261,11 @@ struct SecurityAction: Identifiable, Codable {
         requiresCommitteeApproval: Bool = false,
         canBeDecree: Bool = false,
         successEffects: SecurityEffects = SecurityEffects(),
-        failureEffects: SecurityEffects = SecurityEffects()
+        failureEffects: SecurityEffects = SecurityEffects(),
+        intensifiedLabel: String? = nil,
+        intensifiedSuccessBonus: Int = 0,
+        intensifiedSuccessEffects: SecurityEffects? = nil,
+        intensifiedFailureEffects: SecurityEffects? = nil
     ) {
         self.id = id
         self.name = name
@@ -271,6 +287,10 @@ struct SecurityAction: Identifiable, Codable {
         self.canBeDecree = canBeDecree
         self.successEffects = successEffects
         self.failureEffects = failureEffects
+        self.intensifiedLabel = intensifiedLabel
+        self.intensifiedSuccessBonus = intensifiedSuccessBonus
+        self.intensifiedSuccessEffects = intensifiedSuccessEffects
+        self.intensifiedFailureEffects = intensifiedFailureEffects
     }
 }
 
@@ -290,6 +310,9 @@ struct SecurityActionRecord: Identifiable, Codable {
     var status: SecurityActionStatus
     var successChance: Int
     var result: SecurityActionResult?
+    // Whether the intensified variant was selected at initiation (optional so
+    // records saved before the Tier B merge decode as nil = standard).
+    var intensified: Bool?
 
     enum SecurityActionStatus: String, Codable {
         case pending
@@ -344,7 +367,8 @@ struct ShuangguiDetention: Codable, Identifiable {
         targetPosition: Int,
         initiatedByCharacterId: String,
         initiatedByName: String,
-        turn: Int
+        turn: Int,
+        using rng: inout SeededRNG
     ) {
         self.id = UUID()
         self.targetCharacterId = targetCharacterId
@@ -362,8 +386,8 @@ struct ShuangguiDetention: Codable, Identifiable {
         self.implicatedCharacterIds = []
 
         // CCP-accurate defaults
-        self.location = ShuangguiLocation.allCases.randomElement() ?? .guestHouse
-        self.accompanyingProtectors = Int.random(in: 6...9)
+        self.location = ShuangguiLocation.allCases.randomElement(using: &rng) ?? .guestHouse
+        self.accompanyingProtectors = Int.random(in: 6...9, using: &rng)
         self.suicideWatchActive = true
         self.lawyerAccessDenied = true
         self.familyNotified = false
@@ -447,139 +471,48 @@ enum ShuangguiOutcome: String, Codable {
 
 extension SecurityAction {
 
-    /// All 29 position-gated security actions following CCP CCDI structure
+    /// The 12 position-gated security actions following CCP CCDI structure.
+    /// (Tier B merge 2026-07: 28 → 12 — surveillance, investigation, detention,
+    /// prosecution, interrogation, campaign, and inspection clusters each
+    /// collapsed into a single survivor; `control_security_apparatus` cut.)
     static let allActions: [SecurityAction] = [
         // TIER 1-2: Operative Actions (Local Discipline Inspector)
-        SecurityAction(
-            id: "read_security_briefing",
-            name: "Read Security Briefing",
-            description: "Review filtered intelligence reports",
-            detailedDescription: "Access intelligence briefings filtered for your security clearance level. Junior operatives receive only sanitized summaries.",
-            iconName: "doc.text.magnifyingglass",
-            actionVerb: "Read",
-            category: .operative,
-            targetType: .none,
-            cooldownTurns: 0,
-            baseSuccessChance: 100,
-            riskLevel: .minimal,
-            successEffects: SecurityEffects(networkChange: 1)
-        ),
-
+        // Absorbed: request_surveillance_warrant, file_suspicious_activity,
+        // search_personnel_records, authorize_communications_intercept,
+        // interview_associates, read_security_briefing.
         SecurityAction(
             id: "conduct_surveillance",
             name: "Conduct Surveillance",
             description: "Watch a target for suspicious activity",
-            detailedDescription: "Assign operatives to monitor a target's movements, contacts, and behavior. Results reported to superiors.",
+            detailedDescription: "Assign operatives to monitor a target's movements, contacts, communications, and records. Results reported to superiors.",
             iconName: "eye.fill",
             actionVerb: "Surveil",
             category: .operative,
             targetType: .character,
-            maxTargetPosition: 3,
+            maxTargetPosition: 5,
             cooldownTurns: 1,
             executionTurns: 1,
             baseSuccessChance: 85,
             riskLevel: .low,
-            successEffects: SecurityEffects(suspicionIncrease: 5, evidenceGathered: 10, networkChange: 2),
+            successEffects: SecurityEffects(suspicionIncrease: 5, evidenceGathered: 10, networkChange: 3),
             failureEffects: SecurityEffects(standingChange: -3)
-        ),
-
-        SecurityAction(
-            id: "file_suspicious_activity",
-            name: "File Suspicious Activity Report",
-            description: "Report concerns to superiors",
-            detailedDescription: "Submit a formal report on observed irregularities. May trigger investigation by senior officers.",
-            iconName: "exclamationmark.triangle.fill",
-            actionVerb: "File",
-            category: .operative,
-            targetType: .character,
-            maxTargetPosition: 4,
-            cooldownTurns: 0,
-            baseSuccessChance: 100,
-            riskLevel: .low,
-            successEffects: SecurityEffects(suspicionIncrease: 10, standingChange: 2),
-            failureEffects: SecurityEffects()
-        ),
-
-        // TIER 2-3: Investigator Actions (Case Handler)
-        SecurityAction(
-            id: "open_case_file",
-            name: "Open Case File",
-            description: "Start formal investigation on target",
-            detailedDescription: "Begin a formal discipline inspection case. Creates official record and authorizes preliminary evidence gathering.",
-            iconName: "folder.badge.plus",
-            actionVerb: "Open",
-            category: .investigator,
-            targetType: .character,
-            maxTargetPosition: 4,
-            cooldownTurns: 2,
-            baseSuccessChance: 75,
-            riskLevel: .low,
-            successEffects: SecurityEffects(suspicionIncrease: 15, evidenceGathered: 15, standingChange: 3),
-            failureEffects: SecurityEffects(standingChange: -5)
-        ),
-
-        SecurityAction(
-            id: "request_surveillance_warrant",
-            name: "Request Surveillance Warrant",
-            description: "Get approval for extended monitoring",
-            detailedDescription: "Submit request to superiors for authorized surveillance. Enables long-term monitoring and communication intercepts.",
-            iconName: "checkmark.seal.fill",
-            actionVerb: "Request",
-            category: .investigator,
-            targetType: .character,
-            maxTargetPosition: 4,
-            cooldownTurns: 2,
-            baseSuccessChance: 70,
-            riskLevel: .low,
-            successEffects: SecurityEffects(suspicionIncrease: 5, networkChange: 3),
-            failureEffects: SecurityEffects(standingChange: -3)
-        ),
-
-        SecurityAction(
-            id: "interview_associates",
-            name: "Interview Associates",
-            description: "Question target's colleagues",
-            detailedDescription: "Conduct interviews with the target's known associates. May reveal incriminating information or additional suspects.",
-            iconName: "person.2.fill",
-            actionVerb: "Interview",
-            category: .investigator,
-            targetType: .character,
-            maxTargetPosition: 4,
-            cooldownTurns: 1,
-            baseSuccessChance: 65,
-            riskLevel: .moderate,
-            successEffects: SecurityEffects(evidenceGathered: 20, loyaltyRevealed: true),
-            failureEffects: SecurityEffects(standingChange: -5, corruptionRisk: 5)
-        ),
-
-        SecurityAction(
-            id: "search_personnel_records",
-            name: "Search Personnel Records",
-            description: "Check archives for irregularities",
-            detailedDescription: "Review official personnel files, travel records, and financial declarations for inconsistencies.",
-            iconName: "doc.text.below.ecg",
-            actionVerb: "Search",
-            category: .investigator,
-            targetType: .character,
-            maxTargetPosition: 5,
-            cooldownTurns: 1,
-            baseSuccessChance: 80,
-            riskLevel: .low,
-            successEffects: SecurityEffects(evidenceGathered: 15),
-            failureEffects: SecurityEffects()
         ),
 
         // TIER 3-4: Case Officer Actions (Section Chief)
+        // Absorbed: open_case_file, initiate_senior_investigation,
+        // investigate_politburo_member. Rank-scaled: duration and stakes grow
+        // with target rank (see SecurityActionService); committee approval is
+        // auto-required above Position 4; can reach Position 8.
         SecurityAction(
             id: "launch_formal_investigation",
             name: "Launch Formal Investigation",
             description: "Full evidence gathering operation",
-            detailedDescription: "Initiate a comprehensive discipline inspection with full investigative powers. Target is now formally under investigation.",
+            detailedDescription: "Initiate a comprehensive discipline inspection with full investigative powers. Duration and stakes scale with the target's rank; targets above Position 4 require Standing Committee approval.",
             iconName: "magnifyingglass.circle.fill",
             actionVerb: "Launch",
             category: .caseOfficer,
             targetType: .character,
-            maxTargetPosition: 4,
+            maxTargetPosition: 8,
             requiresApprovalAbove: 4,
             cooldownTurns: 3,
             executionTurns: 2,
@@ -590,28 +523,10 @@ extension SecurityAction {
         ),
 
         SecurityAction(
-            id: "authorize_communications_intercept",
-            name: "Authorize Communications Intercept",
-            description: "Tap phones, read mail",
-            detailedDescription: "Order the interception of target's communications including phone calls, mail, and electronic messages.",
-            iconName: "phone.arrow.down.left.fill",
-            actionVerb: "Authorize",
-            category: .caseOfficer,
-            targetType: .character,
-            maxTargetPosition: 4,
-            cooldownTurns: 2,
-            executionTurns: 1,
-            baseSuccessChance: 70,
-            riskLevel: .moderate,
-            successEffects: SecurityEffects(evidenceGathered: 25, networkChange: 5),
-            failureEffects: SecurityEffects(standingChange: -5)
-        ),
-
-        SecurityAction(
             id: "recruit_informant",
             name: "Recruit Informant",
             description: "Turn someone into an asset",
-            detailedDescription: "Attempt to recruit a target as an informant using leverage, ideological appeal, or coercion.",
+            detailedDescription: "Attempt to recruit a target as an informant using leverage, ideological appeal, or coercion. Success can place a persistent informant inside the apparatus — but informants risk exposure over time.",
             iconName: "person.badge.key.fill",
             actionVerb: "Recruit",
             category: .caseOfficer,
@@ -624,29 +539,13 @@ extension SecurityAction {
             failureEffects: SecurityEffects(standingChange: -10, corruptionRisk: 15)
         ),
 
-        SecurityAction(
-            id: "request_shuanggui",
-            name: "Request Special Measures Detention",
-            description: "Submit detention request to superiors",
-            detailedDescription: "Request authorization to detain target under special measures - designated place at designated time.",
-            iconName: "lock.rectangle.fill",
-            actionVerb: "Request",
-            category: .caseOfficer,
-            targetType: .character,
-            maxTargetPosition: 4,
-            requiresApprovalAbove: 4,
-            cooldownTurns: 3,
-            baseSuccessChance: 65,
-            riskLevel: .high,
-            successEffects: SecurityEffects(standingChange: 5, eliteLoyaltyChange: 5, initiatesShuanggui: true),
-            failureEffects: SecurityEffects(standingChange: -15)
-        ),
-
+        // Absorbed: authorize_enhanced_interrogation — now the "Enhanced Methods"
+        // toggle, trading international standing for success chance.
         SecurityAction(
             id: "conduct_interrogation",
             name: "Conduct Interrogation",
             description: "Question detained subject",
-            detailedDescription: "Personally conduct interrogation of a detained subject. Results depend on subject's resistance and your methods.",
+            detailedDescription: "Personally conduct interrogation of a detained subject. Results depend on subject's resistance and your methods. Enhanced methods are effective but carry international risk.",
             iconName: "person.crop.circle.badge.questionmark.fill",
             actionVerb: "Interrogate",
             category: .caseOfficer,
@@ -656,37 +555,27 @@ extension SecurityAction {
             baseSuccessChance: 60,
             riskLevel: .moderate,
             successEffects: SecurityEffects(evidenceGathered: 25, implicatesOthers: true),
-            failureEffects: SecurityEffects(standingChange: -5, internationalStandingChange: -2)
+            failureEffects: SecurityEffects(standingChange: -5, internationalStandingChange: -2),
+            intensifiedLabel: "Enhanced Methods",
+            intensifiedSuccessBonus: 20,
+            intensifiedSuccessEffects: SecurityEffects(evidenceGathered: 40, eliteLoyaltyChange: 5, internationalStandingChange: -3, implicatesOthers: true),
+            intensifiedFailureEffects: SecurityEffects(standingChange: -5, popularSupportChange: -5, internationalStandingChange: -10)
         ),
 
         // TIER 4-5: Directorate Actions (Department Director)
-        SecurityAction(
-            id: "approve_mass_surveillance",
-            name: "Approve Mass Surveillance",
-            description: "Monitor entire faction or department",
-            detailedDescription: "Authorize comprehensive surveillance of all members of a faction or bureau. Generates broad intelligence.",
-            iconName: "eye.trianglebadge.exclamationmark.fill",
-            actionVerb: "Approve",
-            category: .directorate,
-            targetType: .faction,
-            cooldownTurns: 5,
-            executionTurns: 2,
-            baseSuccessChance: 80,
-            riskLevel: .moderate,
-            successEffects: SecurityEffects(networkChange: 15, stabilityChange: -3),
-            failureEffects: SecurityEffects(standingChange: -10, popularSupportChange: -5)
-        ),
-
+        // Absorbed: issue_arrest_warrant, request_shuanggui. Reaches Position 5;
+        // targets above Position 4 require Standing Committee approval.
         SecurityAction(
             id: "order_shuanggui",
             name: "Order Special Measures Detention",
-            description: "Detain without further approval",
-            detailedDescription: "Exercise authority to detain targets up to Position 4 under special measures without seeking additional approval.",
+            description: "Detain at a designated location",
+            detailedDescription: "Exercise authority to detain targets up to Position 5 under special measures. Detaining targets above Position 4 requires Standing Committee approval.",
             iconName: "lock.shield.fill",
             actionVerb: "Order",
             category: .directorate,
             targetType: .character,
-            maxTargetPosition: 4,
+            maxTargetPosition: 5,
+            requiresApprovalAbove: 4,
             cooldownTurns: 2,
             baseSuccessChance: 100,
             riskLevel: .moderate,
@@ -694,23 +583,7 @@ extension SecurityAction {
             failureEffects: SecurityEffects()
         ),
 
-        SecurityAction(
-            id: "authorize_enhanced_interrogation",
-            name: "Authorize Enhanced Interrogation",
-            description: "Approve 'special measures'",
-            detailedDescription: "Authorize use of enhanced interrogation techniques on detained subjects. Effective but carries international risk.",
-            iconName: "bolt.shield.fill",
-            actionVerb: "Authorize",
-            category: .directorate,
-            targetType: .character,
-            requiredTrack: "securityServices",
-            cooldownTurns: 2,
-            baseSuccessChance: 90,
-            riskLevel: .high,
-            successEffects: SecurityEffects(evidenceGathered: 40, eliteLoyaltyChange: 5, implicatesOthers: true),
-            failureEffects: SecurityEffects(popularSupportChange: -5, internationalStandingChange: -10)
-        ),
-
+        // Absorbed: prepare_show_trial (same trial, +2 turns, committee tax).
         SecurityAction(
             id: "recommend_prosecution",
             name: "Recommend Prosecution",
@@ -723,7 +596,7 @@ extension SecurityAction {
             cooldownTurns: 3,
             baseSuccessChance: 75,
             riskLevel: .moderate,
-            successEffects: SecurityEffects(standingChange: 10, initiatesTrial: true),
+            successEffects: SecurityEffects(standingChange: 10, eliteLoyaltyChange: 10, initiatesTrial: true),
             failureEffects: SecurityEffects(standingChange: -10)
         ),
 
@@ -731,7 +604,7 @@ extension SecurityAction {
             id: "plant_evidence",
             name: "Plant Evidence",
             description: "Frame a target",
-            detailedDescription: "Fabricate or plant incriminating evidence against a target. High risk if discovered.",
+            detailedDescription: "Fabricate or plant incriminating evidence against a target. Planted material enters the target's evidence file and strengthens a later formal investigation. If discovered, the exposure attaches to YOUR office.",
             iconName: "exclamationmark.shield.fill",
             actionVerb: "Plant",
             category: .directorate,
@@ -762,61 +635,8 @@ extension SecurityAction {
         ),
 
         // TIER 5-6: Command Actions (CCDI Standing Committee Level)
-        SecurityAction(
-            id: "initiate_senior_investigation",
-            name: "Initiate Senior Investigation",
-            description: "Investigate Position 5-6 officials",
-            detailedDescription: "Launch formal investigation against senior officials. Requires Standing Committee approval for targets at Position 5+.",
-            iconName: "person.badge.shield.checkmark.fill",
-            actionVerb: "Initiate",
-            category: .command,
-            targetType: .character,
-            maxTargetPosition: 6,
-            requiresApprovalAbove: 4,
-            cooldownTurns: 5,
-            executionTurns: 3,
-            baseSuccessChance: 55,
-            riskLevel: .high,
-            requiresCommitteeApproval: true,
-            successEffects: SecurityEffects(suspicionIncrease: 30, evidenceGathered: 35, standingChange: 15, eliteLoyaltyChange: 15),
-            failureEffects: SecurityEffects(standingChange: -20, corruptionRisk: 20)
-        ),
-
-        SecurityAction(
-            id: "prepare_show_trial",
-            name: "Prepare Show Trial",
-            description: "Begin formal trial proceedings",
-            detailedDescription: "Initiate preparations for a public show trial. Requires sufficient evidence and political approval.",
-            iconName: "building.columns.circle.fill",
-            actionVerb: "Prepare",
-            category: .command,
-            targetType: .character,
-            cooldownTurns: 5,
-            executionTurns: 2,
-            baseSuccessChance: 70,
-            riskLevel: .high,
-            requiresCommitteeApproval: true,
-            successEffects: SecurityEffects(standingChange: 10, eliteLoyaltyChange: 20, initiatesTrial: true),
-            failureEffects: SecurityEffects(standingChange: -15, internationalStandingChange: -5)
-        ),
-
-        SecurityAction(
-            id: "issue_arrest_warrant",
-            name: "Issue Arrest Warrant",
-            description: "Immediate detention authority",
-            detailedDescription: "Issue warrant for immediate arrest and detention. Target is taken into custody without warning.",
-            iconName: "hand.raised.fill",
-            actionVerb: "Issue",
-            category: .command,
-            targetType: .character,
-            maxTargetPosition: 5,
-            cooldownTurns: 2,
-            baseSuccessChance: 100,
-            riskLevel: .moderate,
-            successEffects: SecurityEffects(targetDetained: true, eliteLoyaltyChange: 10, initiatesShuanggui: true),
-            failureEffects: SecurityEffects()
-        ),
-
+        // Absorbed: order_mass_detention — now the "Mass Detentions" severity
+        // dial, trading stability and standing abroad for elite fear.
         SecurityAction(
             id: "launch_anti_corruption_campaign",
             name: "Launch Anti-Corruption Campaign",
@@ -833,9 +653,14 @@ extension SecurityAction {
             requiresCommitteeApproval: true,
             canBeDecree: true,
             successEffects: SecurityEffects(standingChange: 20, stabilityChange: -10, eliteLoyaltyChange: 25, popularSupportChange: 10),
-            failureEffects: SecurityEffects(standingChange: -25, stabilityChange: -15)
+            failureEffects: SecurityEffects(standingChange: -25, stabilityChange: -15),
+            intensifiedLabel: "Mass Detentions",
+            intensifiedSuccessBonus: 15,
+            intensifiedSuccessEffects: SecurityEffects(stabilityChange: -20, eliteLoyaltyChange: 40, popularSupportChange: -15, internationalStandingChange: -15),
+            intensifiedFailureEffects: SecurityEffects(standingChange: -30, stabilityChange: -25)
         ),
 
+        // Absorbed: approve_mass_surveillance.
         SecurityAction(
             id: "order_vertical_inspection",
             name: "Order Vertical Inspection",
@@ -846,52 +671,15 @@ extension SecurityAction {
             category: .command,
             targetType: .sector,
             cooldownTurns: 6,
-            executionTurns: 3,
+            executionTurns: 2,
             baseSuccessChance: 85,
             riskLevel: .moderate,
             canBeDecree: true,
-            successEffects: SecurityEffects(evidenceGathered: 30, networkChange: 15, stabilityChange: 5),
+            successEffects: SecurityEffects(evidenceGathered: 30, networkChange: 15, stabilityChange: 3),
             failureEffects: SecurityEffects(standingChange: -10)
         ),
 
         // TIER 7-8: Director Actions (CCDI/CPLAC Secretary Level)
-        SecurityAction(
-            id: "investigate_politburo_member",
-            name: "Investigate Politburo Member",
-            description: "Target highest officials",
-            detailedDescription: "Launch investigation against Politburo-level officials. Requires full Standing Committee approval.",
-            iconName: "star.circle.fill",
-            actionVerb: "Investigate",
-            category: .director,
-            targetType: .character,
-            maxTargetPosition: 8,
-            cooldownTurns: 10,
-            executionTurns: 5,
-            baseSuccessChance: 50,
-            riskLevel: .extreme,
-            requiresCommitteeApproval: true,
-            successEffects: SecurityEffects(suspicionIncrease: 50, evidenceGathered: 40, standingChange: 30, eliteLoyaltyChange: 30),
-            failureEffects: SecurityEffects(standingChange: -40, corruptionRisk: 40)
-        ),
-
-        SecurityAction(
-            id: "order_mass_detention",
-            name: "Order Mass Detention",
-            description: "Sweep arrests across sector",
-            detailedDescription: "Order mass arrests across an entire sector or faction. Creates fear but destabilizes the apparatus.",
-            iconName: "person.3.fill",
-            actionVerb: "Order",
-            category: .director,
-            targetType: .sector,
-            cooldownTurns: 15,
-            executionTurns: 2,
-            baseSuccessChance: 90,
-            riskLevel: .extreme,
-            canBeDecree: true,
-            successEffects: SecurityEffects(stabilityChange: -20, eliteLoyaltyChange: 40, popularSupportChange: -15, internationalStandingChange: -15),
-            failureEffects: SecurityEffects(standingChange: -30, stabilityChange: -25)
-        ),
-
         SecurityAction(
             id: "execute_without_trial",
             name: "Order Extrajudicial Elimination",
@@ -911,26 +699,10 @@ extension SecurityAction {
         ),
 
         SecurityAction(
-            id: "control_security_apparatus",
-            name: "Control Security Apparatus",
-            description: "Direct all BPS operations",
-            detailedDescription: "Exercise absolute control over the State Protection Bureau. All operations require your approval.",
-            iconName: "shield.lefthalf.filled.badge.checkmark",
-            actionVerb: "Control",
-            category: .director,
-            targetType: .none,
-            cooldownTurns: 0,
-            baseSuccessChance: 100,
-            riskLevel: .minimal,
-            successEffects: SecurityEffects(standingChange: 10, networkChange: 20, createsFlag: "controls_bps"),
-            failureEffects: SecurityEffects()
-        ),
-
-        SecurityAction(
             id: "fabricate_conspiracy",
             name: "Fabricate Conspiracy",
             description: "Manufacture case against faction",
-            detailedDescription: "Create an elaborate fabricated conspiracy case against an entire faction. Extremely risky but can eliminate rivals.",
+            detailedDescription: "Create an elaborate fabricated conspiracy case against an entire faction. The manufactured plot enters the security files as real — its senior members will face the full conspiracy machinery. If the fabrication ever surfaces, the scandal is yours.",
             iconName: "theatermask.and.paintbrush.fill",
             actionVerb: "Fabricate",
             category: .director,

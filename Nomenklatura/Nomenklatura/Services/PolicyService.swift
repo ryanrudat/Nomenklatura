@@ -66,7 +66,7 @@ class PolicyService {
             }
 
             // Check if player has Standing Committee membership for institutional changes
-            if slot.category == .institutional && game.currentPositionIndex < 7 {
+            if slot.category == .institutional && game.currentPositionIndex < BalanceConfig.institutionalChangeMinPosition {
                 return PolicyChangeValidation(
                     canChange: false,
                     reason: "Must be on Standing Committee for institutional changes"
@@ -197,12 +197,14 @@ class PolicyService {
         // Get Standing Committee members
         guard let committee = game.standingCommittee else {
             // Default vote if no committee
-            return PolicyChangeRecord.VoteResult(inFavor: 4, against: 3, abstained: 0, unanimous: false)
+            return PolicyChangeRecord.VoteResult(inFavor: BalanceConfig.fallbackVoteInFavor, against: BalanceConfig.fallbackVoteAgainst, abstained: 0, unanimous: false)
         }
 
         var inFavor = 0
         var against = 0
         var abstained = 0
+        var rng = game.rng
+        defer { game.rng = rng }
 
         let memberIds = committee.memberIds
         let factionStandings = getFactionStandings(game: game)
@@ -218,7 +220,8 @@ class PolicyService {
                 character: character,
                 newOption: newOption,
                 factionStandings: factionStandings,
-                game: game
+                game: game,
+                using: &rng
             )
 
             switch vote {
@@ -258,17 +261,18 @@ class PolicyService {
         character: GameCharacter,
         newOption: PolicyOption,
         factionStandings: [String: Int],
-        game: Game
+        game: Game,
+        using rng: inout SeededRNG
     ) -> Vote {
         var support = 0
 
         // Check if their faction benefits
         if let factionId = character.factionId {
             if newOption.beneficiaries.contains(factionId) {
-                support += 30
+                support += BalanceConfig.voteFactionBeneficiaryBonus
             }
             if newOption.losers.contains(factionId) {
-                support -= 30
+                support -= BalanceConfig.voteFactionLoserPenalty
             }
 
             // Check faction modifier in effects
@@ -290,17 +294,17 @@ class PolicyService {
         case "loyal":
             // Loyal characters follow the GS
             if game.currentPositionIndex == 8 {
-                support += 20  // Player is GS, loyal follows
+                support += BalanceConfig.voteLoyalToGSBonus  // Player is GS, loyal follows
             }
         case "ambitious":
             // Ambitious characters support destabilizing changes
             if newOption.isExtreme {
-                support += 10
+                support += BalanceConfig.voteAmbitiousExtremeBonus
             }
         case "paranoid":
             // Paranoid characters oppose extreme changes
             if newOption.isExtreme {
-                support -= 20
+                support -= BalanceConfig.voteParanoidExtremePenalty
             }
         case "principled":
             // Principled characters vote on ideology
@@ -312,11 +316,11 @@ class PolicyService {
         }
 
         // Random factor
-        support += Int.random(in: -10...10)
+        support += Int.random(in: BalanceConfig.voteRandomNoiseRange, using: &rng)
 
-        if support > 15 {
+        if support > BalanceConfig.voteInFavorThreshold {
             return .inFavor
-        } else if support < -15 {
+        } else if support < BalanceConfig.voteAgainstThreshold {
             return .against
         } else {
             return .abstain
@@ -454,7 +458,7 @@ class PolicyService {
             game.applyStat("eliteLoyalty", change: 3)  // Elite power preserved
             for faction in game.factions {
                 if faction.factionId == "old_guard" {
-                    faction.power = min(100, faction.power + 5)
+                    faction.power = min(100, faction.power + BalanceConfig.gsAppointmentOldGuardPowerGain)
                 }
             }
 
@@ -523,7 +527,7 @@ class PolicyService {
 
         // Policy conflict: Market reforms + Price controls = Chaos
         if hasMarketReforms && hasPriceControls {
-            game.applyStat("stability", change: -3)
+            game.applyStat("stability", change: BalanceConfig.policyContradictionStabilityPenalty)
             game.applyInflationChange(3)  // Black market premium
             if !game.flags.contains("policy_contradiction_economic") {
                 game.flags.append("policy_contradiction_economic")
@@ -532,7 +536,7 @@ class PolicyService {
 
         // Policy synergy: Market reforms + Open trade = Growth
         if hasMarketReforms && hasOpenTrade {
-            game.applyStat("gdpIndex", change: 2)
+            game.applyStat("gdpIndex", change: BalanceConfig.marketReformSynergyGdpBonus)
             game.applyStat("treasury", change: 2)
             if !game.flags.contains("market_reform_synergy") {
                 game.flags.append("market_reform_synergy")
@@ -544,7 +548,7 @@ class PolicyService {
         let hasFreePress = game.policySlot(withId: "press_freedom")?.currentOptionId == "independent_press"
 
         if hasExpandedSurveillance && hasFreePress {
-            game.applyStat("stability", change: -5)  // Contradiction
+            game.applyStat("stability", change: BalanceConfig.surveillancePressContradictionPenalty)  // Contradiction
             game.applyStat("internationalStanding", change: -3)  // Hypocrisy visible
         }
     }
@@ -602,20 +606,22 @@ class PolicyService {
         wasDecreed: Bool
     ) -> [PolicyConsequence] {
         var consequences: [PolicyConsequence] = []
+        var rng = game.rng
+        defer { game.rng = rng }
 
         let baseSeverity = newOption.delayedConsequenceSeverity
-        let decreedMultiplier = wasDecreed ? 1.5 : 1.0
+        let decreedMultiplier = wasDecreed ? BalanceConfig.decreeConsequenceSeverityMultiplier : 1.0
 
         // Check if we should generate a consequence based on chance
-        let roll = Int.random(in: 1...100)
+        let roll = Int.random(in: 1...100, using: &rng)
         if roll > newOption.immediateConsequenceChance {
             return consequences  // No consequences this time
         }
 
         // Generate based on losers
         for loserFactionId in newOption.losers {
-            let delay = Int.random(in: 2...6)
-            let severity = Int(Double(baseSeverity * 20) * decreedMultiplier)
+            let delay = Int.random(in: BalanceConfig.factionBacklashDelayRange, using: &rng)
+            let severity = Int(Double(baseSeverity * BalanceConfig.backlashSeverityScale) * decreedMultiplier)
 
             let consequence = PolicyConsequence(
                 type: .factionBacklash,
@@ -646,7 +652,7 @@ class PolicyService {
                 type: .internationalPressure,
                 description: "International observers condemn the radical policy change.",
                 triggerTurn: game.turnNumber + 2,
-                severity: 25,
+                severity: BalanceConfig.extremePolicyInternationalSeverity,
                 relatedSlotId: slot.slotId
             )
             consequences.append(consequence)
@@ -675,7 +681,7 @@ class PolicyService {
 
         let powerRequired = max(basePower, categoryDifficulty)
         let canDecree = slot.category != .institutional && game.decreesEnabled
-        let decreePowerRequired = powerRequired + 20
+        let decreePowerRequired = powerRequired + BalanceConfig.decreeExtraPowerCost
 
         return (powerRequired, canDecree, decreePowerRequired)
     }

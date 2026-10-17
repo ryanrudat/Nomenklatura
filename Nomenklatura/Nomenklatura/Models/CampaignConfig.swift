@@ -509,10 +509,10 @@ class CampaignLoader {
             PersonalAction(id: "prepare_dossier", category: .securePosition, title: "Prepare defensive dossier", description: "Compile intelligence on potential threats to your leadership.", costAP: 1, riskLevel: .low, requirements: nil, effects: ["network": 2], isLocked: false, lockReason: nil),
             // NOTE: Removed 4 ladder-climbing/vacancy-gated entries (propose_promotion,
             // appoint_successor, challenge_rival, begin_coup). Player starts at
-            // Position 8 (General Secretary) so vacancyRequired:true never fires;
-            // the dynamic equivalents (`leadership_challenge`, `denounce_rival`,
-            // `appoint_successor`, `expose_rival_crisis`) are generated at runtime
-            // by PersonalActionGenerator with proper game-state gating.
+            // Position 8 (General Secretary) so vacancy gating never fires;
+            // the dynamic equivalents (`denounce_rival`, `appoint_successor`,
+            // `expose_rival_crisis`) are generated at runtime by
+            // PersonalActionGenerator with proper game-state gating.
         ]
     }
 
@@ -795,7 +795,7 @@ class CampaignLoader {
             description: "The architect of socialism. You design the Five-Year Plans that shape the nation's economic destiny. Success is survival; failure is catastrophe. Such responsibility often warrants a place on the Standing Committee.",
             requiredStanding: 88, requiredNetwork: 65,
             requiredFactionSupport: ["reformists": 70, "youth_league": 60],
-            maxHolders: 1, unlockedActions: ["economic_masterplan", "national_planning", "economic_reform"],
+            maxHolders: 1, unlockedActions: ["economic_masterplan", "national_planning"],
             isApexPosition: true
         ))
 
@@ -870,7 +870,7 @@ class CampaignLoader {
             title: "Provincial First Secretary",
             description: "You run an entire zone. Success here proves your worth to the Capital; failure means obscurity—or worse.",
             requiredStanding: 55, requiredNetwork: 25,
-            maxHolders: 5, unlockedActions: ["regional_policy", "request_resources", "report_to_capital"],
+            maxHolders: 5, unlockedActions: ["regional_policy", "report_to_capital"],
             requiredAffinityScore: 20
         ))
 

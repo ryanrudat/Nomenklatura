@@ -35,14 +35,16 @@ final class SamizdatGenerator {
     // MARK: - Generate Samizdat
 
     func generateSamizdat(for game: Game) -> NewspaperEdition {
-        let headline = generateTruthHeadline(for: game)
+        var rng = game.rng
+        defer { game.rng = rng }
+        let headline = generateTruthHeadline(for: game, using: &rng)
         let secondaryStories = generateTruthStories(for: game)
-        let warning = generateWarning()
+        let warning = generateWarning(using: &rng)
 
         return NewspaperEdition(
             turnNumber: game.turnNumber,
             publicationDate: formatSamizdatDate(for: game.turnNumber),
-            publicationName: selectPublicationName(),
+            publicationName: selectPublicationName(using: &rng),
             publicationType: .samizdat,
             headline: headline,
             secondaryStories: secondaryStories,
@@ -65,13 +67,13 @@ final class SamizdatGenerator {
         "Whispered News"
     ]
 
-    private func selectPublicationName() -> String {
-        samizdatNames.randomElement() ?? "The Chronicle"
+    private func selectPublicationName(using rng: inout SeededRNG) -> String {
+        samizdatNames.randomElement(using: &rng) ?? "The Chronicle"
     }
 
     // MARK: - Truth Headlines (Real Stats)
 
-    private func generateTruthHeadline(for game: Game) -> HeadlineStory {
+    private func generateTruthHeadline(for game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         // Find the most pressing real crisis
         if game.foodSupply < 35 {
             return HeadlineStory(
@@ -110,11 +112,11 @@ final class SamizdatGenerator {
             )
         } else {
             // General critique when nothing is critically bad
-            return generateGeneralCritique(for: game)
+            return generateGeneralCritique(for: game, using: &rng)
         }
     }
 
-    private func generateGeneralCritique(for game: Game) -> HeadlineStory {
+    private func generateGeneralCritique(for game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         let critiques = [
             HeadlineStory(
                 headline: "THE SYSTEM CONTINUES ITS SLOW DECAY",
@@ -135,7 +137,7 @@ final class SamizdatGenerator {
                 category: .domestic
             )
         ]
-        return critiques.randomElement() ?? critiques[0]
+        return critiques.randomElement(using: &rng) ?? critiques[0]
     }
 
     // MARK: - Truth Stories
@@ -213,7 +215,7 @@ final class SamizdatGenerator {
 
     // MARK: - Warning
 
-    private func generateWarning() -> String {
+    private func generateWarning(using rng: inout SeededRNG) -> String {
         let warnings = [
             "⚠️ DESTROY AFTER READING. Possession of this document is a crime against the state.",
             "⚠️ PASS TO TRUSTED HANDS ONLY. The Bureau has informants everywhere.",
@@ -221,7 +223,7 @@ final class SamizdatGenerator {
             "⚠️ THIS DOCUMENT DOES NOT EXIST. Neither do those who wrote it.",
             "⚠️ COPY AND DISTRIBUTE. Truth spreads one carbon copy at a time."
         ]
-        return warnings.randomElement() ?? warnings[0]
+        return warnings.randomElement(using: &rng) ?? warnings[0]
     }
 
     // MARK: - Date Formatting

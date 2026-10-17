@@ -199,11 +199,21 @@ final class PartyActionService {
         _ action: PartyAction,
         targetCadre: GameCharacter?,
         targetDepartment: String?,
+        targetFactionId: String? = nil,
         for game: Game,
         modelContext: ModelContext
     ) -> ExecutionResult {
+        // Tier D: character-targeted actions (senior appointments) auto-select
+        // the strongest patronage candidate when the caller passes no target,
+        // so `initiatesPromotion` actually fires. A UI target picker overrides
+        // this by passing an explicit `targetCadre`.
+        var resolvedTarget = targetCadre
+        if resolvedTarget == nil && action.targetType == .character {
+            resolvedTarget = defaultAppointmentTarget(for: game)
+        }
+
         // Validate first
-        let validation = validateAction(action, targetCadre: targetCadre, for: game)
+        let validation = validateAction(action, targetCadre: resolvedTarget, for: game)
 
         guard validation.canExecute else {
             return ExecutionResult(
@@ -225,13 +235,20 @@ final class PartyActionService {
 
         // Check if this is a multi-turn campaign
         if action.executionTurns > 1 && action.successEffects.initiatesCampaign {
-            return initiateCampaign(action, targetDepartment: targetDepartment, successChance: validation.successChance, for: game)
+            // Tier D: faction-targeted campaigns (purge_faction) lock onto a
+            // real faction at initiation — caller-supplied, or the most
+            // hostile faction when no picker provided one.
+            var resolvedFactionId: String? = nil
+            if action.targetType == .faction {
+                resolvedFactionId = targetFactionId ?? mostHostileFactionId(in: game)
+            }
+            return initiateCampaign(action, targetDepartment: targetDepartment, targetFactionId: resolvedFactionId, successChance: validation.successChance, for: game)
         }
 
         // Immediate resolution
         return resolveAction(
             action,
-            targetCadre: targetCadre,
+            targetCadre: resolvedTarget,
             targetDepartment: targetDepartment,
             successChance: validation.successChance,
             for: game,
@@ -243,6 +260,7 @@ final class PartyActionService {
     private func initiateCampaign(
         _ action: PartyAction,
         targetDepartment: String?,
+        targetFactionId: String? = nil,
         successChance: Int,
         for game: Game
     ) -> ExecutionResult {
@@ -254,6 +272,7 @@ final class PartyActionService {
             description: action.detailedDescription,
             organ: action.organ,
             targetDepartment: targetDepartment,
+            targetFactionId: targetFactionId,
             initiatedTurn: game.turnNumber,
             completionTurn: game.turnNumber + action.executionTurns,
             successChance: successChance,
@@ -271,11 +290,17 @@ final class PartyActionService {
         cooldowns.setCooldown(actionId: action.id, availableTurn: game.turnNumber + action.cooldownTurns)
         savePartyCooldowns(cooldowns, for: game)
 
+        var initiationDescription = "\(action.name) campaign initiated. Will complete in \(action.executionTurns) turn(s)."
+        if let factionId = targetFactionId,
+           let faction = game.factions.first(where: { $0.factionId == factionId }) {
+            initiationDescription = "\(action.name) campaign initiated against \(faction.name). Will complete in \(action.executionTurns) turn(s)."
+        }
+
         return ExecutionResult(
             succeeded: true,
             roll: 0,
             successChance: successChance,
-            description: "\(action.name) campaign initiated. Will complete in \(action.executionTurns) turn(s).",
+            description: initiationDescription,
             effects: PartyEffects(),
             campaignStarted: campaign,
             expulsionInitiated: false,
@@ -312,13 +337,21 @@ final class PartyActionService {
         savePartyCooldowns(cooldowns, for: game)
 
         // Generate description
-        let description = generateResultDescription(
+        var description = generateResultDescription(
             action: action,
             succeeded: succeeded,
             targetCadre: targetCadre,
             targetDepartment: targetDepartment,
             effects: effects
         )
+
+        // Tier D hook: a successful discipline inspection emits evidence
+        // against a random corrupt official into the prosecution pipeline —
+        // the party apparatus as a real investigative organ.
+        if succeeded && action.id == "discipline_inspection",
+           let inspectionSummary = emitDisciplineInspectionEvidence(for: game, using: &rng) {
+            description += " " + inspectionSummary
+        }
 
         return ExecutionResult(
             succeeded: succeeded,
@@ -463,6 +496,117 @@ final class PartyActionService {
         target.markRemovedFromPosition(reason: .retired, turn: game.turnNumber)
     }
 
+    // MARK: - Tier D Hooks (faction purge, inspection evidence, patronage targets)
+
+    /// Most hostile faction toward the player (lowest playerStanding, stable
+    /// tie-break by factionId), excluding the player's own faction. Fallback
+    /// target when the caller supplies no faction for a faction-targeted action.
+    func mostHostileFactionId(in game: Game) -> String? {
+        game.factions
+            .filter { $0.factionId != game.playerFactionId }
+            .min(by: { ($0.playerStanding, $0.factionId) < ($1.playerStanding, $1.factionId) })?
+            .factionId
+    }
+
+    /// Resolve the roster consequences of a successful `purge_faction` campaign.
+    /// Deterministic (no rng): the worst-disposition living member without an
+    /// in-flight prosecution is handed to ProsecutionPipelineService; every
+    /// member takes disposition/grudge hits that feed straight into
+    /// ConspiracyService's aggrieved-recruit pool; the faction record loses
+    /// power and standing toward the player.
+    ///
+    /// - Returns: a narrative summary to append to the campaign-completion
+    ///   description, or nil if no faction/members could be resolved.
+    private func resolveFactionPurge(factionId: String?, for game: Game) -> String? {
+        guard let purgedFactionId = factionId ?? mostHostileFactionId(in: game) else { return nil }
+
+        let members = game.characters.filter { $0.isAlive && $0.factionId == purgedFactionId }
+        guard !members.isEmpty else { return nil }
+
+        // Every member learns what a purge means. (grudgeLevel: -100..100,
+        // NEGATIVE = grudge — these hits push members toward ConspiracyService's
+        // aggrieved thresholds.)
+        for member in members {
+            member.disposition = max(-100, member.disposition - BalanceConfig.purgeFactionMemberDispositionHit)
+            member.grudgeLevel = max(-100, member.grudgeLevel - BalanceConfig.purgeFactionMemberGrudgeHit)
+        }
+
+        // The faction itself is weakened and permanently embittered.
+        let factionName: String
+        if let faction = game.factions.first(where: { $0.factionId == purgedFactionId }) {
+            faction.power = max(0, faction.power - BalanceConfig.purgeFactionPowerHit)
+            faction.playerStanding = max(0, faction.playerStanding - BalanceConfig.purgeFactionStandingHit)
+            factionName = faction.name
+        } else {
+            factionName = "The targeted faction"
+        }
+
+        let purgeFlag = "faction_purged_\(purgedFactionId)_turn_\(game.turnNumber)"
+        if !game.flags.contains(purgeFlag) {
+            game.flags.append(purgeFlag)
+        }
+
+        // Worst-disposition member without an active prosecution becomes the
+        // purge's centerpiece case.
+        let pipeline = ProsecutionPipelineService.shared
+        let candidates = members.filter { !pipeline.hasActive(for: $0.id, in: game) }
+        guard let scapegoat = candidates.min(by: {
+            ($0.disposition, $0.id.uuidString) < ($1.disposition, $1.id.uuidString)
+        }) else {
+            return "\(factionName) has been broken: \(members.count) cadres marked, though every member already faces prosecution."
+        }
+        pipeline.initiate(kind: .bureauDirective, target: scapegoat, in: game)
+        pipeline.updateStage(for: scapegoat.id, stage: .investigation, evidenceLevel: BalanceConfig.purgeFactionEvidenceLevel, in: game)
+
+        return "\(factionName) has been broken: \(scapegoat.name) is under formal investigation and \(members.count) cadres have been marked."
+    }
+
+    /// Tier D hook for `discipline_inspection`: pick a random corrupt official
+    /// (seeded rng — caller owns the live generator) and open a prosecution
+    /// against them with seeded evidence, making the party a real
+    /// investigative organ.
+    ///
+    /// - Returns: a narrative summary to append to the action result, or nil
+    ///   if no corrupt official is available to investigate.
+    private func emitDisciplineInspectionEvidence(for game: Game, using rng: inout SeededRNG) -> String? {
+        let pipeline = ProsecutionPipelineService.shared
+        let corruptOfficials = game.characters.filter { character in
+            character.isAlive &&
+            character.positionIndex != nil &&
+            character.personalityCorrupt >= BalanceConfig.disciplineInspectionCorruptThreshold &&
+            !pipeline.hasActive(for: character.id, in: game)
+        }
+        guard let target = corruptOfficials.randomElement(using: &rng) else { return nil }
+
+        pipeline.initiate(kind: .bureauDirective, target: target, in: game)
+        pipeline.updateStage(for: target.id, stage: .investigation, evidenceLevel: BalanceConfig.disciplineInspectionEvidenceLevel, in: game)
+
+        // The target knows who sent the inspectors.
+        target.disposition = max(-100, target.disposition - BalanceConfig.disciplineInspectionTargetDispositionHit)
+
+        return "Inspectors uncovered evidence of corruption by \(target.name); a formal investigation has been opened."
+    }
+
+    /// Cadres eligible for senior appointment: alive, in active service, and
+    /// holding a promotable position (below the ceiling enforced by
+    /// `initiatePromotion`). Exposed for target-picker UI.
+    func eligibleAppointmentTargets(for game: Game) -> [GameCharacter] {
+        game.characters.filter { character in
+            guard character.isAlive, character.isActive,
+                  let position = character.positionIndex else { return false }
+            return position >= 1 && position < 6
+        }
+    }
+
+    /// Deterministic default patronage target when the caller passes no
+    /// explicit cadre: the highest-disposition eligible candidate (stable
+    /// tie-break by id).
+    private func defaultAppointmentTarget(for game: Game) -> GameCharacter? {
+        eligibleAppointmentTargets(for: game).max(by: {
+            ($0.disposition, $0.id.uuidString) < ($1.disposition, $1.id.uuidString)
+        })
+    }
+
     // MARK: - Result Description
 
     /// Generate description of action result
@@ -581,9 +725,18 @@ final class PartyActionService {
 
         campaign.phase = succeeded ? .concluded : .failed
 
-        let description = succeeded
+        var description = succeeded
             ? "\(campaign.name) campaign completed successfully! Party discipline strengthened across \(campaign.organ.displayName)."
             : "\(campaign.name) campaign failed to achieve objectives. Political work has been undermined."
+
+        // Tier D hook: a successful faction purge has real roster consequences —
+        // worst-disposition member enters the prosecution pipeline, every
+        // member takes disposition/grudge hits (conspiracy fuel), and the
+        // faction itself is weakened.
+        if succeeded && campaign.actionId == "purge_faction",
+           let purgeSummary = resolveFactionPurge(factionId: campaign.targetFactionId, for: game) {
+            description += " " + purgeSummary
+        }
 
         return PartyCampaignCompletionEvent(
             campaignId: campaign.id,
@@ -633,7 +786,7 @@ final class PartyActionService {
         // Priority actions based on party/national state
         if game.eliteLoyalty < 40 && position >= 4 {
             return NPCPartyActionPlan(
-                actionId: "launch_study_campaign",
+                actionId: "launch_nationwide_campaign",
                 targetCadreId: nil,
                 priority: 70
             )
@@ -651,7 +804,7 @@ final class PartyActionService {
         // Propaganda when popular support is low
         if game.popularSupport < 40 && position >= 3 {
             return NPCPartyActionPlan(
-                actionId: "manage_local_propaganda",
+                actionId: "direct_national_propaganda",
                 targetCadreId: nil,
                 priority: 60
             )
@@ -771,6 +924,9 @@ struct PartyCampaign: Codable, Identifiable {
     let description: String
     let organ: PartyOrgan
     let targetDepartment: String?
+    /// Faction locked in at initiation for faction-targeted campaigns
+    /// (purge_faction). Optional so pre-existing saved campaigns decode as nil.
+    var targetFactionId: String? = nil
     let initiatedTurn: Int
     let completionTurn: Int
     let successChance: Int

@@ -31,7 +31,7 @@ final class StandingCommitteeMeetingService {
         let turnsSinceLastMeeting = game.turnNumber - committee.lastMeetingTurn
 
         // Crisis override: always meet if stability is critical
-        if game.stability < 25 && turnsSinceLastMeeting >= 2 {
+        if game.stability < BalanceConfig.scCrisisMeetingStabilityThreshold && turnsSinceLastMeeting >= BalanceConfig.scCrisisMeetingMinGapTurns {
             return true
         }
 
@@ -49,7 +49,7 @@ final class StandingCommitteeMeetingService {
 
         // Economic crisis -> budget/reform proposal
         // NOTE: treasury is a clamped 0-100 stat, so thresholds/effects use that scale.
-        if game.treasury < 30 || game.industrialOutput < 30 {
+        if game.treasury < BalanceConfig.scEconomicCrisisAgendaThreshold || game.industrialOutput < BalanceConfig.scEconomicCrisisAgendaThreshold {
             items.append(CommitteeAgendaItem(
                 title: "Emergency Economic Measures",
                 description: "The State Planning Commission reports critical shortfalls. Industrial output and treasury reserves demand urgent intervention from the Standing Committee.",
@@ -62,7 +62,7 @@ final class StandingCommitteeMeetingService {
         }
 
         // Food crisis
-        if game.foodSupply < 35 {
+        if game.foodSupply < BalanceConfig.scFoodCrisisAgendaThreshold {
             items.append(CommitteeAgendaItem(
                 title: "Food Supply Emergency",
                 description: "Collective farm output has fallen below acceptable levels. Rationing may be necessary. The Agricultural Ministry requests emergency procurement authority.",
@@ -75,7 +75,7 @@ final class StandingCommitteeMeetingService {
         }
 
         // Military threat -> defense proposal
-        if game.militaryLoyalty < 40 {
+        if game.militaryLoyalty < BalanceConfig.scMilitaryCrisisAgendaThreshold {
             items.append(CommitteeAgendaItem(
                 title: "Military Readiness Review",
                 description: "Reports of declining discipline and loyalty within the armed forces require committee attention. The General Staff requests increased funding and political commissar reinforcements.",
@@ -88,7 +88,7 @@ final class StandingCommitteeMeetingService {
         }
 
         // Low stability -> order restoration
-        if game.stability < 40 {
+        if game.stability < BalanceConfig.scOrderAgendaStabilityThreshold {
             items.append(CommitteeAgendaItem(
                 title: "Restoration of Public Order",
                 description: "Unrest and dissatisfaction threaten the stability of the state. The Security Ministry proposes expanded surveillance and public reassurance campaigns.",
@@ -101,7 +101,7 @@ final class StandingCommitteeMeetingService {
         }
 
         // Low international standing -> diplomatic initiative
-        if game.internationalStanding < 35 {
+        if game.internationalStanding < BalanceConfig.scDiplomaticAgendaThreshold {
             items.append(CommitteeAgendaItem(
                 title: "Diplomatic Offensive",
                 description: "Our international position has weakened considerably. The Foreign Ministry proposes a new round of bilateral negotiations and cultural exchanges to restore our standing among nations.",
@@ -114,7 +114,7 @@ final class StandingCommitteeMeetingService {
         }
 
         // Low popular support -> populist measures
-        if game.popularSupport < 35 {
+        if game.popularSupport < BalanceConfig.scPopulistAgendaThreshold {
             items.append(CommitteeAgendaItem(
                 title: "Consumer Goods Initiative",
                 description: "Public dissatisfaction is growing. The Council of Ministers proposes redirecting resources to consumer goods production to demonstrate the Party's commitment to the people's welfare.",
@@ -127,7 +127,7 @@ final class StandingCommitteeMeetingService {
         }
 
         // Low elite loyalty -> patronage/promotion measures
-        if game.eliteLoyalty < 40 {
+        if game.eliteLoyalty < BalanceConfig.scEliteLoyaltyAgendaThreshold {
             items.append(CommitteeAgendaItem(
                 title: "Cadre Rotation and Appointments",
                 description: "Loyalty among the Party elite has declined. The Organizational Department proposes a rotation of key appointments to reinforce patronage networks and reward faithful service.",
@@ -140,7 +140,7 @@ final class StandingCommitteeMeetingService {
         }
 
         // Limit to max 3 state-based items per meeting
-        return Array(items.sorted { priorityValue($0.priority) > priorityValue($1.priority) }.prefix(3))
+        return Array(items.sorted { priorityValue($0.priority) > priorityValue($1.priority) }.prefix(BalanceConfig.scMaxStateAgendaItems))
     }
 
     // MARK: - Player Actions
@@ -218,7 +218,7 @@ final class StandingCommitteeMeetingService {
             // The remaining 30% of the time their vote registers normally.
             // Net effect: ceremonial members contribute ~0.3 vote weight.
             if member.hasCeremonialRole(in: game) && vote != .abstain {
-                if Double.random(in: 0..<1, using: &rng) >= 0.3 {
+                if Double.random(in: 0..<1, using: &rng) >= BalanceConfig.ceremonialVoteWeight {
                     vote = .abstain
                 }
             }
@@ -317,7 +317,7 @@ final class StandingCommitteeMeetingService {
         }
 
         // Count hostile members (disposition < 25 toward player)
-        let hostileMembers = members.filter { $0.disposition < 25 }
+        let hostileMembers = members.filter { $0.disposition < BalanceConfig.noConfidenceHostileDispositionThreshold }
         let votingMembers = members.filter { committee.fullMemberIds.contains($0.templateId) }
         let threshold = (votingMembers.count / 2) + 1
 
@@ -360,18 +360,18 @@ final class StandingCommitteeMeetingService {
 
             // Same faction as player = more likely to defend
             if member.factionId == game.playerFactionId {
-                voteScore += 20
+                voteScore += BalanceConfig.noConfidenceSameFactionBonus
             }
 
             // Ambitious members may see opportunity in removal
-            if member.personalityAmbitious > 70 {
-                voteScore -= 15
+            if member.personalityAmbitious > BalanceConfig.noConfidenceAmbitionThreshold {
+                voteScore -= BalanceConfig.noConfidenceAmbitionPenalty
             }
 
             // Random variance
             voteScore += Int.random(in: -10...10, using: &rng)
 
-            if voteScore >= 50 {
+            if voteScore >= BalanceConfig.noConfidenceDefendCutoff {
                 votesAgainstRemoval += 1  // Defend player
             } else {
                 votesForRemoval += 1      // Remove player
@@ -475,14 +475,14 @@ final class StandingCommitteeMeetingService {
         if let sponsorId = item.sponsorId,
            let sponsor = game.characters.first(where: { $0.templateId == sponsorId }),
            sponsor.factionId == member.factionId {
-            voteScore += 20
+            voteScore += BalanceConfig.scSponsorFactionVoteBonus
         }
 
         // OPPOSING faction to sponsor? Push against
         if let sponsorId = item.sponsorId,
            let sponsor = game.characters.first(where: { $0.templateId == sponsorId }),
            sponsor.factionId != member.factionId && sponsor.factionId != nil {
-            voteScore -= 10  // Inter-faction rivalry creates opposition
+            voteScore -= BalanceConfig.scRivalFactionVotePenalty  // Inter-faction rivalry creates opposition
         }
 
         // Category alignment with personality — also creates opposition for misaligned members
@@ -535,9 +535,9 @@ final class StandingCommitteeMeetingService {
         let variance = game.turnNumber < 5 ? Int.random(in: -8...8, using: &rng) : Int.random(in: -6...6, using: &rng)
         voteScore += variance
 
-        if voteScore > 55 {
+        if voteScore > BalanceConfig.scVoteForThreshold {
             return .for
-        } else if voteScore < 45 {
+        } else if voteScore < BalanceConfig.scVoteAgainstThreshold {
             return .against
         } else {
             return .abstain

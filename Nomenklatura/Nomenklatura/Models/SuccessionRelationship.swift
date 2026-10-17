@@ -40,8 +40,10 @@ final class SuccessionRelationship {
         protegeId: UUID,
         protegeName: String,
         protegeTitle: String? = nil,
-        turnsActive: Int = 1,
-        mentorshipType: MentorshipType = .informal
+        mentorshipType: MentorshipType = .informal,
+        protegeAmbition: Int = 50,
+        protegeCompetence: Int = 50,
+        protegeLoyalty: Int = 50
     ) {
         self.id = UUID()
         self.mentorId = mentorId
@@ -49,23 +51,20 @@ final class SuccessionRelationship {
         self.protegeName = protegeName
         self.protegeTitle = protegeTitle
         self.strength = 30
-        self.turnsActive = turnsActive
+        self.turnsActive = 0
         self.mentorshipType = mentorshipType.rawValue
-
-        // Default protege attributes
-        self.protegeAmbition = Int.random(in: 40...70)
-        self.protegeCompetence = Int.random(in: 40...70)
-        self.protegeLoyalty = Int.random(in: 40...60)
-
-        self.lastMentoringTurn = 1
+        self.protegeAmbition = protegeAmbition
+        self.protegeCompetence = protegeCompetence
+        self.protegeLoyalty = protegeLoyalty
+        self.lastMentoringTurn = 0
         self.neglectCounter = 0
-
         self.isActive = true
         self.becameRival = false
+        self.becameRivalTurn = nil
     }
 
     /// Process a turn for this relationship
-    func processTurn(currentTurn: Int) {
+    func processTurn(currentTurn: Int, using rng: inout SeededRNG) {
         turnsActive += 1
 
         // Check for neglect
@@ -81,7 +80,7 @@ final class SuccessionRelationship {
         }
 
         // Natural ambition growth
-        if Int.random(in: 1...100) <= 20 {
+        if Int.random(in: 1...100, using: &rng) <= 20 {
             protegeAmbition = min(100, protegeAmbition + 5)
         }
     }

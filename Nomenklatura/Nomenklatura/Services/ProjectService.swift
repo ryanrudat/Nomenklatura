@@ -28,6 +28,7 @@ class ProjectService {
         completionEffects: [String: Int] = [:],
         keywords: [String] = []
     ) {
+        var rng = game.rng
         let project = PendingProject(
             projectType: projectType,
             title: title,
@@ -36,107 +37,16 @@ class ProjectService {
             responsibleCharacterName: responsibleCharacter,
             initiatingScenarioId: scenarioId,
             completionEffects: completionEffects,
-            keywords: keywords
+            keywords: keywords,
+            using: &rng
         )
+        game.rng = rng
 
         game.addProject(project)
 
         #if DEBUG
         print("[ProjectService] Created project: \(title) (completes turn \(project.targetCompletionTurn))")
         #endif
-    }
-
-    /// Detect if a choice description suggests a long-term project
-    /// Returns project info if detected, nil otherwise
-    func detectProjectFromChoice(_ choiceDescription: String) -> DetectedProject? {
-        let lowercased = choiceDescription.lowercased()
-
-        // Construction patterns
-        let constructionPatterns = [
-            "build", "construct", "erect", "establish", "create facility",
-            "new factory", "new building", "sports complex", "housing project",
-            "infrastructure", "railway", "road construction"
-        ]
-
-        if constructionPatterns.contains(where: { lowercased.contains($0) }) {
-            return DetectedProject(
-                type: .construction,
-                suggestedDuration: Int.random(in: 4...8),
-                keywords: ["construction", "building"]
-            )
-        }
-
-        // Reform patterns
-        let reformPatterns = [
-            "reform", "reorganize", "restructure", "modernize",
-            "policy change", "new regulation", "institutional change"
-        ]
-
-        if reformPatterns.contains(where: { lowercased.contains($0) }) {
-            return DetectedProject(
-                type: .reform,
-                suggestedDuration: Int.random(in: 3...5),
-                keywords: ["reform", "policy"]
-            )
-        }
-
-        // Investigation patterns
-        let investigationPatterns = [
-            "investigate", "inquiry", "examine", "probe",
-            "audit", "review thoroughly", "look into"
-        ]
-
-        if investigationPatterns.contains(where: { lowercased.contains($0) }) {
-            return DetectedProject(
-                type: .investigation,
-                suggestedDuration: Int.random(in: 2...4),
-                keywords: ["investigation", "security"]
-            )
-        }
-
-        // Industrial patterns
-        let industrialPatterns = [
-            "factory", "industrial", "production line",
-            "manufacturing", "steel mill", "power plant"
-        ]
-
-        if industrialPatterns.contains(where: { lowercased.contains($0) }) {
-            return DetectedProject(
-                type: .industrialProject,
-                suggestedDuration: Int.random(in: 4...8),
-                keywords: ["industrial", "production"]
-            )
-        }
-
-        // Military patterns
-        let militaryPatterns = [
-            "military operation", "deploy", "campaign",
-            "mobilize", "military exercise"
-        ]
-
-        if militaryPatterns.contains(where: { lowercased.contains($0) }) {
-            return DetectedProject(
-                type: .militaryOperation,
-                suggestedDuration: Int.random(in: 3...6),
-                keywords: ["military", "operation"]
-            )
-        }
-
-        // Diplomatic patterns
-        let diplomaticPatterns = [
-            "negotiate", "treaty", "diplomatic",
-            "agreement", "summit", "delegation"
-        ]
-
-        if diplomaticPatterns.contains(where: { lowercased.contains($0) }) {
-            return DetectedProject(
-                type: .diplomaticProcess,
-                suggestedDuration: Int.random(in: 2...5),
-                keywords: ["diplomatic", "foreign"]
-            )
-        }
-
-        return nil
     }
 
     // MARK: - Project Progression
@@ -225,8 +135,10 @@ class ProjectService {
         let project = completion.project
 
         // Create completion narrative
+        var rng = game.rng
+        defer { game.rng = rng }
         let narrativeOptions = generateCompletionNarratives(for: project)
-        let narrative = narrativeOptions.randomElement() ?? "The \(project.title) has been \(project.projectType.completionVerb)."
+        let narrative = narrativeOptions.randomElement(using: &rng) ?? "The \(project.title) has been \(project.projectType.completionVerb)."
 
         // Generate event
         var event = DynamicEvent(
@@ -353,12 +265,6 @@ class ProjectService {
 }
 
 // MARK: - Supporting Types
-
-struct DetectedProject {
-    let type: ProjectType
-    let suggestedDuration: Int
-    let keywords: [String]
-}
 
 struct ProjectCompletion {
     let project: PendingProject

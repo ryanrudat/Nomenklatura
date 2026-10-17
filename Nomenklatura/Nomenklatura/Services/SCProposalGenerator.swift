@@ -24,6 +24,9 @@ struct SCProposalGenerator {
     static func generateProposals(game: Game) -> [SCProposalResult] {
         guard let committee = game.standingCommittee else { return [] }
 
+        var rng = game.rng
+        defer { game.rng = rng }
+
         var results: [SCProposalResult] = []
 
         // Track titles used this turn to prevent duplicate proposals
@@ -36,11 +39,11 @@ struct SCProposalGenerator {
 
         for memberId in committee.memberIds {
             guard let member = game.characters.first(where: { $0.templateId == memberId && $0.isAlive }),
-                  shouldProposeThisTurn(member: member, committee: committee, game: game) else {
+                  shouldProposeThisTurn(member: member, committee: committee, game: game, rng: &rng) else {
                 continue
             }
 
-            if let proposal = generateProposal(for: member, committee: committee, game: game, excludeTitles: usedTitlesThisTurn) {
+            if let proposal = generateProposal(for: member, committee: committee, game: game, excludeTitles: usedTitlesThisTurn, rng: &rng) {
                 // Mark title as used for subsequent iterations
                 usedTitlesThisTurn.insert(proposal.title)
                 // Submit to committee agenda
@@ -80,7 +83,7 @@ struct SCProposalGenerator {
 
         // Ensure at least one proposal per turn for immersive committee activity
         if results.isEmpty && game.turnNumber > 2 {
-            if let guaranteedProposal = generateGuaranteedProposal(committee: committee, game: game, excludeTitles: usedTitlesThisTurn) {
+            if let guaranteedProposal = generateGuaranteedProposal(committee: committee, game: game, excludeTitles: usedTitlesThisTurn, rng: &rng) {
                 results.append(guaranteedProposal)
             }
         }
@@ -96,10 +99,13 @@ struct SCProposalGenerator {
     static func generateNonProposalActions(game: Game) -> [SCPoliticalAction] {
         guard let committee = game.standingCommittee else { return [] }
 
+        var rng = game.rng
+        defer { game.rng = rng }
+
         var actions: [SCPoliticalAction] = []
 
         // Low base chance per turn (5%) - these are dramatic events
-        guard Int.random(in: 1...100) <= 8 else { return [] }
+        guard Int.random(in: 1...100, using: &rng) <= 8 else { return [] }
 
         // Exclude ceremonial-role members from initiating dramatic moves.
         // A sidelined character isn't going to start coalition fights or
@@ -115,22 +121,22 @@ struct SCProposalGenerator {
         // Check for various non-proposal actions
 
         // 1. SC member attacks another member (based on grudges)
-        if let attackAction = checkSCMemberAttack(members: members, game: game) {
+        if let attackAction = checkSCMemberAttack(members: members, game: game, rng: &rng) {
             actions.append(attackAction)
         }
 
         // 2. Resignation threat (under pressure or frustrated)
-        if let resignAction = checkResignationThreat(members: members, game: game) {
+        if let resignAction = checkResignationThreat(members: members, game: game, rng: &rng) {
             actions.append(resignAction)
         }
 
         // 3. Voting bloc formation
-        if let blocAction = checkVotingBlocFormation(members: members, game: game) {
+        if let blocAction = checkVotingBlocFormation(members: members, game: game, rng: &rng) {
             actions.append(blocAction)
         }
 
         // 4. Backroom deal (if player has high network)
-        if game.network >= 50, let dealAction = checkBackroomDeal(members: members, game: game) {
+        if game.network >= 50, let dealAction = checkBackroomDeal(members: members, game: game, rng: &rng) {
             actions.append(dealAction)
         }
 
@@ -139,7 +145,7 @@ struct SCProposalGenerator {
     }
 
     /// Check if an SC member attacks another based on grudges
-    private static func checkSCMemberAttack(members: [GameCharacter], game: Game) -> SCPoliticalAction? {
+    private static func checkSCMemberAttack(members: [GameCharacter], game: Game, rng: inout SeededRNG) -> SCPoliticalAction? {
         // Find members with grudges against other SC members
         for attacker in members {
             for target in members where attacker.id != target.id {
@@ -151,7 +157,7 @@ struct SCProposalGenerator {
                 }) {
                     // Ruthless attackers are more likely to strike
                     let attackChance = (attacker.personalityRuthless / 3) + (relationship.grudgeLevel / 4)
-                    guard Int.random(in: 1...100) <= attackChance else { continue }
+                    guard Int.random(in: 1...100, using: &rng) <= attackChance else { continue }
 
                     let attackTypes: [(String, String, SCVisibilityLevel)] = [
                         ("Confrontation in Committee",
@@ -168,7 +174,7 @@ struct SCProposalGenerator {
                          .secret)
                     ]
 
-                    guard let attack = attackTypes.randomElement() else { continue }
+                    guard let attack = attackTypes.randomElement(using: &rng) else { continue }
 
                     return SCPoliticalAction(
                         actionType: .scAttack,
@@ -185,7 +191,7 @@ struct SCProposalGenerator {
     }
 
     /// Check if an SC member threatens resignation
-    private static func checkResignationThreat(members: [GameCharacter], game: Game) -> SCPoliticalAction? {
+    private static func checkResignationThreat(members: [GameCharacter], game: Game, rng: inout SeededRNG) -> SCPoliticalAction? {
         for member in members {
             // Conditions for resignation threat:
             // - Under investigation
@@ -217,7 +223,7 @@ struct SCProposalGenerator {
                 }
             }
 
-            guard threatChance > 0 && Int.random(in: 1...100) <= threatChance else { continue }
+            guard threatChance > 0 && Int.random(in: 1...100, using: &rng) <= threatChance else { continue }
 
             let threatTypes: [(String, String, SCVisibilityLevel)] = [
                 ("Resignation Threat",
@@ -231,7 +237,7 @@ struct SCProposalGenerator {
                  .secret)
             ]
 
-            guard let threat = threatTypes.randomElement() else { continue }
+            guard let threat = threatTypes.randomElement(using: &rng) else { continue }
 
             return SCPoliticalAction(
                 actionType: .resignationThreat,
@@ -245,7 +251,7 @@ struct SCProposalGenerator {
     }
 
     /// Check for voting bloc formation
-    private static func checkVotingBlocFormation(members: [GameCharacter], game: Game) -> SCPoliticalAction? {
+    private static func checkVotingBlocFormation(members: [GameCharacter], game: Game, rng: inout SeededRNG) -> SCPoliticalAction? {
         // Find members of the same faction
         var factionMembers: [String: [GameCharacter]] = [:]
         for member in members {
@@ -259,7 +265,7 @@ struct SCProposalGenerator {
             guard let faction = game.factions.first(where: { $0.factionId == factionId }) else { continue }
 
             // 10% chance if faction has multiple SC members
-            guard Int.random(in: 1...100) <= 10 else { continue }
+            guard Int.random(in: 1...100, using: &rng) <= 10 else { continue }
 
             guard let leadMember = factionMemberList.first else { continue }
             let otherMembers = factionMemberList.dropFirst().map { $0.name }.joined(separator: " and ")
@@ -277,14 +283,14 @@ struct SCProposalGenerator {
     }
 
     /// Check for backroom deals (high network reveals these)
-    private static func checkBackroomDeal(members: [GameCharacter], game: Game) -> SCPoliticalAction? {
+    private static func checkBackroomDeal(members: [GameCharacter], game: Game, rng: inout SeededRNG) -> SCPoliticalAction? {
         guard members.count >= 2 else { return nil }
 
         // 15% chance if player has network >= 50
-        guard Int.random(in: 1...100) <= 15 else { return nil }
+        guard Int.random(in: 1...100, using: &rng) <= 15 else { return nil }
 
-        guard let member1 = members.randomElement(),
-              let member2 = members.filter({ $0.id != member1.id }).randomElement() else {
+        guard let member1 = members.randomElement(using: &rng),
+              let member2 = members.filter({ $0.id != member1.id }).randomElement(using: &rng) else {
             return nil
         }
 
@@ -299,7 +305,7 @@ struct SCProposalGenerator {
              "A trusted source reports that \(member1.name) and \(member2.name) have reached a secret understanding regarding committee business. Details are sparse, but your source believes it involves upcoming personnel decisions.")
         ]
 
-        guard let deal = deals.randomElement() else { return nil }
+        guard let deal = deals.randomElement(using: &rng) else { return nil }
 
         return SCPoliticalAction(
             actionType: .backroomDeal,
@@ -312,7 +318,7 @@ struct SCProposalGenerator {
     }
 
     /// Generate a guaranteed proposal when no NPC proposed this turn
-    private static func generateGuaranteedProposal(committee: StandingCommittee, game: Game, excludeTitles: Set<String>) -> SCProposalResult? {
+    private static func generateGuaranteedProposal(committee: StandingCommittee, game: Game, excludeTitles: Set<String>, rng: inout SeededRNG) -> SCProposalResult? {
         // Pick a random SC member to generate a routine proposal.
         // Filter out ceremonial-role members (Co-opt Rival "Promote Sideways"
         // path) — falling back to them here would let a sidelined character
@@ -321,7 +327,7 @@ struct SCProposalGenerator {
             game.characters.first(where: { $0.templateId == memberId && $0.isAlive })
         }.filter { !$0.hasCeremonialRole(in: game) }
 
-        guard let member = eligibleMembers.randomElement() else { return nil }
+        guard let member = eligibleMembers.randomElement(using: &rng) else { return nil }
 
         // Generate a routine proposal from expanded pool
         let routineProposals: [ProposalContent] = [
@@ -393,7 +399,7 @@ struct SCProposalGenerator {
 
         // Filter out already-used titles
         let available = routineProposals.filter { !excludeTitles.contains($0.title) }
-        guard let proposal = available.randomElement() else { return nil }
+        guard let proposal = available.randomElement(using: &rng) else { return nil }
 
         StandingCommitteeService.shared.submitAgendaItem(
             to: committee,
@@ -425,7 +431,7 @@ struct SCProposalGenerator {
     // MARK: - Proposal Decision Logic
 
     /// Determine if an NPC should propose this turn
-    private static func shouldProposeThisTurn(member: GameCharacter, committee: StandingCommittee, game: Game) -> Bool {
+    private static func shouldProposeThisTurn(member: GameCharacter, committee: StandingCommittee, game: Game, rng: inout SeededRNG) -> Bool {
         // Base 25% chance - high enough for active committee feel
         var chance = 25
 
@@ -470,48 +476,48 @@ struct SCProposalGenerator {
         // them.
         if member.hasCeremonialRole(in: game) {
             chance = Int((Double(chance) * 0.2).rounded())
-            return Int.random(in: 1...100) <= max(chance, 1)
+            return Int.random(in: 1...100, using: &rng) <= max(chance, 1)
         }
 
-        return Int.random(in: 1...100) <= max(chance, 5)
+        return Int.random(in: 1...100, using: &rng) <= max(chance, 5)
     }
 
     /// Generate a proposal based on character's situation
-    private static func generateProposal(for member: GameCharacter, committee: StandingCommittee, game: Game, excludeTitles: Set<String>) -> ProposalContent? {
+    private static func generateProposal(for member: GameCharacter, committee: StandingCommittee, game: Game, excludeTitles: Set<String>, rng: inout SeededRNG) -> ProposalContent? {
         // Priority order for proposal generation:
 
         // 1. Crisis response (if stability < 30)
         if game.stability < 30 {
-            if let crisis = generateCrisisProposal(member: member, game: game, excludeTitles: excludeTitles) {
+            if let crisis = generateCrisisProposal(member: member, game: game, excludeTitles: excludeTitles, rng: &rng) {
                 return crisis
             }
         }
 
         // 2. Faction protection (if faction losing)
-        if let factionProposal = generateFactionProtectionProposal(member: member, game: game, excludeTitles: excludeTitles) {
+        if let factionProposal = generateFactionProtectionProposal(member: member, game: game, excludeTitles: excludeTitles, rng: &rng) {
             return factionProposal
         }
 
         // 3. Succession law change (faction interests, elderly leader, ambitious NPC)
         // 15% base chance when conditions are met
-        if Int.random(in: 1...100) <= 15 {
-            if let successionProposal = generateSuccessionProposal(member: member, game: game, excludeTitles: excludeTitles) {
+        if Int.random(in: 1...100, using: &rng) <= 15 {
+            if let successionProposal = generateSuccessionProposal(member: member, game: game, excludeTitles: excludeTitles, rng: &rng) {
                 return successionProposal
             }
         }
 
         // 4. Goal advancement (active NPC goals)
-        if let goalProposal = generateGoalDrivenProposal(member: member, game: game, excludeTitles: excludeTitles) {
+        if let goalProposal = generateGoalDrivenProposal(member: member, game: game, excludeTitles: excludeTitles, rng: &rng) {
             return goalProposal
         }
 
         // 5. Opportunistic (random beneficial proposal)
-        return generateOpportunisticProposal(member: member, game: game, excludeTitles: excludeTitles)
+        return generateOpportunisticProposal(member: member, game: game, excludeTitles: excludeTitles, rng: &rng)
     }
 
     // MARK: - Crisis Proposals
 
-    private static func generateCrisisProposal(member: GameCharacter, game: Game, excludeTitles: Set<String>) -> ProposalContent? {
+    private static func generateCrisisProposal(member: GameCharacter, game: Game, excludeTitles: Set<String>, rng: inout SeededRNG) -> ProposalContent? {
         var crisisProposals: [ProposalContent] = []
 
         // Economic crisis options (3 variants)
@@ -636,12 +642,12 @@ struct SCProposalGenerator {
 
         // Filter out already-used titles and select randomly
         let available = crisisProposals.filter { !excludeTitles.contains($0.title) }
-        return available.randomElement()
+        return available.randomElement(using: &rng)
     }
 
     // MARK: - Faction Protection Proposals
 
-    private static func generateFactionProtectionProposal(member: GameCharacter, game: Game, excludeTitles: Set<String>) -> ProposalContent? {
+    private static func generateFactionProtectionProposal(member: GameCharacter, game: Game, excludeTitles: Set<String>, rng: inout SeededRNG) -> ProposalContent? {
         guard let factionId = member.factionId,
               let faction = game.factions.first(where: { $0.factionId == factionId }),
               faction.power < 45 else {
@@ -801,12 +807,12 @@ struct SCProposalGenerator {
 
         // Filter out already-used titles
         let available = proposals.filter { !excludeTitles.contains($0.title) }
-        return available.randomElement()
+        return available.randomElement(using: &rng)
     }
 
     // MARK: - Goal-Driven Proposals
 
-    private static func generateGoalDrivenProposal(member: GameCharacter, game: Game, excludeTitles: Set<String>) -> ProposalContent? {
+    private static func generateGoalDrivenProposal(member: GameCharacter, game: Game, excludeTitles: Set<String>, rng: inout SeededRNG) -> ProposalContent? {
         // Check member's active goals
         let goals = member.npcGoals.filter { $0.isActive }
         var candidates: [ProposalContent] = []
@@ -997,12 +1003,12 @@ struct SCProposalGenerator {
 
         // Filter out already-used titles
         let available = candidates.filter { !excludeTitles.contains($0.title) }
-        return available.randomElement()
+        return available.randomElement(using: &rng)
     }
 
     // MARK: - Opportunistic Proposals
 
-    private static func generateOpportunisticProposal(member: GameCharacter, game: Game, excludeTitles: Set<String>) -> ProposalContent? {
+    private static func generateOpportunisticProposal(member: GameCharacter, game: Game, excludeTitles: Set<String>, rng: inout SeededRNG) -> ProposalContent? {
         // Generate based on current game state opportunities
         var opportunities: [ProposalContent] = []
 
@@ -1174,14 +1180,14 @@ struct SCProposalGenerator {
 
         // Filter out already-used titles
         let available = opportunities.filter { !excludeTitles.contains($0.title) }
-        return available.randomElement()
+        return available.randomElement(using: &rng)
     }
 
     // MARK: - Succession Law Proposals
 
     /// Generate proposals to change the leadership succession law
     /// Triggers: elderly leader, faction interests, ambitious NPCs, recent succession failures
-    private static func generateSuccessionProposal(member: GameCharacter, game: Game, excludeTitles: Set<String>) -> ProposalContent? {
+    private static func generateSuccessionProposal(member: GameCharacter, game: Game, excludeTitles: Set<String>, rng: inout SeededRNG) -> ProposalContent? {
         let currentMode = SuccessionLawService.shared.getCurrentMode(game: game)
 
         // Check trigger conditions
@@ -1227,7 +1233,7 @@ struct SCProposalGenerator {
         }
 
         // 4. Low probability base chance for variety
-        if !shouldPropose && Int.random(in: 1...100) <= 5 {
+        if !shouldPropose && Int.random(in: 1...100, using: &rng) <= 5 {
             shouldPropose = true
         }
 
@@ -1341,7 +1347,7 @@ struct SCProposalGenerator {
 
         // Filter out already-used titles
         let available = candidates.filter { !excludeTitles.contains($0.title) }
-        return available.randomElement()
+        return available.randomElement(using: &rng)
     }
 
     /// Suggest succession mode based on member's personality and faction

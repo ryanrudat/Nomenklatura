@@ -301,22 +301,6 @@ final class ForeignCountry {
         EconomicSystemType(rawValue: economicSystem) ?? .freeMarket
     }
 
-    /// Default economic system based on government type
-    var defaultEconomicSystem: EconomicSystemType {
-        switch governmentType {
-        case .communistState:
-            return .commandEconomy
-        case .socialistRepublic:
-            return .marketSocialism
-        case .liberalDemocracy, .constitutionalMonarchy:
-            return .freeMarket
-        case .authoritarianRepublic, .militaryJunta:
-            return .cronyCapitalism
-        case .absoluteMonarchy, .theocracy:
-            return .cronyCapitalism
-        }
-    }
-
     /// Whether this country is in economic crisis
     var hasEconomicCrisis: Bool {
         countryInflationRate >= 40 ||
@@ -408,44 +392,6 @@ final class ForeignCountry {
 
     // MARK: - Economic Methods
 
-    /// Set economic system based on government type
-    func initializeEconomicSystem() {
-        economicSystem = defaultEconomicSystem.rawValue
-
-        // Set initial economic indicators based on system
-        switch currentEconomicSystem {
-        case .commandEconomy:
-            gdpGrowth = Int.random(in: 2...5)
-            countryInflationRate = Int.random(in: 3...8)
-            countryUnemploymentRate = Int.random(in: 1...4) // Low official unemployment
-            economicReformTendency = Int.random(in: 10...30)
-
-        case .marketSocialism:
-            gdpGrowth = Int.random(in: 4...8)
-            countryInflationRate = Int.random(in: 5...12)
-            countryUnemploymentRate = Int.random(in: 3...7)
-            economicReformTendency = Int.random(in: 20...50)
-
-        case .mixedEconomy:
-            gdpGrowth = Int.random(in: 3...6)
-            countryInflationRate = Int.random(in: 4...10)
-            countryUnemploymentRate = Int.random(in: 4...8)
-            economicReformTendency = Int.random(in: 30...60)
-
-        case .freeMarket:
-            gdpGrowth = Int.random(in: 2...7)
-            countryInflationRate = Int.random(in: 3...12)
-            countryUnemploymentRate = Int.random(in: 5...12)
-            economicReformTendency = Int.random(in: 20...50)
-
-        case .cronyCapitalism:
-            gdpGrowth = Int.random(in: 1...4)
-            countryInflationRate = Int.random(in: 8...20)
-            countryUnemploymentRate = Int.random(in: 8...15)
-            economicReformTendency = Int.random(in: 15...40)
-        }
-    }
-
     /// Apply GDP growth change
     func applyGDPGrowthChange(_ change: Int) {
         let previousGrowth = gdpGrowth
@@ -491,12 +437,12 @@ final class ForeignCountry {
     }
 
     /// Calculate potential GDP growth based on economic system
-    func calculateBaseGrowth() -> Int {
+    func calculateBaseGrowth(using rng: inout SeededRNG) -> Int {
         let baseRate = currentEconomicSystem.baseGrowthRate
         let volatility = currentEconomicSystem.volatility
 
         // Random variation based on volatility
-        let variation = Int.random(in: -(volatility / 20)...(volatility / 20))
+        let variation = Int.random(in: -(volatility / 20)...(volatility / 20), using: &rng)
 
         return Int(baseRate) + variation
     }
@@ -517,18 +463,18 @@ final class ForeignCountry {
     }
 
     /// Process economic turn for this country
-    func processEconomicTurn() {
+    func processEconomicTurn(using rng: inout SeededRNG) {
         // Update GDP growth
-        let newGrowth = calculateBaseGrowth()
+        let newGrowth = calculateBaseGrowth(using: &rng)
         applyGDPGrowthChange(newGrowth - gdpGrowth)
 
         // Inflation tends toward system tendency
         let targetInflation = currentEconomicSystem.inflationTendency
         let inflationDrift = (targetInflation - countryInflationRate) / 10
-        applyInflationChange(inflationDrift + Int.random(in: -2...2))
+        applyInflationChange(inflationDrift + Int.random(in: -2...2, using: &rng))
 
         // Unemployment fluctuation
-        let unemploymentChange = Int.random(in: -2...2)
+        let unemploymentChange = Int.random(in: -2...2, using: &rng)
         applyUnemploymentChange(unemploymentChange)
 
         // Update reform tendency based on economic performance

@@ -15,6 +15,9 @@
 		A1B2C3D4E5F6A7B8C9D0E1F2 /* RivalMoveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E2D3C4B5A69788970605F4 /* RivalMoveTests.swift */; };
 		D7E8F9A0B1C2D3E4F5A6B7C8 /* SettingsViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8F9A0B1C2D3E4F5A6B7C8D9 /* SettingsViewTests.swift */; };
 		DAF262D294D3B9D335B64764 /* RegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70CFCFFCF3E5F45A157E099 /* RegressionTests.swift */; };
+		B10151A7C4D2E3F5A6B7C8D9 /* SimulationHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20151A7C4D2E3F5A6B7C8D9 /* SimulationHarness.swift */; };
+		B30151A7C4D2E3F5A6B7C8D9 /* SimulationBalanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40151A7C4D2E3F5A6B7C8D9 /* SimulationBalanceTests.swift */; };
+		B50151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -38,6 +41,9 @@
 		E8F9A0B1C2D3E4F5A6B7C8D9 /* SettingsViewTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsViewTests.swift; sourceTree = "<group>"; };
 		F1E2D3C4B5A69788970605F4 /* RivalMoveTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RivalMoveTests.swift; sourceTree = "<group>"; };
 		F6412BD521F440CC459083DE /* DeterminismTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeterminismTests.swift; sourceTree = "<group>"; };
+		B20151A7C4D2E3F5A6B7C8D9 /* SimulationHarness.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SimulationHarness.swift; sourceTree = "<group>"; };
+		B40151A7C4D2E3F5A6B7C8D9 /* SimulationBalanceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SimulationBalanceTests.swift; sourceTree = "<group>"; };
+		B60151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TierDHookTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -112,6 +118,9 @@
 				F6412BD521F440CC459083DE /* DeterminismTests.swift */,
 				9F8E7D6C5B4A392817065F4E /* EconomyVerificationTests.swift */,
 				E8F9A0B1C2D3E4F5A6B7C8D9 /* SettingsViewTests.swift */,
+				B20151A7C4D2E3F5A6B7C8D9 /* SimulationHarness.swift */,
+				B40151A7C4D2E3F5A6B7C8D9 /* SimulationBalanceTests.swift */,
+				B60151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift */,
 			);
 			path = NomenklaturaTests;
 			sourceTree = "<group>";
@@ -228,6 +237,9 @@
 				145BA4D387508B2584465954 /* DeterminismTests.swift in Sources */,
 				1A2B3C4D5E6F708192A3B4C5 /* EconomyVerificationTests.swift in Sources */,
 				D7E8F9A0B1C2D3E4F5A6B7C8 /* SettingsViewTests.swift in Sources */,
+				B10151A7C4D2E3F5A6B7C8D9 /* SimulationHarness.swift in Sources */,
+				B30151A7C4D2E3F5A6B7C8D9 /* SimulationBalanceTests.swift in Sources */,
+				B50151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -109,6 +109,32 @@ class DiplomaticActionService {
             }
         }
 
+        // Sanction/occupation actions and their reciprocals need matching
+        // persistent state — you cannot lift sanctions that don't exist or
+        // sanction the same country twice.
+        if let country = targetCountry {
+            switch action.id {
+            case "declare_sanctions":
+                if game.sanctionedCountryIds.contains(country.countryId) {
+                    return .failure("\(country.name) is already under sanctions")
+                }
+            case "lift_sanctions":
+                if !game.sanctionedCountryIds.contains(country.countryId) {
+                    return .failure("No active sanctions against \(country.name)")
+                }
+            case "authorize_intervention":
+                if game.activeOccupations.contains(where: { $0.countryId == country.countryId }) {
+                    return .failure("Forces are already committed in \(country.name)")
+                }
+            case "withdraw_forces":
+                if !game.activeOccupations.contains(where: { $0.countryId == country.countryId }) {
+                    return .failure("No forces deployed in \(country.name)")
+                }
+            default:
+                break
+            }
+        }
+
         // Check treasury cost
         if action.successEffects.treasuryCost > 0 {
             guard game.treasury >= action.successEffects.treasuryCost else {
@@ -168,7 +194,8 @@ class DiplomaticActionService {
             }
 
             // Intelligence level affects covert actions
-            if action.id.contains("espionage") || action.id.contains("intel") {
+            // (backchannel absorbed request_intel's covert-intel niche)
+            if action.id == "authorize_backchannel" {
                 let intelBonus = country.ourIntelligenceAssets / 10
                 chance += intelBonus
             }
@@ -312,6 +339,23 @@ class DiplomaticActionService {
             triggeredEvents.append("treaty_created_\(treatyType.rawValue)")
         }
 
+        // Handle treaty abrogation: withdrawing must actually terminate the
+        // treaty, otherwise the player pays the relations penalty while the
+        // treaty's per-turn benefits persist (and the action stays repeatable
+        // against the same treaty forever).
+        if succeeded, action.targetType == .treaty, let country = targetCountry,
+           let treaty = country.treaties.first {
+            country.removeTreaty(id: treaty.id)
+            triggeredEvents.append("treaty_abrogated_\(treaty.type.rawValue)")
+        }
+
+        // Sanctions and interventions create persistent state that is read
+        // back every turn by processOngoingDiplomaticStates; the lift/withdraw
+        // reciprocals tear it down.
+        if succeeded, let country = targetCountry {
+            applyOngoingStateTransitions(for: action, country: country, game: game, triggeredEvents: &triggeredEvents)
+        }
+
         // Handle event triggering
         if let eventId = effects.triggersEvent {
             triggeredEvents.append(eventId)
@@ -384,6 +428,62 @@ class DiplomaticActionService {
         }
     }
 
+    /// Apply persistent-state transitions for sanctions and interventions.
+    /// `declare_sanctions` / `authorize_intervention` open a ledger entry that
+    /// processOngoingDiplomaticStates drains every turn; `lift_sanctions` /
+    /// `withdraw_forces` close it (and clear the shared game flag once the
+    /// last entry is gone).
+    private func applyOngoingStateTransitions(
+        for action: DiplomaticAction,
+        country: ForeignCountry,
+        game: Game,
+        triggeredEvents: inout [String]
+    ) {
+        switch action.id {
+        case "declare_sanctions":
+            var sanctioned = game.sanctionedCountryIds
+            if !sanctioned.contains(country.countryId) {
+                sanctioned.append(country.countryId)
+                game.sanctionedCountryIds = sanctioned
+            }
+            triggeredEvents.append("sanctions_imposed_\(country.countryId)")
+
+        case "lift_sanctions":
+            var sanctioned = game.sanctionedCountryIds
+            sanctioned.removeAll { $0 == country.countryId }
+            game.sanctionedCountryIds = sanctioned
+            if sanctioned.isEmpty {
+                game.flags.removeAll { $0 == "sanctions_active" }
+            }
+            triggeredEvents.append("sanctions_lifted_\(country.countryId)")
+
+        case "authorize_intervention":
+            var occupations = game.activeOccupations
+            if !occupations.contains(where: { $0.countryId == country.countryId }) {
+                occupations.append(MilitaryOccupation(
+                    countryId: country.countryId,
+                    countryName: country.name,
+                    startedTurn: game.turnNumber,
+                    decisionTurn: game.turnNumber + BalanceConfig.interventionOccupationTurns
+                ))
+                game.activeOccupations = occupations
+            }
+            triggeredEvents.append("occupation_started_\(country.countryId)")
+
+        case "withdraw_forces":
+            var occupations = game.activeOccupations
+            occupations.removeAll { $0.countryId == country.countryId }
+            game.activeOccupations = occupations
+            if occupations.isEmpty {
+                game.flags.removeAll { $0 == "military_intervention" }
+            }
+            triggeredEvents.append("forces_withdrawn_\(country.countryId)")
+
+        default:
+            break
+        }
+    }
+
     /// Create a treaty with a foreign country
     private func createTreaty(type: TreatyType, with country: ForeignCountry, game: Game) {
         let treaty = ActiveTreaty(
@@ -445,6 +545,10 @@ class DiplomaticActionService {
 
     /// Process pending actions at the start of a turn
     func processPendingActions(for game: Game, modelContext: ModelContext) -> [ActionExecutionResult] {
+        // Runs once per end-of-turn (GameEngine wires this call), so it also
+        // hosts the recurring costs of sanctions and occupations.
+        processOngoingDiplomaticStates(for: game)
+
         var results: [ActionExecutionResult] = []
         var pendingActions = getPendingActions(for: game)
 
@@ -475,6 +579,55 @@ class DiplomaticActionService {
         savePendingActions(pendingActions, for: game)
 
         return results
+    }
+
+    // MARK: - Ongoing Diplomatic States
+
+    /// The per-turn reader for the `sanctions_active` and `military_intervention`
+    /// flags. Sanctions cost trade income on both sides until lifted; an
+    /// occupation drains treasury and military loyalty every turn, and after
+    /// its decision window fires a withdrawal-decision event (the drain keeps
+    /// running until the player executes Withdraw Forces).
+    private func processOngoingDiplomaticStates(for game: Game) {
+        // Sanctions: our treasury loses a share of the (shrinking) trade
+        // volume; the target's trade volume decays while sanctioned.
+        for countryId in game.sanctionedCountryIds {
+            guard let country = game.foreignCountries.first(where: { $0.countryId == countryId }) else { continue }
+            let penalty = max(
+                BalanceConfig.sanctionsTreasuryPenaltyFloor,
+                country.tradeVolume / BalanceConfig.sanctionsTradePenaltyDivisor
+            )
+            game.applyStat("treasury", change: -penalty)
+            country.tradeVolume = max(0, country.tradeVolume - BalanceConfig.sanctionsTargetTradeDecayPerTurn)
+        }
+
+        // Occupations: recurring drain plus a one-time withdrawal-decision event.
+        var occupations = game.activeOccupations
+        guard !occupations.isEmpty else { return }
+
+        for i in occupations.indices {
+            game.applyStat("treasury", change: -BalanceConfig.occupationTreasuryDrainPerTurn)
+            game.applyStat("militaryLoyalty", change: -BalanceConfig.occupationMilitaryLoyaltyDrainPerTurn)
+
+            if !occupations[i].decisionEventFired && game.turnNumber >= occupations[i].decisionTurn {
+                occupations[i].decisionEventFired = true
+                let turnsRunning = game.turnNumber - occupations[i].startedTurn
+                logEvent(
+                    game,
+                    importance: 8,
+                    "The occupation of \(occupations[i].countryName) has run \(turnsRunning) turns. Field commanders demand a decision: order Withdraw Forces, or the drain on the treasury and the army's patience continues."
+                )
+            }
+        }
+        game.activeOccupations = occupations
+    }
+
+    /// Append an importance-weighted crisis entry to the game's event log.
+    private func logEvent(_ game: Game, importance: Int, _ summary: String) {
+        let event = GameEvent(turnNumber: game.turnNumber, eventType: .crisis, summary: summary)
+        event.importance = importance
+        event.game = game
+        game.events.append(event)
     }
 
     // MARK: - Cooldown Management
@@ -581,6 +734,44 @@ extension Game {
                 variables["_pending_diplomatic_actions"] = string
             } else {
                 variables.removeValue(forKey: "_pending_diplomatic_actions")
+            }
+        }
+    }
+
+    /// Country ids currently under our economic sanctions (uses variables dictionary).
+    /// The per-turn reader lives in DiplomaticActionService.processOngoingDiplomaticStates.
+    var sanctionedCountryIds: [String] {
+        get {
+            guard let string = variables["_sanctioned_countries"],
+                  let data = string.data(using: .utf8) else { return [] }
+            return (try? JSONDecoder().decode([String].self, from: data)) ?? []
+        }
+        set {
+            if !newValue.isEmpty,
+               let data = try? JSONEncoder().encode(newValue),
+               let string = String(data: data, encoding: .utf8) {
+                variables["_sanctioned_countries"] = string
+            } else {
+                variables.removeValue(forKey: "_sanctioned_countries")
+            }
+        }
+    }
+
+    /// Active military occupations (uses variables dictionary).
+    /// Created by `authorize_intervention`, torn down by `withdraw_forces`.
+    var activeOccupations: [MilitaryOccupation] {
+        get {
+            guard let string = variables["_active_occupations"],
+                  let data = string.data(using: .utf8) else { return [] }
+            return (try? JSONDecoder().decode([MilitaryOccupation].self, from: data)) ?? []
+        }
+        set {
+            if !newValue.isEmpty,
+               let data = try? JSONEncoder().encode(newValue),
+               let string = String(data: data, encoding: .utf8) {
+                variables["_active_occupations"] = string
+            } else {
+                variables.removeValue(forKey: "_active_occupations")
             }
         }
     }

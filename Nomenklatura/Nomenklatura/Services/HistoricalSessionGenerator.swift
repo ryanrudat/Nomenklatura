@@ -16,14 +16,16 @@ final class HistoricalSessionGenerator {
 
     /// Generate all historical sessions for a new game
     func generateAllHistoricalSessions(for game: Game, context: ModelContext) {
+        var rng = game.rng
+        defer { game.rng = rng }
         // Generate Party Congresses (every 5 years: Year 1, 6, 11, 16, 21, 26, 31, 36, 41)
         generatePartyCongressHistory(for: game, context: context)
 
         // Generate People's Congresses (annual from Year 3)
-        generatePeoplesCongressHistory(for: game, context: context)
+        generatePeoplesCongressHistory(for: game, context: context, using: &rng)
 
         // Generate Standing Committee meetings (2-3 per year from Year 5)
-        generateCommitteeMeetingsHistory(for: game, context: context)
+        generateCommitteeMeetingsHistory(for: game, context: context, using: &rng)
 
         // Generate key Central Committee plenums
         generateCentralCommitteePlenums(for: game, context: context)
@@ -157,24 +159,24 @@ final class HistoricalSessionGenerator {
 
     // MARK: - People's Congress Generation
 
-    private func generatePeoplesCongressHistory(for game: Game, context: ModelContext) {
+    private func generatePeoplesCongressHistory(for game: Game, context: ModelContext, using rng: inout SeededRNG) {
         // People's Congresses annually from Year 3 to Year 42
         for year in 3...42 {
-            let session = generatePeoplesCongress(number: year - 2, year: year)
+            let session = generatePeoplesCongress(number: year - 2, year: year, using: &rng)
             context.insert(session)
             session.game = game
             game.historicalSessions.append(session)
         }
     }
 
-    private func generatePeoplesCongress(number: Int, year: Int) -> HistoricalSession {
+    private func generatePeoplesCongress(number: Int, year: Int, using rng: inout SeededRNG) -> HistoricalSession {
         let era = RevolutionaryCalendar.era(for: year)
         let session = HistoricalSession(
             sessionType: .peoplesCongress,
             sessionNumber: number,
             revolutionaryYear: year,
             title: "\(RevolutionaryCalendar.ordinal(number)) People's Congress",
-            summary: generatePeoplesCongressSummary(year: year, era: era)
+            summary: generatePeoplesCongressSummary(year: year, era: era, using: &rng)
         )
 
         session.keyDecisions = generatePeoplesCongressDecisions(era: era)
@@ -184,14 +186,14 @@ final class HistoricalSessionGenerator {
         return session
     }
 
-    private func generatePeoplesCongressSummary(year: Int, era: RevolutionaryCalendar.HistoricalEra) -> String {
+    private func generatePeoplesCongressSummary(year: Int, era: RevolutionaryCalendar.HistoricalEra, using rng: inout SeededRNG) -> String {
         let summaries: [String] = [
             "The delegates unanimously approved all measures placed before them. Thunderous applause greeted each announcement. The session concluded ahead of schedule.",
             "Representatives from all regions gathered to endorse the Party's wise leadership. Not a single dissenting vote was recorded.",
             "The People's Congress convened in the Great Hall. After brief but enthusiastic deliberations, all government reports were approved.",
             "Delegates reported on socialist achievements in their constituencies. The proposed legislation passed with perfect unanimity."
         ]
-        return summaries.randomElement()!
+        return summaries.randomElement(using: &rng)!
     }
 
     private func generatePeoplesCongressDecisions(era: RevolutionaryCalendar.HistoricalEra) -> [String] {
@@ -205,13 +207,13 @@ final class HistoricalSessionGenerator {
 
     // MARK: - Standing Committee Meetings
 
-    private func generateCommitteeMeetingsHistory(for game: Game, context: ModelContext) {
+    private func generateCommitteeMeetingsHistory(for game: Game, context: ModelContext, using rng: inout SeededRNG) {
         // 2-3 meetings per year from Year 5 to Year 42
         var meetingNumber = 1
         for year in 5...42 {
-            let meetingsThisYear = Int.random(in: 2...3)
+            let meetingsThisYear = Int.random(in: 2...3, using: &rng)
             for _ in 1...meetingsThisYear {
-                let session = generateCommitteeMeeting(number: meetingNumber, year: year)
+                let session = generateCommitteeMeeting(number: meetingNumber, year: year, using: &rng)
                 context.insert(session)
                 session.game = game
                 game.historicalSessions.append(session)
@@ -220,14 +222,14 @@ final class HistoricalSessionGenerator {
         }
     }
 
-    private func generateCommitteeMeeting(number: Int, year: Int) -> HistoricalSession {
+    private func generateCommitteeMeeting(number: Int, year: Int, using rng: inout SeededRNG) -> HistoricalSession {
         let era = RevolutionaryCalendar.era(for: year)
         let session = HistoricalSession(
             sessionType: .standingCommittee,
             sessionNumber: number,
             revolutionaryYear: year,
             title: "Standing Committee Meeting \(number)",
-            summary: generateCommitteeMeetingSummary(year: year, era: era)
+            summary: generateCommitteeMeetingSummary(year: year, era: era, using: &rng)
         )
 
         session.keyDecisions = generateCommitteeMeetingDecisions(era: era)
@@ -243,7 +245,7 @@ final class HistoricalSessionGenerator {
         return session
     }
 
-    private func generateCommitteeMeetingSummary(year: Int, era: RevolutionaryCalendar.HistoricalEra) -> String {
+    private func generateCommitteeMeetingSummary(year: Int, era: RevolutionaryCalendar.HistoricalEra, using rng: inout SeededRNG) -> String {
         let summaries: [RevolutionaryCalendar.HistoricalEra: [String]] = [
             .revolutionaryFounding: [
                 "The Committee reviewed progress in consolidating revolutionary power.",
@@ -268,7 +270,7 @@ final class HistoricalSessionGenerator {
         ]
 
         let eraSummaries = summaries[era] ?? ["The Committee met in closed session to discuss matters of state."]
-        return eraSummaries.randomElement()!
+        return eraSummaries.randomElement(using: &rng)!
     }
 
     private func generateCommitteeMeetingDecisions(era: RevolutionaryCalendar.HistoricalEra) -> [String] {

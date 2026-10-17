@@ -906,9 +906,16 @@ struct MilitaryActionCard: View {
     @Environment(\.theme) var theme
     @State private var isExpanded = false
     @State private var showingConfirmation = false
+    // Scope selection (Tier B merge) — nationwide_military_purge can sweep the
+    // entire armed forces or be confined to a single theater command.
+    @State private var showingScopeSelection = false
     @State private var lastResult: MilitaryActionService.ExecutionResult?
 
     private let actionService = MilitaryActionService.shared
+
+    private var needsScopeSelection: Bool {
+        action.id == "nationwide_military_purge"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1019,8 +1026,14 @@ struct MilitaryActionCard: View {
                 accentColor: Color(hex: "#8B0000"),
                 actionVerb: action.actionVerb,
                 onConfirm: {
-                    executeAction()
                     showingConfirmation = false
+                    if needsScopeSelection {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                            showingScopeSelection = true
+                        }
+                    } else {
+                        executeAction(theater: nil)
+                    }
                 },
                 onCancel: {
                     showingConfirmation = false
@@ -1030,14 +1043,25 @@ struct MilitaryActionCard: View {
             .presentationDragIndicator(.hidden)
             .presentationBackground(Color.clear)
         }
+        .sheet(isPresented: $showingScopeSelection) {
+            PurgeScopeSelectionSheet(
+                onSelect: { theater in
+                    showingScopeSelection = false
+                    executeAction(theater: theater)
+                },
+                onCancel: {
+                    showingScopeSelection = false
+                }
+            )
+        }
     }
 
-    private func executeAction() {
+    private func executeAction(theater: TheaterCommand?) {
         lastResult = actionService.executeAction(
             action,
             targetOfficer: nil,
             targetUnit: nil,
-            targetTheater: nil,
+            targetTheater: theater,
             for: game,
             modelContext: modelContext
         )
@@ -1058,6 +1082,80 @@ struct MilitaryActionCard: View {
         case 70...: return .green
         case 40..<70: return .orange
         default: return .red
+        }
+    }
+}
+
+/// Scope selection for `nationwide_military_purge` — nationwide sweeps the entire
+/// armed forces; a theater-scoped purge is shorter with a softer effect profile
+/// (both profiles resolved by MilitaryActionService from the passed theater).
+struct PurgeScopeSelectionSheet: View {
+    let onSelect: (TheaterCommand?) -> Void
+    let onCancel: () -> Void
+    @Environment(\.theme) var theme
+
+    var body: some View {
+        NavigationView {
+            List {
+                Section {
+                    Button {
+                        onSelect(nil)
+                    } label: {
+                        HStack {
+                            Image(systemName: "flame.fill")
+                                .foregroundColor(Color(hex: "#8B0000"))
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Entire Armed Forces")
+                                    .foregroundColor(theme.inkBlack)
+
+                                Text("Nationwide — maximum reach, maximum fallout")
+                                    .font(.system(size: 10))
+                                    .foregroundColor(theme.inkGray)
+                            }
+
+                            Spacer()
+
+                            Image(systemName: "chevron.right")
+                                .foregroundColor(theme.inkGray)
+                        }
+                    }
+                }
+
+                Section("Limit to Theater Command") {
+                    ForEach(TheaterCommand.allCases, id: \.self) { theater in
+                        Button {
+                            onSelect(theater)
+                        } label: {
+                            HStack {
+                                Image(systemName: "shield.lefthalf.filled")
+                                    .foregroundColor(Color(hex: "#8B0000"))
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(theater.displayName)
+                                        .foregroundColor(theme.inkBlack)
+
+                                    Text(theater.strategicFocus)
+                                        .font(.system(size: 10))
+                                        .foregroundColor(theme.inkGray)
+                                }
+
+                                Spacer()
+
+                                Image(systemName: "chevron.right")
+                                    .foregroundColor(theme.inkGray)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Purge Scope")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { onCancel() }
+                }
+            }
         }
     }
 }

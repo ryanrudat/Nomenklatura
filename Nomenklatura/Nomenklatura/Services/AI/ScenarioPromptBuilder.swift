@@ -1244,6 +1244,17 @@ struct ScenarioPromptBuilder {
 
         """
 
+        // The mortality clock colors everything once it is ticking — briefings
+        // should reflect an aging Chairman, and (if the illness is public) an
+        // apparatus openly weighing the succession question.
+        if game.chairmanAgingBegun && game.chairmanHealth < 70 {
+            let visibility = game.flags.contains(ChairmanHealthService.publicIllnessFlag)
+                ? "publicly known — the elite openly weighs the succession question"
+                : "concealed from all but the Chairman's physicians"
+            let severity = game.chairmanHealth < 40 ? "failing badly" : "in visible decline"
+            section += "**Chairman's Health:** The Chairman's health is \(severity) (\(visibility)).\n\n"
+        }
+
         // Show modified or noteworthy laws
         let modifiedLaws = game.laws.filter { $0.hasBeenModified }
         // Note: Critical laws (institutional/political) could be used for future analysis

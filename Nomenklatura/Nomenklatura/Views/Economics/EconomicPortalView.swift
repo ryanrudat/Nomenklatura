@@ -1191,11 +1191,34 @@ struct EconomicActionCard: View {
     @State private var showingConfirmation = false
     @State private var showingSectorSheet = false
     @State private var lastResult: EconomicActionService.ExecutionResult?
+    // Selected execution profile (Tier B merge) — nil means the default profile.
+    // e.g. meet_quota: Stakhanovite Push; reallocate_budget: Foreign Imports / Labor Transfer.
+    @State private var selectedVariantId: String?
 
     private let actionService = EconomicActionService.shared
 
     private var canAffordAP: Bool { game.actionPoints >= action.costAP }
     private var isDisabled: Bool { isOnCooldown || !canAffordAP }
+
+    private var selectedVariant: EconomicActionVariant? {
+        action.variant(withId: selectedVariantId)
+    }
+
+    /// Validation for the selected profile — falls back to the parent-supplied
+    /// default-profile validation when no variant is chosen.
+    private var effectiveValidation: ActionValidationResult {
+        guard selectedVariantId != nil else { return validation }
+        return actionService.validateAction(action, targetSector: nil, variantId: selectedVariantId, for: game)
+    }
+
+    private var effectiveRiskLevel: EconomicRiskLevel {
+        selectedVariant?.riskLevel ?? action.riskLevel
+    }
+
+    /// Label for the default (no-variant) profile pill.
+    private var defaultProfileLabel: String {
+        action.id == "reallocate_budget" ? "Budget" : "Standard"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1228,7 +1251,7 @@ struct EconomicActionCard: View {
                         .foregroundColor(.red)
                 } else {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("\(validation.successChance)%")
+                        Text("\(effectiveValidation.successChance)%")
                             .font(.system(size: 14, weight: .bold))
                             .foregroundColor(theme.accentGold)
 
@@ -1248,7 +1271,7 @@ struct EconomicActionCard: View {
 
                 HStack {
                     ActionInfoBadge(label: "Cost", value: "\(action.costAP) AP")
-                    ActionInfoBadge(label: "Risk", value: action.riskLevel.displayName)
+                    ActionInfoBadge(label: "Risk", value: effectiveRiskLevel.displayName)
                     if action.executionTurns > 1 {
                         ActionInfoBadge(label: "Duration", value: "\(action.executionTurns) turns")
                     }
@@ -1258,8 +1281,31 @@ struct EconomicActionCard: View {
                 }
             }
 
+            // Variant picker — alternate execution profiles behind pill buttons.
+            if !action.variants.isEmpty && !isOnCooldown {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("APPROACH")
+                        .font(.system(size: 9, weight: .bold))
+                        .tracking(1)
+                        .foregroundColor(theme.inkGray)
+
+                    HStack(spacing: 6) {
+                        variantPill(label: defaultProfileLabel, id: nil)
+                        ForEach(action.variants) { variant in
+                            variantPill(label: variant.name, id: variant.id)
+                        }
+                    }
+
+                    if let variant = selectedVariant {
+                        Text(variant.detail)
+                            .font(.system(size: 9))
+                            .foregroundColor(theme.inkGray)
+                    }
+                }
+            }
+
             // Action button
-            if !isOnCooldown && validation.canExecute {
+            if !isOnCooldown && effectiveValidation.canExecute {
                 Button(action: { showingConfirmation = true }) {
                     Text(action.actionVerb.uppercased())
                         .font(.system(size: 10, weight: .bold))
@@ -1294,11 +1340,11 @@ struct EconomicActionCard: View {
         }
         .sheet(isPresented: $showingConfirmation) {
             ActionConfirmationSheet(
-                title: action.name,
-                description: action.detailedDescription,
-                successChance: validation.successChance,
-                riskLevel: action.riskLevel.displayName,
-                riskColor: riskColor(action.riskLevel),
+                title: selectedVariant.map { "\(action.name) — \($0.name)" } ?? action.name,
+                description: selectedVariant?.detail ?? action.detailedDescription,
+                successChance: effectiveValidation.successChance,
+                riskLevel: effectiveRiskLevel.displayName,
+                riskColor: riskColor(effectiveRiskLevel),
                 accentColor: theme.accentGold,
                 actionVerb: action.actionVerb,
                 onConfirm: {
@@ -1335,9 +1381,25 @@ struct EconomicActionCard: View {
         lastResult = actionService.executeAction(
             action,
             targetSector: sector,
+            variantId: selectedVariantId,
             for: game,
             modelContext: modelContext
         )
+    }
+
+    private func variantPill(label: String, id: String?) -> some View {
+        let isSelected = selectedVariantId == id
+        return Button(action: { selectedVariantId = id }) {
+            Text(label.uppercased())
+                .font(.system(size: 9, weight: .bold))
+                .tracking(0.5)
+                .foregroundColor(isSelected ? .white : theme.inkGray)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(isSelected ? theme.accentGold : theme.parchmentDark)
+                .cornerRadius(4)
+        }
+        .buttonStyle(.plain)
     }
 
     private func riskColor(_ risk: EconomicRiskLevel) -> Color {

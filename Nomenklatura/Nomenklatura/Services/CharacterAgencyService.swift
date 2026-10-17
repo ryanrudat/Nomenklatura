@@ -22,6 +22,9 @@ class CharacterAgencyService {
     /// Determine if any character should act this turn
     /// Returns a DynamicEvent if a character decides to act
     func evaluateCharacterActions(game: Game) -> DynamicEvent? {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         // Helper to filter events by player position
         func filterByPosition(_ event: DynamicEvent?) -> DynamicEvent? {
             guard let event = event else { return nil }
@@ -34,24 +37,24 @@ class CharacterAgencyService {
 
         // Check patron first (most important relationship)
         if let patron = game.patron {
-            if let action = filterByPosition(evaluatePatronAction(patron, game: game)) {
+            if let action = filterByPosition(evaluatePatronAction(patron, game: game, using: &rng)) {
                 return action
             }
         }
 
         // Check rival next
         if let rival = game.primaryRival {
-            if let action = filterByPosition(evaluateRivalAction(rival, game: game)) {
+            if let action = filterByPosition(evaluateRivalAction(rival, game: game, using: &rng)) {
                 return action
             }
         }
 
         // Check allies
         let allies = game.characters.filter { char in
-            char.isActive && !char.isPatron && !char.isRival && char.disposition >= 60
+            char.isActive && !char.isPatron && !char.isRival && char.disposition >= BalanceConfig.allyDispositionThreshold
         }
         for ally in allies {
-            if let action = filterByPosition(evaluateAllyAction(ally, game: game)) {
+            if let action = filterByPosition(evaluateAllyAction(ally, game: game, using: &rng)) {
                 return action
             }
         }
@@ -61,7 +64,7 @@ class CharacterAgencyService {
             char.isActive && char.role == CharacterRole.contact.rawValue
         }
         for contact in contacts {
-            if let action = filterByPosition(evaluateContactAction(contact, game: game)) {
+            if let action = filterByPosition(evaluateContactAction(contact, game: game, using: &rng)) {
                 return action
             }
         }
@@ -76,7 +79,7 @@ class CharacterAgencyService {
             char.currentRole != .informant
         }
         for character in discoveredCharacters {
-            if let action = filterByPosition(evaluateDiscoveredCharacterAction(character, game: game)) {
+            if let action = filterByPosition(evaluateDiscoveredCharacterAction(character, game: game, using: &rng)) {
                 return action
             }
         }
@@ -86,7 +89,7 @@ class CharacterAgencyService {
 
     // MARK: - Patron Actions
 
-    private func evaluatePatronAction(_ patron: GameCharacter, game: Game) -> DynamicEvent? {
+    private func evaluatePatronAction(_ patron: GameCharacter, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
         let motivation = calculatePatronMotivation(patron, game: game)
         let opportunity = calculatePatronOpportunity(patron, game: game)
         let risk = calculatePatronRisk(patron, game: game)
@@ -98,7 +101,7 @@ class CharacterAgencyService {
         guard Double(motivation + opportunity) > actionThreshold else { return nil }
 
         // Determine action type based on context
-        return selectPatronAction(patron, motivation: motivation, game: game)
+        return selectPatronAction(patron, motivation: motivation, game: game, using: &rng)
     }
 
     private func calculatePatronMotivation(_ patron: GameCharacter, game: Game) -> Int {
@@ -155,10 +158,10 @@ class CharacterAgencyService {
         return risk
     }
 
-    private func selectPatronAction(_ patron: GameCharacter, motivation: Int, game: Game) -> DynamicEvent? {
+    private func selectPatronAction(_ patron: GameCharacter, motivation: Int, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
         // Random roll determines if action fires (weighted by motivation)
-        let actionChance = Double(motivation) / 200.0
-        guard Double.random(in: 0...1) < actionChance else { return nil }
+        let actionChance = Double(motivation) / BalanceConfig.patronActionChanceDivisor
+        guard Double.random(in: 0...1, using: &rng) < actionChance else { return nil }
 
         // Check cooldown
         guard !game.isEventTypeOnCooldown(.patronDirective) else { return nil }
@@ -182,7 +185,7 @@ class CharacterAgencyService {
 
     // MARK: - Rival Actions
 
-    private func evaluateRivalAction(_ rival: GameCharacter, game: Game) -> DynamicEvent? {
+    private func evaluateRivalAction(_ rival: GameCharacter, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
         let motivation = calculateRivalMotivation(rival, game: game)
         let opportunity = calculateRivalOpportunity(rival, game: game)
         let risk = calculateRivalRisk(rival, game: game)
@@ -193,7 +196,7 @@ class CharacterAgencyService {
 
         guard Double(motivation + opportunity) > actionThreshold else { return nil }
 
-        return selectRivalAction(rival, motivation: motivation, game: game)
+        return selectRivalAction(rival, motivation: motivation, game: game, using: &rng)
     }
 
     private func calculateRivalMotivation(_ rival: GameCharacter, game: Game) -> Int {
@@ -206,7 +209,7 @@ class CharacterAgencyService {
         motivation += rival.personalityAmbitious / 4
 
         // Player weakness increases motivation
-        if game.standing < 40 {
+        if game.standing < BalanceConfig.rivalWeakStandingThreshold {
             motivation += 20
         }
         if game.patronFavor < 50 {
@@ -238,7 +241,7 @@ class CharacterAgencyService {
     }
 
     private func calculateRivalRisk(_ rival: GameCharacter, game: Game) -> Int {
-        var risk = 30  // Base risk
+        var risk = BalanceConfig.rivalBaseRisk  // Base risk
 
         // High stability = dangerous to act
         if game.stability > 60 {
@@ -256,10 +259,10 @@ class CharacterAgencyService {
         return risk
     }
 
-    private func selectRivalAction(_ rival: GameCharacter, motivation: Int, game: Game) -> DynamicEvent? {
+    private func selectRivalAction(_ rival: GameCharacter, motivation: Int, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
         // Action chance weighted by motivation
-        let actionChance = Double(motivation) / 150.0
-        guard Double.random(in: 0...1) < actionChance else { return nil }
+        let actionChance = Double(motivation) / BalanceConfig.rivalActionChanceDivisor
+        guard Double.random(in: 0...1, using: &rng) < actionChance else { return nil }
 
         // Check cooldown
         guard !game.isEventTypeOnCooldown(.rivalAction) else { return nil }
@@ -274,7 +277,7 @@ class CharacterAgencyService {
         } else if game.rivalThreat > GameplayConstants.Rival.highThreatThreshold {
             // High threat: Direct confrontation
             return eventService.generateRivalConfrontation(rival: rival, game: game)
-        } else if game.rivalThreat > 30 {
+        } else if game.rivalThreat > BalanceConfig.rivalProbeThreatThreshold {
             // Moderate threat: Probing actions - use confrontation with lower intensity
             return generateRivalProbe(rival, game: game)
         }
@@ -284,21 +287,21 @@ class CharacterAgencyService {
 
     // MARK: - Ally Actions
 
-    private func evaluateAllyAction(_ ally: GameCharacter, game: Game) -> DynamicEvent? {
+    private func evaluateAllyAction(_ ally: GameCharacter, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
         // Allies act based on disposition and whether they have something to share
         let motivation = (ally.disposition - 50) / 2
-        let hasIntel = ally.disposition > 75 && game.network > 30
+        let hasIntel = ally.disposition > BalanceConfig.allyIntelDispositionThreshold && game.network > BalanceConfig.allyIntelNetworkThreshold
 
         guard motivation > 10 || hasIntel else { return nil }
 
-        let actionChance = Double(motivation) / 100.0 + (hasIntel ? 0.15 : 0)
-        guard Double.random(in: 0...1) < actionChance else { return nil }
+        let actionChance = Double(motivation) / 100.0 + (hasIntel ? BalanceConfig.allyIntelChanceBonus : 0)
+        guard Double.random(in: 0...1, using: &rng) < actionChance else { return nil }
 
         // Use centralized EventGenerationService for event creation
         let eventService = EventGenerationService.shared
 
         // Check cooldowns - allyRequest and characterMessage have separate cooldowns
-        if hasIntel && Double.random(in: 0...1) < 0.6 {
+        if hasIntel && Double.random(in: 0...1, using: &rng) < 0.6 {
             // Ally intel uses characterMessage type - use assistance event
             guard !game.isEventTypeOnCooldown(.characterMessage) else { return nil }
             return eventService.generateAllyAssistance(ally: ally, game: game)
@@ -313,16 +316,16 @@ class CharacterAgencyService {
 
     // MARK: - Contact Actions
 
-    private func evaluateContactAction(_ contact: GameCharacter, game: Game) -> DynamicEvent? {
-        guard game.network >= 40 else { return nil }
+    private func evaluateContactAction(_ contact: GameCharacter, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
+        guard game.network >= BalanceConfig.contactIntelNetworkGate else { return nil }
 
         // Contacts share intel based on network strength
-        let intelChance = Double(game.network - 30) / 200.0
-        guard Double.random(in: 0...1) < intelChance else { return nil }
+        let intelChance = Double(game.network - BalanceConfig.contactIntelNetworkOffset) / BalanceConfig.contactIntelChanceDivisor
+        guard Double.random(in: 0...1, using: &rng) < intelChance else { return nil }
 
         guard !game.isEventTypeOnCooldown(.networkIntel) else { return nil }
 
-        return generateContactIntel(contact, game: game)
+        return generateContactIntel(contact, game: game, using: &rng)
     }
 
     // MARK: - Event Generators
@@ -342,58 +345,6 @@ class CharacterAgencyService {
             ],
             iconName: "bell.fill",
             accentColor: "stampRed"
-        )
-    }
-
-    private func generatePatronWarning(_ patron: GameCharacter, game: Game) -> DynamicEvent {
-        let texts = [
-            "\(patron.name) catches your eye across the corridor and gestures toward a private office.\n\n\"Be careful, Comrade General Secretary,\" they say quietly. \"Opposition is building. Our coalition needs to show strength.\"",
-            "A note arrives from \(patron.name):\n\n\"Certain factions on the Committee have taken notice of recent shifts. We should coordinate before the situation deteriorates.\"",
-            "\(patron.name) sends word through back channels. The tone is concerned:\n\n\"Comrade General Secretary, there are whispers on the Committee. Our alliance needs reinforcement before the next session.\""
-        ]
-
-        return DynamicEvent(
-            eventType: .patronDirective,
-            priority: .elevated,
-            title: "A Word of Caution",
-            briefText: texts.randomElement()!,
-            initiatingCharacterId: patron.id,
-            initiatingCharacterName: patron.name,
-            turnGenerated: game.turnNumber,
-            isUrgent: false,
-            responseOptions: [
-                EventResponse(id: "acknowledge", text: "Acknowledge the intelligence", shortText: "Acknowledge", effects: [:]),
-                EventResponse(id: "ask", text: "Ask for their assessment", shortText: "Seek Guidance", effects: ["patronFavor": 3]),
-                EventResponse(id: "dismiss", text: "Assure them you have everything under control", shortText: "Dismiss", effects: ["patronFavor": -5])
-            ],
-            iconName: "hand.raised.fill",
-            accentColor: "accentGold"
-        )
-    }
-
-    private func generatePatronOpportunity(_ patron: GameCharacter, game: Game) -> DynamicEvent {
-        let texts = [
-            "\(patron.name) summons you with unusual warmth.\n\n\"Your loyalty has not gone unnoticed, Comrade. A position on the Foreign Affairs Committee has opened. I have recommended you.\"",
-            "A message from \(patron.name): \"The General Secretary was impressed with your handling of recent matters. I have arranged for you to present at the next Standing Committee meeting.\"",
-            "\(patron.name) pulls you aside after the morning briefing.\n\n\"Director Kowalski is retiring. His position could be yours, if you play your cards right. I will support your candidacy.\""
-        ]
-
-        return DynamicEvent(
-            eventType: .patronDirective,
-            priority: .normal,
-            title: "An Opportunity",
-            briefText: texts.randomElement()!,
-            initiatingCharacterId: patron.id,
-            initiatingCharacterName: patron.name,
-            turnGenerated: game.turnNumber,
-            isUrgent: false,
-            responseOptions: [
-                EventResponse(id: "accept_eager", text: "Accept eagerly", shortText: "Accept Eagerly", effects: ["standing": 5, "patronFavor": 5]),
-                EventResponse(id: "accept_cautious", text: "Accept with appropriate caution", shortText: "Accept", effects: ["standing": 3]),
-                EventResponse(id: "defer", text: "Suggest you are not yet ready", shortText: "Defer", effects: ["patronFavor": -3])
-            ],
-            iconName: "star.fill",
-            accentColor: "accentGold"
         )
     }
 
@@ -425,32 +376,6 @@ class CharacterAgencyService {
             ],
             iconName: "exclamationmark.circle.fill",
             accentColor: "sovietRed"
-        )
-    }
-
-    private func generateRivalAttack(_ rival: GameCharacter, game: Game) -> DynamicEvent {
-        let texts = [
-            "\(rival.name) has not been idle. Word reaches you that they have been meeting privately with members of the Central Committee, spreading doubts about your competence.\n\nThree officials who once supported you have grown distant.",
-            "At this morning's briefing, \(rival.name) publicly questions a decision you made last week. The General Secretary's expression is unreadable.\n\nThis was no accident.",
-            "An anonymous complaint about your department has appeared on the General Secretary's desk. The handwriting looks familiar.\n\n\(rival.name) is making their move."
-        ]
-
-        return DynamicEvent(
-            eventType: .rivalAction,
-            priority: .elevated,
-            title: "A Move Against You",
-            briefText: texts.randomElement()!,
-            initiatingCharacterId: rival.id,
-            initiatingCharacterName: rival.name,
-            turnGenerated: game.turnNumber,
-            isUrgent: false,
-            responseOptions: [
-                EventResponse(id: "confront", text: "Confront them publicly", shortText: "Confront", effects: ["standing": -5, "rivalThreat": -15], riskLevel: .high),
-                EventResponse(id: "evidence", text: "Gather evidence against them", shortText: "Investigate", effects: ["network": -3], setsFlag: "gathering_rival_evidence"),
-                EventResponse(id: "patron", text: "Appeal to your patron", shortText: "Seek Protection", effects: ["patronFavor": -8])
-            ],
-            iconName: "bolt.fill",
-            accentColor: "stampRed"
         )
     }
 
@@ -515,58 +440,7 @@ class CharacterAgencyService {
         )
     }
 
-    private func generateAllyRequest(_ ally: GameCharacter, game: Game) -> DynamicEvent {
-        // Variety in request types
-        let requests: [(title: String, text: String, helpEffect: [String: Int])] = [
-            (
-                title: "A Request from a Friend",
-                text: "\(ally.name) approaches you, looking troubled.\n\n\"Comrade, I need a favor. My brother-in-law has gotten into difficulty with the local party committee. A word from you could resolve things quietly. I would not forget such a kindness.\"",
-                helpEffect: ["network": 5, "patronFavor": -3]
-            ),
-            (
-                title: "A Colleague's Plea",
-                text: "\(ally.name) finds you in the corridor after the meeting.\n\n\"Comrade, my daughter has been denied admission to the university. Her file was 'lost.' I know you have connections in education. Could you make an inquiry? I would be deeply grateful.\"",
-                helpEffect: ["network": 4, "standing": 2]
-            ),
-            (
-                title: "An Old Debt",
-                text: "\(ally.name) pulls you aside during the reception.\n\n\"Remember when I helped with that matter last spring? Now I need to call in that favor. There's a procurement contract that needs to go to a particular factory. Nothing illegal—just... steering things in the right direction.\"",
-                helpEffect: ["network": 6, "corruptionEvidence": 2]
-            ),
-            (
-                title: "A Personal Matter",
-                text: "\(ally.name) approaches with unusual hesitation.\n\n\"This is delicate, comrade. A friend of mine—someone important—needs a certain document to disappear from the archives. Nothing treasonous, just embarrassing youthful indiscretions. Can you help?\"",
-                helpEffect: ["network": 8, "corruptionEvidence": 5, "patronFavor": -5]
-            ),
-            (
-                title: "A Friend in Need",
-                text: "\(ally.name) catches your arm as you leave.\n\n\"My nephew is being investigated for suspected speculation. He's innocent—just terrible at paperwork. But you know how these things can spiral. Could you speak to someone? Slow things down?\"",
-                helpEffect: ["network": 5, "patronFavor": -2, "reputationCunning": 2]
-            )
-        ]
-
-        let request = requests.randomElement()!
-
-        return DynamicEvent(
-            eventType: .allyRequest,
-            priority: .normal,
-            title: request.title,
-            briefText: request.text,
-            initiatingCharacterId: ally.id,
-            initiatingCharacterName: ally.name,
-            turnGenerated: game.turnNumber,
-            isUrgent: false,
-            responseOptions: [
-                EventResponse(id: "help", text: "Agree to help—favors are currency here", shortText: "Help", effects: request.helpEffect),
-                EventResponse(id: "delay", text: "Promise to look into it (noncommittal)", shortText: "Delay", effects: [:]),
-                EventResponse(id: "refuse", text: "Decline—you can't afford the exposure", shortText: "Decline", effects: ["network": -3])
-            ],
-            iconName: "person.fill.questionmark",
-            accentColor: "inkGray"
-        )
-    }
-
-    private func generateContactIntel(_ contact: GameCharacter, game: Game) -> DynamicEvent {
+    private func generateContactIntel(_ contact: GameCharacter, game: Game, using rng: inout SeededRNG) -> DynamicEvent {
         let rivalName = game.primaryRival?.name ?? "a rival"
 
         let intels = [
@@ -580,7 +454,7 @@ class CharacterAgencyService {
             eventType: .networkIntel,
             priority: .normal,
             title: "Network Report",
-            briefText: intels.randomElement()!,
+            briefText: intels.randomElement(using: &rng)!,
             initiatingCharacterId: contact.id,
             initiatingCharacterName: contact.name,
             turnGenerated: game.turnNumber,
@@ -597,11 +471,11 @@ class CharacterAgencyService {
     // MARK: - Living Character System: Discovered Character Actions
 
     /// Evaluate if a dynamically discovered character should act
-    private func evaluateDiscoveredCharacterAction(_ character: GameCharacter, game: Game) -> DynamicEvent? {
+    private func evaluateDiscoveredCharacterAction(_ character: GameCharacter, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
         // Characters only act if they've interacted with player before
         guard !character.interactionHistory.isEmpty else { return nil }
 
-        let cooldown = (character.aggressionLevel > BalanceConfig.npcHighAggressionThreshold || character.disposition < 30) ? 2 : 3
+        let cooldown = (character.aggressionLevel > BalanceConfig.npcHighAggressionThreshold || character.disposition < 30) ? BalanceConfig.discoveredAggressiveActionCooldown : BalanceConfig.discoveredNormalActionCooldown
         if let lastTurn = character.lastInitiatedTurn,
            game.turnNumber - lastTurn < cooldown { return nil }
 
@@ -615,19 +489,19 @@ class CharacterAgencyService {
         let motivation = calculateDiscoveredCharacterMotivation(character, game: game)
 
         let actionChance = Double(motivation) / 200.0
-        guard Double.random(in: 0...1) < actionChance else { return nil }
+        guard Double.random(in: 0...1, using: &rng) < actionChance else { return nil }
 
         // Check cooldown for character message type
         guard !game.isEventTypeOnCooldown(.characterMessage) else { return nil }
 
         // For hostile characters, also check rival action cooldown to prevent stacking hostile events
-        if character.disposition < 30 {
+        if character.disposition < BalanceConfig.hostileDispositionThreshold {
             guard !game.isEventTypeOnCooldown(.rivalAction) else { return nil }
-            return generateHostileCharacterAction(character, game: game)
+            return generateHostileCharacterAction(character, game: game, using: &rng)
         } else if character.disposition > 70 {
-            return generateFriendlyCharacterAction(character, game: game)
+            return generateFriendlyCharacterAction(character, game: game, using: &rng)
         } else {
-            return generateNeutralCharacterAction(character, game: game)
+            return generateNeutralCharacterAction(character, game: game, using: &rng)
         }
     }
 
@@ -659,7 +533,7 @@ class CharacterAgencyService {
         return motivation
     }
 
-    private func generateHostileCharacterAction(_ character: GameCharacter, game: Game) -> DynamicEvent {
+    private func generateHostileCharacterAction(_ character: GameCharacter, game: Game, using rng: inout SeededRNG) -> DynamicEvent {
         let title = character.title ?? "official"
         let lastInteraction = character.interactionHistory.last
 
@@ -676,7 +550,7 @@ class CharacterAgencyService {
             eventType: .characterMessage,
             priority: .normal,
             title: "A Cold Reception",
-            briefText: texts.randomElement()!,
+            briefText: texts.randomElement(using: &rng)!,
             initiatingCharacterId: character.id,
             initiatingCharacterName: character.name,
             turnGenerated: game.turnNumber,
@@ -691,7 +565,7 @@ class CharacterAgencyService {
         )
     }
 
-    private func generateFriendlyCharacterAction(_ character: GameCharacter, game: Game) -> DynamicEvent {
+    private func generateFriendlyCharacterAction(_ character: GameCharacter, game: Game, using rng: inout SeededRNG) -> DynamicEvent {
         let title = character.title ?? "colleague"
 
         let texts = [
@@ -707,7 +581,7 @@ class CharacterAgencyService {
             eventType: .characterMessage,
             priority: .normal,
             title: "A Friend Reaches Out",
-            briefText: texts.randomElement()!,
+            briefText: texts.randomElement(using: &rng)!,
             initiatingCharacterId: character.id,
             initiatingCharacterName: character.name,
             turnGenerated: game.turnNumber,
@@ -722,7 +596,7 @@ class CharacterAgencyService {
         )
     }
 
-    private func generateNeutralCharacterAction(_ character: GameCharacter, game: Game) -> DynamicEvent {
+    private func generateNeutralCharacterAction(_ character: GameCharacter, game: Game, using rng: inout SeededRNG) -> DynamicEvent {
         let title = character.title ?? "colleague"
 
         // Neutral characters might seek to establish where they stand
@@ -739,7 +613,7 @@ class CharacterAgencyService {
             eventType: .characterMessage,
             priority: .background,
             title: "Measuring the Distance",
-            briefText: texts.randomElement()!,
+            briefText: texts.randomElement(using: &rng)!,
             initiatingCharacterId: character.id,
             initiatingCharacterName: character.name,
             turnGenerated: game.turnNumber,
@@ -759,6 +633,8 @@ class CharacterAgencyService {
     /// Evaluate and execute NPC-to-NPC actions (called each turn)
     /// Returns the most significant event if any NPC actions affect the player's visibility
     func evaluateNPCvsNPCActions(game: Game) -> DynamicEvent? {
+        var rng = game.rng
+        defer { game.rng = rng }
         npcLogger.info("Evaluating NPC autonomous actions for turn \(game.turnNumber)")
         let activeNPCs = game.characters.filter { $0.isActive && !$0.isPatron && !$0.isRival }
         npcLogger.info("Found \(activeNPCs.count) active NPCs to evaluate")
@@ -786,13 +662,13 @@ class CharacterAgencyService {
 
         // Allow more NPCs to act each turn for a livelier political world
         var actionsThisTurn = 0
-        let maxActionsPerTurn = 5
+        let maxActionsPerTurn = BalanceConfig.maxNpcActionsPerTurn
 
         // Each NPC has a chance to take an autonomous action
         for npc in sortedNPCs {
             guard actionsThisTurn < maxActionsPerTurn else { break }
 
-            if let event = evaluateSingleNPCAction(npc, allNPCs: activeNPCs, game: game, relationshipIndex: &relationshipIndex) {
+            if let event = evaluateSingleNPCAction(npc, allNPCs: activeNPCs, game: game, relationshipIndex: &relationshipIndex, using: &rng) {
                 generatedEvents.append(event)
                 actionsThisTurn += 1
             }
@@ -820,9 +696,10 @@ class CharacterAgencyService {
     private func evaluateSingleNPCAction(_ actor: GameCharacter,
                                          allNPCs: [GameCharacter],
                                          game: Game,
-                                         relationshipIndex: inout [NPCRelationshipKey: NPCRelationship]?) -> DynamicEvent? {
+                                         relationshipIndex: inout [NPCRelationshipKey: NPCRelationship]?,
+                                         using rng: inout SeededRNG) -> DynamicEvent? {
         // Skip if NPC recently acted (1 turn cooldown for aggressive NPCs, 2 for others)
-        let cooldown = actor.aggressionLevel > BalanceConfig.npcHighAggressionThreshold ? 1 : 2
+        let cooldown = actor.aggressionLevel > BalanceConfig.npcHighAggressionThreshold ? BalanceConfig.npcAggressiveAutonomousCooldown : BalanceConfig.npcNormalAutonomousCooldown
         if let lastTurn = actor.lastInitiatedTurn, game.turnNumber - lastTurn < cooldown {
             return nil
         }
@@ -830,22 +707,22 @@ class CharacterAgencyService {
         // Calculate action motivation based on personality
         let motivation = calculateNPCAutonomousMotivation(actor)
 
-        let actionChance = 0.30 + (Double(motivation) / 175.0)
-        guard Double.random(in: 0...1) < actionChance else { return nil }
+        let actionChance = BalanceConfig.npcAutonomousBaseChance + (Double(motivation) / BalanceConfig.npcAutonomousMotivationDivisor)
+        guard Double.random(in: 0...1, using: &rng) < actionChance else { return nil }
 
         // Find potential targets (other NPCs)
         let potentialTargets = allNPCs.filter { $0.id != actor.id }
         guard !potentialTargets.isEmpty else { return nil }
 
         // Determine action type based on personality and relationships
-        let actionType = selectNPCActionType(actor, game: game)
+        let actionType = selectNPCActionType(actor, game: game, using: &rng)
 
         // Snapshot the (non-optional) index for the per-target helpers — they
         // only read, so they don't need the inout box.
         let indexSnapshot = relationshipIndex ?? [:]
 
         // Find appropriate target for action
-        guard let target = selectNPCActionTarget(actor, actionType: actionType, targets: potentialTargets, game: game, relationshipIndex: indexSnapshot) else {
+        guard let target = selectNPCActionTarget(actor, actionType: actionType, targets: potentialTargets, game: game, relationshipIndex: indexSnapshot, using: &rng) else {
             return nil
         }
 
@@ -855,14 +732,14 @@ class CharacterAgencyService {
             // This pair interacted too recently - find a different target
             let alternateTargets = potentialTargets.filter { $0.id != target.id }
             let refreshedSnapshot = relationshipIndex ?? [:]
-            if let alternateTarget = selectNPCActionTarget(actor, actionType: actionType, targets: alternateTargets, game: game, relationshipIndex: refreshedSnapshot) {
-                return executeNPCAction(actor: actor, target: alternateTarget, actionType: actionType, game: game)
+            if let alternateTarget = selectNPCActionTarget(actor, actionType: actionType, targets: alternateTargets, game: game, relationshipIndex: refreshedSnapshot, using: &rng) {
+                return executeNPCAction(actor: actor, target: alternateTarget, actionType: actionType, game: game, using: &rng)
             }
             return nil // No valid alternate target, skip this action
         }
 
         // Execute the action
-        return executeNPCAction(actor: actor, target: target, actionType: actionType, game: game)
+        return executeNPCAction(actor: actor, target: target, actionType: actionType, game: game, using: &rng)
     }
 
     private func calculateNPCAutonomousMotivation(_ actor: GameCharacter) -> Int {
@@ -967,7 +844,7 @@ class CharacterAgencyService {
         return actions
     }
 
-    private func selectNPCActionType(_ actor: GameCharacter, game: Game) -> NPCActionType {
+    private func selectNPCActionType(_ actor: GameCharacter, game: Game, using rng: inout SeededRNG) -> NPCActionType {
         let availableActions = getAvailableActionsForNPC(actor, game: game)
         var weights: [NPCActionType: Int] = [:]
 
@@ -1089,9 +966,10 @@ class CharacterAgencyService {
         let totalWeight = filteredWeights.values.reduce(0, +)
         guard totalWeight > 0 else { return .spreadRumors }
 
-        var roll = Int.random(in: 0..<totalWeight)
+        var roll = Int.random(in: 0..<totalWeight, using: &rng)
 
-        for (action, weight) in filteredWeights {
+        for action in NPCActionType.allCases {
+            guard let weight = filteredWeights[action] else { continue }
             roll -= weight
             if roll < 0 {
                 return action
@@ -1105,7 +983,8 @@ class CharacterAgencyService {
                                        actionType: NPCActionType,
                                        targets: [GameCharacter],
                                        game: Game,
-                                       relationshipIndex: [NPCRelationshipKey: NPCRelationship]) -> GameCharacter? {
+                                       relationshipIndex: [NPCRelationshipKey: NPCRelationship],
+                                       using rng: inout SeededRNG) -> GameCharacter? {
         let actorPosition = actor.positionIndex ?? 0
 
         switch actionType {
@@ -1116,7 +995,7 @@ class CharacterAgencyService {
                 return !isAllied(actor, with: target, game: game, relationshipIndex: relationshipIndex) &&
                        !isRival(actor, with: target, game: game, relationshipIndex: relationshipIndex) &&
                        abs(actorPosition - targetPosition) <= 2
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         case .betrayAlliance:
             // Target: Current ally - but only if alliance is mature (3+ turns old)
@@ -1125,7 +1004,7 @@ class CharacterAgencyService {
                 // Check alliance duration - require at least 3 turns before betrayal is possible
                 let key = NPCRelationshipKey(source: actor.templateId, target: target.templateId)
                 if let relationship = relationshipIndex[key], let formedTurn = relationship.allianceFormedTurn {
-                    return game.turnNumber - formedTurn >= 3
+                    return game.turnNumber - formedTurn >= BalanceConfig.allianceBetrayalMinAgeTurns
                 }
                 return true // Allow if no formed turn tracked (legacy data)
             }.first
@@ -1144,14 +1023,14 @@ class CharacterAgencyService {
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition == actorPosition - 1 &&
                        target.positionTrack == actor.positionTrack
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         case .spreadRumors:
             // Target: Rival or someone who blocked actor previously
             return targets.filter { target in
                 isRival(actor, with: target, game: game, relationshipIndex: relationshipIndex) ||
                 target.disposition < 30
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         case .seekProtection:
             // Target: Higher position NPC, preferably same faction
@@ -1166,7 +1045,7 @@ class CharacterAgencyService {
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition < actorPosition &&
                        !isRival(actor, with: target, game: game, relationshipIndex: relationshipIndex)
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         case .shareIntelligence:
             // Target: Ally or potential ally at similar level
@@ -1174,13 +1053,13 @@ class CharacterAgencyService {
                 let targetPosition = target.positionIndex ?? 0
                 return abs(actorPosition - targetPosition) <= 1 &&
                        !isRival(actor, with: target, game: game, relationshipIndex: relationshipIndex)
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         case .organizeGathering:
             // Target: Multiple NPCs from same faction (represented by one key figure)
             return targets.filter { target in
                 target.factionId == actor.factionId && target.factionId != nil
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
         case .makeImplicitThreat:
             // Target: Rival or someone who wronged actor
@@ -1189,7 +1068,7 @@ class CharacterAgencyService {
                 return (isRival(actor, with: target, game: game, relationshipIndex: relationshipIndex) ||
                         target.disposition < 20) &&
                        targetPosition <= actorPosition
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         case .curryFavor:
             // Target: Higher position NPC with power
@@ -1204,7 +1083,7 @@ class CharacterAgencyService {
                 (isRival(actor, with: target, game: game, relationshipIndex: relationshipIndex) ||
                  target.positionTrack == actor.positionTrack) &&
                 target.disposition < 40
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         // GOVERNANCE: Foreign Affairs Track
         case .negotiateTreaty:
@@ -1212,7 +1091,7 @@ class CharacterAgencyService {
             return targets.filter { target in
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition >= 3 && !isRival(actor, with: target, game: game, relationshipIndex: relationshipIndex)
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         case .diplomaticOutreach:
             // Target: Someone in same or related track to coordinate with
@@ -1220,7 +1099,7 @@ class CharacterAgencyService {
                 !isRival(actor, with: target, game: game, relationshipIndex: relationshipIndex) &&
                 (target.positionTrack == ExpandedCareerTrack.foreignAffairs.rawValue ||
                  target.positionTrack == ExpandedCareerTrack.stateMinistry.rawValue)
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
         case .recallAmbassador:
             // Target: Senior official to inform about diplomatic escalation
@@ -1235,14 +1114,14 @@ class CharacterAgencyService {
             return targets.filter { target in
                 target.positionTrack == ExpandedCareerTrack.economicPlanning.rawValue ||
                 target.positionTrack == ExpandedCareerTrack.regional.rawValue
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
         case .allocateResources:
             // Target: Official who will receive or lose resources
             return targets.filter { target in
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition >= 2 && targetPosition <= actorPosition
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         case .proposeEconomicReform:
             // Target: Senior leader to present reform proposal to
@@ -1258,13 +1137,13 @@ class CharacterAgencyService {
                 isRival(actor, with: target, game: game, relationshipIndex: relationshipIndex) ||
                 target.personalityCorrupt > 50 ||
                 target.disposition < 30
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
         case .conductSurveillance:
             // Target: Anyone of interest
             return targets.filter { target in
                 !isAllied(actor, with: target, game: game, relationshipIndex: relationshipIndex)
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
         case .detainSuspect:
             // Target: Someone with low standing or already under suspicion
@@ -1272,7 +1151,7 @@ class CharacterAgencyService {
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition < actorPosition &&
                        (target.fearLevel > 30 || target.personalityCorrupt > 60)
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         // GOVERNANCE: State Ministry Track
         case .proposeLegislation:
@@ -1288,14 +1167,14 @@ class CharacterAgencyService {
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition <= actorPosition &&
                        target.positionTrack == actor.positionTrack
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
         case .manageCrisis:
             // Target: Key official to coordinate crisis response with
             return targets.filter { target in
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition >= 3 && !isRival(actor, with: target, game: game, relationshipIndex: relationshipIndex)
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
         // GOVERNANCE: Party Apparatus Track
         case .ideologicalCampaign:
@@ -1303,14 +1182,14 @@ class CharacterAgencyService {
             return targets.filter { target in
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition <= actorPosition
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
         case .cadreReview:
             // Target: Official being reviewed
             return targets.filter { target in
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition < actorPosition
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         case .enforceDiscipline:
             // Target: Official who violated party norms (or actor's rival)
@@ -1318,7 +1197,7 @@ class CharacterAgencyService {
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition < actorPosition &&
                        (isRival(actor, with: target, game: game, relationshipIndex: relationshipIndex) || target.personalityCorrupt > 50)
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         // GOVERNANCE: Military-Political Track
         case .inspectTroopLoyalty:
@@ -1326,23 +1205,23 @@ class CharacterAgencyService {
             return targets.filter { target in
                 target.positionTrack == ExpandedCareerTrack.militaryPolitical.rawValue ||
                 target.positionTrack == ExpandedCareerTrack.regional.rawValue
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
         case .politicalIndoctrination:
             // Target: Military unit commander or official
             return targets.filter { target in
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition <= actorPosition
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
         case .vetOfficers:
             // Target: Officer being vetted
             return targets.filter { target in
                 target.positionTrack == ExpandedCareerTrack.militaryPolitical.rawValue
-            }.randomElement() ?? targets.filter { target in
+            }.randomElement(using: &rng) ?? targets.filter { target in
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition < actorPosition
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         // GOVERNANCE: Position-Level Actions
         case .proposePolicyChange:
@@ -1357,14 +1236,14 @@ class CharacterAgencyService {
             return targets.filter { target in
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition >= 3
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         case .issueDirective:
             // Target: Subordinate to issue directive to
             return targets.filter { target in
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition < actorPosition
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         case .demandResignation:
             // Target: Subordinate or rival to force out
@@ -1372,26 +1251,26 @@ class CharacterAgencyService {
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition < actorPosition &&
                        (isRival(actor, with: target, game: game, relationshipIndex: relationshipIndex) || target.disposition < 30)
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         case .reorganizeDepartment:
             // Target: Official in department being reorganized
             return targets.filter { target in
                 target.positionTrack == actor.positionTrack
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
         case .setNationalPriority:
             // Target: Senior colleague to coordinate with
             return targets.filter { target in
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition >= 5
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         case .proposeLawChange:
             // Target: Another Standing Committee member to consult (optional, can be nil)
             return targets.filter { target in
                 game.standingCommittee?.memberIds.contains(target.templateId) ?? false
-            }.randomElement()
+            }.randomElement(using: &rng)
 
         // GOVERNANCE: Reactive Actions
         case .respondToCrisis:
@@ -1399,32 +1278,32 @@ class CharacterAgencyService {
             return targets.filter { target in
                 let targetPosition = target.positionIndex ?? 0
                 return targetPosition >= 3 && !isRival(actor, with: target, game: game, relationshipIndex: relationshipIndex)
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
         case .addressShortage:
             // Target: Economic or regional official
             return targets.filter { target in
                 target.positionTrack == ExpandedCareerTrack.economicPlanning.rawValue ||
                 target.positionTrack == ExpandedCareerTrack.regional.rawValue
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
         case .handleIncident:
             // Target: Foreign Affairs or Security official
             return targets.filter { target in
                 target.positionTrack == ExpandedCareerTrack.foreignAffairs.rawValue ||
                 target.positionTrack == ExpandedCareerTrack.securityServices.rawValue
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
         case .suppressUnrest:
             // Target: Security or Regional official
             return targets.filter { target in
                 target.positionTrack == ExpandedCareerTrack.securityServices.rawValue ||
                 target.positionTrack == ExpandedCareerTrack.regional.rawValue
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
         }
     }
 
-    private func executeNPCAction(actor: GameCharacter, target: GameCharacter, actionType: NPCActionType, game: Game) -> DynamicEvent? {
+    private func executeNPCAction(actor: GameCharacter, target: GameCharacter, actionType: NPCActionType, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
         npcLogger.notice("NPC Action: \(actor.name) → \(actionType.rawValue) → \(target.name)")
 
         // Update last action turn
@@ -1440,10 +1319,10 @@ class CharacterAgencyService {
         // Execute action effects
         switch actionType {
         case .formAlliance:
-            relationship.formAlliance(turn: game.turnNumber, strength: 40 + Int.random(in: 0...20))
+            relationship.formAlliance(turn: game.turnNumber, strength: 40 + Int.random(in: 0...20, using: &rng))
             // Create reciprocal relationship
             let reciprocal = getOrCreateNPCRelationship(from: target, to: actor, game: game)
-            reciprocal.formAlliance(turn: game.turnNumber, strength: 40 + Int.random(in: 0...20))
+            reciprocal.formAlliance(turn: game.turnNumber, strength: 40 + Int.random(in: 0...20, using: &rng))
 
         case .betrayAlliance:
             relationship.breakAlliance(turn: game.turnNumber, reason: .betrayal)
@@ -1517,24 +1396,24 @@ class CharacterAgencyService {
             relationship.trust = min(100, relationship.trust + 10)
             relationship.disposition = min(100, relationship.disposition + 5)
             // May affect international standing
-            game.applyStat("internationalStanding", change: Int.random(in: 1...3))
+            game.applyStat("internationalStanding", change: Int.random(in: 1...3, using: &rng))
 
         case .diplomaticOutreach:
             // Diplomatic coordination builds working relationships
             relationship.disposition = min(100, relationship.disposition + 8)
-            game.applyStat("internationalStanding", change: Int.random(in: 1...2))
+            game.applyStat("internationalStanding", change: Int.random(in: 1...2, using: &rng))
 
         case .recallAmbassador:
             // Briefing superiors about escalation
             relationship.trust = min(100, relationship.trust + 5)
             // Diplomatic tension
-            game.applyStat("internationalStanding", change: -Int.random(in: 1...3))
+            game.applyStat("internationalStanding", change: -Int.random(in: 1...3, using: &rng))
 
         // GOVERNANCE: Economic Planning Track
         case .setProductionQuota:
             // Setting quotas affects the target's responsibilities
             let reciprocal = getOrCreateNPCRelationship(from: target, to: actor, game: game)
-            if Int.random(in: 1...100) < 50 {
+            if Int.random(in: 1...100, using: &rng) < 50 {
                 // Target resents burden
                 reciprocal.disposition = max(-100, reciprocal.disposition - 10)
             } else {
@@ -1542,7 +1421,7 @@ class CharacterAgencyService {
                 reciprocal.disposition = min(100, reciprocal.disposition + 5)
             }
             // Economic effect
-            game.applyStat("industrialOutput", change: Int.random(in: -2...3))
+            game.applyStat("industrialOutput", change: Int.random(in: -2...3, using: &rng))
 
         case .allocateResources:
             // Resource allocation creates winners and losers
@@ -1571,7 +1450,7 @@ class CharacterAgencyService {
         case .conductSurveillance:
             // Surveillance builds intel but creates suspicion if discovered
             relationship.trust = min(100, relationship.trust + 5) // Actor learns more
-            if Int.random(in: 1...100) < 30 {
+            if Int.random(in: 1...100, using: &rng) < 30 {
                 // Target finds out
                 let reciprocal = getOrCreateNPCRelationship(from: target, to: actor, game: game)
                 reciprocal.fear = min(100, reciprocal.fear + 15)
@@ -1590,7 +1469,7 @@ class CharacterAgencyService {
             target.statusChangedTurn = game.turnNumber
             target.statusDetails = "Detained for questioning by \(actor.name)"
             // Timed hold: released by processNPCDetentionReleases after 3-5 turns
-            game.setIntVariable("npc_detention_release_\(target.templateId)", game.turnNumber + Int.random(in: 3...5))
+            game.setIntVariable("npc_detention_release_\(target.templateId)", game.turnNumber + Int.random(in: BalanceConfig.npcDetentionDurationRange, using: &rng))
 
         // GOVERNANCE: State Ministry Track
         case .proposeLegislation:
@@ -1602,7 +1481,7 @@ class CharacterAgencyService {
         case .administrativeReform:
             // Reform affects those in the department
             let reciprocal = getOrCreateNPCRelationship(from: target, to: actor, game: game)
-            if Int.random(in: 1...100) < 40 {
+            if Int.random(in: 1...100, using: &rng) < 40 {
                 // Target loses in reform
                 reciprocal.disposition = max(-100, reciprocal.disposition - 15)
                 reciprocal.grudgeLevel = min(100, reciprocal.grudgeLevel + 10)
@@ -1618,7 +1497,7 @@ class CharacterAgencyService {
             let reciprocal = getOrCreateNPCRelationship(from: target, to: actor, game: game)
             reciprocal.trust = min(100, reciprocal.trust + 8)
             // May improve stability
-            game.applyStat("stability", change: Int.random(in: 1...3))
+            game.applyStat("stability", change: Int.random(in: 1...3, using: &rng))
 
         // GOVERNANCE: Party Apparatus Track
         case .ideologicalCampaign:
@@ -1629,7 +1508,7 @@ class CharacterAgencyService {
                 reciprocal.disposition = max(-100, reciprocal.disposition - 10)
             }
             // Loyalty effect
-            game.applyStat("eliteLoyalty", change: Int.random(in: 1...3))
+            game.applyStat("eliteLoyalty", change: Int.random(in: 1...3, using: &rng))
 
         case .cadreReview:
             // Reviews create anxiety
@@ -1653,12 +1532,12 @@ class CharacterAgencyService {
             let reciprocal = getOrCreateNPCRelationship(from: target, to: actor, game: game)
             reciprocal.fear = min(100, reciprocal.fear + 10)
             // Military loyalty effect
-            game.applyStat("militaryLoyalty", change: Int.random(in: 0...2))
+            game.applyStat("militaryLoyalty", change: Int.random(in: 0...2, using: &rng))
 
         case .politicalIndoctrination:
             // Indoctrination builds ideological conformity
             relationship.trust = min(100, relationship.trust + 5)
-            game.applyStat("eliteLoyalty", change: Int.random(in: 1...2))
+            game.applyStat("eliteLoyalty", change: Int.random(in: 1...2, using: &rng))
 
         case .vetOfficers:
             // Vetting creates anxiety among officers
@@ -1687,7 +1566,7 @@ class CharacterAgencyService {
             // Directives establish authority
             let reciprocal = getOrCreateNPCRelationship(from: target, to: actor, game: game)
             reciprocal.fear = min(100, reciprocal.fear + 5)
-            if Int.random(in: 1...100) < 30 {
+            if Int.random(in: 1...100, using: &rng) < 30 {
                 // Subordinate resents orders
                 reciprocal.disposition = max(-100, reciprocal.disposition - 5)
             }
@@ -1703,7 +1582,7 @@ class CharacterAgencyService {
         case .reorganizeDepartment:
             // Reorganization affects everyone
             let reciprocal = getOrCreateNPCRelationship(from: target, to: actor, game: game)
-            if Int.random(in: 1...100) < 50 {
+            if Int.random(in: 1...100, using: &rng) < 50 {
                 // Target disadvantaged
                 reciprocal.disposition = max(-100, reciprocal.disposition - 15)
                 reciprocal.grudgeLevel = min(100, reciprocal.grudgeLevel + 15)
@@ -1722,7 +1601,7 @@ class CharacterAgencyService {
             relationship.trust = min(100, relationship.trust + 5)
 
             // Select a law and state change that benefits the NPC's faction
-            if let (law, newState) = selectBeneficialLawChange(for: actor, game: game) {
+            if let (law, newState) = selectBeneficialLawChange(for: actor, game: game, using: &rng) {
                 _ = StandingCommitteeService.shared.proposeLawChange(
                     law: law,
                     newState: newState,
@@ -1739,7 +1618,7 @@ class CharacterAgencyService {
             let reciprocal = getOrCreateNPCRelationship(from: target, to: actor, game: game)
             reciprocal.trust = min(100, reciprocal.trust + 10)
             // Stability improvement
-            game.applyStat("stability", change: Int.random(in: 2...5))
+            game.applyStat("stability", change: Int.random(in: 2...5, using: &rng))
 
         case .addressShortage:
             // Addressing shortage helps economy
@@ -1747,24 +1626,24 @@ class CharacterAgencyService {
             let reciprocal = getOrCreateNPCRelationship(from: target, to: actor, game: game)
             reciprocal.gratitudeLevel = min(100, reciprocal.gratitudeLevel + 10)
             // Economic improvement
-            game.applyStat("foodSupply", change: Int.random(in: 1...4))
-            game.applyStat("industrialOutput", change: Int.random(in: 1...3))
+            game.applyStat("foodSupply", change: Int.random(in: 1...4, using: &rng))
+            game.applyStat("industrialOutput", change: Int.random(in: 1...3, using: &rng))
 
         case .handleIncident:
             // Handling incidents coordinates responses
             relationship.trust = min(100, relationship.trust + 10)
             relationship.disposition = min(100, relationship.disposition + 5)
             // International effect
-            game.applyStat("internationalStanding", change: Int.random(in: -1...3))
+            game.applyStat("internationalStanding", change: Int.random(in: -1...3, using: &rng))
 
         case .suppressUnrest:
             // Suppressing unrest stabilizes but may create resentment
             let reciprocal = getOrCreateNPCRelationship(from: target, to: actor, game: game)
             reciprocal.trust = min(100, reciprocal.trust + 5)
             // Stability but at cost
-            game.applyStat("stability", change: Int.random(in: 3...6))
+            game.applyStat("stability", change: Int.random(in: 3...6, using: &rng))
             if actor.personalityRuthless > 60 {
-                game.applyStat("eliteLoyalty", change: -Int.random(in: 0...2))
+                game.applyStat("eliteLoyalty", change: -Int.random(in: 0...2, using: &rng))
             }
         }
 
@@ -1784,7 +1663,7 @@ class CharacterAgencyService {
         updateSpySuspicion(spy: actor, action: actionType, game: game)
 
         // Generate player-visible event if action is significant
-        return generateNPCActionEvent(actor: actor, target: target, actionType: actionType, game: game)
+        return generateNPCActionEvent(actor: actor, target: target, actionType: actionType, game: game, using: &rng)
     }
 
     /// Record NPC-to-NPC interaction in character histories
@@ -1812,7 +1691,7 @@ class CharacterAgencyService {
     }
 
     /// Generate a player-visible event for significant NPC-NPC actions
-    private func generateNPCActionEvent(actor: GameCharacter, target: GameCharacter, actionType: NPCActionType, game: Game) -> DynamicEvent? {
+    private func generateNPCActionEvent(actor: GameCharacter, target: GameCharacter, actionType: NPCActionType, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
         // Determine visibility based on various factors
         let involvesPlayerNetwork = game.patron?.id == actor.id || game.patron?.id == target.id ||
                                     game.primaryRival?.id == actor.id || game.primaryRival?.id == target.id
@@ -1833,14 +1712,14 @@ class CharacterAgencyService {
         let sameTrack = actor.positionTrack == game.currentTrack || target.positionTrack == game.currentTrack
 
         // Base 50% visibility + bonuses for relevance
-        var visibilityChance = 0.5
+        var visibilityChance = BalanceConfig.npcActionBaseVisibility
         if involvesPlayerNetwork { visibilityChance = 1.0 }
         else if highVisibility { visibilityChance = 0.9 }
         else if dramaticAction { visibilityChance += 0.25 }
         else if governanceAction { visibilityChance += 0.15 }  // Governance is more public
         else if sameTrack { visibilityChance += 0.2 }
 
-        guard Double.random(in: 0...1) < visibilityChance else {
+        guard Double.random(in: 0...1, using: &rng) < visibilityChance else {
             return nil
         }
 
@@ -2125,7 +2004,7 @@ class CharacterAgencyService {
     // MARK: - Law Proposal Helpers
 
     /// Selects a law and state change that would benefit the NPC's faction
-    private func selectBeneficialLawChange(for npc: GameCharacter, game: Game) -> (Law, LawState)? {
+    private func selectBeneficialLawChange(for npc: GameCharacter, game: Game, using rng: inout SeededRNG) -> (Law, LawState)? {
         guard let factionId = npc.factionId else { return nil }
 
         // Get the faction's policy preferences
@@ -2183,7 +2062,7 @@ class CharacterAgencyService {
 
         let sortedCandidates = candidates.sorted { $0.2 > $1.2 }
         let topCandidates = sortedCandidates.prefix(3)
-        if let selected = topCandidates.randomElement() {
+        if let selected = topCandidates.randomElement(using: &rng) {
             return (selected.0, selected.1)
         }
 
@@ -2359,7 +2238,7 @@ class CharacterAgencyService {
 
     /// Evaluate NPC relationships for visible coalition formation events
     /// NPCs who trust each other form visible alliances that the player can observe
-    func evaluateCoalitionFormation(game: Game) -> [NPCWorldActionResult] {
+    func evaluateCoalitionFormation(game: Game, using rng: inout SeededRNG) -> [NPCWorldActionResult] {
         var coalitionEvents: [NPCWorldActionResult] = []
 
         let activeNPCs = game.characters.filter { $0.isActive && !$0.isPatron }
@@ -2379,7 +2258,7 @@ class CharacterAgencyService {
                   relationship.disposition > 0 else { continue }
 
             // 8% chance per turn for high-trust pairs to formalize their alliance
-            guard Int.random(in: 1...100) <= 8 else { continue }
+            guard Int.random(in: 1...100, using: &rng) <= BalanceConfig.coalitionFormationChancePercent else { continue }
 
             guard let source = npcByTemplateId[relationship.sourceCharacterId],
                   let target = npcByTemplateId[relationship.targetCharacterId] else {
@@ -2412,7 +2291,7 @@ class CharacterAgencyService {
 
     /// High-fear NPCs inform on others to curry favor with powerful figures
     /// Returns intelligence reports the player receives as General Secretary
-    func evaluateFearDrivenInforming(game: Game) -> [NPCWorldActionResult] {
+    func evaluateFearDrivenInforming(game: Game, using rng: inout SeededRNG) -> [NPCWorldActionResult] {
         var informingEvents: [NPCWorldActionResult] = []
 
         let activeNPCs = game.characters.filter { $0.isActive }
@@ -2428,7 +2307,7 @@ class CharacterAgencyService {
             guard npc.fearLevel > BalanceConfig.npcHighFearThreshold else { continue }
 
             // 10% chance per turn per high-fear NPC
-            guard Int.random(in: 1...100) <= 10 else { continue }
+            guard Int.random(in: 1...100, using: &rng) <= BalanceConfig.fearInformingChancePercent else { continue }
 
             let targets = activeNPCs.filter { $0.id != npc.id }
 
@@ -2436,7 +2315,7 @@ class CharacterAgencyService {
             let informTarget = targets.filter { target in
                 let rel = relByPair[NPCRelationshipKey(source: npc.templateId, target: target.templateId)]
                 return (rel?.grudgeLevel ?? 0) > 30 || (rel?.disposition ?? 0) < -20
-            }.randomElement() ?? targets.randomElement()
+            }.randomElement(using: &rng) ?? targets.randomElement(using: &rng)
 
             guard let target = informTarget else { continue }
 
@@ -2474,6 +2353,8 @@ class CharacterAgencyService {
 
     /// Initialize NPC-NPC relationships at game start
     func initializeNPCRelationships(game: Game) {
+        var rng = game.rng
+        defer { game.rng = rng }
         let activeNPCs = game.characters.filter { $0.isActive && !$0.isPatron && !$0.isRival }
 
         for source in activeNPCs {
@@ -2490,7 +2371,7 @@ class CharacterAgencyService {
                     relationship.game = game
 
                     // Initialize based on faction and track
-                    initializeRelationshipValues(relationship, source: source, target: target)
+                    initializeRelationshipValues(relationship, source: source, target: target, using: &rng)
 
                     game.npcRelationships.append(relationship)
                 }
@@ -2498,14 +2379,14 @@ class CharacterAgencyService {
         }
     }
 
-    private func initializeRelationshipValues(_ relationship: NPCRelationship, source: GameCharacter, target: GameCharacter) {
+    private func initializeRelationshipValues(_ relationship: NPCRelationship, source: GameCharacter, target: GameCharacter, using rng: inout SeededRNG) {
         // Same faction: friendly
         if source.factionId == target.factionId && source.factionId != nil {
-            relationship.disposition = 20 + Int.random(in: 0...20)
-            relationship.trust = 50 + Int.random(in: 0...20)
+            relationship.disposition = 20 + Int.random(in: 0...20, using: &rng)
+            relationship.trust = 50 + Int.random(in: 0...20, using: &rng)
         } else {
-            relationship.disposition = -10 + Int.random(in: -10...10)
-            relationship.trust = 40 + Int.random(in: -10...10)
+            relationship.disposition = -10 + Int.random(in: -10...10, using: &rng)
+            relationship.trust = 40 + Int.random(in: -10...10, using: &rng)
         }
 
         let sourcePosition = source.positionIndex ?? 0
@@ -2516,7 +2397,7 @@ class CharacterAgencyService {
             if sourcePosition == targetPosition {
                 // Direct competitors at same level
                 relationship.disposition -= 15
-                relationship.isRival = Double.random(in: 0...1) < 0.3
+                relationship.isRival = Double.random(in: 0...1, using: &rng) < 0.3
             } else {
                 // Colleagues at different levels
                 relationship.disposition += 10
@@ -2541,7 +2422,7 @@ class CharacterAgencyService {
     // MARK: - NPC Behavior System: Goals
 
     /// Assign initial goals to a character based on personality and circumstances
-    func assignInitialGoals(to character: GameCharacter, game: Game) {
+    func assignInitialGoals(to character: GameCharacter, game: Game, using rng: inout SeededRNG) {
         var goals: [NPCGoal] = []
 
         let position = character.positionIndex ?? 0
@@ -2570,7 +2451,7 @@ class CharacterAgencyService {
         // True believers get party devotion goals
         if character.isTrueBeliever {
             let devotionGoals: [NPCGoalType] = [.serveTheParty, .defendPartyOrthodoxy, .rootOutTraitors, .strengthenTheState]
-            if let selectedGoal = devotionGoals.randomElement() {
+            if let selectedGoal = devotionGoals.randomElement(using: &rng) {
                 goals.append(NPCGoal(
                     goalType: selectedGoal,
                     priority: 75,
@@ -3648,13 +3529,15 @@ class CharacterAgencyService {
 
     /// Process spy detection for all active spies
     func processSpyDetection(game: Game) {
+        var rng = game.rng
+        defer { game.rng = rng }
         let activeSpies = game.characters.filter { $0.isActiveSpy }
 
         for spy in activeSpies {
             let agent = spy.foreignAgentStatus
 
             // Base detection chance from suspicion level
-            var detectionChance = agent.suspicionLevel / 5
+            var detectionChance = agent.suspicionLevel / BalanceConfig.spySuspicionDetectionDivisor
 
             // Security services vigilance increases detection
             let securityVigilance = calculateSecurityVigilance(game: game)
@@ -3669,7 +3552,7 @@ class CharacterAgencyService {
             detectionChance -= agent.tradecraft / 10
 
             // Roll for detection
-            if Int.random(in: 1...100) <= max(1, detectionChance) {
+            if Int.random(in: 1...100, using: &rng) <= max(1, detectionChance) {
                 handleSpyCaught(spy, game: game)
             }
         }
@@ -3677,7 +3560,7 @@ class CharacterAgencyService {
 
     /// Calculate security services vigilance level
     func calculateSecurityVigilance(game: Game) -> Int {
-        var vigilance = 50
+        var vigilance = BalanceConfig.baseSecurityVigilance
 
         // High paranoia leader increases vigilance
         // Find the highest-ranking character (General Secretary level = 7)
@@ -3803,6 +3686,8 @@ class CharacterAgencyService {
 
     /// Initialize goals and needs for all characters
     func initializeBehaviorSystem(game: Game) {
+        var rng = game.rng
+        defer { game.rng = rng }
         for character in game.characters where character.isActive {
             // Skip if already initialized
             if !character.npcGoals.isEmpty && character.npcNeedsData != nil {
@@ -3810,7 +3695,7 @@ class CharacterAgencyService {
             }
 
             // Initialize goals
-            assignInitialGoals(to: character, game: game)
+            assignInitialGoals(to: character, game: game, using: &rng)
 
             // Initialize needs based on personality and position
             var needs = NPCNeeds()

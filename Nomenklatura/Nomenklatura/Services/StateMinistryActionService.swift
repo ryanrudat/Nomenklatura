@@ -335,19 +335,38 @@ final class StateMinistryActionService {
         // Apply effects
         applyEffects(effects, targetOfficial: targetOfficial, for: game, modelContext: modelContext)
 
+        // TIER D hooks — systemic consequences beyond the flat stat effects.
+        var auditHookSummary: String? = nil
+        var reformHookSummary: String? = nil
+        if succeeded && effects.initiatesAudit {
+            auditHookSummary = emitAuditEvidence(for: game, using: &rng)
+            if let falsifiedSummary = EconomicActionService.shared.resolveFalsifiedReportsAudit(for: game) {
+                auditHookSummary = [auditHookSummary, falsifiedSummary].compactMap { $0 }.joined(separator: " ")
+            }
+        }
+        if succeeded && effects.initiatesReform {
+            reformHookSummary = grantReformCredit(for: game)
+        }
+
         // Set cooldown
         var cooldowns = getMinistryCooldowns(for: game)
         cooldowns.setCooldown(actionId: action.id, availableTurn: game.turnNumber + action.cooldownTurns)
         saveMinistryCooldowns(cooldowns, for: game)
 
         // Generate description
-        let description = generateResultDescription(
+        var description = generateResultDescription(
             action: action,
             succeeded: succeeded,
             targetMinistry: targetMinistry,
             targetOfficial: targetOfficial,
             effects: effects
         )
+        if let auditSummary = auditHookSummary {
+            description += " \(auditSummary)"
+        }
+        if let reformSummary = reformHookSummary {
+            description += " \(reformSummary)"
+        }
 
         return ExecutionResult(
             succeeded: succeeded,
@@ -413,6 +432,72 @@ final class StateMinistryActionService {
         if let flag = effects.removesFlag, let index = game.flags.firstIndex(of: flag) {
             game.flags.remove(at: index)
         }
+    }
+
+    // MARK: - Tier D Hooks
+
+    /// Tier D hook for `initiate_audit`: a successful department audit files
+    /// real evidence — a corrupt official (seeded rng pick among the worst
+    /// offenders; caller owns the live generator) enters the prosecution
+    /// pipeline as a bureau-directive case, with evidence scaled to how dirty
+    /// their books are. Pairs with the economy-side `falsify_reports`
+    /// counterplay.
+    ///
+    /// - Returns: a narrative summary to append to the action result, or nil
+    ///   if the audit found no prosecutable official.
+    private func emitAuditEvidence(for game: Game, using rng: inout SeededRNG) -> String? {
+        let pipeline = ProsecutionPipelineService.shared
+        let corruptOfficials = game.characters.filter { character in
+            character.isAlive &&
+            character.positionIndex != nil &&
+            character.personalityCorrupt >= BalanceConfig.ministryAuditCorruptThreshold &&
+            !pipeline.hasActive(for: character.id, in: game)
+        }
+        // The dirtiest ledgers surface first — pick among the worst offenders
+        // (stable ordering before the seeded draw).
+        let worstOffenders = corruptOfficials
+            .sorted { ($0.personalityCorrupt, $0.id.uuidString) > ($1.personalityCorrupt, $1.id.uuidString) }
+            .prefix(3)
+        guard let target = worstOffenders.randomElement(using: &rng) else { return nil }
+
+        pipeline.initiate(kind: .bureauDirective, target: target, in: game)
+        let evidence = min(100, BalanceConfig.ministryAuditEvidenceBase + target.personalityCorrupt / 2)
+        pipeline.updateStage(for: target.id, stage: .investigation, evidenceLevel: evidence, in: game)
+
+        let event = GameEvent(
+            turnNumber: game.turnNumber,
+            eventType: .crisis,
+            summary: "State audit exposes \(target.name): irregular accounts referred to investigators."
+        )
+        event.importance = 6
+        game.events.append(event)
+
+        return "Auditors uncovered irregular accounts kept by \(target.name); the file has been referred to investigators."
+    }
+
+    /// Tier D hook for `reorganize_ministry`: routes `initiatesReform` into
+    /// the shipped R1/R2 reform system. A successful restructuring earns the
+    /// same reform credit a successful pilot zone does — the apparatus has
+    /// demonstrated it can implement change — discounting the next
+    /// liberalizing Economic Constitution step by
+    /// `PilotZone.reformCreditDiscount` power (consumed on passage; see
+    /// LawChangeRequirement.requirements and ReformLaws.applyAxisChange).
+    ///
+    /// - Returns: a narrative summary to append to the action result, or nil
+    ///   if a reform credit is already banked (it does not stack).
+    private func grantReformCredit(for game: Game) -> String? {
+        guard !game.flags.contains(PilotZone.reformCreditFlag) else { return nil }
+        game.flags.append(PilotZone.reformCreditFlag)
+
+        let event = GameEvent(
+            turnNumber: game.turnNumber,
+            eventType: .crisis,
+            summary: "The ministerial reorganization proves the apparatus can be remade. The reformers pocket the precedent. (Next liberalizing Economic Constitution step: −\(PilotZone.reformCreditDiscount) power required.)"
+        )
+        event.importance = 6
+        game.events.append(event)
+
+        return "The restructured apparatus strengthens the case for constitutional economic reform."
     }
 
     // MARK: - Result Description
@@ -601,9 +686,9 @@ final class StateMinistryActionService {
         // Priority actions based on state conditions
 
         // Low stability: push for administrative order
-        if game.stability < 40 && position >= 3 {
+        if game.stability < 40 && position >= 7 {
             return NPCMinistryActionPlan(
-                actionId: "implement_policy",
+                actionId: "chair_executive_meeting",
                 targetMinistry: nil,
                 targetOfficialId: nil,
                 priority: 80
@@ -631,21 +716,12 @@ final class StateMinistryActionService {
         }
 
         // Standard administrative work
-        if position >= 3 {
+        if position >= 4 {
             return NPCMinistryActionPlan(
-                actionId: "conduct_inspection",
+                actionId: "initiate_audit",
                 targetMinistry: MinistryDepartment.allCases.randomElement(using: &rng),
                 targetOfficialId: nil,
                 priority: 40
-            )
-        }
-
-        if position >= 2 {
-            return NPCMinistryActionPlan(
-                actionId: "coordinate_departments",
-                targetMinistry: nil,
-                targetOfficialId: nil,
-                priority: 30
             )
         }
 

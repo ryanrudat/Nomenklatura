@@ -281,12 +281,14 @@ final class CodexService: ObservableObject {
     // MARK: - Message Content Generation
 
     private func generatePatronWarning(patron: GameCharacter, game: Game) async -> CodexMessage {
+        var rng = game.rng
+        defer { game.rng = rng }
         let content = selectTemplate(from: [
             "Comrade, I have noticed a certain... cooling in our relationship. I hope this is not due to any misunderstanding on your part about where your loyalties should lie.",
             "Your recent performance has been noted - and not always favorably. I had expected more from someone in whom I invested considerable political capital.",
             "There are whispers that you are forgetting your allies now that you hold the highest office. I trust such gossip is unfounded — a General Secretary without loyal patrons is a General Secretary without a future.",
             "I am beginning to question whether my faith in you was misplaced. Prove me wrong."
-        ])
+        ], using: &rng)
 
         return CodexMessage(
             senderId: patron.templateId,
@@ -309,11 +311,13 @@ final class CodexService: ObservableObject {
     }
 
     private func generatePatronOpportunity(patron: GameCharacter, game: Game) async -> CodexMessage {
+        var rng = game.rng
+        defer { game.rng = rng }
         let content = selectTemplate(from: [
             "Your work has not gone unnoticed. There may be opportunities on the horizon for those who have proven their worth.",
             "I have been speaking favorably of you in certain circles. Continue on your present course.",
             "The Standing Committee will be discussing personnel matters soon. Your name may come up - in a positive context."
-        ])
+        ], using: &rng)
 
         return CodexMessage(
             senderId: patron.templateId,
@@ -331,12 +335,14 @@ final class CodexService: ObservableObject {
     }
 
     private func generateRivalThreat(rival: GameCharacter, game: Game) async -> CodexMessage {
+        var rng = game.rng
+        defer { game.rng = rng }
         let content = selectTemplate(from: [
             "I hear you've been busy. Making friends in high places, perhaps? Enjoy it while it lasts.",
             "Interesting times ahead, wouldn't you say? I wonder how history will remember this period.",
             "Some colleagues have been asking quiet questions about your inner circle. I thought you should know that certain... irregularities have been noticed.",
             "You seem confident lately. That can be dangerous in our line of work."
-        ])
+        ], using: &rng)
 
         return CodexMessage(
             senderId: rival.templateId,
@@ -359,11 +365,13 @@ final class CodexService: ObservableObject {
     }
 
     private func generateAllyConcern(ally: GameCharacter, game: Game) async -> CodexMessage {
+        var rng = game.rng
+        defer { game.rng = rng }
         let content = selectTemplate(from: [
             "Comrade, I must confess some concern about recent developments. Have we drifted apart, or is it my imagination?",
             "I had hoped our alliance would prove more... mutually beneficial. Perhaps we should reconsider our arrangement.",
             "There was a time when we could rely on each other. I wonder if that time has passed."
-        ])
+        ], using: &rng)
 
         return CodexMessage(
             senderId: ally.templateId,
@@ -386,11 +394,13 @@ final class CodexService: ObservableObject {
     }
 
     private func generateStabilityCrisisMessage(patron: GameCharacter, game: Game) async -> CodexMessage {
+        var rng = game.rng
+        defer { game.rng = rng }
         let content = selectTemplate(from: [
             "The situation is becoming untenable. The Party demands action - decisive action. What is your plan?",
             "Reports from the regions are alarming. If we do not restore order soon, heads will roll. Starting with those closest to the problem.",
             "The Standing Committee is watching. The old guard is not pleased. You must demonstrate that you have the situation under control."
-        ])
+        ], using: &rng)
 
         return CodexMessage(
             senderId: patron.templateId,
@@ -422,7 +432,7 @@ final class CodexService: ObservableObject {
             "A mutual acquaintance suggested we might find common ground. In these uncertain times, it helps to know who one's friends are.",
             "I have heard much about you through the proper channels. Perhaps we might be of service to one another.",
             "Word travels in the corridors of power. Your name has been mentioned favorably. I thought it prudent to introduce myself."
-        ])
+        ], using: &rng)
 
         return CodexMessage(
             senderId: contactName.lowercased().replacingOccurrences(of: " ", with: "_"),
@@ -445,11 +455,13 @@ final class CodexService: ObservableObject {
     }
 
     private func generatePeriodicCheckIn(patron: GameCharacter, turnsSince: Int, game: Game) async -> CodexMessage {
+        var rng = game.rng
+        defer { game.rng = rng }
         let content = selectTemplate(from: [
             "It has been some time since we last spoke. I trust all is well with your work?",
             "I realized I had not heard from you in a while. In our world, silence can be concerning.",
             "How goes your work, Comrade? The Party expects regular updates from those entrusted with responsibility."
-        ])
+        ], using: &rng)
 
         return CodexMessage(
             senderId: patron.templateId,
@@ -518,6 +530,8 @@ final class CodexService: ObservableObject {
         let isPatron = character.isPatron
         let isRival = character.isRival
         let category = decision.categoryEnum
+        var rng = game.rng
+        defer { game.rng = rng }
 
         if isPositive {
             // Positive reactions based on relationship and category
@@ -547,7 +561,7 @@ final class CodexService: ObservableObject {
                         "You kept your head in a crisis. That is exactly what we need in our leadership.",
                         "Your crisis management was impressive. I knew I was right to back your claim to the chairmanship — and you continue to vindicate that choice."
                     ]
-                ], fallback: "Your handling of the \(decision.title.lowercased()) matter was commendable. Well done.")
+                ], fallback: "Your handling of the \(decision.title.lowercased()) matter was commendable. Well done.", using: &rng)
                 return (content, .social)
             } else if isRival {
                 // Rival grudgingly acknowledging (rare - they prefer to criticize)
@@ -558,7 +572,7 @@ final class CodexService: ObservableObject {
                     "I was pleased to hear how you handled the matter of \(decision.title.lowercased()). A wise decision.",
                     "Your recent decision shows good judgment. The Party needs officials who can think clearly.",
                     "Word has reached me of your handling of that situation. Well done, Comrade."
-                ])
+                ], using: &rng)
                 return (content, .social)
             }
         } else {
@@ -589,7 +603,7 @@ final class CodexService: ObservableObject {
                         "In a crisis, leadership matters. Your handling of that situation left much to be desired.",
                         "When emergencies arise, we expect decisive action. Your response was... inadequate."
                     ]
-                ], fallback: "I must express my concern about your decision regarding \(decision.title.lowercased()). Was this truly wise?")
+                ], fallback: "I must express my concern about your decision regarding \(decision.title.lowercased()). Was this truly wise?", using: &rng)
                 return (content, .warning)
             } else if isRival {
                 let content = selectTemplate(from: [
@@ -597,14 +611,14 @@ final class CodexService: ObservableObject {
                     "An interesting choice you made there. Some might call it a mistake. I couldn't possibly comment.",
                     "I heard about your recent decision. It's good to know that not everyone can handle the pressure.",
                     "People are talking about how you handled that matter. Not favorably, I'm afraid."
-                ])
+                ], using: &rng)
                 return (content, .warning)
             } else {
                 let content = selectTemplate(from: [
                     "I must express my concern about your decision regarding \(decision.title.lowercased()). Was this truly wise?",
                     "Your recent choice has raised eyebrows in certain circles. I hope you have considered the implications.",
                     "I had expected a different approach from you, Comrade. Perhaps we should discuss this."
-                ])
+                ], using: &rng)
                 return (content, .warning)
             }
         }
@@ -613,10 +627,11 @@ final class CodexService: ObservableObject {
     private func selectCategoryTemplate(
         category: DocumentCategory,
         templates: [DocumentCategory: [String]],
-        fallback: String
+        fallback: String,
+        using rng: inout SeededRNG
     ) -> String {
         if let categoryTemplates = templates[category], !categoryTemplates.isEmpty {
-            return categoryTemplates.randomElement() ?? fallback
+            return categoryTemplates.randomElement(using: &rng) ?? fallback
         }
         return fallback
     }
@@ -665,6 +680,8 @@ final class CodexService: ObservableObject {
         // Generate contextual content based on consequence type and character relationship
         let isPatron = character.isPatron
         let isRival = character.isRival
+        var rng = game.rng
+        defer { game.rng = rng }
 
         switch consequenceType {
         case "eliteBacklash":
@@ -673,18 +690,18 @@ final class CodexService: ObservableObject {
                     "I am hearing troubling whispers from the Central Committee. Your recent... initiatives have not been received well in all quarters. You should know that I have been defending you, but my patience is not unlimited.",
                     "The senior membership is restless. They speak of 'reckless reformism' and 'dangerous precedents.' You must be more careful, or I may not be able to protect you.",
                     "Certain colleagues have approached me expressing concern about the direction you are taking. I deflected them, but you are accumulating enemies. Tread carefully."
-                ])
+                ], using: &rng)
             } else if isRival {
                 return selectTemplate(from: [
                     "I understand the Central Committee has taken notice of your work. Not in a favorable way, I'm told. How unfortunate.",
                     "People are talking about you. Not the good kind of talking. I thought you should know - as a professional courtesy, of course.",
                     "It seems your grand plans have not impressed everyone. The old guard, in particular, seems... displeased. What a shame."
-                ])
+                ], using: &rng)
             } else {
                 return selectTemplate(from: [
                     "Comrade, I thought you should hear this from a friend. There is grumbling among the senior officials about recent changes. Some feel things are moving too fast.",
                     "The mood in the upper echelons has shifted. Your name comes up in conversations, and not always approvingly. Be on your guard."
-                ])
+                ], using: &rng)
             }
 
         case "coalitionForms":
@@ -693,18 +710,18 @@ final class CodexService: ObservableObject {
                     "There are those who meet in private, discussing 'alternatives.' I have my sources. This coalition is still forming, but you should take it seriously.",
                     "A shadow group is coalescing around opposition to your policies. They are being careful, but I know who some of them are. We must discuss this.",
                     "I have learned that certain officials have been holding private meetings. They are not plotting your downfall - yet. But they are preparing for it."
-                ])
+                ], using: &rng)
             } else if isRival {
                 return selectTemplate(from: [
                     "I hear you've made some new friends recently. Or should I say, some old friends have found each other? The Party always has room for... dialogue.",
                     "Interesting times, wouldn't you say? When like-minded people begin to find each other, change often follows. I do enjoy watching history unfold.",
                     "There is a certain energy in the corridors lately. A sense that things might be about to shift. Have you noticed?"
-                ])
+                ], using: &rng)
             } else {
                 return selectTemplate(from: [
                     "I feel I should warn you: some of our colleagues have been meeting privately. They share concerns about the current direction. You should know who your friends are.",
                     "Factions are forming, as they always do when change is in the air. I thought you should be aware, in case you need to choose a side."
-                ])
+                ], using: &rng)
             }
 
         case "popularUnrest":
@@ -713,12 +730,12 @@ final class CodexService: ObservableObject {
                     "The reports from the regions are concerning. The people are restless, and discontent is spreading. The Party demands order - you must restore it.",
                     "Have you seen the latest reports? Factory slowdowns, petitions, even some protests. This cannot continue. What are you doing about it?",
                     "The masses are becoming ungovernable. If we cannot maintain order, others will step in to do it for us. Act decisively, before it's too late."
-                ])
+                ], using: &rng)
             } else {
                 return selectTemplate(from: [
                     "The workers are growing restless. I have heard talk of petitions, work slowdowns, even whispers of strikes. This bears watching.",
                     "Something is stirring among the people. The usual grumbling has taken on a sharper edge lately. Be careful - unrest can spread quickly."
-                ])
+                ], using: &rng)
             }
 
         case "internationalPressure":
@@ -726,7 +743,7 @@ final class CodexService: ObservableObject {
                 "The foreign press has taken notice of recent developments. Their criticism, while predictable, provides ammunition to our internal enemies. Be aware.",
                 "International observers are asking uncomfortable questions. This puts pressure on the leadership to appear... responsive. You may be asked to justify certain decisions.",
                 "Our friends abroad are concerned. The capitalist press is one thing, but when socialist allies begin to question us... that is more serious."
-            ])
+            ], using: &rng)
 
         case "militaryUnrest":
             if isPatron {
@@ -734,12 +751,12 @@ final class CodexService: ObservableObject {
                     "The generals are nervous. They sense instability, and the military never likes uncertainty about the succession. You must reassure them - or neutralize them.",
                     "I have contacts in the military who tell me there is... discussion among the officer corps. Nothing organized yet, but the army has historically been kingmaker in times of crisis.",
                     "The Defense Minister has been unusually quiet lately. That is never a good sign. The military is watching and waiting."
-                ])
+                ], using: &rng)
             } else {
                 return selectTemplate(from: [
                     "I hear the generals are restless. When the military starts talking amongst themselves, civilians should pay attention.",
                     "There is tension in the barracks. The officers are uncertain about the future, and uncertain soldiers can be dangerous."
-                ])
+                ], using: &rng)
             }
 
         case "factionRebellion":
@@ -747,7 +764,7 @@ final class CodexService: ObservableObject {
                 "A faction that once supported you is now expressing open dissatisfaction. Their cooperation can no longer be assumed.",
                 "You have lost the trust of important supporters. They feel betrayed by recent decisions and are making their displeasure known.",
                 "Word has reached me that a key faction is reconsidering its alliance with you. Bridges have been burned that may be difficult to rebuild."
-            ])
+            ], using: &rng)
 
         case "characterAction":
             if isRival {
@@ -755,12 +772,12 @@ final class CodexService: ObservableObject {
                     "I have been busy lately. Making arrangements, meeting with old friends. Nothing you need to concern yourself with, of course.",
                     "Change is coming, Comrade. Those of us who can read the signs are positioning ourselves accordingly. I suggest you do the same.",
                     "I thought you might like to know: you are not the only one building a network. Some of us have been at this game longer than you."
-                ])
+                ], using: &rng)
             } else {
                 return selectTemplate(from: [
                     "Something is happening behind the scenes. People are making moves, forming alliances. I thought you should be aware.",
                     "The political landscape is shifting. Old alliances are being tested, new ones formed. Stay alert."
-                ])
+                ], using: &rng)
             }
 
         default:
@@ -768,7 +785,7 @@ final class CodexService: ObservableObject {
                 "Recent developments require your attention. \(consequenceDescription)",
                 "I thought you should know about certain matters. \(consequenceDescription). This will have implications.",
                 "Word has reached me of developments you should be aware of. \(consequenceDescription)"
-            ])
+            ], using: &rng)
         }
     }
 
@@ -1034,8 +1051,8 @@ final class CodexService: ObservableObject {
         return senderMessages.first?.turnNumber ?? 0
     }
 
-    private func selectTemplate(from templates: [String]) -> String {
-        templates.randomElement() ?? templates[0]
+    private func selectTemplate(from templates: [String], using rng: inout SeededRNG) -> String {
+        templates.randomElement(using: &rng) ?? templates[0]
     }
 
     // MARK: - Message Management

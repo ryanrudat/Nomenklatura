@@ -25,19 +25,7 @@ extension DeskView {
         hasDisplayedContentForTurn = false
         duplicateScenarioRetryCount = 0
 
-        ProjectService.shared.updateProjectsForTurn(game: game)
-        let completions = ProjectService.shared.checkProjectCompletions(game: game)
-
-        for completion in completions {
-            ProjectService.shared.applyCompletionEffects(completion: completion, game: game)
-            if let event = ProjectService.shared.generateCompletionEvent(completion: completion, game: game) {
-                game.queueDynamicEvent(event)
-            }
-        }
-
-        // Document queue: check expirations and generate new documents
-        documentQueue.checkExpiredDocuments(game: game)
-        documentQueue.generateDocumentsForTurn(game: game)
+        TurnCoordinator.shared.startTurn(game: game)
 
         if newValue != previousTurn && newValue > 1 {
             previousTurn = newValue

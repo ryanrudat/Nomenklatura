@@ -228,7 +228,7 @@ final class WorldSimulationService {
         var events: [WorldEvent] = []
 
         // Limit events per turn (max 2-3 to avoid overwhelming)
-        let maxEvents = Int.random(in: 1...3, using: &rng)
+        let maxEvents = Int.random(in: BalanceConfig.worldEventCountRange, using: &rng)
         var eventCount = 0
 
         for country in game.foreignCountries {
@@ -279,7 +279,7 @@ final class WorldSimulationService {
         types.append(contentsOf: [.economicCrisis, .harvestFailure, .resourceDiscovery])
 
         // Military events for hostile nations
-        if country.relationshipScore < -20 {
+        if country.relationshipScore < BalanceConfig.hostileMilitaryEventThreshold {
             types.append(contentsOf: [.armsBuildUp, .militaryExercise, .proxyConflict])
         }
 
@@ -297,27 +297,27 @@ final class WorldSimulationService {
 
         // Border incidents more likely with hostile nations
         if eventType == .borderIncident && country.relationshipScore < -30 {
-            modifier *= 2.0
+            modifier *= BalanceConfig.borderIncidentHostileMultiplier
         }
 
         // Revolutions more likely in unstable situations
         if eventType == .revolution || eventType == .coup {
-            if game.stability < 40 { modifier *= 1.5 }
+            if game.stability < BalanceConfig.worldUnrestStabilityThreshold { modifier *= 1.5 }
         }
 
         // Economic crises more likely with poor treasury
         if eventType == .economicCrisis {
-            if game.treasury < 30 { modifier *= 1.3 }
+            if game.treasury < BalanceConfig.economicCrisisTreasuryThreshold { modifier *= 1.3 }
         }
 
         // Treaty proposals more likely with neutral/friendly nations
         if eventType == .treatyProposal && country.relationshipScore > 0 {
-            modifier *= 1.5
+            modifier *= BalanceConfig.treatyProposalFriendlyMultiplier
         }
 
         // EVENT CHAIN MODIFIERS: Check past events for this country
         let recentCountryEvents = game.worldEventsForCountry(country.countryId)
-            .filter { $0.turnOccurred >= game.turnNumber - 3 }
+            .filter { $0.turnOccurred >= game.turnNumber - BalanceConfig.eventChainLookbackTurns }
 
         for pastEvent in recentCountryEvents {
             modifier *= eventChainModifier(newEvent: eventType, pastEvent: pastEvent)
@@ -486,13 +486,13 @@ final class WorldSimulationService {
             consequences.append(WorldEventConsequence(
                 type: .relationshipChange,
                 targetId: country.countryId,
-                amount: -10,
+                amount: BalanceConfig.borderIncidentRelationshipPenalty,
                 description: "Relations strained by border incident"
             ))
             consequences.append(WorldEventConsequence(
                 type: .militaryTension,
                 targetId: country.countryId,
-                amount: 15,
+                amount: BalanceConfig.borderIncidentTensionGain,
                 description: "Military tensions increased"
             ))
 
@@ -501,7 +501,7 @@ final class WorldSimulationService {
                 consequences.append(WorldEventConsequence(
                     type: .economicImpact,
                     targetId: nil,
-                    amount: -3,
+                    amount: BalanceConfig.allyCrisisTreasuryPenalty,
                     description: "Trade disruption affects our economy"
                 ))
             }
@@ -510,7 +510,7 @@ final class WorldSimulationService {
             consequences.append(WorldEventConsequence(
                 type: .relationshipChange,
                 targetId: country.countryId,
-                amount: 5,
+                amount: BalanceConfig.treatyProposalRelationshipGain,
                 description: "Diplomatic overture improves relations"
             ))
 
@@ -518,7 +518,7 @@ final class WorldSimulationService {
             consequences.append(WorldEventConsequence(
                 type: .stabilityImpact,
                 targetId: nil,
-                amount: -5,
+                amount: BalanceConfig.foreignUpheavalStabilityPenalty,
                 description: "Regional instability affects stability"
             ))
             consequences.append(WorldEventConsequence(
@@ -553,7 +553,7 @@ final class WorldSimulationService {
 
             // Border incident cascades (18% chance)
             case .borderIncident:
-                if Double.random(in: 0...1, using: &rng) < 0.18 {
+                if Double.random(in: 0...1, using: &rng) < BalanceConfig.borderIncidentCascadeChance {
                     if let country = game.country(withId: event.countryId) {
                         if let cascadeEvent = createCascadeEvent(
                             type: .armsBuildUp,
@@ -591,12 +591,12 @@ final class WorldSimulationService {
                     // Check for spread to vulnerable neighbors (20% per vulnerable country)
                     let vulnerableCountries = game.foreignCountries.filter { country in
                         country.countryId != event.countryId &&
-                        country.economicPower < 40 &&
-                        country.diplomaticTension > 50
+                        country.economicPower < BalanceConfig.revolutionSpreadEconomicPowerMax &&
+                        country.diplomaticTension > BalanceConfig.revolutionSpreadTensionMin
                     }
 
                     for vulnerable in vulnerableCountries.prefix(2) {  // Max 2 potential spreads
-                        if Double.random(in: 0...1, using: &rng) < 0.20 {
+                        if Double.random(in: 0...1, using: &rng) < BalanceConfig.revolutionSpreadChance {
                             if let cascadeEvent = createCascadeEvent(
                                 type: .revolution,
                                 parentEvent: event,
@@ -632,7 +632,7 @@ final class WorldSimulationService {
 
             // Coup cascades (22% chance)
             case .coup:
-                if Double.random(in: 0...1, using: &rng) < 0.22 {
+                if Double.random(in: 0...1, using: &rng) < BalanceConfig.coupPurgeCascadeChance {
                     if let country = game.country(withId: event.countryId) {
                         if let cascadeEvent = createCascadeEvent(
                             type: .purge,
@@ -921,10 +921,10 @@ final class WorldSimulationService {
             // --- Trade Proposal Events ---
             // Country with good relationship, high compatibility, and no existing trade deal
             let compatibility = country.economicCompatibility(with: playerSystem)
-            if country.relationshipScore > 30
-                && compatibility >= 2
+            if country.relationshipScore > BalanceConfig.tradeProposalRelationshipMin
+                && compatibility >= BalanceConfig.tradeProposalCompatibilityMin
                 && !country.hasTreaty(of: .tradeAgreement)
-                && Double.random(in: 0...1, using: &rng) < 0.05
+                && Double.random(in: 0...1, using: &rng) < BalanceConfig.tradeProposalChance
             {
                 let event = DynamicEvent(
                     eventType: .worldNews,
@@ -973,7 +973,7 @@ final class WorldSimulationService {
             // Hostile powerful country may disrupt trade
             if country.relationshipScore < -50
                 && country.economicPower > 60
-                && Double.random(in: 0...1, using: &rng) < 0.08
+                && Double.random(in: 0...1, using: &rng) < BalanceConfig.hostileTradeDisruptionChance
             {
                 let impactEstimate = country.economicPower / 20  // 3-5 range
                 var event = DynamicEvent(
@@ -1057,7 +1057,7 @@ final class WorldSimulationService {
             let reformChance = Double(country.economicReformTendency) / 100.0
 
             // Random check
-            guard Double.random(in: 0...1, using: &rng) < reformChance * 0.1 else { continue }  // 10% of tendency
+            guard Double.random(in: 0...1, using: &rng) < reformChance * BalanceConfig.foreignReformChanceScale else { continue }  // 10% of tendency
 
             // Determine reform direction
             let newSystem = determineReformDirection(for: country, using: &rng)

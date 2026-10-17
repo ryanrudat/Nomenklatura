@@ -311,7 +311,7 @@ final class PlayerFamily {
     // MARK: - Methods
 
     /// Set up a new spouse
-    func setSpouse(name: String, marriageType: MarriageType, temperament: FamilyTemperament, age: Int = 35) {
+    func setSpouse(name: String, marriageType: MarriageType, temperament: FamilyTemperament, age: Int = 35, using rng: inout SeededRNG) {
         self.hasFamily = true
         self.marriageType = marriageType.rawValue
 
@@ -327,7 +327,7 @@ final class PlayerFamily {
 
         // Arranged marriages may start with resentment
         if marriageType == .arranged {
-            newSpouse.temperament = Bool.random() ? temperament : .resentful
+            newSpouse.temperament = Bool.random(using: &rng) ? temperament : .resentful
             newSpouse.loyaltyToPlayer = 40
         }
 
@@ -341,15 +341,15 @@ final class PlayerFamily {
     }
 
     /// Add a child
-    func addChild(name: String, isSon: Bool, age: Int) {
+    func addChild(name: String, isSon: Bool, age: Int, using rng: inout SeededRNG) {
         let relation: FamilyRelationType = isSon ? .son : .daughter
 
         let temperament: FamilyTemperament = {
             // Children influenced by parents and environment
             if let spouse = spouse, spouse.temperament == .idealistic {
-                return Bool.random() ? .idealistic : .questioning
+                return Bool.random(using: &rng) ? .idealistic : .questioning
             }
-            return FamilyTemperament.allCases.randomElement() ?? .devoted
+            return FamilyTemperament.allCases.randomElement(using: &rng) ?? .devoted
         }()
 
         let child = PlayerFamilyMember(
@@ -523,18 +523,18 @@ final class PlayerFamily {
 
 extension PlayerFamily {
     /// Generate a random family for a new game
-    static func generateRandomFamily(probability: Int = 70) -> PlayerFamily {
+    static func generateRandomFamily(probability: Int = 70, using rng: inout SeededRNG) -> PlayerFamily {
         let family = PlayerFamily()
 
         // 70% chance of having family (some cadres unmarried)
-        guard Int.random(in: 1...100) <= probability else {
+        guard Int.random(in: 1...100, using: &rng) <= probability else {
             return family
         }
 
         // Generate spouse
-        let marriageType = MarriageType.allCases.filter { $0 != .none }.randomElement() ?? .political
-        let spouseTemperament = FamilyTemperament.allCases.randomElement() ?? .devoted
-        let spouseAge = Int.random(in: 30...50)
+        let marriageType = MarriageType.allCases.filter { $0 != .none }.randomElement(using: &rng) ?? .political
+        let spouseTemperament = FamilyTemperament.allCases.randomElement(using: &rng) ?? .devoted
+        let spouseAge = Int.random(in: 30...50, using: &rng)
 
         // PSR-flavored names matching the cast's naming conventions
         let spouseNames = marriageType == .political ?
@@ -542,33 +542,35 @@ extension PlayerFamily {
             ["Anna", "Elena", "Marta", "Pavel", "Sonia", "Tomas", "Lena", "Karel"]
 
         family.setSpouse(
-            name: spouseNames.randomElement() ?? "Chen Wei",
+            name: spouseNames.randomElement(using: &rng) ?? "Chen Wei",
             marriageType: marriageType,
             temperament: spouseTemperament,
-            age: spouseAge
+            age: spouseAge,
+            using: &rng
         )
 
         // 80% chance of having children
-        if Int.random(in: 1...100) <= 80 {
-            let numChildren = Int.random(in: 1...3)
+        if Int.random(in: 1...100, using: &rng) <= 80 {
+            let numChildren = Int.random(in: 1...3, using: &rng)
             let childNames = ["Pavel", "Anya", "Viktor", "Mira", "Stefan", "Lena", "Tomas", "Vera", "Karel", "Dana"]
 
             for i in 0..<numChildren {
-                let age = Int.random(in: 8...25)
-                let isSon = Bool.random()
+                let age = Int.random(in: 8...25, using: &rng)
+                let isSon = Bool.random(using: &rng)
                 family.addChild(
                     name: childNames[i % childNames.count],
                     isSon: isSon,
-                    age: age
+                    age: age,
+                    using: &rng
                 )
             }
         }
 
         // Set family revolutionary credentials
         if marriageType == .political {
-            family.familyRevolutionaryCredentials = Int.random(in: 60...90)
+            family.familyRevolutionaryCredentials = Int.random(in: 60...90, using: &rng)
         } else {
-            family.familyRevolutionaryCredentials = Int.random(in: 30...70)
+            family.familyRevolutionaryCredentials = Int.random(in: 30...70, using: &rng)
         }
 
         return family

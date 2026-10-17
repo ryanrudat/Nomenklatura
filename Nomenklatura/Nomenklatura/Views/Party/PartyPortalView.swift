@@ -788,12 +788,34 @@ struct PartyActionRow: View {
     let modelContext: ModelContext
     @Environment(\.theme) var theme
     @State private var showingConfirmation = false
+    @State private var showingCadrePicker = false
+    @State private var showingFactionPicker = false
+    @State private var selectedCadre: GameCharacter?
+    @State private var selectedFaction: GameFaction?
     @State private var lastResult: PartyActionService.ExecutionResult?
 
     private let actionService = PartyActionService.shared
 
+    /// Validation preview — once a cadre is picked this includes the target's
+    /// difficulty modifier, so the confirmation chance matches the real roll.
     private var validation: ActionValidationResult {
-        actionService.validateAction(action, targetCadre: nil, for: game)
+        actionService.validateAction(action, targetCadre: selectedCadre, for: game)
+    }
+
+    private var hasSelectedTarget: Bool {
+        selectedCadre != nil || selectedFaction != nil
+    }
+
+    /// Confirmation copy — surfaces the chosen target so the player sees
+    /// exactly whom or what they are about to move against.
+    private var confirmationDescription: String {
+        var description = action.detailedDescription
+        if let cadre = selectedCadre {
+            description += "\n\nTarget: \(cadre.name)"
+        } else if let faction = selectedFaction {
+            description += "\n\nTarget: \(faction.name)"
+        }
+        return description
     }
 
     var body: some View {
@@ -818,7 +840,7 @@ struct PartyActionRow: View {
                 Spacer()
 
                 if validation.canExecute {
-                    Button(action: { showingConfirmation = true }) {
+                    Button(action: { beginActionFlow() }) {
                         Text(action.actionVerb)
                             .font(.system(size: 9, weight: .bold))
                             .foregroundColor(.white)
@@ -871,10 +893,42 @@ struct PartyActionRow: View {
         .padding(10)
         .background(theme.parchment)
         .cornerRadius(6)
+        .sheet(isPresented: $showingCadrePicker) {
+            PartyCadreSelectionSheet(
+                action: action,
+                game: game,
+                onSelect: { cadre in
+                    selectedCadre = cadre
+                    showingCadrePicker = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        showingConfirmation = true
+                    }
+                },
+                onCancel: {
+                    showingCadrePicker = false
+                }
+            )
+        }
+        .sheet(isPresented: $showingFactionPicker) {
+            PartyFactionSelectionSheet(
+                action: action,
+                game: game,
+                onSelect: { faction in
+                    selectedFaction = faction
+                    showingFactionPicker = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        showingConfirmation = true
+                    }
+                },
+                onCancel: {
+                    showingFactionPicker = false
+                }
+            )
+        }
         .sheet(isPresented: $showingConfirmation) {
             ActionConfirmationSheet(
                 title: action.name,
-                description: action.detailedDescription,
+                description: confirmationDescription,
                 successChance: validation.successChance,
                 riskLevel: action.riskLevel.displayName,
                 riskColor: riskColor(action.riskLevel),
@@ -886,22 +940,41 @@ struct PartyActionRow: View {
                 },
                 onCancel: {
                     showingConfirmation = false
+                    selectedCadre = nil
+                    selectedFaction = nil
                 }
             )
-            .presentationDetents([.height(380)])
+            .presentationDetents([.height(hasSelectedTarget ? 420 : 380)])
             .presentationDragIndicator(.hidden)
             .presentationBackground(Color.clear)
+        }
+    }
+
+    /// Entry point for the action button: character- and faction-targeted
+    /// actions route through a picker first (tap action → picker → confirm);
+    /// everything else goes straight to confirmation.
+    private func beginActionFlow() {
+        switch action.targetType {
+        case .character:
+            showingCadrePicker = true
+        case .faction:
+            showingFactionPicker = true
+        default:
+            showingConfirmation = true
         }
     }
 
     private func executeAction() {
         lastResult = actionService.executeAction(
             action,
-            targetCadre: nil,
+            targetCadre: selectedCadre,
             targetDepartment: nil,
+            targetFactionId: selectedFaction?.factionId,
             for: game,
             modelContext: modelContext
         )
+        selectedCadre = nil
+        selectedFaction = nil
     }
 
     private func riskColor(_ risk: PartyRiskLevel) -> Color {
@@ -912,5 +985,237 @@ struct PartyActionRow: View {
         case .major: return .red
         case .extreme: return .purple
         }
+    }
+}
+
+// MARK: - Cadre Selection Sheet
+
+/// Cadre picker for character-targeted party actions (e.g. Approve Senior
+/// Appointments). Mirrors SecurityPortalView's TargetSelectionSheet; the
+/// candidate list comes from PartyActionService.eligibleAppointmentTargets so
+/// the picker shows exactly what the service will accept, and each row
+/// previews the success chance including that cadre's difficulty modifier.
+struct PartyCadreSelectionSheet: View {
+    let action: PartyAction
+    let game: Game
+    let onSelect: (GameCharacter) -> Void
+    let onCancel: () -> Void
+    @Environment(\.theme) var theme
+
+    private var eligibleTargets: [GameCharacter] {
+        PartyActionService.shared
+            .eligibleAppointmentTargets(for: game)
+            .sorted { ($0.positionIndex ?? 0) > ($1.positionIndex ?? 0) }
+    }
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 0) {
+                // Action info
+                VStack(spacing: 8) {
+                    Image(systemName: action.iconName)
+                        .font(.system(size: 24))
+                        .foregroundColor(Color(hex: "#CC0000"))
+
+                    Text(action.name)
+                        .font(theme.headerFont)
+                        .foregroundColor(theme.inkBlack)
+
+                    Text("Select a cadre for senior appointment")
+                        .font(theme.tagFont)
+                        .foregroundColor(theme.inkGray)
+                }
+                .padding()
+                .frame(maxWidth: .infinity)
+                .background(theme.parchmentDark)
+
+                // Candidates list
+                if eligibleTargets.isEmpty {
+                    VStack(spacing: 12) {
+                        Image(systemName: "person.slash")
+                            .font(.system(size: 32))
+                            .foregroundColor(theme.inkLight)
+
+                        Text("No Eligible Cadres")
+                            .font(theme.bodyFont)
+                            .foregroundColor(theme.inkBlack)
+
+                        Text("No cadres currently hold a promotable position.")
+                            .font(theme.tagFont)
+                            .foregroundColor(theme.inkGray)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(40)
+
+                    Spacer()
+                } else {
+                    List(eligibleTargets, id: \.id) { cadre in
+                        Button {
+                            onSelect(cadre)
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(cadre.name)
+                                        .font(theme.bodyFont)
+                                        .foregroundColor(theme.inkBlack)
+
+                                    Text("Position \(cadre.positionIndex ?? 0) - \(cadre.positionTrack ?? "Unknown")")
+                                        .font(theme.tagFont)
+                                        .foregroundColor(theme.inkGray)
+                                }
+
+                                Spacer()
+
+                                // Per-cadre success preview (includes target
+                                // difficulty modifier)
+                                let chance = PartyActionService.shared.calculateSuccessChance(
+                                    action, targetCadre: cadre, for: game
+                                )
+                                Text("\(chance)%")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(partySuccessChanceColor(chance))
+
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 9))
+                                    .foregroundColor(theme.inkLight)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+                    .listStyle(.plain)
+                }
+            }
+            .navigationTitle("Select Cadre")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        onCancel()
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Faction Selection Sheet
+
+/// Faction picker for faction-targeted party actions (e.g. Purge Faction).
+/// Lists every faction except the player's own, most hostile first — the same
+/// ordering the service's auto-select fallback uses.
+struct PartyFactionSelectionSheet: View {
+    let action: PartyAction
+    let game: Game
+    let onSelect: (GameFaction) -> Void
+    let onCancel: () -> Void
+    @Environment(\.theme) var theme
+
+    private var eligibleFactions: [GameFaction] {
+        game.factions
+            .filter { $0.factionId != game.playerFactionId }
+            .sorted { ($0.playerStanding, $0.factionId) < ($1.playerStanding, $1.factionId) }
+    }
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 0) {
+                // Action info
+                VStack(spacing: 8) {
+                    Image(systemName: action.iconName)
+                        .font(.system(size: 24))
+                        .foregroundColor(Color(hex: "#CC0000"))
+
+                    Text(action.name)
+                        .font(theme.headerFont)
+                        .foregroundColor(theme.inkBlack)
+
+                    Text("Select the faction to move against")
+                        .font(theme.tagFont)
+                        .foregroundColor(theme.inkGray)
+                }
+                .padding()
+                .frame(maxWidth: .infinity)
+                .background(theme.parchmentDark)
+
+                // Factions list
+                if eligibleFactions.isEmpty {
+                    VStack(spacing: 12) {
+                        Image(systemName: "person.3.sequence")
+                            .font(.system(size: 32))
+                            .foregroundColor(theme.inkLight)
+
+                        Text("No Eligible Factions")
+                            .font(theme.bodyFont)
+                            .foregroundColor(theme.inkBlack)
+
+                        Text("There are no rival factions to target.")
+                            .font(theme.tagFont)
+                            .foregroundColor(theme.inkGray)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(40)
+
+                    Spacer()
+                } else {
+                    List(eligibleFactions, id: \.id) { faction in
+                        Button {
+                            onSelect(faction)
+                        } label: {
+                            HStack(spacing: 10) {
+                                Circle()
+                                    .fill(factionStandingColor(faction.playerStanding))
+                                    .frame(width: 8, height: 8)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(faction.name)
+                                        .font(theme.bodyFont)
+                                        .foregroundColor(theme.inkBlack)
+
+                                    Text("Power \(faction.power) — Standing \(faction.playerStanding)")
+                                        .font(theme.tagFont)
+                                        .foregroundColor(theme.inkGray)
+                                }
+
+                                Spacer()
+
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 9))
+                                    .foregroundColor(theme.inkLight)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+                    .listStyle(.plain)
+                }
+            }
+            .navigationTitle("Select Faction")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        onCancel()
+                    }
+                }
+            }
+        }
+    }
+
+    private func factionStandingColor(_ standing: Int) -> Color {
+        switch standing {
+        case 60...: return .green
+        case 35..<60: return .orange
+        default: return .red
+        }
+    }
+}
+
+/// Shared success-chance tint for party target pickers (matches
+/// ActionConfirmationSheet's thresholds).
+private func partySuccessChanceColor(_ chance: Int) -> Color {
+    switch chance {
+    case 70...: return .green
+    case 50..<70: return .blue
+    case 30..<50: return .orange
+    default: return .red
     }
 }

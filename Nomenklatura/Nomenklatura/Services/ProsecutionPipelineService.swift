@@ -129,7 +129,7 @@ final class ProsecutionPipelineService {
                 initiator: .deskDocument,  // unknown — assume the most common path
                 startedTurn: trial.turnInitiated,
                 stage: .trial,
-                evidenceLevel: 50
+                evidenceLevel: BalanceConfig.unregisteredTrialDefaultEvidence
             )
         }
         return nil
@@ -169,7 +169,7 @@ final class ProsecutionPipelineService {
             // the apparatus remembers who started this — but log the escalation.
             var registry = loadRegistry(from: game)
             var bumped = existing
-            bumped.evidenceLevel = min(100, bumped.evidenceLevel + 20)
+            bumped.evidenceLevel = min(100, bumped.evidenceLevel + BalanceConfig.prosecutionEscalationEvidenceBonus)
             bumped.lastUpdatedTurn = game.turnNumber
             // Escalation by personal action / directive jumps a stage if still investigating.
             if bumped.stage == .investigation && (kind == .personalAction || kind == .bureauDirective) {
@@ -267,7 +267,7 @@ final class ProsecutionPipelineService {
     /// entries leaked forever (close() only fired on completed show trials), so
     /// once a character was ever investigated they could never be re-prosecuted.
     /// Call once per turn. (Audit 2026-06.)
-    func pruneStale(in game: Game, stallTurns: Int = 12) {
+    func pruneStale(in game: Game, stallTurns: Int = BalanceConfig.prosecutionStallTurns) {
         var registry = loadRegistry(from: game)
         guard !registry.isEmpty else { return }
 

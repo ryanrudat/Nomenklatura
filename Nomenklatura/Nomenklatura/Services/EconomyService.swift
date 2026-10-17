@@ -313,7 +313,7 @@ class EconomyService {
     /// Baseline tax/levy intake that funds sector upkeep. Scales with GDP so
     /// growth is the income lever. Clamped 6...16; 10 at the starting index.
     func calculateBaseStateRevenue(game: Game) -> Int {
-        max(6, min(16, 10 + (game.gdpIndex - 100) / 5))
+        max(BalanceConfig.baseStateRevenueMin, min(BalanceConfig.baseStateRevenueMax, BalanceConfig.baseStateRevenueBase + (game.gdpIndex - 100) / BalanceConfig.baseStateRevenueGdpDivisor))
     }
 
     /// Pick 3-5 levers most relevant to the current state. Priority order:
@@ -440,7 +440,7 @@ class EconomyService {
             // Trade volume modified by relationship quality
             // (Trade agreement bonuses are in calculateTradeAgreementBonus)
             let relationshipMultiplier: Double = {
-                if country.relationshipScore > 60 { return 1.3 }       // Strong Ally
+                if country.relationshipScore > BalanceConfig.strongAllyRelationshipThreshold { return BalanceConfig.strongAllyTradeMultiplier }       // Strong Ally
                 else if country.relationshipScore > 30 { return 1.0 }  // Friendly
                 else if country.relationshipScore > -30 { return 0.6 } // Neutral
                 else if country.relationshipScore > -50 { return 0.3 } // Unfriendly
@@ -544,7 +544,7 @@ class EconomyService {
 
         // If stability is low, emergency social spending
         if game.stability < 30 {
-            baseSocial += 3
+            baseSocial += BalanceConfig.crisisSocialSpendingSurcharge
         }
 
         return baseSocial
@@ -605,7 +605,7 @@ class EconomyService {
         // Divisor widened from /10 → /15 (rebalance 2026-05): old formula bled
         // +6/turn at stability=40 which compounded the death spiral. New scaling:
         // stability=80 → +1, stability=40 → +4, stability=20 → +5.
-        let inefficiency = max(0, (100 - game.stability) / 15)
+        let inefficiency = max(0, (100 - game.stability) / BalanceConfig.corruptionStabilityDivisor)
         return inefficiency
     }
 
@@ -615,7 +615,7 @@ class EconomyService {
     /// stability). Self-balancing: the player earns this only when they're
     /// keeping order, and loses it the moment things slide.
     private func calculateGovernanceBonus(game: Game) -> Int {
-        if game.stability >= 60 {
+        if game.stability >= BalanceConfig.governanceBonusFullStabilityThreshold {
             return 5
         } else if game.stability >= 40 {
             return 3
@@ -860,7 +860,7 @@ class EconomyService {
         processRegionalEconomies(game: game)
 
         // 9. Advance Five-Year Plan (every 4 turns = 1 year)
-        if game.turnNumber % 4 == 0 {
+        if game.turnNumber % BalanceConfig.turnsPerPlanYear == 0 {
             game.advanceFiveYearPlanYear()
         }
 
@@ -955,24 +955,24 @@ class EconomyService {
         switch game.creditStance {
         case .loose:
             // 4/turn under command economy up to 7/turn under free market
-            game.creditBubble += 3 + game.currentEconomicSystem.volatility / 15
+            game.creditBubble += BalanceConfig.looseCreditBubbleGrowth + game.currentEconomicSystem.volatility / BalanceConfig.looseCreditVolatilityDivisor
         case .neutral:
             game.creditBubble -= 2
         case .tight:
-            game.creditBubble -= 6
+            game.creditBubble -= BalanceConfig.tightCreditBubbleDeflation
             game.applyStat("eliteLoyalty", change: -1)
         }
 
         // Crash roll: risk begins above 60, rising linearly (bubble − 50)%.
         let bubble = game.creditBubble
-        if bubble > 60, Int.random(in: 1...100, using: &rng) <= bubble - 50 {
+        if bubble > BalanceConfig.creditCrashRiskThreshold, Int.random(in: 1...100, using: &rng) <= bubble - BalanceConfig.creditCrashChanceOffset {
             applyCreditCrash(game: game)
         }
     }
 
     private func applyCreditCrash(game: Game) {
         game.applyGDPChange(-10)
-        game.applyStat("treasury", change: -15)
+        game.applyStat("treasury", change: BalanceConfig.creditCrashTreasuryHit)
         game.applyUnemploymentChange(4)
         game.applyStat("stability", change: -8)
         game.applyStat("popularSupport", change: -6)
@@ -1103,8 +1103,8 @@ class EconomyService {
             let governor = region.governor
             let corruption = governor?.corruption ?? 30
             let competence = governor?.competence ?? 50
-            var padChance = (corruption + (100 - competence)) / 4   // ~10-45%
-            if game.gdpIndex < 100 { padChance += 15 }
+            var padChance = (corruption + (100 - competence)) / BalanceConfig.statPaddingChanceDivisor   // ~10-45%
+            if game.gdpIndex < 100 { padChance += BalanceConfig.gdpPressurePaddingBonus }
             if Int.random(in: 1...100, using: &rng) <= padChance {
                 distortion += Int.random(in: 1...2, using: &rng)
                 game.setStatDistortion(distortion, for: region.regionId)
@@ -1119,7 +1119,7 @@ class EconomyService {
     }
 
     private func applyStatisticsShock(game: Game, region: Region, distortion: Int) {
-        game.applyStat("treasury", change: -distortion / 2)
+        game.applyStat("treasury", change: -distortion / BalanceConfig.statShockTreasuryDivisor)
         game.applyStat("foodSupply", change: -distortion / 3)
         game.applyStat("industrialOutput", change: -distortion / 3)
         game.applyStat("stability", change: -4)
@@ -1280,7 +1280,7 @@ class EconomyService {
 
         // Trade agreements boost growth (capped to prevent runaway bonus)
         let tradeAgreementCount = game.foreignCountries.filter { $0.hasTreaty(of: .tradeAgreement) }.count
-        growth += min(3, tradeAgreementCount)  // Cap at +3 from trade
+        growth += min(BalanceConfig.tradeAgreementGrowthCap, tradeAgreementCount)  // Cap at +3 from trade
 
         // Five-Year Plan phase affects growth
         let planPhase = FiveYearPlanPhase(rawValue: game.fiveYearPlanPhase) ?? .launching
@@ -1288,10 +1288,10 @@ class EconomyService {
         growth = Int(Double(growth) * phaseModifier)
 
         // Growth floor - prevent catastrophic spirals
-        growth = max(growth, -3)
+        growth = max(growth, BalanceConfig.gdpGrowthFloor)
 
         // Cap growth at reasonable bounds
-        return max(-10, min(10, growth))
+        return max(-BalanceConfig.gdpGrowthCap, min(BalanceConfig.gdpGrowthCap, growth))
     }
 
     /// Calculate inflation change based on policies and conditions
@@ -1323,7 +1323,7 @@ class EconomyService {
 
         // Treasury deficit causes inflation
         if game.treasury < 0 {
-            change += abs(game.treasury) / 20  // Deficit spending inflationary
+            change += abs(game.treasury) / BalanceConfig.deficitInflationDivisor  // Deficit spending inflationary
         }
 
         // War is inflationary
@@ -1505,7 +1505,7 @@ class EconomyService {
             }
 
             // Investment naturally decays (needs constant allocation)
-            game.applySectorChange(sector, investmentChange: -3)
+            game.applySectorChange(sector, investmentChange: BalanceConfig.sectorInvestmentDecayPerTurn)
 
             // 3. Morale effects from national conditions
             if game.popularSupport >= 70 {
@@ -1939,7 +1939,7 @@ class EconomyService {
                 game.applyStat(stat, change: change)
             } else {
                 guard stat != triggerStat else { continue }
-                let reduced = Int((Double(change) / 3.0).rounded())
+                let reduced = Int((Double(change) / BalanceConfig.crisisOngoingTickDivisor).rounded())
                 if reduced != 0 {
                     game.applyStat(stat, change: reduced)
                 }
@@ -1958,7 +1958,7 @@ class EconomyService {
 
         for country in game.foreignCountries {
             // 1. Process the country's internal economy
-            country.processEconomicTurn()
+            country.processEconomicTurn(using: &rng)
 
             // 2. Apply player's economy effects on this country
             applyPlayerEconomyEffects(from: game, to: country)

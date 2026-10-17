@@ -1,0 +1,609 @@
+//
+//  TurnCoordinator.swift
+//  Nomenklatura
+//
+//  Orchestrates turn flow: turn start, scenario decisions, phase
+//  transitions, directives, and end-of-turn neglect penalties.
+//  Views call into this so a headless harness can drive full games
+//  through the same code path as the UI.
+//
+
+import Foundation
+import SwiftData
+
+@MainActor
+final class TurnCoordinator {
+    static let shared = TurnCoordinator()
+
+    private init() {}
+
+    // MARK: - Phase Advance Result
+
+    /// Describes where the turn flow landed after a phase transition so the
+    /// view layer can react (navigation, sheets, game-over UI) without owning
+    /// any of the underlying game-state logic.
+    enum PhaseAdvance {
+        case enteredStandingCommittee
+        case enteredDirective
+        case enteredPersonalAction
+        case gameEnded(GameEndCheck)
+    }
+
+    /// Result of advancing to the next turn: what the view needs to surface.
+    struct TurnAdvanceResult {
+        let promotedTo: LadderPosition?
+        let retirementOfferAvailable: Bool
+    }
+
+    // MARK: - Turn Start
+
+    /// Per-turn upkeep that runs when a new turn begins on the Desk:
+    /// project progression/completions and the document queue cycle.
+    func startTurn(game: Game) {
+        ProjectService.shared.updateProjectsForTurn(game: game)
+        let completions = ProjectService.shared.checkProjectCompletions(game: game)
+
+        for completion in completions {
+            ProjectService.shared.applyCompletionEffects(completion: completion, game: game)
+            if let event = ProjectService.shared.generateCompletionEvent(completion: completion, game: game) {
+                game.queueDynamicEvent(event)
+            }
+        }
+
+        // Document queue: check expirations and generate new documents
+        DocumentQueueService.shared.checkExpiredDocuments(game: game)
+        DocumentQueueService.shared.generateDocumentsForTurn(game: game)
+    }
+
+    // MARK: - Scenario Decision
+
+    /// Apply the chosen scenario option to the game: stat effects, the
+    /// decision GameEvent, character discovery/interactions, plot threads,
+    /// story summary, and the phase move to Outcome. Returns the OutcomeData
+    /// the outcome screen needs.
+    func applyScenarioDecision(
+        scenario: Scenario,
+        option: ScenarioOption,
+        game: Game,
+        wasAIGenerated: Bool
+    ) -> OutcomeData {
+        let outcomeData = OutcomeData.create(
+            from: option,
+            game: game,
+            scenarioId: scenario.templateId
+        )
+
+        for (key, value) in option.statEffects {
+            game.applyStat(key, change: value)
+        }
+
+        if let personalEffects = option.personalEffects {
+            for (key, value) in personalEffects {
+                game.applyStat(key, change: value)
+            }
+        }
+
+        let event = GameEvent(
+            turnNumber: game.turnNumber,
+            eventType: .decision,
+            summary: "Chose: \(option.shortDescription)"
+        )
+        event.decisionContext = scenario.briefing
+        event.optionChosen = option.shortDescription
+        event.optionArchetype = option.archetype.displayName
+        event.fullBriefing = scenario.briefing
+        event.presenterName = scenario.presenterName
+        event.presenterTitle = scenario.presenterTitle
+        event.wasAIGenerated = wasAIGenerated
+
+        let optionSummaries = scenario.options.map { opt in
+            OptionSummary(
+                id: opt.id,
+                shortDescription: opt.shortDescription,
+                archetype: opt.archetype.rawValue,
+                wasChosen: opt.id == option.id
+            )
+        }
+        event.setAllOptions(optionSummaries)
+
+        if let metadata = ScenarioManager.shared.lastNarrativeMetadata {
+            event.narrativeSummary = metadata.narrativeSummary
+            event.charactersInvolved = metadata.charactersInvolved
+            event.narrativeWeight = metadata.suggestedCallbackTurn != nil ? 7 : 5
+
+            let newCharacters = CharacterDiscoveryService.shared.processCharactersFromScenario(
+                metadata: metadata,
+                presenterName: scenario.presenterName,
+                presenterTitle: scenario.presenterTitle,
+                briefingText: scenario.briefing,
+                game: game,
+                turnNumber: game.turnNumber
+            )
+
+            for character in newCharacters {
+                character.game = game
+                game.characters.append(character)
+
+                NotificationService.shared.notifyNewCharacter(
+                    name: character.name,
+                    title: character.title,
+                    turn: game.turnNumber
+                )
+            }
+
+            CharacterDiscoveryService.shared.updateCharacterAppearances(
+                characterNames: metadata.charactersInvolved,
+                game: game,
+                turnNumber: game.turnNumber
+            )
+
+            processCharacterInteractions(
+                metadata: metadata,
+                option: option,
+                scenario: scenario,
+                game: game
+            )
+
+            if let newThread = metadata.newThread {
+                let thread = PlotThread(
+                    id: newThread.id,
+                    title: newThread.title,
+                    summary: newThread.summary,
+                    turnIntroduced: game.turnNumber,
+                    keyCharacters: metadata.charactersInvolved
+                )
+                game.updatePlotThread(thread)
+                event.plotThreadIds = [newThread.id]
+
+                NotificationService.shared.notifyNewPlotThread(
+                    title: newThread.title,
+                    turn: game.turnNumber
+                )
+            }
+
+            if !metadata.continuesThreadIds.isEmpty {
+                event.plotThreadIds = metadata.continuesThreadIds
+            }
+
+            if let summary = metadata.narrativeSummary {
+                game.appendToStorySummary(summary)
+            }
+
+            if event.narrativeWeight >= 7 {
+                game.addKeyMoment("Turn \(game.turnNumber): \(option.shortDescription)")
+            }
+        } else if !scenario.isFallback {
+            event.narrativeWeight = scenario.category == .crisis ? 7 : 5
+        }
+
+        event.game = game
+        game.events.append(event)
+
+        game.phase = GamePhase.outcome.rawValue
+
+        return outcomeData
+    }
+
+    // MARK: - Character Interactions
+
+    private func processCharacterInteractions(
+        metadata: ScenarioNarrativeMetadata,
+        option: ScenarioOption,
+        scenario: Scenario,
+        game: Game
+    ) {
+        for name in metadata.charactersInvolved {
+            guard let character = CharacterDiscoveryService.shared.findExistingCharacter(
+                name: name,
+                in: game.characters
+            ) else { continue }
+
+            let outcomeEffect = determineOutcomeEffect(option: option, character: character)
+            let dispChange = calculateDispositionChange(option: option, character: character)
+
+            character.recordInteraction(
+                turn: game.turnNumber,
+                scenario: scenario.briefing,
+                choice: option.shortDescription,
+                outcome: outcomeEffect,
+                dispositionChange: dispChange
+            )
+
+            character.disposition = max(-100, min(100, character.disposition + dispChange))
+
+            if let statusChange = character.updateRelationshipStatus(currentTurn: game.turnNumber, game: game) {
+                let relationEvent = GameEvent(
+                    turnNumber: game.turnNumber,
+                    eventType: .narrative,
+                    summary: statusChange
+                )
+                relationEvent.importance = 6
+                relationEvent.game = game
+                game.events.append(relationEvent)
+            }
+
+            if character.checkPersonalityReveal(networkStat: game.network, currentTurn: game.turnNumber) {
+                let revealEvent = GameEvent(
+                    turnNumber: game.turnNumber,
+                    eventType: .narrative,
+                    summary: "You now understand \(character.name)'s true nature"
+                )
+                revealEvent.importance = 4
+                revealEvent.game = game
+                game.events.append(revealEvent)
+            }
+        }
+    }
+
+    private func determineOutcomeEffect(option: ScenarioOption, character: GameCharacter) -> String {
+        switch option.archetype {
+        case .repress, .attack, .investigate, .surveil, .military, .mobilize:
+            return character.isRival ? "positive" : "negative"
+        case .reform, .appease, .production, .allocate:
+            return "positive"
+        case .negotiate, .international, .trade:
+            return character.disposition > 50 ? "positive" : "neutral"
+        case .deflect, .delay, .administrative, .governance, .regulate:
+            return "neutral"
+        case .sacrifice, .loyalty, .ideological, .personnel, .orthodox:
+            return "negative"
+        }
+    }
+
+    private func calculateDispositionChange(option: ScenarioOption, character: GameCharacter) -> Int {
+        var change = 0
+
+        switch option.archetype {
+        case .repress, .attack, .investigate, .surveil, .military, .mobilize:
+            change = character.isRival ? 0 : BalanceConfig.repressiveOptionDispositionPenalty
+        case .reform, .appease, .production, .allocate:
+            change = BalanceConfig.conciliatoryOptionDispositionGain
+        case .negotiate, .international, .trade:
+            change = BalanceConfig.negotiateOptionDispositionGain
+        case .deflect, .administrative, .governance:
+            change = BalanceConfig.evasiveOptionDispositionPenalty
+        case .delay, .regulate:
+            change = BalanceConfig.delayOptionDispositionPenalty
+        case .sacrifice, .loyalty, .ideological, .personnel, .orthodox:
+            change = BalanceConfig.hardlineOptionDispositionPenalty
+        }
+
+        if character.isPatron, let effects = option.personalEffects {
+            if let favorChange = effects["patronFavor"] {
+                change = favorChange / BalanceConfig.patronFavorToDispositionDivisor
+            }
+        }
+        if character.isRival, let effects = option.personalEffects {
+            if let threatChange = effects["rivalThreat"] {
+                change = -threatChange / BalanceConfig.rivalThreatToDispositionDivisor
+            }
+        }
+
+        return change
+    }
+
+    // MARK: - Phase Transitions
+
+    /// After the decision/outcome: check game end, then route to the Standing
+    /// Committee meeting (if one is due this turn) or straight to directives.
+    func advanceAfterDecision(game: Game, ladder: [LadderPosition]) -> PhaseAdvance {
+        let endCheck = GameEngine.shared.checkGameEndConditions(game: game, ladder: ladder)
+        if endCheck.gameOver {
+            return .gameEnded(endCheck)
+        }
+
+        if StandingCommitteeMeetingService.shared.shouldHaveMeeting(game: game) {
+            game.phase = GamePhase.standingCommittee.rawValue
+            return .enteredStandingCommittee
+        }
+
+        return beginDirectivePhase(game: game)
+    }
+
+    /// Enter the directive phase, regenerating directive points.
+    @discardableResult
+    func beginDirectivePhase(game: Game) -> PhaseAdvance {
+        // audit-tuning: directives now feel like a resource, not a free 2-per-turn.
+        // Regenerate +1/turn capped at 2. Stockpile by skipping, but spend both
+        // and you only have 1 next turn — forces real prioritization between bureaus.
+        game.directivePoints = min(game.directivePoints + BalanceConfig.directivePointRegenPerTurn, BalanceConfig.maxDirectivePoints)
+        game.phase = GamePhase.directive.rawValue
+        return .enteredDirective
+    }
+
+    /// Enter the personal action phase after checking game end conditions.
+    func beginPersonalActionPhase(game: Game, ladder: [LadderPosition]) -> PhaseAdvance {
+        let endCheck = GameEngine.shared.checkGameEndConditions(game: game, ladder: ladder)
+        if endCheck.gameOver {
+            return .gameEnded(endCheck)
+        }
+
+        game.phase = GamePhase.personalAction.rawValue
+        return .enteredPersonalAction
+    }
+
+    /// Advance to the next turn: count position tenure, execute any due
+    /// promotion, reset per-turn resources, clear the pipeline sentinel, and
+    /// log the new turn. Returns what the view needs to surface (promotion
+    /// notification, retirement offer).
+    func advanceToNextTurn(
+        game: Game,
+        ladder: [LadderPosition],
+        countCompletedTurnTowardPosition: Bool = true
+    ) -> TurnAdvanceResult {
+        var promotedTo: LadderPosition?
+
+        if countCompletedTurnTowardPosition {
+            // Count the completed turn before evaluating promotion timing.
+            game.turnsInCurrentPosition += 1
+
+            // Check for promotion eligibility
+            let promotionCheck = GameEngine.shared.checkPromotionEligibility(game: game, ladder: ladder)
+            if promotionCheck.canPromote, let nextPosition = promotionCheck.nextPosition {
+                GameEngine.shared.executePromotion(game: game, to: nextPosition)
+                promotedTo = nextPosition
+            }
+        }
+
+        // Advance turn
+        game.phase = GamePhase.briefing.rawValue
+        game.turnNumber += 1
+        game.actionPoints = BalanceConfig.actionPointsPerTurn  // Reset AP for next turn
+        game.usedActionsThisTurn = []  // Clear used actions for new turn
+
+        // Turn fully advanced — clear the interruption sentinel so a later
+        // launch doesn't try to resume this (finished) pipeline.
+        GameEngine.shared.completeTurnPipeline(game: game)
+
+        // Log the new turn only after progression state is finalized.
+        let turnEvent = GameEvent(
+            turnNumber: game.turnNumber,
+            eventType: .narrative,
+            summary: "Turn \(game.turnNumber) begins."
+        )
+        turnEvent.importance = 3
+        turnEvent.game = game
+        game.events.append(turnEvent)
+
+        // Offer optional "retire with honor" (Survival victory) once tenure is
+        // reached, instead of force-ending the game. Re-offered every 15 turns if
+        // declined so it nudges without nagging. (Endgame rework 2026-06.)
+        var retirementOfferAvailable = false
+        if GameEngine.shared.survivalRetirementAvailable(game: game) {
+            let declinedTurn = game.intVariable("retirement_declined_turn")
+            if declinedTurn == 0 || (game.turnNumber - declinedTurn) >= BalanceConfig.retirementReofferCooldownTurns {
+                retirementOfferAvailable = true
+            }
+        }
+
+        return TurnAdvanceResult(
+            promotedTo: promotedTo,
+            retirementOfferAvailable: retirementOfferAvailable
+        )
+    }
+
+    // MARK: - Directive Execution
+
+    /// Execute a bureau directive: route to the right service by category,
+    /// spend a directive point when the operation was initiated, and award
+    /// track affinity. Returns the execution result for presentation.
+    func executeDirective(
+        _ task: BureauTask,
+        game: Game,
+        modelContext: ModelContext,
+        targetCountry: ForeignCountry? = nil,
+        targetOfficer: GameCharacter? = nil,
+        targetTheater: TheaterCommand? = nil,
+        targetMinistry: MinistryDepartment? = nil,
+        targetOfficial: GameCharacter? = nil,
+        targetCharacter: GameCharacter? = nil
+    ) -> BureauOperationsService.TaskExecutionResult {
+        let result: BureauOperationsService.TaskExecutionResult
+
+        switch task.actionCategory {
+        case "security":
+            result = BureauOperationsService.shared.executeTask(task, for: game, modelContext: modelContext, targetCharacter: targetCharacter)
+
+        case "economic", "party":
+            result = BureauOperationsService.shared.executeTask(task, for: game, modelContext: modelContext)
+
+        case "military":
+            result = executeMilitaryDirective(task, game: game, modelContext: modelContext, targetOfficer: targetOfficer, targetTheater: targetTheater)
+
+        case "diplomatic":
+            result = executeDiplomaticDirective(task, game: game, modelContext: modelContext, targetCountry: targetCountry)
+
+        case "stateMinistry":
+            result = executeStateMinistryDirective(task, game: game, modelContext: modelContext, targetMinistry: targetMinistry, targetOfficial: targetOfficial)
+
+        default:
+            result = .failure("Unknown bureau category")
+        }
+
+        // Spend directive point if operation was initiated
+        if result.operationInitiated {
+            game.directivePoints -= 1
+
+            // Apply track affinity for bureau directive
+            if let directiveTrack = task.bureau {
+                game.addTrackAffinity(
+                    track: directiveTrack,
+                    amount: BalanceConfig.directiveTrackAffinityGain,
+                    source: .personalAction,
+                    description: "Issued directive: \(task.name)"
+                )
+            }
+        }
+
+        return result
+    }
+
+    private func executeMilitaryDirective(
+        _ task: BureauTask,
+        game: Game,
+        modelContext: ModelContext,
+        targetOfficer: GameCharacter? = nil,
+        targetTheater: TheaterCommand? = nil
+    ) -> BureauOperationsService.TaskExecutionResult {
+        guard let action = MilitaryAction.allActions.first(where: { $0.id == task.actionId }) else {
+            return .failure("Military action not found: \(task.actionId)")
+        }
+
+        let result = MilitaryActionService.shared.executeAction(
+            action,
+            targetOfficer: targetOfficer,
+            targetUnit: nil,
+            targetTheater: targetTheater,
+            for: game,
+            modelContext: modelContext
+        )
+
+        return BureauOperationsService.TaskExecutionResult(
+            succeeded: result.succeeded,
+            roll: result.roll,
+            successChance: result.successChance,
+            description: result.description,
+            networkCostApplied: 0,
+            operationInitiated: result.succeeded || result.roll > 0,
+            errorMessage: result.succeeded ? nil : result.description
+        )
+    }
+
+    private func executeDiplomaticDirective(
+        _ task: BureauTask,
+        game: Game,
+        modelContext: ModelContext,
+        targetCountry: ForeignCountry? = nil
+    ) -> BureauOperationsService.TaskExecutionResult {
+        guard let action = DiplomaticAction.allActions.first(where: { $0.id == task.actionId }) else {
+            return .failure("Diplomatic action not found: \(task.actionId)")
+        }
+
+        let result = DiplomaticActionService.shared.executeAction(
+            action,
+            targetCountry: targetCountry,
+            for: game,
+            modelContext: modelContext
+        )
+
+        return BureauOperationsService.TaskExecutionResult(
+            succeeded: result.succeeded,
+            roll: 0,
+            successChance: action.baseSuccessChance,
+            description: result.description,
+            networkCostApplied: 0,
+            operationInitiated: result.succeeded || result.pendingRecord != nil,
+            errorMessage: result.succeeded ? nil : result.description
+        )
+    }
+
+    private func executeStateMinistryDirective(
+        _ task: BureauTask,
+        game: Game,
+        modelContext: ModelContext,
+        targetMinistry: MinistryDepartment? = nil,
+        targetOfficial: GameCharacter? = nil
+    ) -> BureauOperationsService.TaskExecutionResult {
+        guard let action = StateMinistryAction.allActions.first(where: { $0.id == task.actionId }) else {
+            return .failure("State ministry action not found: \(task.actionId)")
+        }
+
+        let result = StateMinistryActionService.shared.executeAction(
+            action,
+            targetMinistry: targetMinistry,
+            targetOfficial: targetOfficial,
+            for: game,
+            modelContext: modelContext
+        )
+
+        return BureauOperationsService.TaskExecutionResult(
+            succeeded: result.succeeded,
+            roll: result.roll,
+            successChance: result.successChance,
+            description: result.description,
+            networkCostApplied: 0,
+            operationInitiated: result.succeeded || result.roll > 0,
+            errorMessage: result.succeeded ? nil : result.description
+        )
+    }
+
+    // MARK: - End-of-Turn Neglect Penalties
+
+    /// Apply consequences for documents left unhandled and (optionally) the
+    /// day's central decision left unsigned when the player ends the turn.
+    func applyEndOfTurnNeglectPenalties(game: Game, unresolvedScenario: Scenario?) {
+        // Apply consequences for pending documents
+        let pendingDocs = DocumentQueueService.shared.getActiveDocuments(for: game).filter { $0.requiresDecision }
+        for doc in pendingDocs {
+            applyDocumentConsequence(doc, game: game)
+        }
+
+        // The day's central decision was left unsigned. Ducking the dilemma
+        // is itself a decision — the apparatus notices indecision at the top.
+        // Sting is deliberately milder than most bad option outcomes.
+        if let scenario = unresolvedScenario, scenario.requiresDecision {
+            game.applyStat("standing", change: BalanceConfig.unsignedScenarioStandingPenalty)
+            game.applyStat("patronFavor", change: BalanceConfig.unsignedScenarioPatronFavorPenalty)
+
+            let event = GameEvent(
+                turnNumber: game.turnNumber,
+                eventType: .decision,
+                summary: "Left unsigned: the matter raised by \(scenario.presenterName) went unanswered. The apparatus notes the Chairman's silence."
+            )
+            event.importance = 5
+            event.game = game
+            game.events.append(event)
+        }
+    }
+
+    /// Apply negative consequence for not acting on a document
+    private func applyDocumentConsequence(_ document: DeskDocument, game: Game) {
+        // Mark document as expired/ignored
+        document.status = DocumentStatus.expired.rawValue
+
+        // Apply stat penalties based on document urgency and type
+        let penalty: Int
+        switch document.urgencyEnum {
+        case .critical:
+            penalty = BalanceConfig.criticalDocNeglectPenalty
+            game.applyStat("standing", change: BalanceConfig.criticalDocStandingPenalty)  // Standing hit for ignoring critical items
+        case .urgent:
+            penalty = BalanceConfig.urgentDocNeglectPenalty
+            game.applyStat("standing", change: BalanceConfig.urgentDocStandingPenalty)
+        case .priority:
+            penalty = BalanceConfig.priorityDocNeglectPenalty
+        case .routine:
+            penalty = -1
+        }
+
+        // Apply the penalty to relevant stats based on document category
+        switch document.categoryEnum {
+        case .political:
+            game.applyStat("eliteLoyalty", change: penalty)
+        case .economic:
+            game.applyStat("treasury", change: penalty * BalanceConfig.docPenaltyToTreasuryMultiplier)
+        case .security:
+            game.applyStat("stability", change: penalty)
+        case .diplomatic:
+            game.applyStat("internationalStanding", change: penalty)
+        case .military:
+            game.applyStat("militaryLoyalty", change: penalty)
+        case .personnel:
+            game.applyStat("network", change: penalty / 2)
+        case .crisis:
+            game.applyStat("stability", change: penalty)
+            game.applyStat("standing", change: BalanceConfig.crisisDocNeglectStandingPenalty)  // Crisis neglect hurts standing
+        case .personal:
+            game.applyStat("patronFavor", change: penalty)
+        }
+
+        // Log the consequence
+        let event = GameEvent(
+            turnNumber: game.turnNumber,
+            eventType: .decision,
+            summary: "Failed to act on: \(document.title)"
+        )
+        event.game = game
+        game.events.append(event)
+    }
+}

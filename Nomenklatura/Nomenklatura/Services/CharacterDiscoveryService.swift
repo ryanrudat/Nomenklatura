@@ -36,6 +36,8 @@ class CharacterDiscoveryService {
         turnNumber: Int
     ) -> [GameCharacter] {
         var newCharacters: [GameCharacter] = []
+        var rng = game.rng
+        defer { game.rng = rng }
 
         // Count existing discovered characters
         let existingDiscoveredCount = game.characters.filter { $0.wasDiscoveredDynamically }.count
@@ -63,7 +65,8 @@ class CharacterDiscoveryService {
                 presenterName: presenterName,
                 presenterTitle: presenterTitle,
                 briefingText: briefingText,
-                turnNumber: turnNumber
+                turnNumber: turnNumber,
+                using: &rng
             )
 
             newCharacters.append(character)
@@ -154,7 +157,8 @@ class CharacterDiscoveryService {
         presenterName: String?,
         presenterTitle: String?,
         briefingText: String,
-        turnNumber: Int
+        turnNumber: Int,
+        using rng: inout SeededRNG
     ) -> GameCharacter {
         // Determine title
         var title: String? = details?.title
@@ -171,7 +175,7 @@ class CharacterDiscoveryService {
 
         // Determine role and disposition
         let role = details?.suggestedRole ?? inferRoleFromContext(name: name, briefingText: briefingText)
-        let disposition = details?.initialDisposition ?? inferDispositionFromContext(name: name, briefingText: briefingText)
+        let disposition = details?.initialDisposition ?? inferDispositionFromContext(name: name, briefingText: briefingText, using: &rng)
 
         // Create the character
         let character = GameCharacter(
@@ -183,21 +187,21 @@ class CharacterDiscoveryService {
         )
 
         // Set random personality (hidden until revealed)
-        character.personalityAmbitious = Int.random(in: 30...70)
-        character.personalityParanoid = Int.random(in: 30...70)
-        character.personalityRuthless = Int.random(in: 30...70)
-        character.personalityCompetent = Int.random(in: 40...80)
-        character.personalityLoyal = Int.random(in: 30...70)
-        character.personalityCorrupt = Int.random(in: 20...60)
+        character.personalityAmbitious = Int.random(in: 30...70, using: &rng)
+        character.personalityParanoid = Int.random(in: 30...70, using: &rng)
+        character.personalityRuthless = Int.random(in: 30...70, using: &rng)
+        character.personalityCompetent = Int.random(in: 40...80, using: &rng)
+        character.personalityLoyal = Int.random(in: 30...70, using: &rng)
+        character.personalityCorrupt = Int.random(in: 20...60, using: &rng)
 
         // Set aggression based on role
         switch role {
         case .rival:
-            character.aggressionLevel = Int.random(in: 60...90)
+            character.aggressionLevel = Int.random(in: 60...90, using: &rng)
         case .ally:
-            character.aggressionLevel = Int.random(in: 30...50)
+            character.aggressionLevel = Int.random(in: 30...50, using: &rng)
         default:
-            character.aggressionLevel = Int.random(in: 40...60)
+            character.aggressionLevel = Int.random(in: 40...60, using: &rng)
         }
 
         return character
@@ -264,7 +268,7 @@ class CharacterDiscoveryService {
     }
 
     /// Infer initial disposition from context clues
-    private func inferDispositionFromContext(name: String, briefingText: String) -> Int {
+    private func inferDispositionFromContext(name: String, briefingText: String, using rng: inout SeededRNG) -> Int {
         let text = briefingText.lowercased()
         let nameLower = normalizeName(name)
 
@@ -272,7 +276,7 @@ class CharacterDiscoveryService {
         let positiveWords = ["friend", "ally", "supporter", "grateful", "appreciates", "thanks", "helpful"]
         for word in positiveWords {
             if text.contains("\(nameLower)") && text.contains(word) {
-                return Int.random(in: 60...75)
+                return Int.random(in: 60...75, using: &rng)
             }
         }
 
@@ -280,7 +284,7 @@ class CharacterDiscoveryService {
         let negativeWords = ["rival", "enemy", "hostile", "threatens", "angry", "furious", "suspicious"]
         for word in negativeWords {
             if text.contains("\(nameLower)") && text.contains(word) {
-                return Int.random(in: 25...40)
+                return Int.random(in: 25...40, using: &rng)
             }
         }
 
@@ -288,11 +292,11 @@ class CharacterDiscoveryService {
         let waryWords = ["cautious", "wary", "careful", "guarded", "uncertain"]
         for word in waryWords {
             if text.contains("\(nameLower)") && text.contains(word) {
-                return Int.random(in: 40...50)
+                return Int.random(in: 40...50, using: &rng)
             }
         }
 
         // Default neutral
-        return Int.random(in: 45...55)
+        return Int.random(in: 45...55, using: &rng)
     }
 }

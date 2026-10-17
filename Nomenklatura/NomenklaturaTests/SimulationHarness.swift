@@ -1,0 +1,711 @@
+//
+//  SimulationHarness.swift
+//  NomenklaturaTests
+//
+//  Headless full-game simulation: plays complete games through the same
+//  TurnCoordinator / GameBootstrapService code path the UI uses, with a
+//  pluggable PlayerStrategy deciding scenario options, committee votes,
+//  directives, and personal actions. AI generation is forced off so every
+//  run is local, synchronous, and (given a seed) deterministic.
+//
+
+import Foundation
+import SwiftData
+import XCTest
+@testable import Nomenklatura
+
+// MARK: - Fixtures
+
+@MainActor
+enum SimulationFixtures {
+    static let schemaTypes: [any PersistentModel.Type] = [
+        Game.self, GameCharacter.self, GameFaction.self, GameEvent.self,
+        Policy.self, PositionHolder.self, SuccessionRelationship.self,
+        PurgeCampaign.self, UnlockedAchievement.self, Region.self,
+        ForeignCountry.self, Law.self, PositionOffer.self, TradeAgreement.self,
+        NPCRelationship.self, CongressSession.self, WorldEventRecord.self,
+        HistoricalSession.self
+    ]
+
+    static func makeContainer() throws -> ModelContainer {
+        let schema = Schema(schemaTypes)
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        return try ModelContainer(for: schema, configurations: [config])
+    }
+}
+
+// MARK: - Player Strategy
+
+/// A scripted player. Strategy decisions draw from their own RNG stream so
+/// strategy randomness never perturbs the game's seeded stream.
+@MainActor
+protocol PlayerStrategy {
+    var name: String { get }
+
+    /// Return the option to sign, or nil to leave the day's decision unsigned.
+    func chooseScenarioOption(scenario: Scenario, game: Game, rng: inout SeededRNG) -> ScenarioOption?
+
+    func voteOn(item: CommitteeAgendaItem, game: Game, rng: inout SeededRNG) -> PlayerVote
+
+    /// Return the option to act on, or nil to let the document rot (it will
+    /// expire with penalties at end of turn).
+    func decideDocument(_ document: DeskDocument, game: Game, rng: inout SeededRNG) -> DocumentOption?
+
+    /// Called while directive points remain. Return nil to stop spending.
+    func nextDirective(available: [BureauTask], game: Game, rng: inout SeededRNG) -> BureauTask?
+
+    /// Called while action points remain. Return nil to stop spending.
+    func nextPersonalAction(available: [PersonalAction], game: Game, rng: inout SeededRNG) -> PersonalAction?
+
+    /// A named rival scheme is on the Desk with a deadline (RivalMoveCard in
+    /// the UI). Return one of the affordable counter options to authorize it
+    /// (costs are charged exactly like RivalMoveCounterSheet), or nil to
+    /// leave it pending — it will expire at 1.5x damage after the deadline.
+    func counterRivalMove(_ move: RivalMove, affordable: [RivalCounterOption], game: Game, rng: inout SeededRNG) -> RivalCounterOption?
+
+    /// A dynamic event popup (DynamicEventView in the UI). The popup is
+    /// always presented and consumed — like the UI, the player cannot refuse
+    /// to see it — but responding is optional. Return one of the event's
+    /// response options to act on it, or nil to dismiss it silently.
+    func respondToDynamicEvent(_ event: DynamicEvent, game: Game, rng: inout SeededRNG) -> EventResponse?
+
+    /// A country-targeted directive needs a target (the country picker
+    /// DirectivePhaseView shows). Return the country to target, or nil to
+    /// close the picker without executing.
+    func pickDirectiveTargetCountry(for task: BureauTask, countries: [ForeignCountry], game: Game, rng: inout SeededRNG) -> ForeignCountry?
+}
+
+extension PlayerStrategy {
+    /// Default: never counters — preserves the pure-neglect baseline.
+    func counterRivalMove(_ move: RivalMove, affordable: [RivalCounterOption], game: Game, rng: inout SeededRNG) -> RivalCounterOption? { nil }
+
+    /// Default: dismiss every popup without choosing a response.
+    func respondToDynamicEvent(_ event: DynamicEvent, game: Game, rng: inout SeededRNG) -> EventResponse? { nil }
+
+    /// Default: close the picker — the directive is not executed.
+    func pickDirectiveTargetCountry(for task: BureauTask, countries: [ForeignCountry], game: Game, rng: inout SeededRNG) -> ForeignCountry? { nil }
+}
+
+/// The catatonic Chairman: signs nothing, orders nothing, lets every
+/// document rot. Establishes the game's passive-collapse baseline.
+@MainActor
+struct DoNothingStrategy: PlayerStrategy {
+    let name = "do-nothing"
+
+    func chooseScenarioOption(scenario: Scenario, game: Game, rng: inout SeededRNG) -> ScenarioOption? { nil }
+    func voteOn(item: CommitteeAgendaItem, game: Game, rng: inout SeededRNG) -> PlayerVote { .abstain }
+    func decideDocument(_ document: DeskDocument, game: Game, rng: inout SeededRNG) -> DocumentOption? { nil }
+    func nextDirective(available: [BureauTask], game: Game, rng: inout SeededRNG) -> BureauTask? { nil }
+    func nextPersonalAction(available: [PersonalAction], game: Game, rng: inout SeededRNG) -> PersonalAction? { nil }
+}
+
+/// Chaotic but engaged: always signs something, spends everything, picks
+/// uniformly at random. A floor for "actively playing, however badly."
+@MainActor
+struct RandomStrategy: PlayerStrategy {
+    let name = "random"
+
+    func chooseScenarioOption(scenario: Scenario, game: Game, rng: inout SeededRNG) -> ScenarioOption? {
+        scenario.options.randomElement(using: &rng)
+    }
+
+    func voteOn(item: CommitteeAgendaItem, game: Game, rng: inout SeededRNG) -> PlayerVote {
+        [PlayerVote.for, .against, .abstain].randomElement(using: &rng) ?? .abstain
+    }
+
+    func decideDocument(_ document: DeskDocument, game: Game, rng: inout SeededRNG) -> DocumentOption? {
+        document.options.randomElement(using: &rng)
+    }
+
+    func nextDirective(available: [BureauTask], game: Game, rng: inout SeededRNG) -> BureauTask? {
+        available.randomElement(using: &rng)
+    }
+
+    func nextPersonalAction(available: [PersonalAction], game: Game, rng: inout SeededRNG) -> PersonalAction? {
+        available.randomElement(using: &rng)
+    }
+
+    // counterRivalMove / respondToDynamicEvent / pickDirectiveTargetCountry
+    // deliberately keep the protocol defaults (never counter, dismiss, close
+    // picker): random is the long-pinned floor for "actively playing,
+    // however badly," and layering random spend onto the new defensive
+    // surfaces made flailing lethally self-destructive (network burned to 0
+    // by turn 2). The new surfaces are exercised by GreedyStrategy.
+}
+
+/// Greedy stat-maximizer: scores every choice by its immediate stat effects,
+/// weighted toward regime survival. A proxy for a competent player.
+///
+/// Fidelity notes (all information used here is player-visible):
+///   - Weights scale with how endangered a stat currently is — a human
+///     triages the red bars first (PersistentStatBar / ThreatDashboard).
+///   - Personal actions carry a displayed risk level; a competent player
+///     avoids high-risk schemes while weak (low network, watchful rivals).
+///   - Rival moves are countered via the same options/costs the
+///     RivalMoveCounterSheet offers, judged by their printed success
+///     chance and outcome deltas.
+@MainActor
+struct GreedyStrategy: PlayerStrategy {
+    let name = "greedy"
+
+    /// Danger-aware weight for one point of a given stat, from state the
+    /// player sees on screen. Loss conditions (patron purge, dismissal,
+    /// rival takeover, state collapse) are documented in-game — a
+    /// competent player defends the stat nearest its cliff.
+    private func weight(for stat: String, game: Game) -> Double {
+        switch stat {
+        case "stability":
+            return game.stability < 30 ? 4.5 : 3
+        case "popularSupport":
+            return game.popularSupport < 25 ? 3 : 2
+        case "eliteLoyalty":
+            return game.eliteLoyalty < 40 ? 3.5 : 2
+        case "militaryLoyalty":
+            return game.militaryLoyalty < 35 ? 3 : 1.5
+        case "foodSupply":
+            return game.foodSupply < 30 ? 3 : 1.5
+        case "standing":
+            return game.standing < 35 ? 4 : 1.5
+        case "patronFavor":
+            if game.patronFavor < 25 { return 5 }
+            return game.patronFavor < 45 ? 3 : 1
+        case "network":
+            // The shield stat: protection from discovery and the rival-
+            // takeover loss requires keeping it healthy.
+            if game.network < 20 { return 4 }
+            return game.network < 35 ? 2.5 : 0.8
+        case "rivalThreat":
+            if game.rivalThreat >= 85 { return -5 }
+            return game.rivalThreat >= 65 ? -3.5 : -2
+        case "industrialOutput":
+            return 0.8
+        case "internationalStanding":
+            return 1
+        case "treasury":
+            return game.treasury < 15 ? 0.8 : 0.3
+        // Bad-when-high stats (the UI colors these inverted): more of them
+        // is worse, so a positive delta must score negative.
+        case "worldTension":
+            return -2
+        case "corruptionEvidence", "coalitionStrength":
+            return -1
+        case "wealthVisibility", "resistanceAccumulation":
+            return -0.5
+        default:
+            return 0.25
+        }
+    }
+
+    private func score(_ effects: [String: Int]?, game: Game) -> Double {
+        guard let effects else { return 0 }
+        return effects.reduce(0) { acc, kv in
+            acc + Double(kv.value) * weight(for: kv.key, game: game)
+        }
+    }
+
+    func chooseScenarioOption(scenario: Scenario, game: Game, rng: inout SeededRNG) -> ScenarioOption? {
+        // Ducking the decision has its own cost (standing + patron favor),
+        // so sign the best option unless everything on offer is worse.
+        let best = scenario.options.max { lhs, rhs in
+            score(lhs.statEffects, game: game) + score(lhs.personalEffects, game: game)
+                < score(rhs.statEffects, game: game) + score(rhs.personalEffects, game: game)
+        }
+        guard let best else { return nil }
+        let bestScore = score(best.statEffects, game: game) + score(best.personalEffects, game: game)
+        return bestScore > -10 ? best : nil
+    }
+
+    func voteOn(item: CommitteeAgendaItem, game: Game, rng: inout SeededRNG) -> PlayerVote {
+        // Back routine business, block nothing outright: keeps the committee warm.
+        .for
+    }
+
+    func decideDocument(_ document: DeskDocument, game: Game, rng: inout SeededRNG) -> DocumentOption? {
+        // Letting a document rot costs neglect penalties, so always decide.
+        document.options.max { score($0.effects, game: game) < score($1.effects, game: game) }
+    }
+
+    func nextDirective(available: [BureauTask], game: Game, rng: inout SeededRNG) -> BureauTask? {
+        // World tension is on the situation map; when it runs hot, a
+        // competent player reaches for the Foreign Affairs bureau and the
+        // action whose card promises de-escalation (negative tension).
+        if game.worldTension >= 55 {
+            let deescalators: [(BureauTask, Int)] = available.compactMap { task in
+                guard task.actionCategory == "diplomatic",
+                      let action = DiplomaticAction.allActions.first(where: { $0.id == task.actionId }),
+                      action.successEffects.tensionChange < 0,
+                      action.successEffects.treasuryCost <= game.treasury else { return nil }
+                return (task, action.successEffects.tensionChange)
+            }
+            if let best = deescalators.min(by: { $0.1 < $1.1 }) {
+                return best.0
+            }
+        }
+
+        // Every task card shows its network cost and risk stamp. Never spend
+        // the network shield down: keep a reserve, and skip critical-risk
+        // campaigns outright. Directive points bank (cap 2), so passing is
+        // a real option, not a waste.
+        let networkReserve = 30
+        let affordable = available.filter { task in
+            game.network - task.networkCost >= networkReserve
+                && task.riskLevel != .critical
+                && task.actionCategory != "diplomatic"
+        }
+        guard !affordable.isEmpty else { return nil }
+        // Prefer the cheap, low-risk instruments; investigation feeds the
+        // prosecution lane against the rival, surveillance is the budget play.
+        let preferredOrder = ["sec_open_investigation", "sec_request_surveillance"]
+        for id in preferredOrder {
+            if let task = affordable.first(where: { $0.id == id }) {
+                return task
+            }
+        }
+        return affordable.min { $0.networkCost < $1.networkCost }
+    }
+
+    func pickDirectiveTargetCountry(for task: BureauTask, countries: [ForeignCountry], game: Game, rng: inout SeededRNG) -> ForeignCountry? {
+        // De-escalation aims at the hottest flashpoint — the country list
+        // shows each nation's tension gauge.
+        countries.max { $0.diplomaticTension < $1.diplomaticTension }
+    }
+
+    func nextPersonalAction(available: [PersonalAction], game: Game, rng: inout SeededRNG) -> PersonalAction? {
+        // Risk discipline: the card shows its risk level, and the player
+        // knows schemes backfire while exposed (low network) or heavily
+        // watched (high rival threat). Discount risky plays accordingly.
+        func riskDiscount(_ action: PersonalAction) -> Double {
+            let exposed = game.network < 25 || game.rivalThreat >= 70
+            switch action.riskLevel {
+            case .low: return 0
+            case .medium: return exposed ? 8 : 2
+            case .high: return exposed ? 18 : 6
+            }
+        }
+        let scored = available.map { action in
+            (action, score(action.effects, game: game) - riskDiscount(action))
+        }
+        guard let best = scored.max(by: { $0.1 < $1.1 }), best.1 > 0 else {
+            // Nothing worth doing beats holding still.
+            return nil
+        }
+        return best.0
+    }
+
+    func counterRivalMove(_ move: RivalMove, affordable: [RivalCounterOption], game: Game, rng: inout SeededRNG) -> RivalCounterOption? {
+        // Expected value of authorizing an option, versus eating the
+        // uncountered expiry (1.5x pending damage — printed on the card).
+        let expiryDamage = abs(move.pendingEffect.magnitude) * 1.5
+            * abs(weight(for: move.pendingEffect.stat, game: game))
+
+        func expectedValue(_ option: RivalCounterOption) -> Double {
+            let succeed = option.outcome.onSuccess.reduce(0.0) { acc, delta in
+                acc + delta.delta * weight(for: delta.stat, game: game)
+            }
+            let fail = option.outcome.onFailure.reduce(0.0) { acc, delta in
+                acc + delta.delta * weight(for: delta.stat, game: game)
+            }
+            let p = option.outcome.successChance
+            var ev = p * succeed + (1 - p) * fail + expiryDamage
+            // Costs: network/treasury at current marginal weight, AP at a
+            // flat opportunity cost (an AP usually buys ~4-6 score).
+            ev -= Double(option.cost.network) * abs(weight(for: "network", game: game))
+            ev -= Double(option.cost.treasury) * abs(weight(for: "treasury", game: game))
+            ev -= Double(option.cost.actionPoints) * 5
+            return ev
+        }
+
+        let best = affordable
+            .map { ($0, expectedValue($0)) }
+            .max { $0.1 < $1.1 }
+        guard let best, best.1 > 0 else { return nil }
+        return best.0
+    }
+
+    func respondToDynamicEvent(_ event: DynamicEvent, game: Game, rng: inout SeededRNG) -> EventResponse? {
+        guard let options = event.responseOptions, !options.isEmpty else { return nil }
+        // Special knowledge a player reads off the card: the conspiracy
+        // exposure prompt offers Strike/Infiltrate/Watch. Infiltrate is the
+        // bloodless unravel when the network can carry it; Strike otherwise.
+        if options.contains(where: { $0.setsFlag == "conspiracy_strike" }) {
+            if game.network >= 40, let infiltrate = options.first(where: { $0.setsFlag == "conspiracy_infiltrate" }) {
+                return infiltrate
+            }
+            return options.first { $0.setsFlag == "conspiracy_strike" }
+        }
+        // Otherwise: take the best-scoring response; dismiss when everything
+        // on offer is punitive.
+        let best = options.max { score($0.effects, game: game) < score($1.effects, game: game) }
+        guard let best else { return nil }
+        return score(best.effects, game: game) >= 0 ? best : nil
+    }
+}
+
+// MARK: - Simulation Result
+
+struct SimulationResult {
+    let strategyName: String
+    let seed: UInt64
+    var turnsPlayed: Int = 0
+    /// nil = survived to maxTurns
+    var endReason: String?
+    var endStatus: String?
+    /// stat name -> value after each completed turn (index 0 = after turn 1)
+    var curves: [String: [Int]] = [:]
+
+    var survivedToEnd: Bool { endReason == nil }
+
+    func csv() -> String {
+        let stats = curves.keys.sorted()
+        var lines = ["turn," + stats.joined(separator: ",")]
+        for i in 0..<turnsPlayed {
+            let row = stats.map { curves[$0].map { $0.indices.contains(i) ? String($0[i]) : "" } ?? "" }
+            lines.append("\(i + 1)," + row.joined(separator: ","))
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+
+// MARK: - Simulation Runner
+
+@MainActor
+final class SimulationRunner {
+    static let trackedStats = [
+        "treasury", "stability", "popularSupport", "militaryLoyalty",
+        "eliteLoyalty", "foodSupply", "industrialOutput", "internationalStanding",
+        "standing", "patronFavor", "rivalThreat", "network"
+    ]
+
+    private let container: ModelContainer
+    private let context: ModelContext
+
+    init() throws {
+        container = try SimulationFixtures.makeContainer()
+        context = ModelContext(container)
+    }
+
+    /// Play one full game headlessly. Deterministic for a given (seed, strategy).
+    /// `trace: true` prints per-phase decisions and stat deltas for diagnosis.
+    func run(
+        seed: UInt64,
+        strategy: PlayerStrategy,
+        maxTurns: Int = 60,
+        factionId: String = "old_guard",
+        trace: Bool = false
+    ) async -> SimulationResult {
+        // Force the fully local content path: no network, no AI, no async loading.
+        let aiKey = "settings.ai.enabled"
+        let previousAISetting = UserDefaults.standard.object(forKey: aiKey)
+        UserDefaults.standard.set(false, forKey: aiKey)
+        defer {
+            if let previousAISetting {
+                UserDefaults.standard.set(previousAISetting, forKey: aiKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: aiKey)
+            }
+        }
+
+        var result = SimulationResult(strategyName: strategy.name, seed: seed)
+        var strategyRNG = SeededRNG(seed: seed &+ 0x9E3779B97F4A7C15)
+
+        let game = GameBootstrapService.shared.createNewGame(
+            campaignId: "sim_\(strategy.name)_\(seed)",
+            factionId: factionId,
+            modelContext: context,
+            generateCodexWelcome: false,
+            rngSeed: seed
+        )
+        let ladder = CampaignLoader.shared.getColdWarCampaign().ladder
+
+        defer {
+            // Never leave a dangling pipeline sentinel to poison the next run.
+            GameEngine.shared.completeTurnPipeline(game: game)
+        }
+
+        func snapshot(_ label: String) {
+            guard trace else { return }
+            let stats = Self.trackedStats
+                .map { "\($0)=\(Self.statValue($0, of: game))" }
+                .joined(separator: " ")
+            print("TRACE t\(game.turnNumber) [\(label)] \(stats)")
+        }
+
+        while game.turnNumber <= maxTurns {
+            if game.turnNumber > 1 {
+                TurnCoordinator.shared.startTurn(game: game)
+            }
+            snapshot("turn-start")
+
+            // Dynamic event popups: the UI presents and consumes every queued
+            // event (DynamicEventView); the player picks a response or just
+            // dismisses. Mirrors DeskView.handleDynamicEventDismissed minus
+            // journal/position-offer bookkeeping the sim doesn't model.
+            while let event = game.popNextDynamicEvent() {
+                let response = strategy.respondToDynamicEvent(event, game: game, rng: &strategyRNG)
+                if let response {
+                    for (key, value) in response.effects {
+                        game.applyStat(key, change: value)
+                    }
+                    if let flag = response.setsFlag, !game.flags.contains(flag) {
+                        game.flags.append(flag)
+                    }
+                    if let flag = response.removesFlag {
+                        game.flags.removeAll { $0 == flag }
+                    }
+                    if trace {
+                        print("TRACE t\(game.turnNumber) event: \(event.title) -> \(response.id) effects=\(response.effects)")
+                    }
+                } else if trace {
+                    print("TRACE t\(game.turnNumber) event: \(event.title) -> dismissed")
+                }
+                if let callbackFlag = event.callbackFlag, !game.flags.contains(callbackFlag) {
+                    game.flags.append(callbackFlag)
+                }
+                game.lastDynamicEventTurn = game.turnNumber
+                var cooldowns = game.dynamicEventCooldowns
+                cooldowns[event.eventType.rawValue] = game.turnNumber
+                game.dynamicEventCooldowns = cooldowns
+            }
+            snapshot("after-events")
+
+            // Rival moves on the Desk: give the strategy the same counter
+            // surface RivalMoveCard/RivalMoveCounterSheet gives a player.
+            // Costs are charged exactly as the sheet's authorizeCounter does.
+            for move in game.activeRivalMoves where !move.resolution.isResolved {
+                let affordable = move.counterOptions.filter { option in
+                    game.actionPoints >= option.cost.actionPoints
+                        && game.network >= option.cost.network
+                        && game.treasury >= option.cost.treasury
+                }
+                guard let option = strategy.counterRivalMove(move, affordable: affordable, game: game, rng: &strategyRNG) else {
+                    continue
+                }
+                if option.cost.actionPoints > 0 {
+                    game.actionPoints = max(0, game.actionPoints - option.cost.actionPoints)
+                }
+                if option.cost.network > 0 {
+                    game.applyStat("network", change: -option.cost.network)
+                }
+                if option.cost.treasury > 0 {
+                    game.applyStat("treasury", change: -option.cost.treasury)
+                }
+                RivalMoveGenerator.shared.resolve(move: move, with: option, in: game)
+                if trace {
+                    print("TRACE t\(game.turnNumber) counter: \(move.rivalName)/\(move.kind.rawValue) with \(option.label)")
+                }
+            }
+            snapshot("after-counters")
+
+            // Desk documents: let the strategy act before they can expire.
+            let pendingDocuments = DocumentQueueService.shared.getActiveDocuments(for: game)
+                .filter { $0.requiresDecision }
+            for document in pendingDocuments {
+                guard let option = strategy.decideDocument(document, game: game, rng: &strategyRNG) else { continue }
+                if trace {
+                    print("TRACE t\(game.turnNumber) document: \(document.title) -> \(option.shortDescription) effects=\(option.effects)")
+                }
+                _ = DocumentQueueService.shared.selectOptionWithCodexReaction(
+                    document: document,
+                    optionId: option.id,
+                    game: game,
+                    context: context
+                )
+            }
+            snapshot("after-documents")
+
+            // Decision phase: the day's central scenario (local fallback content).
+            let scenario = ScenarioManager.shared.getScenario(for: game)
+            var unresolvedScenario: Scenario? = scenario
+            if let option = strategy.chooseScenarioOption(scenario: scenario, game: game, rng: &strategyRNG) {
+                if trace {
+                    print("TRACE t\(game.turnNumber) scenario: \(scenario.templateId) -> \(option.shortDescription) stat=\(option.statEffects) personal=\(option.personalEffects ?? [:])")
+                }
+                _ = TurnCoordinator.shared.applyScenarioDecision(
+                    scenario: scenario,
+                    option: option,
+                    game: game,
+                    wasAIGenerated: false
+                )
+                unresolvedScenario = nil
+            }
+            snapshot("after-scenario")
+
+            // Standing Committee (when due) then directive phase.
+            var advance = TurnCoordinator.shared.advanceAfterDecision(game: game, ladder: ladder)
+            if case .enteredStandingCommittee = advance {
+                let agenda = StandingCommitteeMeetingService.shared.generateStateBasedAgenda(game: game)
+                for item in agenda {
+                    _ = StandingCommitteeMeetingService.shared.resolveVote(
+                        item: item,
+                        playerVote: strategy.voteOn(item: item, game: game, rng: &strategyRNG),
+                        game: game
+                    )
+                }
+                advance = TurnCoordinator.shared.beginDirectivePhase(game: game)
+            }
+            if case .gameEnded(let check) = advance {
+                finish(&result, game: game, check: check)
+                return result
+            }
+
+            // Directive phase: spend directive points per the strategy.
+            // The surface mirrors DirectivePhaseView: core-bureau tasks from
+            // BureauOperationsService plus the Foreign Affairs list generated
+            // from DiplomaticAction (availableTasksForBureau does the same).
+            var attemptedDirectives: Set<String> = []
+            while game.directivePoints > 0 {
+                let coreTasks = ExpandedCareerTrack.allCases
+                    .flatMap { BureauOperationsService.shared.getAvailableTasks(for: $0, game: game) }
+                let available = (coreTasks + Self.diplomaticDirectiveTasks(game: game))
+                    .filter { $0.isAvailable && !attemptedDirectives.contains($0.id) }
+                guard !available.isEmpty,
+                      let task = strategy.nextDirective(available: available, game: game, rng: &strategyRNG) else {
+                    break
+                }
+                attemptedDirectives.insert(task.id)
+
+                // Country-targeted directives go through the same picker flow
+                // the UI forces (directiveNeedsTarget -> country selection).
+                var targetCountry: ForeignCountry?
+                if task.actionCategory == "diplomatic",
+                   let action = DiplomaticAction.allActions.first(where: { $0.id == task.actionId }),
+                   action.targetType == .country {
+                    targetCountry = strategy.pickDirectiveTargetCountry(
+                        for: task,
+                        countries: game.foreignCountries,
+                        game: game,
+                        rng: &strategyRNG
+                    )
+                    if targetCountry == nil { continue }  // picker closed
+                }
+                if trace {
+                    print("TRACE t\(game.turnNumber) directive: \(task.name) [\(task.actionCategory)] target=\(targetCountry?.name ?? "-")")
+                }
+                let outcome = TurnCoordinator.shared.executeDirective(
+                    task,
+                    game: game,
+                    modelContext: context,
+                    targetCountry: targetCountry
+                )
+                // A refused directive spends nothing; the attempted-guard
+                // stops re-picking it, so trying another is loop-safe.
+                if !outcome.operationInitiated { continue }
+            }
+            snapshot("after-directives")
+
+            // Personal action phase.
+            let personalAdvance = TurnCoordinator.shared.beginPersonalActionPhase(game: game, ladder: ladder)
+            if case .gameEnded(let check) = personalAdvance {
+                finish(&result, game: game, check: check)
+                return result
+            }
+            while game.actionPoints > 0 {
+                let available = PersonalActionGenerator.shared.generateActions(for: game, ladder: ladder)
+                    .filter { action in
+                        !action.isLocked
+                            && action.costAP <= game.actionPoints
+                            && !game.usedActionsThisTurn.contains(action.id)
+                            && action.isAvailable(game: game).available
+                    }
+                guard !available.isEmpty,
+                      let action = strategy.nextPersonalAction(available: available, game: game, rng: &strategyRNG) else {
+                    break
+                }
+                let apBefore = game.actionPoints
+                let result = GameEngine.shared.executeAction(action, game: game, ladder: ladder)
+                if trace {
+                    print("TRACE t\(game.turnNumber) action: \(action.id) risk=\(action.riskLevel.rawValue) discovered=\(result.wasDiscovered) effects=\(action.effects)")
+                }
+                if game.actionPoints >= apBefore { break }  // nothing spent; avoid spinning
+            }
+            snapshot("after-actions")
+
+            // Ending the turn: neglect penalties, then the full pipeline.
+            TurnCoordinator.shared.applyEndOfTurnNeglectPenalties(game: game, unresolvedScenario: unresolvedScenario)
+            await GameEngine.shared.endTurnUpdatesWithContext(game: game, ladder: ladder, context: context)
+            snapshot("after-pipeline")
+
+            recordStats(game, into: &result)
+            result.turnsPlayed = game.turnNumber
+
+            let endCheck = GameEngine.shared.checkGameEndConditions(game: game, ladder: ladder)
+            if endCheck.gameOver {
+                finish(&result, game: game, check: endCheck)
+                return result
+            }
+
+            _ = TurnCoordinator.shared.advanceToNextTurn(game: game, ladder: ladder)
+        }
+
+        return result
+    }
+
+    /// Foreign Affairs directive tasks, generated exactly the way
+    /// DirectivePhaseView.generateDiplomaticTasks builds them for the UI.
+    static func diplomaticDirectiveTasks(game: Game) -> [BureauTask] {
+        let positionIndex = game.currentPositionIndex
+        return DiplomaticAction.allActions
+            .filter { $0.minimumPositionIndex <= positionIndex }
+            .map { action in
+                let risk: BureauRiskLevel
+                switch action.riskLevel {
+                case .minimal: risk = .minimal
+                case .low: risk = .low
+                case .moderate: risk = .moderate
+                case .high: risk = .high
+                case .extreme: risk = .critical
+                }
+                return BureauTask(
+                    id: "dir_\(action.id)",
+                    bureauTrack: ExpandedCareerTrack.foreignAffairs.rawValue,
+                    name: action.name,
+                    briefDescription: action.description,
+                    iconName: action.iconName,
+                    actionId: action.id,
+                    actionCategory: "diplomatic",
+                    minimumPosition: action.minimumPositionIndex,
+                    cooldownTurns: action.cooldownTurns,
+                    estimatedDuration: action.executionTurns > 1 ? action.executionTurns : nil,
+                    riskLevel: risk,
+                    potentialEffects: []
+                )
+            }
+    }
+
+    private func recordStats(_ game: Game, into result: inout SimulationResult) {
+        for stat in Self.trackedStats {
+            result.curves[stat, default: []].append(Self.statValue(stat, of: game))
+        }
+    }
+
+    static func statValue(_ key: String, of game: Game) -> Int {
+        switch key {
+        case "treasury": return game.treasury
+        case "stability": return game.stability
+        case "popularSupport": return game.popularSupport
+        case "militaryLoyalty": return game.militaryLoyalty
+        case "eliteLoyalty": return game.eliteLoyalty
+        case "foodSupply": return game.foodSupply
+        case "industrialOutput": return game.industrialOutput
+        case "internationalStanding": return game.internationalStanding
+        case "standing": return game.standing
+        case "patronFavor": return game.patronFavor
+        case "rivalThreat": return game.rivalThreat
+        case "network": return game.network
+        default: return 0
+        }
+    }
+
+    private func finish(_ result: inout SimulationResult, game: Game, check: GameEndCheck) {
+        result.turnsPlayed = game.turnNumber
+        result.endReason = check.reason ?? "unspecified"
+        result.endStatus = check.result.map { String(describing: $0) }
+        // Make sure the terminal turn is on the curve even when the game ends
+        // before the pipeline ran this turn.
+        let recorded = result.curves[Self.trackedStats[0]]?.count ?? 0
+        if recorded < game.turnNumber {
+            recordStats(game, into: &result)
+        }
+    }
+}
+

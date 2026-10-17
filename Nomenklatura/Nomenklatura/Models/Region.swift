@@ -107,13 +107,13 @@ struct RegionGovernor: Codable, Identifiable {
     var localPopularity: Int        // 1-100
     var isPlayerAppointed: Bool
 
-    init(characterId: String, turn: Int, loyaltyToPlayer: Int = 50, competence: Int = 50, isPlayerAppointed: Bool = false) {
+    init(characterId: String, turn: Int, loyaltyToPlayer: Int = 50, competence: Int = 50, isPlayerAppointed: Bool = false, using rng: inout SeededRNG) {
         self.characterId = characterId
         self.appointedTurn = turn
         self.loyaltyToPlayer = loyaltyToPlayer
         self.competence = competence
-        self.corruption = Int.random(in: 10...40)
-        self.localPopularity = Int.random(in: 30...70)
+        self.corruption = Int.random(in: 10...40, using: &rng)
+        self.localPopularity = Int.random(in: 30...70, using: &rng)
         self.isPlayerAppointed = isPlayerAppointed
     }
 }

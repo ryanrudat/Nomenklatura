@@ -70,7 +70,7 @@ class InternationalEventService {
             }
 
             // National stability affects bloc relations
-            if game.stability < 40 {
+            if game.stability < BalanceConfig.weaknessStabilityThreshold {
                 // Weakness attracts predators, worries allies
                 if country.politicalBloc == .capitalist || country.politicalBloc == .rival {
                     country.diplomaticTension = min(100, country.diplomaticTension + 2)
@@ -146,25 +146,25 @@ class InternationalEventService {
         var tensionChange = 0
 
         // Count hostile relationships
-        let hostileCountries = game.foreignCountries.filter { $0.diplomaticTension > 60 }
+        let hostileCountries = game.foreignCountries.filter { $0.diplomaticTension > BalanceConfig.hostileTensionThreshold }
         tensionChange += hostileCountries.count
 
         // Nuclear tensions
         let nuclearTensions = game.foreignCountries.filter { $0.hasNuclearWeapons && $0.diplomaticTension > 70 }
-        tensionChange += nuclearTensions.count * 3
+        tensionChange += nuclearTensions.count * BalanceConfig.nuclearTensionMultiplier
 
         // Stability affects tension
-        if game.stability < 30 {
-            tensionChange += 5 // Our weakness emboldens enemies
+        if game.stability < BalanceConfig.tensionWeaknessStabilityThreshold {
+            tensionChange += BalanceConfig.weaknessTensionPenalty // Our weakness emboldens enemies
         }
 
         // Apply change (capped)
         if tensionChange > 0 {
-            game.applyStat("worldTension", change: tensionChange / 2)
+            game.applyStat("worldTension", change: tensionChange / BalanceConfig.worldTensionDampingDivisor)
         }
 
         // Natural de-escalation when nothing dramatic happening
-        if hostileCountries.count < 3 && game.stability > 60 {
+        if hostileCountries.count < BalanceConfig.deescalationHostileMax && game.stability > BalanceConfig.deescalationStabilityFloor {
             game.applyStat("worldTension", change: -1)
         }
     }
@@ -179,7 +179,7 @@ class InternationalEventService {
             // Their spying on us
             if country.espionageActivity > 50 {
                 let discoveryRoll = Int.random(in: 1...100, using: &rng)
-                if discoveryRoll <= country.espionageActivity / 3 {
+                if discoveryRoll <= country.espionageActivity / BalanceConfig.enemyEspionageDiscoveryDivisor {
                     // They discovered something
                     let effect = processEspionageDiscovery(country: country, game: game, using: &rng)
                     if effect {
@@ -191,9 +191,9 @@ class InternationalEventService {
             // Our spying on them
             if country.ourIntelligenceAssets > 30 {
                 let counterIntelRoll = Int.random(in: 1...100, using: &rng)
-                if counterIntelRoll <= country.espionageActivity / 4 {
+                if counterIntelRoll <= country.espionageActivity / BalanceConfig.counterIntelCompromiseDivisor {
                     // Our agents discovered/compromised
-                    country.ourIntelligenceAssets = max(0, country.ourIntelligenceAssets - 10)
+                    country.ourIntelligenceAssets = max(0, country.ourIntelligenceAssets - BalanceConfig.agentCompromiseAssetLoss)
                     country.modifyRelationship(by: -5)
                     game.flags.append("agents_compromised_\(country.countryId)_\(game.turnNumber)")
                 }
@@ -247,7 +247,7 @@ class InternationalEventService {
                game.turnNumber - lastTurn < Self.proxyOpportunityCooldownTurns {
                 continue
             }
-            if Int.random(in: 1...20, using: &rng) == 1 {
+            if Int.random(in: 1...BalanceConfig.proxyWarOpportunityDieSize, using: &rng) == 1 {
                 game.variables[flagKey] = String(game.turnNumber)
             }
         }
@@ -267,7 +267,7 @@ class InternationalEventService {
 
                 if !onCooldown {
                     let crisisRoll = Int.random(in: 1...100, using: &rng)
-                    if crisisRoll <= country.diplomaticTension / 4 {
+                    if crisisRoll <= country.diplomaticTension / BalanceConfig.diplomaticCrisisChanceDivisor {
                         game.variables[flagKey] = String(game.turnNumber)
                         game.applyStat("worldTension", change: 10)
                     }
@@ -315,7 +315,7 @@ class InternationalEventService {
 
         switch action {
         case .sendAid:
-            game.applyStat("treasury", change: -20)
+            game.applyStat("treasury", change: BalanceConfig.sendAidTreasuryCost)
             target.modifyRelationship(by: action.relationshipEffect)
             result.narrativeOutcome = "Aid package delivered to \(target.name). Relations improve."
 
@@ -326,7 +326,7 @@ class InternationalEventService {
 
         case .tradeNegotiation:
             let successRoll = Int.random(in: 1...100, using: &rng)
-            if successRoll <= 60 + target.relationshipScore / 2 {
+            if successRoll <= BalanceConfig.tradeNegotiationBaseChance + target.relationshipScore / BalanceConfig.tradeNegotiationRelationshipDivisor {
                 target.tradeVolume = min(100, target.tradeVolume + 10)
                 target.modifyRelationship(by: action.relationshipEffect)
                 result.narrativeOutcome = "Trade negotiations with \(target.name) succeed."
@@ -368,7 +368,7 @@ class InternationalEventService {
 
         case .militaryThreat:
             target.modifyRelationship(by: action.relationshipEffect)
-            target.diplomaticTension = min(100, target.diplomaticTension + 25)
+            target.diplomaticTension = min(100, target.diplomaticTension + BalanceConfig.militaryThreatTensionIncrease)
             game.applyStat("worldTension", change: 10)
             // Risk of escalation
             if target.hasNuclearWeapons {
@@ -433,7 +433,7 @@ class InternationalEventService {
                 target.modifyRelationship(by: action.relationshipEffect)
                 target.diplomaticTension = min(100, target.diplomaticTension + 30)
                 game.applyStat("worldTension", change: 10)
-                game.applyStat("reputation", change: -20)
+                game.applyStat("reputation", change: BalanceConfig.sabotageExposureReputationPenalty)
                 result.narrativeOutcome = "Sabotage operation in \(target.name) catastrophically exposed. International incident."
             }
         }
@@ -454,7 +454,7 @@ class InternationalEventService {
         var result = TreatyProposalResult(accepted: false, treatyType: type, countryId: country.countryId)
 
         // Calculate acceptance chance
-        var acceptanceChance = 50
+        var acceptanceChance = BalanceConfig.treatyBaseAcceptanceChance
 
         // Relationship affects acceptance
         acceptanceChance += country.relationshipScore / 2
@@ -512,7 +512,7 @@ class InternationalEventService {
             let treaty = ActiveTreaty(
                 type: type,
                 signedTurn: game.turnNumber,
-                expirationTurn: type == .mutualDefense ? nil : game.turnNumber + 40, // 10 years
+                expirationTurn: type == .mutualDefense ? nil : game.turnNumber + BalanceConfig.treatyDurationTurns, // 10 years
                 terms: terms.isEmpty ? type.displayName : terms,
                 isSecret: type == .espionageAgreement || type == .nuclearSharing
             )
@@ -580,7 +580,7 @@ class InternationalEventService {
         for country in game.foreignCountries {
             // Check if crisis conditions exist
             if country.diplomaticTension > 70 {
-                let crisisChance = country.diplomaticTension / 3
+                let crisisChance = country.diplomaticTension / BalanceConfig.crisisEventChanceDivisor
                 if Int.random(in: 1...100, using: &rng) <= crisisChance {
                     if let crisis = generateCrisis(with: country, game: game, using: &rng) {
                         events.append(crisis)
@@ -591,7 +591,7 @@ class InternationalEventService {
             // Check for bloc-specific events
             if country.politicalBloc == .socialist && country.relationshipScore < 30 {
                 let defectionRisk = 30 - country.relationshipScore
-                if Int.random(in: 1...100, using: &rng) <= defectionRisk / 3 {
+                if Int.random(in: 1...100, using: &rng) <= defectionRisk / BalanceConfig.allyDefectionRiskDivisor {
                     events.append(InternationalCrisisEvent(
                         id: UUID().uuidString,
                         countryId: country.countryId,
@@ -609,7 +609,7 @@ class InternationalEventService {
         if let atlanticUnion = game.foreignCountries.first(where: { $0.countryId == "atlantic_union" }) {
             if atlanticUnion.diplomaticTension > 80 && game.worldTension > 60 {
                 let confrontationRisk = Int.random(in: 1...100, using: &rng)
-                if confrontationRisk <= 10 {
+                if confrontationRisk <= BalanceConfig.superpowerConfrontationChance {
                     events.append(InternationalCrisisEvent(
                         id: UUID().uuidString,
                         countryId: "atlantic_union",
@@ -876,7 +876,7 @@ extension InternationalEventService {
         var rng = game.rng
         defer { game.rng = rng }
         // Only act occasionally (30% chance per turn)
-        guard Int.random(in: 1...100, using: &rng) <= 30 else { return nil }
+        guard Int.random(in: 1...100, using: &rng) <= BalanceConfig.npcDiplomatActionChance else { return nil }
 
         // Get character's diplomatic goals
         let allGoals = character.goals ?? []
@@ -1041,7 +1041,7 @@ extension InternationalEventService {
             // Espionage operations - chance of discovery
             if let country = targetCountry {
                 let discoveryRoll = Int.random(in: 1...100, using: &rng)
-                if discoveryRoll <= 20 {
+                if discoveryRoll <= BalanceConfig.npcEspionageDiscoveryChance {
                     success = false
                     country.diplomaticTension = min(100, country.diplomaticTension + 10)
                     effects["tension"] = 10

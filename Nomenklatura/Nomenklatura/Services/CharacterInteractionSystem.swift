@@ -15,6 +15,8 @@ class CharacterInteractionSystem {
 
     /// Get available interactions for a character based on game state
     func getAvailableInteractions(for character: GameCharacter, game: Game) -> [CharacterInteraction] {
+        var rng = game.rng
+        defer { game.rng = rng }
         var interactions: [CharacterInteraction] = []
 
         // Leader powers — player is General Secretary, always available
@@ -22,7 +24,7 @@ class CharacterInteractionSystem {
 
         // Patron-specific interactions
         if character.isPatron {
-            interactions.append(contentsOf: getPatronInteractions(character: character, game: game))
+            interactions.append(contentsOf: getPatronInteractions(character: character, game: game, using: &rng))
         }
 
         // Rival-specific interactions
@@ -59,7 +61,7 @@ class CharacterInteractionSystem {
 
     // MARK: - Patron Interactions
 
-    private func getPatronInteractions(character: GameCharacter, game: Game) -> [CharacterInteraction] {
+    private func getPatronInteractions(character: GameCharacter, game: Game, using rng: inout SeededRNG) -> [CharacterInteraction] {
         var interactions: [CharacterInteraction] = []
 
         // Request Audience (always available with patron)
@@ -70,7 +72,7 @@ class CharacterInteractionSystem {
             category: .diplomatic,
             riskLevel: .low,
             costAP: 1,
-            effects: ["patronFavor": Int.random(in: -3...5)],
+            effects: ["patronFavor": Int.random(in: -3...5, using: &rng)],
             successNarratives: [
                 "\(character.name) grants you a brief meeting. 'What is it, Comrade?'",
                 "Your patron receives you in his office. The conversation is... productive.",
@@ -597,6 +599,8 @@ class CharacterInteractionSystem {
 
     /// Execute a cultivation action and return results
     func executeCultivation(_ interaction: CharacterInteraction, target character: GameCharacter, game: Game) -> CultivateResult {
+        var rng = game.rng
+        defer { game.rng = rng }
         let playerPosition = game.currentPositionIndex
         let isInBPS = isPlayerInStateProtection(game: game)
         let isRival = character.isRival
@@ -654,7 +658,7 @@ class CharacterInteractionSystem {
 
         successChance = max(0.15, min(0.9, successChance))
 
-        let success = Double.random(in: 0...1) < successChance
+        let success = Double.random(in: 0...1, using: &rng) < successChance
 
         var dispositionGain = 0
         var becameAlly = false
@@ -666,46 +670,46 @@ class CharacterInteractionSystem {
         var narrative: String
 
         if success {
-            narrative = interaction.successNarratives?.randomElement() ?? "Your cultivation effort succeeds."
+            narrative = interaction.successNarratives?.randomElement(using: &rng) ?? "Your cultivation effort succeeds."
 
             // Calculate disposition gain based on interaction type
             if interaction.id.contains("casual") {
-                dispositionGain = Int.random(in: 5...10)
+                dispositionGain = Int.random(in: 5...10, using: &rng)
                 trustLevel = 1
             } else if interaction.id.contains("drink") {
-                dispositionGain = Int.random(in: 8...15)
+                dispositionGain = Int.random(in: 8...15, using: &rng)
                 trustLevel = 2
             } else if interaction.id.contains("gift") {
-                dispositionGain = Int.random(in: 10...18)
+                dispositionGain = Int.random(in: 10...18, using: &rng)
                 trustLevel = 2
             } else if interaction.id.contains("favor") {
-                dispositionGain = Int.random(in: 12...20)
+                dispositionGain = Int.random(in: 12...20, using: &rng)
                 trustLevel = 3
                 effects["network"] = 1
             } else if interaction.id.contains("intel") {
-                dispositionGain = Int.random(in: 10...15)
+                dispositionGain = Int.random(in: 10...15, using: &rng)
                 trustLevel = 3
             } else if interaction.id.contains("patronage") {
-                dispositionGain = Int.random(in: 15...25)
+                dispositionGain = Int.random(in: 15...25, using: &rng)
                 trustLevel = 4
                 becameProtege = true
                 effects["network"] = 2
             } else if interaction.id.contains("alliance") {
-                dispositionGain = Int.random(in: 15...25)
+                dispositionGain = Int.random(in: 15...25, using: &rng)
                 trustLevel = 4
                 becameAlly = true
                 effects["network"] = 2
             } else if interaction.id.contains("recruit") {
-                dispositionGain = Int.random(in: 10...20)
+                dispositionGain = Int.random(in: 10...20, using: &rng)
                 trustLevel = 5
                 becameAsset = true
                 effects["network"] = 3
             } else if interaction.id.contains("reconcile") {
-                dispositionGain = Int.random(in: 20...35)
+                dispositionGain = Int.random(in: 20...35, using: &rng)
                 rivalryEnded = true
                 trustLevel = 3
             } else if interaction.id.contains("patron") {
-                dispositionGain = Int.random(in: 8...15)
+                dispositionGain = Int.random(in: 8...15, using: &rng)
                 trustLevel = 2
                 effects["patronFavor"] = 3
             }
@@ -739,19 +743,19 @@ class CharacterInteractionSystem {
             }
 
         } else {
-            narrative = interaction.failureNarratives?.randomElement() ?? "Your cultivation effort fails."
+            narrative = interaction.failureNarratives?.randomElement(using: &rng) ?? "Your cultivation effort fails."
 
             // Failed cultivation may cause suspicion
             if interaction.id.contains("recruit") || interaction.id.contains("intel") {
                 // Failed recruitment/intel sharing breeds distrust
-                dispositionGain = Int.random(in: -15...(-5))
+                dispositionGain = Int.random(in: -15...(-5), using: &rng)
                 character.fearLevel += 5
             } else if interaction.id.contains("alliance") || interaction.id.contains("patronage") {
                 // Failed formal proposals are awkward
-                dispositionGain = Int.random(in: -10...(-3))
+                dispositionGain = Int.random(in: -10...(-3), using: &rng)
             } else {
                 // Minor failures have minor consequences
-                dispositionGain = Int.random(in: -5...0)
+                dispositionGain = Int.random(in: -5...0, using: &rng)
             }
 
             character.disposition = max(-100, character.disposition + dispositionGain)
@@ -791,6 +795,8 @@ class CharacterInteractionSystem {
 
     /// Get available investigation options based on player position
     func getInvestigateInteractions(for character: GameCharacter, game: Game) -> [CharacterInteraction] {
+        var rng = game.rng
+        defer { game.rng = rng }
         var interactions: [CharacterInteraction] = []
 
         // Can't investigate dead characters
@@ -955,7 +961,7 @@ class CharacterInteractionSystem {
                     effects: [:],
                     successNarratives: [
                         "The psychological profile is complete. You now understand what drives \(character.name).",
-                        "After careful analysis, \(character.name)'s true nature is revealed. They are more \(["ambitious", "paranoid", "ruthless", "calculating"].randomElement()!) than they appear.",
+                        "After careful analysis, \(character.name)'s true nature is revealed. They are more \(["ambitious", "paranoid", "ruthless", "calculating"].randomElement(using: &rng)!) than they appear.",
                         "The assessment confirms your suspicions about \(character.name)'s character."
                     ],
                     failureNarratives: [
@@ -973,6 +979,8 @@ class CharacterInteractionSystem {
 
     /// Execute an investigation and return results
     func executeInvestigation(_ interaction: CharacterInteraction, target character: GameCharacter, game: Game) -> InvestigateResult {
+        var rng = game.rng
+        defer { game.rng = rng }
         let playerPosition = game.currentPositionIndex
         let isInBPS = isPlayerInStateProtection(game: game)
         let targetIsHigherRank = (character.positionIndex ?? 0) > playerPosition
@@ -1018,7 +1026,7 @@ class CharacterInteractionSystem {
 
         successChance = max(0.2, min(0.9, successChance))
 
-        let success = Double.random(in: 0...1) < successChance
+        let success = Double.random(in: 0...1, using: &rng) < successChance
 
         var evidenceGained = 0
         var secretsRevealed: [String] = []
@@ -1027,17 +1035,17 @@ class CharacterInteractionSystem {
         var narrative: String
 
         if success {
-            narrative = interaction.successNarratives?.randomElement() ?? "The investigation succeeds."
+            narrative = interaction.successNarratives?.randomElement(using: &rng) ?? "The investigation succeeds."
 
             // Calculate evidence gained based on investigation type
             if interaction.id.contains("full") {
-                evidenceGained = Int.random(in: 25...40)
+                evidenceGained = Int.random(in: 25...40, using: &rng)
             } else if interaction.id.contains("surveillance") || interaction.id.contains("archives") {
-                evidenceGained = Int.random(in: 15...25)
+                evidenceGained = Int.random(in: 15...25, using: &rng)
             } else if interaction.id.contains("informant") {
-                evidenceGained = Int.random(in: 10...20)
+                evidenceGained = Int.random(in: 10...20, using: &rng)
             } else {
-                evidenceGained = Int.random(in: 5...15)
+                evidenceGained = Int.random(in: 5...15, using: &rng)
             }
 
             // Update character's evidence level
@@ -1057,7 +1065,7 @@ class CharacterInteractionSystem {
                 character.personalityRevealedTurn = game.turnNumber
             } else if character.evidenceLevel >= 60 && !character.isFullyRevealed {
                 // High evidence may reveal personality automatically
-                if Double.random(in: 0...1) < 0.4 {
+                if Double.random(in: 0...1, using: &rng) < 0.4 {
                     personalityRevealed = true
                     character.isFullyRevealed = true
                     character.personalityRevealedTurn = game.turnNumber
@@ -1069,15 +1077,16 @@ class CharacterInteractionSystem {
                 for: character,
                 investigationType: interaction.id,
                 evidenceGained: evidenceGained,
-                turnNumber: game.turnNumber
+                turnNumber: game.turnNumber,
+                using: &rng
             )
 
         } else {
-            narrative = interaction.failureNarratives?.randomElement() ?? "The investigation yields nothing."
+            narrative = interaction.failureNarratives?.randomElement(using: &rng) ?? "The investigation yields nothing."
 
             // Failed investigation might alert target
             if !interaction.id.contains("observe") && !interaction.id.contains("archives") {
-                if Double.random(in: 0...1) < 0.3 {
+                if Double.random(in: 0...1, using: &rng) < 0.3 {
                     alertedTarget = true
                     character.disposition -= 10
                     character.fearLevel += 10
@@ -1108,7 +1117,7 @@ class CharacterInteractionSystem {
     }
 
     /// Generate secrets revealed by investigation - uses actual character secrets when available
-    private func generateSecrets(for character: GameCharacter, investigationType: String, evidenceGained: Int, turnNumber: Int) -> [String] {
+    private func generateSecrets(for character: GameCharacter, investigationType: String, evidenceGained: Int, turnNumber: Int, using rng: inout SeededRNG) -> [String] {
         var revealedSecretDescriptions: [String] = []
 
         // First, try to discover actual character secrets from their template data
@@ -1135,13 +1144,13 @@ class CharacterInteractionSystem {
 
             // Try to discover secrets
             var secretsRevealed = 0
-            for secret in undiscoveredSecrets.shuffled() {
+            for secret in undiscoveredSecrets.shuffled(using: &rng) {
                 if secretsRevealed >= maxSecretsToReveal { break }
 
                 // Adjust chance by evidence level
                 let adjustedChance = discoveryChance + Double(evidenceGained) / 100.0
 
-                if Double.random(in: 0...1) < adjustedChance {
+                if Double.random(in: 0...1, using: &rng) < adjustedChance {
                     // Discover this secret
                     character.discoverSecret(secretId: secret.id, turn: turnNumber)
                     revealedSecretDescriptions.append(secret.title)
@@ -1170,7 +1179,7 @@ class CharacterInteractionSystem {
                 "Early Party record shows 'ideological deviations'"
             ]
             if evidenceGained > 15 {
-                genericSecrets.append(archiveSecrets.randomElement()!)
+                genericSecrets.append(archiveSecrets.randomElement(using: &rng)!)
             }
         }
 
@@ -1184,7 +1193,7 @@ class CharacterInteractionSystem {
                 "Shows signs of alcoholism affecting work"
             ]
             if evidenceGained > 10 {
-                genericSecrets.append(currentSecrets.randomElement()!)
+                genericSecrets.append(currentSecrets.randomElement(using: &rng)!)
             }
         }
 
@@ -1197,9 +1206,9 @@ class CharacterInteractionSystem {
                 "Covered up industrial accident that killed workers",
                 "Maintains secret apartment for unknown purposes"
             ]
-            genericSecrets.append(deepSecrets.randomElement()!)
+            genericSecrets.append(deepSecrets.randomElement(using: &rng)!)
             if evidenceGained > 30 {
-                genericSecrets.append(deepSecrets.filter { !genericSecrets.contains($0) }.randomElement() ?? "Additional irregularities found")
+                genericSecrets.append(deepSecrets.filter { !genericSecrets.contains($0) }.randomElement(using: &rng) ?? "Additional irregularities found")
             }
         }
 
@@ -1373,6 +1382,8 @@ class CharacterInteractionSystem {
 
     /// Execute a secrets leverage action
     func executeSecretLeverage(_ interaction: CharacterInteraction, target character: GameCharacter, game: Game) -> SecretLeverageResult {
+        var rng = game.rng
+        defer { game.rng = rng }
         let playerPosition = game.currentPositionIndex
         let targetRank = character.positionIndex ?? 0
         let hasProtection = character.hasProtection
@@ -1411,7 +1422,7 @@ class CharacterInteractionSystem {
 
         successChance = max(0.15, min(0.90, successChance))
 
-        let success = Double.random(in: 0...1) < successChance
+        let success = Double.random(in: 0...1, using: &rng) < successChance
 
         var narrative: String
         var dispositionChange = 0
@@ -1421,7 +1432,7 @@ class CharacterInteractionSystem {
         var patronNotified = false
 
         if success {
-            narrative = interaction.successNarratives?.randomElement() ?? "Your leverage proves effective."
+            narrative = interaction.successNarratives?.randomElement(using: &rng) ?? "Your leverage proves effective."
 
             if interaction.id.contains("leverage") {
                 // Private leverage - target becomes leveraged asset
@@ -1454,7 +1465,7 @@ class CharacterInteractionSystem {
             character.disposition = max(-100, min(100, character.disposition + dispositionChange))
 
         } else {
-            narrative = interaction.failureNarratives?.randomElement() ?? "Your attempt to use the information fails."
+            narrative = interaction.failureNarratives?.randomElement(using: &rng) ?? "Your attempt to use the information fails."
 
             // Failed leverage has consequences
             if interaction.id.contains("expose") {
@@ -1470,7 +1481,7 @@ class CharacterInteractionSystem {
             character.disposition = max(-100, character.disposition + dispositionChange)
 
             // Target may become aware and hostile
-            if Double.random(in: 0...1) < 0.5 {
+            if Double.random(in: 0...1, using: &rng) < 0.5 {
                 character.awarenessOfPlayer = min(100, character.awarenessOfPlayer + 20)
             }
         }
@@ -1654,6 +1665,8 @@ class CharacterInteractionSystem {
 
     /// Execute a denouncement and calculate all consequences
     func executeDenouncement(_ interaction: CharacterInteraction, target character: GameCharacter, game: Game) -> DenounceResult {
+        var rng = game.rng
+        defer { game.rng = rng }
         let playerPosition = game.currentPositionIndex
         let hasEvidence = character.evidenceLevel >= 30
         let hasStrongEvidence = character.evidenceLevel >= 60
@@ -1702,7 +1715,7 @@ class CharacterInteractionSystem {
         // Clamp to reasonable bounds
         successChance = max(0.1, min(0.9, successChance))
 
-        let success = Double.random(in: 0...1) < successChance
+        let success = Double.random(in: 0...1, using: &rng) < successChance
 
         var repercussions: [String: Int] = [:]
         var narrative: String
@@ -1711,7 +1724,7 @@ class CharacterInteractionSystem {
         var targetStatusChange: CharacterStatus? = nil
 
         if success {
-            narrative = interaction.successNarratives?.randomElement() ?? "The denunciation succeeds."
+            narrative = interaction.successNarratives?.randomElement(using: &rng) ?? "The denunciation succeeds."
 
             // Update target's evidence/denouncement tracking
             character.denouncementCount += 1
@@ -1750,7 +1763,7 @@ class CharacterInteractionSystem {
             character.lastBetrayalTurn = game.turnNumber
 
         } else {
-            narrative = interaction.failureNarratives?.randomElement() ?? "The denunciation backfires."
+            narrative = interaction.failureNarratives?.randomElement(using: &rng) ?? "The denunciation backfires."
 
             let isPublicAccusation = interaction.id.contains("public")
 
@@ -1763,7 +1776,7 @@ class CharacterInteractionSystem {
             character.disposition = max(-100, character.disposition + relationshipDamage)
 
             // If they find out who denounced them
-            if !interaction.id.contains("anonymous") || Double.random(in: 0...1) < 0.3 {
+            if !interaction.id.contains("anonymous") || Double.random(in: 0...1, using: &rng) < 0.3 {
                 character.isRival = true
                 character.grudgeLevel -= 50
                 game.invalidateCharacterRoleCaches() // Rival status changed
@@ -1969,6 +1982,8 @@ class CharacterInteractionSystem {
 
     /// Execute a leader power (arrest, execute, exile) with full repercussions
     func executeLeaderAction(_ interaction: CharacterInteraction, target character: GameCharacter, game: Game) -> LeaderActionResult {
+        var rng = game.rng
+        defer { game.rng = rng }
         // Determine success based on political factors
         var successChance = 0.75 // Base 75%
 
@@ -1979,14 +1994,14 @@ class CharacterInteractionSystem {
         if game.stability < 40 { successChance -= 0.1 } // Unstable times = resistance
         if game.eliteLoyalty > 70 { successChance += 0.1 } // Loyal apparatus = easier
 
-        let success = Double.random(in: 0...1) < successChance
+        let success = Double.random(in: 0...1, using: &rng) < successChance
 
         var repercussions: [String: Int] = [:]
         var narrative: String
         var newStatus: CharacterStatus? = nil
 
         if success {
-            narrative = interaction.successNarratives?.randomElement() ?? "The order is carried out."
+            narrative = interaction.successNarratives?.randomElement(using: &rng) ?? "The order is carried out."
 
             // Apply the fate based on action type
             if interaction.id.contains("execution") {
@@ -2014,7 +2029,7 @@ class CharacterInteractionSystem {
                 repercussions[key, default: 0] += value
             }
         } else {
-            narrative = interaction.failureNarratives?.randomElement() ?? "The order cannot be carried out."
+            narrative = interaction.failureNarratives?.randomElement(using: &rng) ?? "The order cannot be carried out."
 
             // Failed actions have their own repercussions
             repercussions = [
@@ -2118,6 +2133,8 @@ class CharacterInteractionSystem {
 
     /// Execute a character interaction and return the result
     func executeInteraction(_ interaction: CharacterInteraction, with character: GameCharacter, game: Game) -> InteractionResult {
+        var rng = game.rng
+        defer { game.rng = rng }
         // Calculate success chance based on disposition and risk
         var successChance = 0.7 // Base 70%
 
@@ -2138,14 +2155,14 @@ class CharacterInteractionSystem {
         }
 
         // Roll for success
-        let success = Double.random(in: 0...1) < successChance
+        let success = Double.random(in: 0...1, using: &rng) < successChance
 
         // Generate narrative
         let narrative: String
         if success {
-            narrative = interaction.successNarratives?.randomElement() ?? "The interaction succeeds."
+            narrative = interaction.successNarratives?.randomElement(using: &rng) ?? "The interaction succeeds."
         } else {
-            narrative = interaction.failureNarratives?.randomElement() ?? "The interaction does not go as planned."
+            narrative = interaction.failureNarratives?.randomElement(using: &rng) ?? "The interaction does not go as planned."
         }
 
         // Calculate effects (reduced on failure)
@@ -2161,7 +2178,7 @@ class CharacterInteractionSystem {
         }
 
         // Disposition change
-        let dispositionChange = success ? Int.random(in: 2...5) : Int.random(in: -5...(-2))
+        let dispositionChange = success ? Int.random(in: 2...5, using: &rng) : Int.random(in: -5...(-2), using: &rng)
 
         return InteractionResult(
             success: success,
@@ -2235,6 +2252,8 @@ class CharacterInteractionSystem {
     /// fires a narrative GameEvent, and records the interaction on the target.
     /// Returns the structured result for UI display.
     func cooptRival(targetId: UUID, path: CooptPath, in game: Game) -> CooptResult {
+        var rng = game.rng
+        defer { game.rng = rng }
         // Find the target character
         guard let character = game.characters.first(where: { $0.id == targetId }) else {
             return CooptResult(
@@ -2264,7 +2283,7 @@ class CharacterInteractionSystem {
         let baseChance = path.baseSuccessChance
         let resistance = character.paranoidResistanceMultiplier
         let successChance = min(1.0, max(0.05, baseChance / resistance))
-        let success = Double.random(in: 0...1) < successChance
+        let success = Double.random(in: 0...1, using: &rng) < successChance
 
         var repercussions: [String: Int] = costs
         var ceremonialFlag: String? = nil
@@ -3006,8 +3025,10 @@ extension CharacterInteractionSystem {
 
     /// Initiate a show trial against a detained character
     func initiateShowTrial(defendant: GameCharacter, game: Game) -> ShowTrial {
+        var rng = game.rng
+        defer { game.rng = rng }
         // Generate charges based on character
-        let charges = generateCharges(for: defendant)
+        let charges = generateCharges(for: defendant, using: &rng)
 
         let trial = ShowTrial(
             defendantId: defendant.id,
@@ -3024,11 +3045,11 @@ extension CharacterInteractionSystem {
     }
 
     /// Generate appropriate charges based on character's position and track
-    func generateCharges(for character: GameCharacter) -> [TrialCharge] {
+    func generateCharges(for character: GameCharacter, using rng: inout SeededRNG) -> [TrialCharge] {
         var charges: [TrialCharge] = []
 
         // Always include a political charge
-        charges.append([.counterRevolutionary, .trotskyism, .bourgeoisNationalism].randomElement()!)
+        charges.append([.counterRevolutionary, .trotskyism, .bourgeoisNationalism].randomElement(using: &rng)!)
 
         // Add track-specific charges
         if character.positionTrack == "economicPlanning" || character.positionTrack == "stateMinistry" {
@@ -3042,7 +3063,7 @@ extension CharacterInteractionSystem {
         }
 
         // Possibly add corruption charge
-        if character.personalityCorrupt > 50 || Double.random(in: 0...1) < 0.3 {
+        if character.personalityCorrupt > 50 || Double.random(in: 0...1, using: &rng) < 0.3 {
             if !charges.contains(.corruption) {
                 charges.append(.corruption)
             }
@@ -3053,6 +3074,8 @@ extension CharacterInteractionSystem {
 
     /// Process a trial phase and return the result
     func processTrialPhase(trial: inout ShowTrial, game: Game) -> TrialPhaseResult {
+        var rng = game.rng
+        defer { game.rng = rng }
         let currentTurn = game.turnNumber
         let turnsElapsed = currentTurn - trial.turnInitiated
 
@@ -3081,7 +3104,7 @@ extension CharacterInteractionSystem {
 
             // Determine confession type based on personality
             let defendant = game.characters.first { $0.id == trial.defendantId }
-            trial.confessionType = determineConfessionType(defendant: defendant)
+            trial.confessionType = determineConfessionType(defendant: defendant, using: &rng)
             trial.confessionObtained = (trial.confessionType != .resisted)
 
             trial.phase = .publicTrial
@@ -3130,7 +3153,7 @@ extension CharacterInteractionSystem {
         case .sentencing:
             // Determine sentence based on various factors
             let defendant = game.characters.first { $0.id == trial.defendantId }
-            trial.sentence = determineSentence(trial: trial, defendant: defendant, game: game)
+            trial.sentence = determineSentence(trial: trial, defendant: defendant, game: game, using: &rng)
 
             // Calculate effects
             let chargeSeverity = trial.charges.reduce(0) { $0 + $1.severity }
@@ -3172,23 +3195,23 @@ extension CharacterInteractionSystem {
     }
 
     /// Determine confession type based on defendant personality
-    private func determineConfessionType(defendant: GameCharacter?) -> ConfessionType {
+    private func determineConfessionType(defendant: GameCharacter?, using rng: inout SeededRNG) -> ConfessionType {
         guard let defendant = defendant else { return .scripted }
 
         // Resisted confessions are rare and require strong character
-        if defendant.personalityLoyal < 30 && defendant.personalityParanoid < 40 && Double.random(in: 0...1) < 0.1 {
+        if defendant.personalityLoyal < 30 && defendant.personalityParanoid < 40 && Double.random(in: 0...1, using: &rng) < 0.1 {
             return .resisted
         }
 
         // Corrupt/ambitious characters more likely to implicate others
         if defendant.personalityCorrupt > 60 || defendant.personalityAmbitious > 70 {
-            if Double.random(in: 0...1) < 0.4 {
+            if Double.random(in: 0...1, using: &rng) < 0.4 {
                 return .implicatedOthers
             }
         }
 
         // Loyal characters may recant
-        if defendant.personalityLoyal > 70 && Double.random(in: 0...1) < 0.2 {
+        if defendant.personalityLoyal > 70 && Double.random(in: 0...1, using: &rng) < 0.2 {
             return .recanted
         }
 
@@ -3197,17 +3220,17 @@ extension CharacterInteractionSystem {
     }
 
     /// Determine sentence based on trial circumstances
-    private func determineSentence(trial: ShowTrial, defendant: GameCharacter?, game: Game) -> TrialSentence {
+    private func determineSentence(trial: ShowTrial, defendant: GameCharacter?, game: Game, using rng: inout SeededRNG) -> TrialSentence {
         guard let defendant = defendant else { return .execution }
 
         // Resisted defendants almost always executed
         if trial.confessionType == .resisted || trial.confessionType == .recanted {
-            return Double.random(in: 0...1) < 0.9 ? .execution : .imprisonment25
+            return Double.random(in: 0...1, using: &rng) < 0.9 ? .execution : .imprisonment25
         }
 
         // Implicating others might earn leniency
         if trial.confessionType == .implicatedOthers {
-            let roll = Double.random(in: 0...1)
+            let roll = Double.random(in: 0...1, using: &rng)
             if roll < 0.3 { return .imprisonment15 }
             if roll < 0.6 { return .imprisonment10 }
             if roll < 0.8 { return .exile }
@@ -3217,17 +3240,17 @@ extension CharacterInteractionSystem {
         // Position affects severity (higher = harsher example needed)
         let positionIndex = defendant.positionIndex ?? 0
         if positionIndex >= 5 {
-            return Double.random(in: 0...1) < 0.7 ? .execution : .imprisonment25
+            return Double.random(in: 0...1, using: &rng) < 0.7 ? .execution : .imprisonment25
         }
         if positionIndex >= 3 {
-            let roll = Double.random(in: 0...1)
+            let roll = Double.random(in: 0...1, using: &rng)
             if roll < 0.4 { return .execution }
             if roll < 0.7 { return .imprisonment25 }
             return .imprisonment15
         }
 
         // Lower positions may get lighter sentences
-        let roll = Double.random(in: 0...1)
+        let roll = Double.random(in: 0...1, using: &rng)
         if roll < 0.2 { return .execution }
         if roll < 0.5 { return .imprisonment15 }
         if roll < 0.8 { return .imprisonment10 }

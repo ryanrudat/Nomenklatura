@@ -393,8 +393,8 @@ struct DirectivePhaseView: View {
 
             // Chairman's Decree affordance — parallel to the normal AUTHORIZE flow.
             // Surfaces only on security directives whose underlying action is flagged
-            // canBeDecree (currently investigate_politburo_member, execute_without_trial,
-            // and a few other high-position actions). Mirrors SecurityPortalView's
+            // canBeDecree (currently launch_anti_corruption_campaign, execute_without_trial,
+            // order_vertical_inspection, fabricate_conspiracy). Mirrors SecurityPortalView's
             // EXECUTE BY DECREE button so the player can bypass committee approval
             // from the directive phase too.
             if decreeEligibleSecurityAction(for: task) != nil {
@@ -910,6 +910,10 @@ struct DirectivePhaseView: View {
                 if action.targetType == .country { return "country" }
             }
         case "military":
+            // nationwide_military_purge is targetType .none but supports an optional
+            // theater scope (Tier B merge) — offer the theater picker, which shows a
+            // skip-for-nationwide option for this action.
+            if task.actionId == "nationwide_military_purge" { return "theater" }
             if let action = MilitaryAction.allActions.first(where: { $0.id == task.actionId }) {
                 switch action.targetType {
                 case .officer: return "officer"
@@ -945,42 +949,17 @@ struct DirectivePhaseView: View {
         targetOfficial: GameCharacter? = nil,
         targetCharacter: GameCharacter? = nil
     ) {
-        let result: BureauOperationsService.TaskExecutionResult
-
-        switch task.actionCategory {
-        case "security":
-            result = BureauOperationsService.shared.executeTask(task, for: game, modelContext: modelContext, targetCharacter: targetCharacter)
-
-        case "economic", "party":
-            result = BureauOperationsService.shared.executeTask(task, for: game, modelContext: modelContext)
-
-        case "military":
-            result = executeMilitaryDirective(task, targetOfficer: targetOfficer, targetTheater: targetTheater)
-
-        case "diplomatic":
-            result = executeDiplomaticDirective(task, targetCountry: targetCountry)
-
-        case "stateMinistry":
-            result = executeStateMinistryDirective(task, targetMinistry: targetMinistry, targetOfficial: targetOfficial)
-
-        default:
-            result = .failure("Unknown bureau category")
-        }
-
-        // Spend directive point if operation was initiated
-        if result.operationInitiated {
-            game.directivePoints -= 1
-
-            // Apply track affinity for bureau directive
-            if let directiveTrack = task.bureau {
-                game.addTrackAffinity(
-                    track: directiveTrack,
-                    amount: 3,
-                    source: .personalAction,
-                    description: "Issued directive: \(task.name)"
-                )
-            }
-        }
+        let result = TurnCoordinator.shared.executeDirective(
+            task,
+            game: game,
+            modelContext: modelContext,
+            targetCountry: targetCountry,
+            targetOfficer: targetOfficer,
+            targetTheater: targetTheater,
+            targetMinistry: targetMinistry,
+            targetOfficial: targetOfficial,
+            targetCharacter: targetCharacter
+        )
 
         // Show result
         lastResult = result
@@ -989,91 +968,6 @@ struct DirectivePhaseView: View {
             selectedTask = nil
             pendingDirectiveTask = nil
         }
-    }
-
-    // MARK: - Bureau Execution (with targets)
-
-    private func executeMilitaryDirective(
-        _ task: BureauTask,
-        targetOfficer: GameCharacter? = nil,
-        targetTheater: TheaterCommand? = nil
-    ) -> BureauOperationsService.TaskExecutionResult {
-        guard let action = MilitaryAction.allActions.first(where: { $0.id == task.actionId }) else {
-            return .failure("Military action not found: \(task.actionId)")
-        }
-
-        let result = MilitaryActionService.shared.executeAction(
-            action,
-            targetOfficer: targetOfficer,
-            targetUnit: nil,
-            targetTheater: targetTheater,
-            for: game,
-            modelContext: modelContext
-        )
-
-        return BureauOperationsService.TaskExecutionResult(
-            succeeded: result.succeeded,
-            roll: result.roll,
-            successChance: result.successChance,
-            description: result.description,
-            networkCostApplied: 0,
-            operationInitiated: result.succeeded || result.roll > 0,
-            errorMessage: result.succeeded ? nil : result.description
-        )
-    }
-
-    private func executeDiplomaticDirective(
-        _ task: BureauTask,
-        targetCountry: ForeignCountry? = nil
-    ) -> BureauOperationsService.TaskExecutionResult {
-        guard let action = DiplomaticAction.allActions.first(where: { $0.id == task.actionId }) else {
-            return .failure("Diplomatic action not found: \(task.actionId)")
-        }
-
-        let result = DiplomaticActionService.shared.executeAction(
-            action,
-            targetCountry: targetCountry,
-            for: game,
-            modelContext: modelContext
-        )
-
-        return BureauOperationsService.TaskExecutionResult(
-            succeeded: result.succeeded,
-            roll: 0,
-            successChance: action.baseSuccessChance,
-            description: result.description,
-            networkCostApplied: 0,
-            operationInitiated: result.succeeded || result.pendingRecord != nil,
-            errorMessage: result.succeeded ? nil : result.description
-        )
-    }
-
-    private func executeStateMinistryDirective(
-        _ task: BureauTask,
-        targetMinistry: MinistryDepartment? = nil,
-        targetOfficial: GameCharacter? = nil
-    ) -> BureauOperationsService.TaskExecutionResult {
-        guard let action = StateMinistryAction.allActions.first(where: { $0.id == task.actionId }) else {
-            return .failure("State ministry action not found: \(task.actionId)")
-        }
-
-        let result = StateMinistryActionService.shared.executeAction(
-            action,
-            targetMinistry: targetMinistry,
-            targetOfficial: targetOfficial,
-            for: game,
-            modelContext: modelContext
-        )
-
-        return BureauOperationsService.TaskExecutionResult(
-            succeeded: result.succeeded,
-            roll: result.roll,
-            successChance: result.successChance,
-            description: result.description,
-            networkCostApplied: 0,
-            operationInitiated: result.succeeded || result.roll > 0,
-            errorMessage: result.succeeded ? nil : result.description
-        )
     }
 
     // MARK: - Target Selection Overlays
@@ -1280,6 +1174,44 @@ struct DirectivePhaseView: View {
                         .padding(.horizontal, 12)
 
                     VStack(spacing: 2) {
+                        // Nationwide skip — nationwide_military_purge may forgo theater
+                        // scoping and sweep the entire armed forces (targetTheater: nil).
+                        if task.actionId == "nationwide_military_purge" {
+                            Button {
+                                dismissTargetSelection()
+                                finalizeDirective(task, targetTheater: nil)
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "flame.fill")
+                                        .font(.system(size: 11))
+                                        .foregroundColor(theme.accentGold)
+                                        .frame(width: 20)
+
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text("ENTIRE ARMED FORCES")
+                                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                            .tracking(0.5)
+                                            .foregroundColor(theme.inkBlack)
+
+                                        Text("Nationwide — no theater limit")
+                                            .font(.system(size: 8, weight: .regular, design: .monospaced))
+                                            .foregroundColor(theme.carbonCopy)
+                                    }
+
+                                    Spacer()
+
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 9))
+                                        .foregroundColor(theme.carbonCopy.opacity(0.5))
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(theme.cardstock.opacity(0.3))
+                                .cornerRadius(4)
+                            }
+                            .buttonStyle(.plain)
+                        }
+
                         ForEach(TheaterCommand.allCases, id: \.rawValue) { theater in
                             Button {
                                 dismissTargetSelection()

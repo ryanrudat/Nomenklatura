@@ -13,28 +13,10 @@ extension DeskView {
 
     /// Process end of turn with consequences for unhandled documents
     func processEndTurnWithConsequences() {
-        // Apply consequences for pending documents
-        let pendingDocs = documentQueue.getActiveDocuments(for: game).filter { $0.requiresDecision }
-        for doc in pendingDocs {
-            applyDocumentConsequence(doc)
-        }
-
-        // The day's central decision was left unsigned. Ducking the dilemma
-        // is itself a decision — the apparatus notices indecision at the top.
-        // Sting is deliberately milder than most bad option outcomes.
-        if let scenario = currentScenario, scenario.requiresDecision {
-            game.applyStat("standing", change: -3)
-            game.applyStat("patronFavor", change: -2)
-
-            let event = GameEvent(
-                turnNumber: game.turnNumber,
-                eventType: .decision,
-                summary: "Left unsigned: the matter raised by \(scenario.presenterName) went unanswered. The apparatus notes the Chairman's silence."
-            )
-            event.importance = 5
-            event.game = game
-            game.events.append(event)
-        }
+        TurnCoordinator.shared.applyEndOfTurnNeglectPenalties(
+            game: game,
+            unresolvedScenario: currentScenario
+        )
 
         // Clear current scenario/newspaper state
         currentScenario = nil
@@ -47,57 +29,6 @@ extension DeskView {
         } else {
             assertionFailure("DeskView.onEndTurn callback must be provided by the parent view")
         }
-    }
-
-    /// Apply negative consequence for not acting on a document
-    func applyDocumentConsequence(_ document: DeskDocument) {
-        // Mark document as expired/ignored
-        document.status = DocumentStatus.expired.rawValue
-
-        // Apply stat penalties based on document urgency and type
-        let penalty: Int
-        switch document.urgencyEnum {
-        case .critical:
-            penalty = -8
-            game.applyStat("standing", change: -5)  // Standing hit for ignoring critical items
-        case .urgent:
-            penalty = -5
-            game.applyStat("standing", change: -2)
-        case .priority:
-            penalty = -3
-        case .routine:
-            penalty = -1
-        }
-
-        // Apply the penalty to relevant stats based on document category
-        switch document.categoryEnum {
-        case .political:
-            game.applyStat("eliteLoyalty", change: penalty)
-        case .economic:
-            game.applyStat("treasury", change: penalty * 10)
-        case .security:
-            game.applyStat("stability", change: penalty)
-        case .diplomatic:
-            game.applyStat("internationalStanding", change: penalty)
-        case .military:
-            game.applyStat("militaryLoyalty", change: penalty)
-        case .personnel:
-            game.applyStat("network", change: penalty / 2)
-        case .crisis:
-            game.applyStat("stability", change: penalty)
-            game.applyStat("standing", change: -3)  // Crisis neglect hurts standing
-        case .personal:
-            game.applyStat("patronFavor", change: penalty)
-        }
-
-        // Log the consequence
-        let event = GameEvent(
-            turnNumber: game.turnNumber,
-            eventType: .decision,
-            summary: "Failed to act on: \(document.title)"
-        )
-        event.game = game
-        game.events.append(event)
     }
 
     // MARK: - Navigation Actions

@@ -206,6 +206,27 @@ struct SectorPerformance: Codable {
     }
 }
 
+// MARK: - Five-Year Plan State
+
+/// The real target state behind the `five_year_plan` action: per-sector
+/// output targets are fixed at adoption and reviewed once when the cycle
+/// ends (EconomicActionService.evaluateFiveYearPlanIfDue). Stored JSON-encoded
+/// in `game.variables["five_year_plan_state"]`.
+struct FiveYearPlanState: Codable {
+    let startTurn: Int
+    let endTurn: Int                 // Cycle-end review fires when this turn resolves
+    let ambitious: Bool              // Ambitious plans double the review's swings
+    let targets: [String: Int]       // EconomicSector rawValue → target actualOutput
+
+    /// Sectors whose current output meets or beats their target.
+    func metTargetCount(in game: Game) -> Int {
+        targets.reduce(0) { count, entry in
+            guard let sector = EconomicSector(rawValue: entry.key) else { return count }
+            return count + (game.sectorPerformance(for: sector).actualOutput >= entry.value ? 1 : 0)
+        }
+    }
+}
+
 // MARK: - Economic Effects
 
 /// Effects from economic actions
@@ -243,6 +264,22 @@ struct EconomicEffects: Codable {
     var startsProject: Bool = false
     var completesQuota: Bool = false
     var causesShortage: Bool = false
+}
+
+// MARK: - Economic Action Variant
+
+/// A selectable alternate profile for an action (ambition toggle, source choice).
+/// The action's own numbers are the default; each variant swaps in its own
+/// success chance, risk level, and effect profiles while sharing the action's
+/// cooldown, AP cost, and approval requirements.
+struct EconomicActionVariant: Identifiable, Codable {
+    let id: String
+    let name: String                    // Short toggle label, e.g. "Stakhanovite Push"
+    let detail: String                  // One-line description of the trade-off
+    let baseSuccessChance: Int          // 0-100
+    let riskLevel: EconomicRiskLevel
+    let successEffects: EconomicEffects
+    let failureEffects: EconomicEffects
 }
 
 // MARK: - Economic Risk Level
@@ -298,6 +335,16 @@ struct EconomicAction: Identifiable, Codable {
     let successEffects: EconomicEffects
     let failureEffects: EconomicEffects
 
+    /// Alternate execution profiles (ambition toggle / source choice).
+    /// Empty for single-profile actions; omitted from most definitions below.
+    var variants: [EconomicActionVariant] = []
+
+    /// Look up a variant by id (nil id or unknown id means the default profile).
+    func variant(withId variantId: String?) -> EconomicActionVariant? {
+        guard let variantId else { return nil }
+        return variants.first { $0.id == variantId }
+    }
+
     /// Check if action is available for the player's position and track.
     /// Position gating is permissive: player at 8 (Chairman) passes all current actions
     /// (max minimumPositionIndex is 7). Phase 3+ mechanics use this for gating new actions.
@@ -314,38 +361,16 @@ struct EconomicAction: Identifiable, Codable {
 
 extension EconomicAction {
 
-    /// All defined economic actions (25+ actions across 6 tiers)
+    /// All defined economic actions (15 actions; several carry selectable variants)
     static let allActions: [EconomicAction] = [
         // TIER 1-2: Production Actions (Factory Manager Level)
         EconomicAction(
-            id: "report_production",
-            name: "Report Production Status",
-            description: "File accurate production reports",
-            detailedDescription: "Submit truthful reports on factory output, resource usage, and worker productivity. Honest reporting is valued but can expose shortfalls.",
-            iconName: "doc.text.fill",
-            actionVerb: "Report",
-            category: .production,
-            minimumPositionIndex: 1,
-            targetType: .enterprise,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 0,
-            executionTurns: 1,
-            baseSuccessChance: 100,
-            riskLevel: .routine,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: EconomicEffects(standingChange: 2),
-            failureEffects: EconomicEffects()
-        ),
-
-        EconomicAction(
             id: "meet_quota",
-            name: "Meet Production Quota",
-            description: "Fulfill assigned production targets",
-            detailedDescription: "Push workers and resources to meet the assigned quota. Success brings recognition; failure invites scrutiny.",
+            name: "Set Production Quotas",
+            description: "Set and enforce production targets",
+            detailedDescription: "Push workers and resources to meet production targets. Safe quotas bring steady recognition; a Stakhanovite push risks burnout and quality issues for far greater rewards.",
             iconName: "checkmark.circle.fill",
-            actionVerb: "Meet",
+            actionVerb: "Set",
             category: .production,
             minimumPositionIndex: 1,
             targetType: .enterprise,
@@ -358,36 +383,25 @@ extension EconomicAction {
             requiresCommitteeApproval: false,
             canBeDecree: false,
             successEffects: EconomicEffects(industrialOutputChange: 2, standingChange: 5),
-            failureEffects: EconomicEffects(stabilityChange: -1, standingChange: -5)
-        ),
-
-        EconomicAction(
-            id: "exceed_quota",
-            name: "Exceed Quota (Stakhanovite)",
-            description: "Push for above-target production",
-            detailedDescription: "Emulate Stakhanovite heroes by dramatically exceeding quotas. High risk of burnout and quality issues, but great rewards if successful.",
-            iconName: "star.fill",
-            actionVerb: "Exceed",
-            category: .production,
-            minimumPositionIndex: 2,
-            targetType: .enterprise,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 3,
-            executionTurns: 1,
-            baseSuccessChance: 45,
-            riskLevel: .significant,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: EconomicEffects(industrialOutputChange: 5, popularSupportChange: 2, standingChange: 10),
-            failureEffects: EconomicEffects(industrialOutputChange: -3, popularSupportChange: -3, standingChange: -8)
+            failureEffects: EconomicEffects(stabilityChange: -1, standingChange: -5),
+            variants: [
+                EconomicActionVariant(
+                    id: "stakhanovite",
+                    name: "Stakhanovite Push",
+                    detail: "Emulate Stakhanovite heroes by dramatically exceeding quotas. High risk of burnout and quality issues, but great rewards if successful.",
+                    baseSuccessChance: 45,
+                    riskLevel: .significant,
+                    successEffects: EconomicEffects(industrialOutputChange: 5, popularSupportChange: 2, standingChange: 10),
+                    failureEffects: EconomicEffects(industrialOutputChange: -3, popularSupportChange: -3, standingChange: -8)
+                )
+            ]
         ),
 
         EconomicAction(
             id: "falsify_reports",
             name: "Falsify Production Reports",
             description: "Inflate numbers to meet targets",
-            detailedDescription: "Submit fraudulent reports showing quotas met. Common practice but risky if audited.",
+            detailedDescription: "Submit fraudulent reports showing quotas met. Common practice, but the fraud stays in the files: a state audit launched while the falsified figures are still fresh will expose you.",
             iconName: "doc.badge.ellipsis",
             actionVerb: "Falsify",
             category: .production,
@@ -405,145 +419,12 @@ extension EconomicAction {
             failureEffects: EconomicEffects(stabilityChange: -2, standingChange: -15)
         ),
 
-        // TIER 2-3: Planning Actions (Regional Planner Level)
-        EconomicAction(
-            id: "set_regional_quota",
-            name: "Set Regional Quota",
-            description: "Establish production targets for region",
-            detailedDescription: "Define production targets for factories and collective farms in your region. Balance ambition with achievability.",
-            iconName: "chart.bar.fill",
-            actionVerb: "Set",
-            category: .planning,
-            minimumPositionIndex: 2,
-            targetType: .region,
-            targetSector: nil,
-            requiredTrack: "economicPlanning",
-            cooldownTurns: 2,
-            executionTurns: 1,
-            baseSuccessChance: 80,
-            riskLevel: .moderate,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: EconomicEffects(industrialOutputChange: 2, standingChange: 3),
-            failureEffects: EconomicEffects(standingChange: -3)
-        ),
-
-        EconomicAction(
-            id: "allocate_labor",
-            name: "Allocate Labor Force",
-            description: "Direct workers to priority sectors",
-            detailedDescription: "Transfer workers between sectors based on plan priorities. May cause resentment but fulfills directives.",
-            iconName: "person.3.fill",
-            actionVerb: "Allocate",
-            category: .planning,
-            minimumPositionIndex: 2,
-            targetType: .sector,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 2,
-            executionTurns: 1,
-            baseSuccessChance: 75,
-            riskLevel: .moderate,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: EconomicEffects(industrialOutputChange: 3, popularSupportChange: -2),
-            failureEffects: EconomicEffects(stabilityChange: -2, popularSupportChange: -5)
-        ),
-
-        EconomicAction(
-            id: "request_resources",
-            name: "Request Additional Resources",
-            description: "Petition for more raw materials",
-            detailedDescription: "Submit formal request for additional resource allocation from central planners. Success depends on relationships and priorities.",
-            iconName: "shippingbox.fill",
-            actionVerb: "Request",
-            category: .planning,
-            minimumPositionIndex: 2,
-            targetType: .none,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 3,
-            executionTurns: 1,
-            baseSuccessChance: 50,
-            riskLevel: .routine,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: EconomicEffects(industrialOutputChange: 4, networkChange: 2),
-            failureEffects: EconomicEffects(standingChange: -2)
-        ),
-
-        EconomicAction(
-            id: "propose_efficiency",
-            name: "Propose Efficiency Measures",
-            description: "Suggest productivity improvements",
-            detailedDescription: "Submit proposals for improving production efficiency. May be seen as criticizing current methods.",
-            iconName: "gearshape.arrow.triangle.2.circlepath",
-            actionVerb: "Propose",
-            category: .planning,
-            minimumPositionIndex: 3,
-            targetType: .sector,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 2,
-            executionTurns: 1,
-            baseSuccessChance: 60,
-            riskLevel: .moderate,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: EconomicEffects(industrialOutputChange: 3, standingChange: 5),
-            failureEffects: EconomicEffects(standingChange: -5)
-        ),
-
         // TIER 3-4: Allocation Actions (Sector Coordinator Level)
-        EconomicAction(
-            id: "prioritize_sector",
-            name: "Prioritize Sector",
-            description: "Direct resources to priority sector",
-            detailedDescription: "Reallocate national resources to a chosen economic sector. Benefits one area at the expense of others.",
-            iconName: "arrow.up.forward.circle.fill",
-            actionVerb: "Prioritize",
-            category: .allocation,
-            minimumPositionIndex: 3,
-            targetType: .sector,
-            targetSector: nil,
-            requiredTrack: "economicPlanning",
-            cooldownTurns: 3,
-            executionTurns: 1,
-            baseSuccessChance: 70,
-            riskLevel: .significant,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: EconomicEffects(industrialOutputChange: 5, standingChange: 5),
-            failureEffects: EconomicEffects(stabilityChange: -2, standingChange: -5)
-        ),
-
-        EconomicAction(
-            id: "authorize_imports",
-            name: "Authorize Foreign Imports",
-            description: "Approve import of foreign goods/technology",
-            detailedDescription: "Grant permission to import foreign machinery or technology. May be seen as admitting domestic shortcomings.",
-            iconName: "arrow.down.to.line.circle.fill",
-            actionVerb: "Authorize",
-            category: .allocation,
-            minimumPositionIndex: 4,
-            targetType: .tradePartner,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 3,
-            executionTurns: 1,
-            baseSuccessChance: 65,
-            riskLevel: .moderate,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: EconomicEffects(treasuryChange: -3, industrialOutputChange: 4, internationalStandingChange: 2),
-            failureEffects: EconomicEffects(standingChange: -3)
-        ),
-
         EconomicAction(
             id: "reallocate_budget",
             name: "Reallocate Ministry Budget",
-            description: "Shift funds between ministries",
-            detailedDescription: "Transfer budget allocations between ministries. Creates winners and losers in the bureaucracy.",
+            description: "Shift resources between priorities",
+            detailedDescription: "Redirect scarce resources through the planning bureaucracy — shuffling ministry budgets, authorizing foreign imports, or transferring labor between sectors. Creates winners and losers in the system.",
             iconName: "arrow.left.arrow.right.circle.fill",
             actionVerb: "Reallocate",
             category: .allocation,
@@ -558,29 +439,27 @@ extension EconomicAction {
             requiresCommitteeApproval: false,
             canBeDecree: false,
             successEffects: EconomicEffects(treasuryChange: 3, eliteLoyaltyChange: -2, standingChange: 3),
-            failureEffects: EconomicEffects(eliteLoyaltyChange: -3, standingChange: -5)
-        ),
-
-        EconomicAction(
-            id: "emergency_requisition",
-            name: "Emergency Requisition",
-            description: "Seize resources for urgent needs",
-            detailedDescription: "Commandeer resources from lower-priority sectors to address urgent shortfalls. Heavy-handed but effective.",
-            iconName: "exclamationmark.triangle.fill",
-            actionVerb: "Requisition",
-            category: .allocation,
-            minimumPositionIndex: 4,
-            targetType: .sector,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 5,
-            executionTurns: 1,
-            baseSuccessChance: 85,
-            riskLevel: .major,
-            requiresCommitteeApproval: false,
-            canBeDecree: false,
-            successEffects: EconomicEffects(industrialOutputChange: 6, stabilityChange: -2, popularSupportChange: -5),
-            failureEffects: EconomicEffects(stabilityChange: -5, standingChange: -10)
+            failureEffects: EconomicEffects(eliteLoyaltyChange: -3, standingChange: -5),
+            variants: [
+                EconomicActionVariant(
+                    id: "imports",
+                    name: "Foreign Imports",
+                    detail: "Grant permission to import foreign machinery or technology. May be seen as admitting domestic shortcomings.",
+                    baseSuccessChance: 65,
+                    riskLevel: .moderate,
+                    successEffects: EconomicEffects(treasuryChange: -3, industrialOutputChange: 4, internationalStandingChange: 2),
+                    failureEffects: EconomicEffects(standingChange: -3)
+                ),
+                EconomicActionVariant(
+                    id: "labor",
+                    name: "Labor Transfer",
+                    detail: "Transfer workers between sectors based on plan priorities. May cause resentment but fulfills directives.",
+                    baseSuccessChance: 75,
+                    riskLevel: .moderate,
+                    successEffects: EconomicEffects(industrialOutputChange: 3, popularSupportChange: -2),
+                    failureEffects: EconomicEffects(stabilityChange: -2, popularSupportChange: -5)
+                )
+            ]
         ),
 
         // TIER 4-5: Reform Actions (Deputy Minister Level)
@@ -610,7 +489,7 @@ extension EconomicAction {
             id: "agricultural_reform",
             name: "Agricultural Reform Initiative",
             description: "Restructure collective farming",
-            detailedDescription: "Propose changes to collective farm organization. Can increase output but risks political backlash from ideological purists.",
+            detailedDescription: "Propose changes to collective farm organization and the procurement system — adjusting quotas, incentives, and payment structures. Can increase output but risks political backlash from ideological purists.",
             iconName: "leaf.arrow.triangle.circlepath",
             actionVerb: "Reform",
             category: .reform,
@@ -624,7 +503,7 @@ extension EconomicAction {
             riskLevel: .major,
             requiresCommitteeApproval: true,
             canBeDecree: false,
-            successEffects: EconomicEffects(foodSupplyChange: 10, popularSupportChange: 5, standingChange: 8),
+            successEffects: EconomicEffects(foodSupplyChange: 10, popularSupportChange: 5, standingChange: 8, regionalAgricultureChange: 10),
             failureEffects: EconomicEffects(stabilityChange: -3, standingChange: -10)
         ),
 
@@ -677,7 +556,7 @@ extension EconomicAction {
             id: "five_year_plan",
             name: "Draft Five-Year Plan",
             description: "Create comprehensive economic plan",
-            detailedDescription: "Lead the development of the next Five-Year Plan. The defining act of economic leadership in a socialist state.",
+            detailedDescription: "Lead the development of the next Five-Year Plan. Adoption fixes real output targets for every sector; when the cycle ends, the Plan is reviewed against them — triumph brings glory, failure invites blame.",
             iconName: "calendar.badge.clock",
             actionVerb: "Draft",
             category: .strategic,
@@ -691,37 +570,30 @@ extension EconomicAction {
             riskLevel: .systemic,
             requiresCommitteeApproval: true,
             canBeDecree: false,
-            successEffects: EconomicEffects(industrialOutputChange: 5, foodSupplyChange: 3, stabilityChange: 5, standingChange: 15),
-            failureEffects: EconomicEffects(stabilityChange: -5, standingChange: -15)
-        ),
-
-        EconomicAction(
-            id: "trade_agreement",
-            name: "Negotiate Trade Agreement",
-            description: "Establish trade deal with foreign nation",
-            detailedDescription: "Negotiate comprehensive trade agreement with a foreign country. Affects treasury and international relations.",
-            iconName: "arrow.left.arrow.right",
-            actionVerb: "Negotiate",
-            category: .strategic,
-            minimumPositionIndex: 5,
-            targetType: .tradePartner,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 5,
-            executionTurns: 2,
-            baseSuccessChance: 55,
-            riskLevel: .significant,
-            requiresCommitteeApproval: true,
-            canBeDecree: false,
-            successEffects: EconomicEffects(treasuryChange: 8, standingChange: 8, internationalStandingChange: 5),
-            failureEffects: EconomicEffects(standingChange: -5, internationalStandingChange: -3)
+            // The Plan's real payoff/punishment comes at cycle end, when the
+            // per-sector targets set at adoption are reviewed (see
+            // EconomicActionService.evaluateFiveYearPlanIfDue). Adoption
+            // itself yields only the political dividend of the act.
+            successEffects: EconomicEffects(stabilityChange: 3, standingChange: 15),
+            failureEffects: EconomicEffects(stabilityChange: -5, standingChange: -15),
+            variants: [
+                EconomicActionVariant(
+                    id: "ambitious",
+                    name: "Ambitious Targets",
+                    detail: "Announce heroic targets well above realistic output. The cycle-end review is doubled in both directions: triumph brings twice the glory, failure twice the blame.",
+                    baseSuccessChance: 45,
+                    riskLevel: .major,
+                    successEffects: EconomicEffects(popularSupportChange: -3, standingChange: 12),
+                    failureEffects: EconomicEffects(stabilityChange: -5, popularSupportChange: -8, standingChange: -15)
+                )
+            ]
         ),
 
         EconomicAction(
             id: "crisis_mobilization",
             name: "Economic Crisis Mobilization",
             description: "Emergency economic measures",
-            detailedDescription: "Declare economic emergency and mobilize resources. Grants sweeping powers but creates long-term problems.",
+            detailedDescription: "Formally declare a state of economic emergency, granting extraordinary powers to redirect resources, requisition supplies, and override normal planning procedures. A drastic measure that signals crisis but enables rapid response. Use sparingly.",
             iconName: "exclamationmark.shield.fill",
             actionVerb: "Mobilize",
             category: .strategic,
@@ -739,56 +611,12 @@ extension EconomicAction {
             failureEffects: EconomicEffects(stabilityChange: -10, standingChange: -15)
         ),
 
-        EconomicAction(
-            id: "purge_ministry",
-            name: "Purge Ministry for Sabotage",
-            description: "Remove officials for economic crimes",
-            detailedDescription: "Blame economic failures on 'wreckers' and 'saboteurs' in a ministry. Deflects blame and creates fear.",
-            iconName: "person.fill.xmark",
-            actionVerb: "Purge",
-            category: .strategic,
-            minimumPositionIndex: 6,
-            targetType: .sector,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 8,
-            executionTurns: 1,
-            baseSuccessChance: 85,
-            riskLevel: .major,
-            requiresCommitteeApproval: false,
-            canBeDecree: true,
-            successEffects: EconomicEffects(stabilityChange: 3, eliteLoyaltyChange: -5, standingChange: 5),
-            failureEffects: EconomicEffects(eliteLoyaltyChange: -10, standingChange: -10)
-        ),
-
         // TIER 7+: Supreme Economic Authority (Gosplan Chairman Level)
-        EconomicAction(
-            id: "economic_decree",
-            name: "Issue Economic Decree",
-            description: "Decree major economic change",
-            detailedDescription: "Issue a decree fundamentally altering economic policy. Bypasses normal planning process.",
-            iconName: "scroll.fill",
-            actionVerb: "Decree",
-            category: .supreme,
-            minimumPositionIndex: 7,
-            targetType: .none,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 8,
-            executionTurns: 1,
-            baseSuccessChance: 90,
-            riskLevel: .systemic,
-            requiresCommitteeApproval: false,
-            canBeDecree: true,
-            successEffects: EconomicEffects(treasuryChange: 5, industrialOutputChange: 8, stabilityChange: -2, standingChange: 5),
-            failureEffects: EconomicEffects(stabilityChange: -8, standingChange: -10)
-        ),
-
         EconomicAction(
             id: "nationalize_sector",
             name: "Nationalize Sector",
             description: "Bring sector under state control",
-            detailedDescription: "Complete nationalization of any remaining private or cooperative elements in a sector.",
+            detailedDescription: "Complete nationalization of any remaining private or cooperative elements in a sector. The state permanently skims the sector's output into the treasury, but bureaucratic management degrades its efficiency for good.",
             iconName: "building.2.crop.circle.fill",
             actionVerb: "Nationalize",
             category: .supreme,
@@ -832,7 +660,7 @@ extension EconomicAction {
             id: "command_economy_reform",
             name: "Reform Command Economy",
             description: "Fundamental economic restructuring",
-            detailedDescription: "Propose systemic changes to the command economy model. The most politically dangerous economic action.",
+            detailedDescription: "Propose systemic changes to the command economy model. On success the Economic Constitution is revised one stage toward liberalization — the regime's real reform ladder, with all its shocks and consequences. The most politically dangerous economic action.",
             iconName: "arrow.3.trianglepath",
             actionVerb: "Reform",
             category: .supreme,
@@ -846,49 +674,16 @@ extension EconomicAction {
             riskLevel: .systemic,
             requiresCommitteeApproval: true,
             canBeDecree: false,
-            successEffects: EconomicEffects(treasuryChange: 10, industrialOutputChange: 10, foodSupplyChange: 10, stabilityChange: -10, standingChange: 20),
+            // Success routes through the ReformLaws economic-constitution
+            // ladder (see EconomicActionService.advanceEconomicConstitution):
+            // the axis change applies its own regime shocks and scheduled
+            // consequences, so the action itself pays only the personal
+            // political dividend.
+            successEffects: EconomicEffects(standingChange: 20),
             failureEffects: EconomicEffects(stabilityChange: -15, eliteLoyaltyChange: -10, standingChange: -25)
         ),
 
         // TIER 6+: Economic System Reform Actions (Era-Appropriate 1940s-60s)
-        EconomicAction(
-            id: "propose_economic_relaxation",
-            name: "Propose Economic Relaxation",
-            description: "Expand licensed private enterprise",
-            detailedDescription: """
-                Propose expanding licenses for small private businesses and cooperatives. \
-                Following the model of 'socialism with American characteristics,' allow \
-                greater economic flexibility while maintaining state control of commanding \
-                heights. May boost productivity but risks ideological criticism.
-                """,
-            iconName: "arrow.up.right.circle.fill",
-            actionVerb: "Propose",
-            category: .strategic,
-            minimumPositionIndex: 6,
-            targetType: .none,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 8,
-            executionTurns: 2,
-            baseSuccessChance: 55,
-            riskLevel: .major,
-            requiresCommitteeApproval: true,
-            canBeDecree: false,
-            successEffects: EconomicEffects(
-                treasuryChange: 5,
-                industrialOutputChange: 6,
-                stabilityChange: -3,
-                popularSupportChange: 5,
-                standingChange: 8,
-                createsFlag: "economic_relaxation_policy"
-            ),
-            failureEffects: EconomicEffects(
-                stabilityChange: -5,
-                eliteLoyaltyChange: -8,
-                standingChange: -12
-            )
-        ),
-
         EconomicAction(
             id: "strengthen_central_planning",
             name: "Strengthen Central Planning",
@@ -966,80 +761,6 @@ extension EconomicAction {
         ),
 
         EconomicAction(
-            id: "expand_fyp_targets",
-            name: "Expand Five-Year Plan Targets",
-            description: "Increase production quotas across sectors",
-            detailedDescription: """
-                Announce ambitious new targets for the current Five-Year Plan, calling \
-                on workers and managers to exceed original goals. Stakhanovite heroism \
-                expected. May boost short-term output but risks exhausting workers and \
-                resources. Success brings glory; failure invites blame.
-                """,
-            iconName: "chart.line.uptrend.xyaxis",
-            actionVerb: "Expand",
-            category: .strategic,
-            minimumPositionIndex: 6,
-            targetType: .none,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 10,
-            executionTurns: 1,
-            baseSuccessChance: 45,
-            riskLevel: .major,
-            requiresCommitteeApproval: true,
-            canBeDecree: true,
-            successEffects: EconomicEffects(
-                industrialOutputChange: 10,
-                foodSupplyChange: 5,
-                popularSupportChange: -3,
-                standingChange: 12
-            ),
-            failureEffects: EconomicEffects(
-                industrialOutputChange: -5,
-                stabilityChange: -5,
-                popularSupportChange: -8,
-                standingChange: -15
-            )
-        ),
-
-        EconomicAction(
-            id: "reform_agricultural_procurement",
-            name: "Reform Agricultural Procurement",
-            description: "Adjust collective farm quotas and incentives",
-            detailedDescription: """
-                Modify the procurement system for collective farms—adjusting quotas, \
-                allowing farmers to sell surplus production, or changing payment \
-                structures. Proper incentives can boost food supply; poor implementation \
-                can cause chaos in the countryside.
-                """,
-            iconName: "leaf.circle.fill",
-            actionVerb: "Reform",
-            category: .strategic,
-            minimumPositionIndex: 6,
-            targetType: .sector,
-            targetSector: .agriculture,
-            requiredTrack: nil,
-            cooldownTurns: 8,
-            executionTurns: 2,
-            baseSuccessChance: 55,
-            riskLevel: .significant,
-            requiresCommitteeApproval: true,
-            canBeDecree: false,
-            successEffects: EconomicEffects(
-                foodSupplyChange: 8,
-                popularSupportChange: 5,
-                standingChange: 8,
-                regionalAgricultureChange: 10
-            ),
-            failureEffects: EconomicEffects(
-                foodSupplyChange: -5,
-                stabilityChange: -5,
-                popularSupportChange: -5,
-                standingChange: -10
-            )
-        ),
-
-        EconomicAction(
             id: "launch_electrification_campaign",
             name: "Launch Electrification Campaign",
             description: "Major infrastructure program for rural power",
@@ -1075,43 +796,6 @@ extension EconomicAction {
                 treasuryChange: -10,
                 stabilityChange: -8,
                 standingChange: -15
-            )
-        ),
-
-        EconomicAction(
-            id: "declare_economic_emergency",
-            name: "Declare Economic Emergency",
-            description: "Invoke emergency powers for economic crisis",
-            detailedDescription: """
-                Formally declare a state of economic emergency, granting extraordinary \
-                powers to redirect resources, requisition supplies, and override normal \
-                planning procedures. A drastic measure that signals crisis but enables \
-                rapid response. Use sparingly.
-                """,
-            iconName: "exclamationmark.octagon.fill",
-            actionVerb: "Declare",
-            category: .supreme,
-            minimumPositionIndex: 7,
-            targetType: .none,
-            targetSector: nil,
-            requiredTrack: nil,
-            cooldownTurns: 15,
-            executionTurns: 1,
-            baseSuccessChance: 90,
-            riskLevel: .systemic,
-            requiresCommitteeApproval: false,
-            canBeDecree: true,
-            successEffects: EconomicEffects(
-                treasuryChange: 8,
-                industrialOutputChange: 8,
-                stabilityChange: -8,
-                popularSupportChange: -10,
-                standingChange: 5,
-                createsFlag: "economic_emergency"
-            ),
-            failureEffects: EconomicEffects(
-                stabilityChange: -15,
-                standingChange: -20
             )
         )
     ]

@@ -23,22 +23,22 @@ final class RivalMoveGenerator {
 
     /// Minimum rivalThreat for any rival move to spawn. Below this the
     /// political layer is too quiet for named threats to feel earned.
-    private static let minimumRivalThreat: Int = 30
+    private static let minimumRivalThreat: Int = BalanceConfig.rivalMoveMinThreat
 
     /// Minimum positionIndex a character must hold to mount a named
     /// scheme against the Chairman. Junior NPCs lack the standing.
-    private static let minimumRivalPosition: Int = 4
+    private static let minimumRivalPosition: Int = BalanceConfig.rivalMoveMinPosition
 
     /// Player has this turn plus N more to respond before the deadline
     /// triggers `pendingEffect`. `deadlineTurn = createdTurn + this`.
-    private static let deadlineTurnsAhead: Int = 2
+    private static let deadlineTurnsAhead: Int = BalanceConfig.rivalMoveDeadlineTurns
 
     /// Minimum turns that must elapse after a rival's last move (measured
     /// from `createdTurn`) before that rival can generate another. Without
     /// this gate the most-threatening rival was deterministically re-picked
     /// every turn the queue was empty, producing the "same rival again"
     /// repetition reported by playtest.
-    private static let rivalReuseCooldownTurns: Int = 5
+    private static let rivalReuseCooldownTurns: Int = BalanceConfig.rivalMoveReuseCooldown
 
     // MARK: - Public API
 
@@ -74,7 +74,7 @@ final class RivalMoveGenerator {
             // Expiration applies 1.5× pendingEffect — caught-unaware penalty.
             // Players who explicitly tap "Take no action" pay 1.0× via
             // applyExpiredMove called from DeskView+TurnManagement.swift.
-            applyExpiredMove(move, to: game, multiplier: 1.5)
+            applyExpiredMove(move, to: game, multiplier: BalanceConfig.rivalMoveExpiryPenaltyMultiplier)
             moves[idx].resolution = .expired
 
             let magnitude = Int((abs(move.pendingEffect.magnitude) * 1.5).rounded())
@@ -309,11 +309,11 @@ final class RivalMoveGenerator {
 
         // Bias: secondary rivals (isRival flag but lower position) still
         // matter; primary rivals at high position skew up.
-        score += Double(char.positionIndex ?? 0) * 1.5
+        score += Double(char.positionIndex ?? 0) * BalanceConfig.rivalScorePositionWeight
 
         // Bias: high grudge means they've been waiting for an opening.
-        if char.grudgeLevel < -20 {
-            score += Double(abs(char.grudgeLevel)) * 0.3
+        if char.grudgeLevel < BalanceConfig.rivalScoreGrudgeThreshold {
+            score += Double(abs(char.grudgeLevel)) * BalanceConfig.rivalScoreGrudgeWeight
         }
 
         return score
@@ -328,7 +328,7 @@ final class RivalMoveGenerator {
         guard !pool.isEmpty else { return nil }
         if pool.count == 1 { return pool[0] }
         // Weights: 60% / 30% / 10% for top-three, normalized for shorter pools.
-        let baseWeights: [Double] = [0.60, 0.30, 0.10]
+        let baseWeights: [Double] = BalanceConfig.rivalTopPoolPickWeights
         let weights = Array(baseWeights.prefix(pool.count))
         let total = weights.reduce(0, +)
         let roll = Double.random(in: 0..<total, using: &rng)
@@ -365,19 +365,19 @@ final class RivalMoveGenerator {
         if rival.positionTrack == "military" || rival.positionTrack == "armedForces" {
             candidates.append(.militaryCircleApproach)
         }
-        if rival.factionId != nil && amb >= 60 {
+        if rival.factionId != nil && amb >= BalanceConfig.whisperCampaignAmbitionThreshold {
             candidates.append(.factionWhisperCampaign)
         }
-        if rival.foreignAgentStatus.isForeignAgent || corrupt >= 70 {
+        if rival.foreignAgentStatus.isForeignAgent || corrupt >= BalanceConfig.foreignContactCorruptionThreshold {
             candidates.append(.foreignContact)
         }
-        if ruth >= 70 && amb >= 60 {
+        if ruth >= BalanceConfig.consolidationRuthlessnessThreshold && amb >= BalanceConfig.consolidationAmbitionThreshold {
             candidates.append(.rivalConsolidation)
         }
-        if game.patronFavor <= 45 && amb >= 50 {
+        if game.patronFavor <= BalanceConfig.patronUnderminingFavorCeiling && amb >= BalanceConfig.patronUnderminingAmbitionThreshold {
             candidates.append(.patronUnderminding)
         }
-        if amb >= 50 && rival.personalityLoyal <= 40 {
+        if amb >= BalanceConfig.publicCriticismAmbitionThreshold && rival.personalityLoyal <= BalanceConfig.publicCriticismLoyaltyCeiling {
             candidates.append(.publicCriticism)
         }
         // Always-available fallback.
@@ -509,7 +509,7 @@ final class RivalMoveGenerator {
         let threat = Double(game.rivalThreat)
         // Linear map from rivalThreat 30...100 onto magnitude 3...10.
         let clamped = max(30.0, min(100.0, threat))
-        let baseScale = 3.0 + ((clamped - 30.0) / 70.0) * 7.0
+        let baseScale = BalanceConfig.rivalMoveDamageBase + ((clamped - 30.0) / 70.0) * BalanceConfig.rivalMoveDamageSpan
         return -(baseScale * rival.ruthlessDamageMultiplier)
     }
 
@@ -718,7 +718,7 @@ final class RivalMoveGenerator {
                     cost: CounterCost(actionPoints: 1, network: 20, treasury: 0),
                     outcome: CounterOutcome(
                         successChance: 0.40,
-                        onSuccess: [StatDelta(stat: "rivalThreat", delta: -10), StatDelta(stat: "standing", delta: 3)],
+                        onSuccess: [StatDelta(stat: "rivalThreat", delta: BalanceConfig.isolateCounterThreatReduction), StatDelta(stat: "standing", delta: 3)],
                         onFailure: [StatDelta(stat: "standing", delta: -6), StatDelta(stat: "eliteLoyalty", delta: -3)]
                     )
                 )

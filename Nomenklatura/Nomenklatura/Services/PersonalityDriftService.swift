@@ -116,13 +116,13 @@ final class PersonalityDriftService {
             applyDrift(
                 to: character,
                 trait: .ambitious,
-                delta: 5,
+                delta: BalanceConfig.demotionAmbitionGain,
                 reason: "demotion (\(previousPos) -> \(currentPos))"
             )
             applyDrift(
                 to: character,
                 trait: .loyal,
-                delta: -3,
+                delta: BalanceConfig.demotionLoyaltyLoss,
                 reason: "demotion (\(previousPos) -> \(currentPos))"
             )
         }
@@ -169,7 +169,7 @@ final class PersonalityDriftService {
             applyDrift(
                 to: character,
                 trait: .loyal,
-                delta: 3,
+                delta: BalanceConfig.promotionLoyaltyGain,
                 reason: "appointment (\(previousPos) -> \(currentPos))"
             )
         }
@@ -224,7 +224,7 @@ final class PersonalityDriftService {
                 applyDrift(
                     to: witness,
                     trait: .paranoid,
-                    delta: 3,
+                    delta: BalanceConfig.purgeWitnessParanoiaGain,
                     reason: "witnessed purge of \(removed.name) (\(removed.currentStatus.displayText))"
                 )
             }
@@ -244,12 +244,12 @@ final class PersonalityDriftService {
         // conditions — so if the player loses their patron mid-cycle and
         // gets one back before the cycle's flag is set, the protection
         // still applies.
-        let cycle = game.turnNumber / 10
+        let cycle = game.turnNumber / BalanceConfig.patronProtectionCycleTurns
         let cycleFlagKey = "patron_protection_loyalty_cycle_\(cycle)"
         if game.flags.contains(cycleFlagKey) { return }
 
         guard let patron = game.patron, patron.isAlive else { return }
-        guard game.standing > 70 else { return }
+        guard game.standing > BalanceConfig.patronProtectionStandingThreshold else { return }
         guard let patronFaction = patron.factionId, !patronFaction.isEmpty else { return }
 
         // Mark cycle as processed regardless of whether we find recipients,
@@ -264,7 +264,7 @@ final class PersonalityDriftService {
             applyDrift(
                 to: character,
                 trait: .loyal,
-                delta: 1,
+                delta: BalanceConfig.patronProtectionLoyaltyGain,
                 reason: "sustained patron protection (cycle \(cycle), patron \(patron.name))"
             )
         }

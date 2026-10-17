@@ -1,0 +1,290 @@
+//
+//  GameBootstrapService.swift
+//  Nomenklatura
+//
+//  Creates and seeds a new Game so both the app UI and a headless
+//  test harness bootstrap through the same code path.
+//
+
+import Foundation
+import SwiftData
+
+@MainActor
+final class GameBootstrapService {
+    static let shared = GameBootstrapService()
+
+    private init() {}
+
+    /// Create, seed, and insert a fully initialized new Game.
+    /// `generateCodexWelcome` gates the async Codex welcome-message kick-off
+    /// so a synchronous harness can skip it.
+    @discardableResult
+    func createNewGame(
+        campaignId: String,
+        factionId: String,
+        modelContext: ModelContext,
+        generateCodexWelcome: Bool = true,
+        rngSeed: UInt64? = nil
+    ) -> Game {
+        // Reset cross-game singleton state so a new run never inherits
+        // pacing/cooldown/cache state from the previous game.
+        ScenarioManager.shared.resetForNewGame()
+        DocumentQueueService.shared.resetForNewGame()
+        DynamicEventTriggerService.shared.resetForNewGame()
+        GoalDrivenAgencyService.shared.resetForNewGame()
+
+        // Create new game
+        let newGame = Game(campaignId: campaignId)
+        newGame.playerFactionId = factionId
+
+        // Pin the RNG stream before any seeding draws so a caller-supplied
+        // seed makes the entire bootstrap (and the run after it) reproducible.
+        if let rngSeed {
+            newGame.variables["rng_seed"] = String(rngSeed)
+        }
+
+        // Load campaign config and initialize game state
+        let config = CampaignLoader.shared.getColdWarCampaign()
+
+        // Set starting stats (base values)
+        newGame.stability = config.startingStats.stability
+        newGame.popularSupport = config.startingStats.popularSupport
+        newGame.militaryLoyalty = config.startingStats.militaryLoyalty
+        newGame.eliteLoyalty = config.startingStats.eliteLoyalty
+        newGame.treasury = config.startingStats.treasury
+        newGame.industrialOutput = config.startingStats.industrialOutput
+        newGame.foodSupply = config.startingStats.foodSupply
+        newGame.internationalStanding = config.startingStats.internationalStanding
+
+        newGame.standing = config.startingPersonalStats.standing
+        newGame.patronFavor = config.startingPersonalStats.patronFavor
+        newGame.rivalThreat = config.startingPersonalStats.rivalThreat
+        newGame.network = config.startingPersonalStats.network
+
+        newGame.currentPositionIndex = config.startingPosition
+
+        // Apply player faction bonuses/penalties
+        if let playerFaction = PlayerFactionConfig.faction(withId: factionId) {
+            applyFactionModifiers(to: newGame, faction: playerFaction)
+        }
+
+        // Randomize General Secretary faction at start of each new game.
+        // Falls back through the hardcoded list defensively so an empty array
+        // — which should be impossible, but the game must never crash here —
+        // still yields a usable faction id.
+        let possibleGSFactions = ["youth_league", "princelings", "reformists", "old_guard", "regional"]
+        var bootstrapRNG = newGame.rng
+        let randomGSFaction = possibleGSFactions.randomElement(using: &bootstrapRNG) ?? possibleGSFactions.first ?? "old_guard"
+        newGame.rng = bootstrapRNG
+
+        // Create starting characters - explicitly insert each to ensure SwiftData persistence
+        for template in config.startingCharacters {
+            let character = GameCharacter(
+                templateId: template.id,
+                name: template.name,
+                title: template.title,
+                role: CharacterRole(rawValue: template.role) ?? .neutral
+            )
+            character.positionIndex = template.positionIndex
+            character.positionTrack = template.positionTrack
+            character.isPatron = template.isPatron
+            character.isRival = template.isRival
+            character.disposition = template.startingDisposition
+            character.speechPattern = template.speechPattern
+
+            // Randomize General Secretary's faction each new game
+            if template.id == "brenner" {
+                character.factionId = randomGSFaction
+            } else {
+                character.factionId = template.factionId
+            }
+
+            character.personalityAmbitious = template.personality.ambitious
+            character.personalityParanoid = template.personality.paranoid
+            character.personalityRuthless = template.personality.ruthless
+            character.personalityCompetent = template.personality.competent
+            character.personalityLoyal = template.personality.loyal
+            character.personalityCorrupt = template.personality.corrupt
+
+            // Copy biographical data from template
+            character.backstory = template.backstory
+            character.ageCategory = template.ageCategory
+            character.originLocation = template.originLocation
+            character.familyBackground = template.familyBackground
+
+            // Copy historical connections
+            character.historicalConnections = template.historicalConnections ?? []
+
+            // Explicitly insert character into context to ensure persistence
+            modelContext.insert(character)
+            character.game = newGame
+            newGame.characters.append(character)
+        }
+
+        // One-time disposition bias so the player's own faction starts warmer and
+        // opposing factions start cooler. Idempotent via Game.flags — safe even if
+        // start-of-game seeding is ever re-invoked.
+        FactionService.shared.applyFactionStartingDisposition(game: newGame)
+
+        // Designate the principal rival at random from the senior cast (rather than
+        // a fixed seeded character) so the antagonist varies each game. Run AFTER
+        // the faction bias so the rival stays antagonistic. (Rival rework 2026-06.)
+        GameEngine.shared.designatePrimaryRival(game: newGame)
+
+        // Create factions and apply player faction relationship modifiers
+        let playerFaction = PlayerFactionConfig.faction(withId: factionId)
+        for factionConfig in config.factions {
+            let faction = GameFaction(
+                factionId: factionConfig.id,
+                name: factionConfig.name,
+                description: factionConfig.description
+            )
+            faction.power = factionConfig.startingPower
+
+            // Base standing + any modifier from player's faction choice
+            var standing = factionConfig.startingPlayerStanding
+            if let pf = playerFaction {
+                if let modifier = pf.factionRelationshipModifiers.first(where: { $0.targetFactionId == factionConfig.id }) {
+                    standing += modifier.standingModifier
+                }
+            }
+            faction.playerStanding = max(0, min(100, standing))
+
+            // Explicitly insert faction into context to ensure persistence
+            modelContext.insert(faction)
+            faction.game = newGame
+            newGame.factions.append(faction)
+        }
+
+        // Add start event with faction flavor
+        let factionName = playerFaction?.name ?? "the Party"
+        let startEvent = GameEvent(
+            turnNumber: 1,
+            eventType: .gameStart,
+            summary: "You have been elected General Secretary by a divided Standing Committee. As a figure from the \(factionName), your hold on power is fragile. The real work begins now."
+        )
+        startEvent.importance = 10
+        modelContext.insert(startEvent)
+        startEvent.game = newGame
+        newGame.events.append(startEvent)
+
+        // Insert into context
+        modelContext.insert(newGame)
+
+        // Initialize position history tracking
+        PositionHistoryService.shared.initializePositionHistory(
+            game: newGame,
+            ladder: config.ladder
+        )
+
+        // Initialize NPC-to-NPC relationships for autonomous actions
+        CharacterAgencyService.shared.initializeNPCRelationships(game: newGame)
+
+        // Initialize NPC behavior system (goals, needs)
+        CharacterAgencyService.shared.initializeBehaviorSystem(game: newGame)
+
+        // Initialize laws
+        let defaultLaws = Law.createDefaultLaws()
+        for law in defaultLaws {
+            modelContext.insert(law)
+            law.game = newGame
+            newGame.laws.append(law)
+        }
+
+        // Initialize regions (domestic zones)
+        let defaultRegions = Region.createDefaultRegions()
+        for region in defaultRegions {
+            modelContext.insert(region)
+            region.game = newGame
+            newGame.regions.append(region)
+        }
+
+        // Initialize foreign countries (international relations)
+        let defaultCountries = ForeignCountry.createDefaultCountries()
+        for country in defaultCountries {
+            modelContext.insert(country)
+            country.game = newGame
+            newGame.foreignCountries.append(country)
+        }
+
+        // Seed starter trade agreements so the Trade view has data from turn 1
+        let starterAgreements = TradeAgreement.createStarterAgreements(countries: defaultCountries)
+        for agreement in starterAgreements {
+            modelContext.insert(agreement)
+            agreement.game = newGame
+            newGame.tradeAgreements.append(agreement)
+        }
+
+        // Initialize policies for all bureaus/institutions
+        PolicyService.shared.initializePolicies(for: newGame)
+        for slot in newGame.policySlots {
+            modelContext.insert(slot)
+        }
+
+        // Initialize Standing Committee with player as Chairman
+        let committee = StandingCommitteeService.shared.initializeCommittee(for: newGame)
+        committee.addPlayer(as: .chairman)
+        modelContext.insert(committee)
+        newGame.standingCommittee = committee
+
+        // Generate initial pending agenda items
+        InitialAgendaGenerator.shared.generateInitialAgenda(for: committee, game: newGame)
+
+        // Generate 43 years of historical sessions
+        HistoricalSessionGenerator.shared.generateAllHistoricalSessions(for: newGame, context: modelContext)
+
+        // Record initial stats for sparkline history (so graphs have a starting point)
+        newGame.recordAllStatHistory()
+
+        // Seed a modest starting buffer of foundational resources so the strategic
+        // supply chain isn't self-starved on turn 1 while default sector focuses ramp
+        // up production. Without this, default steel-consuming focuses ran at 0% and
+        // bled loyalty before the player made a single choice. (Economy audit 2026-06.)
+        newGame.strategicReserves = [.steel: 14, .grain: 16, .energy: 16]
+
+        // The Chairman's household — an attack surface, not a sanctuary.
+        var rng = newGame.rng
+        newGame.playerFamily = PlayerFamily.generateRandomFamily(using: &rng)
+        newGame.rng = rng
+
+        // Generate Turn 0 economic report so the economy view has data from game start
+        EconomyService.shared.snapshotEconomicReport(game: newGame)
+
+        // Generate initial Codex messages (welcome message from patron)
+        if generateCodexWelcome {
+            Task {
+                await CodexService.shared.generateMessagesForTurn(game: newGame, context: modelContext)
+            }
+        }
+
+        return newGame
+    }
+
+    /// Apply faction stat modifiers to the new game
+    private func applyFactionModifiers(to game: Game, faction: PlayerFactionConfig) {
+        // Apply bonuses
+        for (stat, bonus) in faction.statBonuses {
+            game.applyStat(stat, change: bonus)
+        }
+
+        // Apply penalties
+        for (stat, penalty) in faction.statPenalties {
+            game.applyStat(stat, change: penalty)
+        }
+
+        // Add faction-specific event targeting tags as flags
+        for tag in faction.eventTargetingTags {
+            if !game.flags.contains(tag) {
+                game.flags.append(tag)
+            }
+        }
+
+        // Store ability and vulnerability IDs for later reference
+        if let ability = faction.specialAbility {
+            game.flags.append("ability_\(ability.id)")
+        }
+        if let vulnerability = faction.vulnerability {
+            game.flags.append("vulnerability_\(vulnerability.id)")
+        }
+    }
+}

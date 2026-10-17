@@ -47,24 +47,6 @@ struct PersonalAction: Codable, Identifiable {
             return (false, "Requires Network \(minNetwork)+")
         }
 
-        if let minPosition = reqs.minPositionIndex, game.currentPositionIndex < minPosition {
-            return (false, "Requires higher position")
-        }
-
-        if let maxSuccessors = reqs.maxSuccessorCount {
-            let activeSuccessors = game.successorRelationships.filter { $0.isActive }.count
-            if activeSuccessors >= maxSuccessors {
-                return (false, "Maximum successors reached")
-            }
-        }
-
-        if reqs.requiresActiveSuccessor == true {
-            let hasActiveSuccessor = game.successorRelationships.contains { $0.isActive }
-            if !hasActiveSuccessor {
-                return (false, "Requires an active protege")
-            }
-        }
-
         if let requiredFlags = reqs.requiredFlags {
             for flag in requiredFlags {
                 if !game.flags.contains(flag) {
@@ -79,12 +61,6 @@ struct PersonalAction: Codable, Identifiable {
                     return (false, "Cannot perform this action")
                 }
             }
-        }
-
-        if reqs.vacancyRequired == true {
-            // Would need to check ladder positions
-            // For now, return locked
-            return (false, "Requires a vacancy above you")
         }
 
         if let minPower = reqs.minPowerConsolidation, game.powerConsolidationScore < minPower {
@@ -128,7 +104,6 @@ enum PersonalActionCategory: String, Codable, CaseIterable {
     case undermineRivals
     case securePosition
     case makeYourPlay
-    case cultivateSuccessor     // Heir cultivation actions
     case purgeEnemies           // Show trials, purge campaigns, arrests
     case controlInformation     // Propaganda, censorship, narrative control
     case consolidatePower       // Constitutional changes, appointments, institutional reform
@@ -139,7 +114,6 @@ enum PersonalActionCategory: String, Codable, CaseIterable {
         case .undermineRivals: return "UNDERMINE RIVALS"
         case .securePosition: return "SECURE POSITION"
         case .makeYourPlay: return "MAKE YOUR PLAY"
-        case .cultivateSuccessor: return "CULTIVATE SUCCESSOR"
         case .purgeEnemies: return "PURGE ENEMIES"
         case .controlInformation: return "CONTROL INFORMATION"
         case .consolidatePower: return "CONSOLIDATE POWER"
@@ -154,8 +128,7 @@ enum PersonalActionCategory: String, Codable, CaseIterable {
         case .controlInformation: return 3
         case .securePosition: return 4
         case .consolidatePower: return 5
-        case .cultivateSuccessor: return 6
-        case .makeYourPlay: return 7
+        case .makeYourPlay: return 6
         }
     }
 }
@@ -190,12 +163,8 @@ struct ActionRequirements: Codable {
     var minStanding: Int?
     var minPatronFavor: Int?
     var minNetwork: Int?
-    var minPositionIndex: Int?         // Minimum position on ladder
-    var maxSuccessorCount: Int?        // Maximum existing successors
-    var requiresActiveSuccessor: Bool? // Must have at least one heir
     var requiredFlags: [String]?
     var forbiddenFlags: [String]?
-    var vacancyRequired: Bool?
     var requiredFactionSupport: [String: Int]?
     var minPowerConsolidation: Int?    // Minimum powerConsolidationScore
     var minEliteLoyalty: Int?          // Minimum elite loyalty needed

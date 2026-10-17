@@ -17,6 +17,13 @@ class DynamicEventTriggerService {
     private var eventsThisTurn: Int = 0
     private var consecutiveEventTurns: Int = 0
 
+    /// Reset all cross-game mutable state when a new game is created.
+    func resetForNewGame() {
+        lastEventTurnByType = [:]
+        eventsThisTurn = 0
+        consecutiveEventTurns = 0
+    }
+
     // MARK: - Main Evaluation
 
     /// Called at turn start to check for triggered events
@@ -116,6 +123,9 @@ class DynamicEventTriggerService {
     }
 
     private func generatePatronWarning(patron: GameCharacter, game: Game) -> DynamicEvent {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let titles = [
             "A Word of Caution",
             "Private Communication",
@@ -132,8 +142,8 @@ class DynamicEventTriggerService {
         return DynamicEvent(
             eventType: .patronDirective,
             priority: .elevated,
-            title: titles.randomElement() ?? titles[0],
-            briefText: texts.randomElement() ?? texts[0],
+            title: titles.randomElement(using: &rng) ?? titles[0],
+            briefText: texts.randomElement(using: &rng) ?? texts[0],
             initiatingCharacterId: patron.id,
             initiatingCharacterName: patron.name,
             turnGenerated: game.turnNumber,
@@ -149,6 +159,9 @@ class DynamicEventTriggerService {
     }
 
     private func generatePatronOpportunity(patron: GameCharacter, game: Game) -> DynamicEvent {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let titles = [
             "An Ally's Proposal",
             "A Political Opening",
@@ -164,8 +177,8 @@ class DynamicEventTriggerService {
         return DynamicEvent(
             eventType: .patronDirective,
             priority: .normal,
-            title: titles.randomElement() ?? titles[0],
-            briefText: texts.randomElement() ?? texts[0],
+            title: titles.randomElement(using: &rng) ?? titles[0],
+            briefText: texts.randomElement(using: &rng) ?? texts[0],
             initiatingCharacterId: patron.id,
             initiatingCharacterName: patron.name,
             turnGenerated: game.turnNumber,
@@ -225,15 +238,18 @@ class DynamicEventTriggerService {
     private func checkRivalEvents(game: Game) -> [DynamicEvent] {
         guard let rival = game.primaryRival, rival.isActive else { return [] }
 
+        var rng = game.rng
+        defer { game.rng = rng }
+
         var events: [DynamicEvent] = []
 
         // Rival acts based on threat level and player vulnerability
         let actionChance = calculateRivalActionChance(rival: rival, game: game)
 
-        if Double.random(in: 0...1) < actionChance {
-            if game.rivalThreat > 70 {
-                events.append(generateRivalAttack(rival: rival, game: game))
-            } else if game.rivalThreat > 50 {
+        if Double.random(in: 0...1, using: &rng) < actionChance {
+            if game.rivalThreat > BalanceConfig.rivalAttackThreatThreshold {
+                events.append(generateRivalAttack(rival: rival, game: game, rng: &rng))
+            } else if game.rivalThreat > BalanceConfig.rivalSchemeThreatThreshold {
                 events.append(generateRivalScheme(rival: rival, game: game))
             } else {
                 events.append(generateRivalProbe(rival: rival, game: game))
@@ -247,22 +263,22 @@ class DynamicEventTriggerService {
         var chance = BalanceConfig.rivalActionBaseChance  // Base 5% (configurable)
 
         // Higher threat = more aggressive
-        chance += Double(game.rivalThreat) / 400.0  // Up to +25% (reduced from +50%)
+        chance += Double(game.rivalThreat) / BalanceConfig.rivalThreatChanceDivisor  // Up to +25% (reduced from +50%)
 
         // Player vulnerability invites attack (only when severe)
-        if game.standing < 30 { chance += 0.10 }  // Reduced threshold and bonus
-        if game.patronFavor < 40 { chance += 0.08 }  // Reduced threshold and bonus
+        if game.standing < BalanceConfig.rivalLowStandingThreshold { chance += BalanceConfig.rivalLowStandingBonus }  // Reduced threshold and bonus
+        if game.patronFavor < BalanceConfig.rivalLowPatronFavorThreshold { chance += BalanceConfig.rivalLowPatronFavorBonus }  // Reduced threshold and bonus
 
         // Ambitious rivals act more
-        chance += Double(rival.personalityAmbitious) / 800.0  // Up to +12% (reduced)
+        chance += Double(rival.personalityAmbitious) / BalanceConfig.rivalAmbitionChanceDivisor  // Up to +12% (reduced)
 
         // Paranoid rivals act less
-        chance -= Double(rival.personalityParanoid) / 500.0  // Up to -20%
+        chance -= Double(rival.personalityParanoid) / BalanceConfig.rivalParanoiaChanceDivisor  // Up to -20%
 
         return min(BalanceConfig.rivalActionMaxChance, chance)  // Cap at 35% (configurable)
     }
 
-    private func generateRivalAttack(rival: GameCharacter, game: Game) -> DynamicEvent {
+    private func generateRivalAttack(rival: GameCharacter, game: Game, rng: inout SeededRNG) -> DynamicEvent {
         let titles = [
             "A Move Against You",
             "Your Rival Strikes",
@@ -278,8 +294,8 @@ class DynamicEventTriggerService {
         return DynamicEvent(
             eventType: .rivalAction,
             priority: .elevated,
-            title: titles.randomElement() ?? titles[0],
-            briefText: texts.randomElement() ?? texts[0],
+            title: titles.randomElement(using: &rng) ?? titles[0],
+            briefText: texts.randomElement(using: &rng) ?? texts[0],
             initiatingCharacterId: rival.id,
             initiatingCharacterName: rival.name,
             turnGenerated: game.turnNumber,
@@ -337,20 +353,23 @@ class DynamicEventTriggerService {
     // MARK: - Ally Events
 
     private func checkAllyEvents(game: Game) -> [DynamicEvent] {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         var events: [DynamicEvent] = []
 
         // Check non-patron, non-rival characters with high disposition
         let allies = game.characters.filter { char in
-            char.isActive && !char.isPatron && !char.isRival && char.disposition >= 65
+            char.isActive && !char.isPatron && !char.isRival && char.disposition >= BalanceConfig.allyEventDispositionThreshold
         }
 
         for ally in allies {
-            let chance = Double(ally.disposition - 60) / 200.0 + 0.05  // 5-25%
-            if Double.random(in: 0...1) < chance {
-                if ally.disposition > 80 {
+            let chance = Double(ally.disposition - BalanceConfig.allyEventDispositionOffset) / BalanceConfig.allyEventChanceDivisor + BalanceConfig.allyEventChanceBase  // 5-25%
+            if Double.random(in: 0...1, using: &rng) < chance {
+                if ally.disposition > BalanceConfig.allyIntelUpgradeDispositionThreshold {
                     events.append(generateAllyIntel(ally: ally, game: game))
                 } else {
-                    events.append(generateAllyRequest(ally: ally, game: game))
+                    events.append(generateAllyRequest(ally: ally, game: game, rng: &rng))
                 }
                 break  // Only one ally event per check
             }
@@ -378,7 +397,7 @@ class DynamicEventTriggerService {
         )
     }
 
-    private func generateAllyRequest(ally: GameCharacter, game: Game) -> DynamicEvent {
+    private func generateAllyRequest(ally: GameCharacter, game: Game, rng: inout SeededRNG) -> DynamicEvent {
         // Variety in request types
         let requests: [(title: String, text: String, helpEffect: [String: Int])] = [
             (
@@ -403,7 +422,7 @@ class DynamicEventTriggerService {
             )
         ]
 
-        guard let request = requests.randomElement() else {
+        guard let request = requests.randomElement(using: &rng) else {
             return DynamicEvent(
                 eventType: .allyRequest,
                 priority: .normal,
@@ -445,6 +464,9 @@ class DynamicEventTriggerService {
     // MARK: - Consequence Callbacks
 
     private func checkConsequenceCallbacks(game: Game) -> [DynamicEvent] {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         var events: [DynamicEvent] = []
 
         // Look for past decisions with followUpHooks
@@ -454,16 +476,16 @@ class DynamicEventTriggerService {
 
             // Calculate turns since decision
             let turnsSince = game.turnNumber - event.turnNumber
-            guard turnsSince >= 2 && turnsSince <= 10 else { continue }
+            guard turnsSince >= BalanceConfig.callbackWindowMinTurns && turnsSince <= BalanceConfig.callbackWindowMaxTurns else { continue }
 
             // Check if already called back
             let callbackFlag = "callback_\(event.id.uuidString.prefix(8))"
             guard !game.flags.contains(callbackFlag) else { continue }
 
             // Probability increases with time
-            let callbackChance = Double(turnsSince - 1) * 0.08 + 0.05
+            let callbackChance = Double(turnsSince - 1) * BalanceConfig.callbackChancePerTurnGrowth + BalanceConfig.callbackChanceBase
 
-            if Double.random(in: 0...1) < callbackChance {
+            if Double.random(in: 0...1, using: &rng) < callbackChance {
                 if let callback = generateCallback(originalEvent: event, followUpHook: followUpHook, game: game) {
                     events.append(callback)
                     break  // Only one callback per turn
@@ -860,14 +882,17 @@ class DynamicEventTriggerService {
             return []
         }
 
+        var rng = game.rng
+        defer { game.rng = rng }
+
         var events: [DynamicEvent] = []
 
         // Critical stat thresholds - only one per turn (else-if chain)
-        if game.stability < 25 && Double.random(in: 0...1) < 0.35 {
+        if game.stability < BalanceConfig.stabilityCrisisInterruptThreshold && Double.random(in: 0...1, using: &rng) < BalanceConfig.stabilityCrisisInterruptChance {
             events.append(generateStatCrisis(stat: "stability", value: game.stability, game: game))
-        } else if game.foodSupply < 25 && Double.random(in: 0...1) < 0.35 {
+        } else if game.foodSupply < BalanceConfig.foodCrisisInterruptThreshold && Double.random(in: 0...1, using: &rng) < BalanceConfig.foodCrisisInterruptChance {
             events.append(generateStatCrisis(stat: "food", value: game.foodSupply, game: game))
-        } else if game.militaryLoyalty < 25 && Double.random(in: 0...1) < 0.30 {
+        } else if game.militaryLoyalty < BalanceConfig.militaryCrisisInterruptThreshold && Double.random(in: 0...1, using: &rng) < BalanceConfig.militaryCrisisInterruptChance {
             events.append(generateStatCrisis(stat: "military", value: game.militaryLoyalty, game: game))
         }
 
@@ -911,20 +936,23 @@ class DynamicEventTriggerService {
         // Only generate tension when things are building but not critical
         guard game.turnNumber > 3 else { return [] }
 
+        var rng = game.rng
+        defer { game.rng = rng }
+
         var events: [DynamicEvent] = []
 
         // Rising rival threat
-        if game.rivalThreat > 50 && game.rivalThreat < 80 && Double.random(in: 0...1) < 0.15 {
+        if game.rivalThreat > 50 && game.rivalThreat < 80 && Double.random(in: 0...1, using: &rng) < 0.15 {
             events.append(generateTensionEvent(type: .rivalPlotting, game: game))
         }
 
         // Fading patron favor
-        if game.patronFavor > 30 && game.patronFavor < 50 && Double.random(in: 0...1) < 0.12 {
+        if game.patronFavor > 30 && game.patronFavor < 50 && Double.random(in: 0...1, using: &rng) < 0.12 {
             events.append(generateTensionEvent(type: .patronDistant, game: game))
         }
 
         // General unease
-        if game.stability > 30 && game.stability < 50 && Double.random(in: 0...1) < 0.10 {
+        if game.stability > 30 && game.stability < 50 && Double.random(in: 0...1, using: &rng) < 0.10 {
             events.append(generateTensionEvent(type: .generalUnease, game: game))
         }
 
@@ -971,7 +999,7 @@ class DynamicEventTriggerService {
     // MARK: - Network Intel (Enhanced with IntelligenceLeakService)
 
     private func checkNetworkIntel(game: Game) -> [DynamicEvent] {
-        guard game.network >= 30 else { return [] }
+        guard game.network >= BalanceConfig.networkIntelMinNetwork else { return [] }
 
         var events: [DynamicEvent] = []
 
@@ -1037,6 +1065,9 @@ class DynamicEventTriggerService {
 
     // Fallback for basic network intel
     private func generateNetworkIntel(game: Game) -> DynamicEvent {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let rivalName = game.primaryRival?.name ?? "a rival"
 
         let intels = [
@@ -1045,7 +1076,7 @@ class DynamicEventTriggerService {
             ("Useful Information", "A contact in the records office sends word: someone has been requesting your personnel file. They wouldn't say who.")
         ]
 
-        guard let (title, text) = intels.randomElement() else {
+        guard let (title, text) = intels.randomElement(using: &rng) else {
             return DynamicEvent(
                 eventType: .networkIntel,
                 priority: .normal,
@@ -1087,28 +1118,31 @@ class DynamicEventTriggerService {
             return true
         }
 
+        var rng = game.rng
+        defer { game.rng = rng }
+
         // Early game: more quiet turns to establish rhythm
         if game.turnNumber <= 3 {
-            return Double.random(in: 0...1) < (BalanceConfig.quietTurnChance + BalanceConfig.earlyGameQuietBonus)
+            return Double.random(in: 0...1, using: &rng) < (BalanceConfig.quietTurnChance + BalanceConfig.earlyGameQuietBonus)
         }
 
         // Base quiet probability (from BalanceConfig)
         var quietChance = BalanceConfig.quietTurnChance
 
         // More quiet turns after events
-        quietChance += Double(consecutiveEventTurns) * 0.15
+        quietChance += Double(consecutiveEventTurns) * BalanceConfig.quietChancePerConsecutiveEventTurn
 
         // Less quiet when situation is tense
         if game.stability < 40 { quietChance -= BalanceConfig.crisisQuietPenalty }
         if game.rivalThreat > 60 { quietChance -= 0.10 }
         if game.patronFavor < 40 { quietChance -= 0.10 }
 
-        return Double.random(in: 0...1) < quietChance
+        return Double.random(in: 0...1, using: &rng) < quietChance
     }
 
     private func getMaxEventsForTurn(game: Game) -> Int {
         // Normally 2, critical situations allow 3 for a livelier political world
-        if game.stability < 25 || game.rivalThreat > 85 || game.patronFavor < 20 {
+        if game.stability < BalanceConfig.crisisEventCapStabilityThreshold || game.rivalThreat > BalanceConfig.crisisEventCapRivalThreatThreshold || game.patronFavor < BalanceConfig.patronCriticalThreshold {
             return 3
         }
         return 2
@@ -1144,7 +1178,10 @@ class DynamicEventTriggerService {
         let topPriority = sorted[0].priority
         let topCandidates = sorted.filter { $0.priority == topPriority }
 
-        return topCandidates.randomElement()
+        var rng = game.rng
+        defer { game.rng = rng }
+
+        return topCandidates.randomElement(using: &rng)
     }
 
     // MARK: - NPC Autonomous Actions
@@ -1294,13 +1331,16 @@ class DynamicEventTriggerService {
         // mutate trial state. Phase/outcome beats arrive via the pending
         // dynamic-event queue instead.
 
+        var rng = game.rng
+        defer { game.rng = rng }
+
         var events: [DynamicEvent] = []
 
         // Check if powerful NPCs might initiate trials against rivals (rare)
         if game.activeShowTrials.isEmpty && game.turnNumber > 10 {
             // Small chance of NPC-initiated purge event
-            if Double.random(in: 0...1) < 0.03 {  // 3% per turn
-                if let purgeEvent = generateNPCPurgeInitiationEvent(game: game) {
+            if Double.random(in: 0...1, using: &rng) < BalanceConfig.npcPurgeInitiationChance {  // 3% per turn
+                if let purgeEvent = generateNPCPurgeInitiationEvent(game: game, rng: &rng) {
                     events.append(purgeEvent)
                 }
             }
@@ -1310,7 +1350,7 @@ class DynamicEventTriggerService {
     }
 
     /// Generate an event where a powerful NPC initiates action against a rival
-    private func generateNPCPurgeInitiationEvent(game: Game) -> DynamicEvent? {
+    private func generateNPCPurgeInitiationEvent(game: Game, rng: inout SeededRNG) -> DynamicEvent? {
         // Find a high-ranking ambitious character who might move against a rival
         let potentialInstigators = game.characters.filter { char in
             guard char.isAlive,
@@ -1321,7 +1361,7 @@ class DynamicEventTriggerService {
             return true
         }
 
-        guard let instigator = potentialInstigators.randomElement() else { return nil }
+        guard let instigator = potentialInstigators.randomElement(using: &rng) else { return nil }
 
         // Find a potential target (rival or competitor)
         let potentialTargets = game.characters.filter { char in
@@ -1342,7 +1382,7 @@ class DynamicEventTriggerService {
             return false
         }
 
-        guard let target = potentialTargets.randomElement() else { return nil }
+        guard let target = potentialTargets.randomElement(using: &rng) else { return nil }
 
         return DynamicEvent(
             eventType: .networkIntel,
@@ -1354,7 +1394,7 @@ class DynamicEventTriggerService {
             State Security about \(target.name). Documents are being collected, and former \
             associates questioned.
 
-            The charges being assembled appear to involve \((TrialCharge.allCases.randomElement() ?? TrialCharge.allCases[0]).displayName.lowercased()). \
+            The charges being assembled appear to involve \((TrialCharge.allCases.randomElement(using: &rng) ?? TrialCharge.allCases[0]).displayName.lowercased()). \
             Your informants suggest the case could be brought to the Procurator within weeks.
 
             This may be an opportunity - or a warning. Such investigations have a way of expanding.
@@ -1478,7 +1518,7 @@ class DynamicEventTriggerService {
         let worldTension = game.worldTension
 
         // World tension crisis (cooldown: every 3 turns minimum)
-        if worldTension > 70,
+        if worldTension > BalanceConfig.worldTensionCrisisThreshold,
            let cooldownFlag = internationalCooldownFlag(prefix: "international_crisis_warned_turn_", interval: 3, game: game) {
                 events.append(DynamicEvent(
                     eventType: .urgentInterruption,

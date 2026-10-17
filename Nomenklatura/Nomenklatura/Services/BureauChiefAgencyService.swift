@@ -74,7 +74,7 @@ final class BureauChiefAgencyService {
     // MARK: - Configuration
 
     /// Number of consecutive neglected turns before the chief acts on their own.
-    private let neglectThreshold = 3
+    private let neglectThreshold = BalanceConfig.bureauNeglectThreshold
 
     /// The six bureaus that have chiefs reporting up to the General Secretary.
     /// `.shared` and `.regional` are skipped — they're not bureau slots.
@@ -146,7 +146,9 @@ final class BureauChiefAgencyService {
             // Politburo member. The player isn't briefed — a flag marks the
             // event for later narrative payoff.
             let politburoIds = game.standingCommittee?.memberIds ?? []
-            let targetId = politburoIds.randomElement()
+            var rng = game.rng
+            let targetId = politburoIds.randomElement(using: &rng)
+            game.rng = rng
             let flag = "sec_chief_acted_alone_\(turn)"
             if !game.flags.contains(flag) {
                 game.flags.append(flag)
@@ -156,40 +158,40 @@ final class BureauChiefAgencyService {
                 // specific committee member so downstream systems (codex,
                 // show trials, future security actions) can find it later.
                 let key = "sec_chief_suspicion_\(id)"
-                game.setIntVariable(key, game.intVariable(key) + 5)
+                game.setIntVariable(key, game.intVariable(key) + BalanceConfig.securityChiefSuspicionPerNeglect)
             }
             // No GameEvent — this consequence is deliberately invisible.
 
         case .militaryPolitical:
-            game.applyStat("militaryLoyalty", change: -3)
+            game.applyStat("militaryLoyalty", change: BalanceConfig.militaryNeglectLoyaltyPenalty)
             recordChiefEvent(
                 in: game,
                 summary: "General Staff growing restless without direction"
             )
 
         case .partyApparatus:
-            game.applyStat("eliteLoyalty", change: -2)
+            game.applyStat("eliteLoyalty", change: BalanceConfig.partyNeglectEliteLoyaltyPenalty)
             recordChiefEvent(
                 in: game,
                 summary: "Party Secretariat operating without your guidance"
             )
 
         case .economicPlanning:
-            game.applyStat("treasury", change: -10)
+            game.applyStat("treasury", change: BalanceConfig.economicNeglectTreasuryPenalty)
             recordChiefEvent(
                 in: game,
                 summary: "Planning Commission improvising allocations"
             )
 
         case .stateMinistry:
-            game.applyStat("stability", change: -2)
+            game.applyStat("stability", change: BalanceConfig.stateMinistryNeglectStabilityPenalty)
             recordChiefEvent(
                 in: game,
                 summary: "Council of Ministers ruling by inertia"
             )
 
         case .foreignAffairs:
-            game.applyStat("internationalStanding", change: -2)
+            game.applyStat("internationalStanding", change: BalanceConfig.foreignNeglectStandingPenalty)
             recordChiefEvent(
                 in: game,
                 summary: "Foreign Ministry making its own decisions"

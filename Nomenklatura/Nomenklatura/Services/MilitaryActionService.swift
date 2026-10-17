@@ -2,7 +2,7 @@
 //  MilitaryActionService.swift
 //  Nomenklatura
 //
-//  Service for executing military-political actions following PLA/CCP structure.
+//  Service for executing military-political actions.
 //  Handles commissar duties, loyalty evaluations, purges, and NPC military behavior.
 //
 
@@ -11,7 +11,7 @@ import SwiftData
 
 // MARK: - Military Action Service
 
-/// Main service for military-political operations following PLA commissar structure
+/// Main service for military-political operations following the commissar structure
 final class MilitaryActionService {
     static let shared = MilitaryActionService()
 
@@ -67,6 +67,14 @@ final class MilitaryActionService {
             }
         }
 
+        // Rank-scaled promotions: senior targets require committee approval.
+        var requiresApproval = action.requiresCommitteeApproval
+        if action.successEffects.initiatesPromotion,
+           let target = targetOfficer,
+           (target.positionIndex ?? 0) >= MilitaryAction.seniorPromotionRankThreshold {
+            requiresApproval = true
+        }
+
         // Calculate success chance
         let successChance = calculateSuccessChance(action, targetOfficer: targetOfficer, for: game)
 
@@ -74,7 +82,7 @@ final class MilitaryActionService {
             canExecute: true,
             reason: nil,
             successChance: successChance,
-            requiresApproval: action.requiresCommitteeApproval
+            requiresApproval: requiresApproval
         )
     }
 
@@ -217,6 +225,11 @@ final class MilitaryActionService {
         successChance: Int,
         for game: Game
     ) -> ExecutionResult {
+        // Scope dial: a purge confined to one theater resolves faster than a nationwide one
+        let executionTurns = (action.id == "nationwide_military_purge" && targetTheater != nil)
+            ? MilitaryAction.theaterPurgeExecutionTurns
+            : action.executionTurns
+
         // Create campaign record
         let campaign = MilitaryCampaign(
             id: UUID(),
@@ -225,7 +238,7 @@ final class MilitaryActionService {
             description: action.detailedDescription,
             targetTheater: targetTheater,
             initiatedTurn: game.turnNumber,
-            completionTurn: game.turnNumber + action.executionTurns,
+            completionTurn: game.turnNumber + executionTurns,
             successChance: successChance,
             phase: .mobilization,
             progress: 0
@@ -245,7 +258,7 @@ final class MilitaryActionService {
             succeeded: true,
             roll: 0,
             successChance: successChance,
-            description: "\(action.name) campaign initiated. Will complete in \(action.executionTurns) turn(s).",
+            description: "\(action.name) campaign initiated. Will complete in \(executionTurns) turn(s).",
             effects: MilitaryEffects(),
             campaignStarted: campaign,
             purgeInitiated: false
@@ -269,11 +282,22 @@ final class MilitaryActionService {
         let roll = Int.random(in: 1...100, using: &rng)
         let succeeded = roll <= modifiedChance
 
-        // Determine effects
-        let effects = succeeded ? action.successEffects : action.failureEffects
+        // Determine effects — senior promotion targets use the rank-scaled profile
+        var effects = succeeded ? action.successEffects : action.failureEffects
+        if action.id == "recommend_promotion",
+           let target = targetOfficer,
+           (target.positionIndex ?? 0) >= MilitaryAction.seniorPromotionRankThreshold {
+            effects = succeeded ? MilitaryAction.seniorPromotionSuccessEffects : MilitaryAction.seniorPromotionFailureEffects
+        }
 
         // Apply effects
         applyEffects(effects, targetOfficer: targetOfficer, for: game, modelContext: modelContext)
+
+        // Tier D hook: a successful corruption investigation opens a real
+        // prosecution lane instead of a disposition hit in a vacuum.
+        if action.id == "investigate_corruption", succeeded, let target = targetOfficer {
+            forwardCorruptionCase(against: target, for: game)
+        }
 
         // Set cooldown
         var cooldowns = getMilitaryCooldowns(for: game)
@@ -389,6 +413,67 @@ final class MilitaryActionService {
         target.personalityLoyal = max(0, target.personalityLoyal - 20)
     }
 
+    /// Tier D hook (`investigate_corruption`): forward a successful
+    /// anti-corruption case to the prosecution pipeline. Registers a fresh
+    /// prosecution (bureau-directive lane, matching SecurityActionService's
+    /// idiom) seeded with the investigation's evidence; if a prosecution is
+    /// already in flight against the target, the military dossier feeds the
+    /// existing case as additional evidence instead.
+    private func forwardCorruptionCase(against target: GameCharacter, for game: Game) {
+        let pipeline = ProsecutionPipelineService.shared
+        if pipeline.initiate(kind: .bureauDirective, target: target, in: game) {
+            pipeline.updateStage(
+                for: target.id,
+                stage: .investigation,
+                evidenceLevel: BalanceConfig.militaryCorruptionCaseEvidence,
+                in: game
+            )
+        } else if let existing = pipeline.activeProsecution(for: target.id, in: game) {
+            pipeline.updateStage(
+                for: target.id,
+                stage: existing.stage,
+                evidenceLevel: existing.evidenceLevel + BalanceConfig.militaryCorruptionEvidenceBonus,
+                in: game
+            )
+        }
+    }
+
+    /// Tier D hook (`nationwide_military_purge`): on successful resolution the
+    /// purge actually removes the lowest-loyalty military officers from the
+    /// roster. Victims are imprisoned via the centralized removal helper —
+    /// clearing `positionIndex` so successor/appointment mechanics see real
+    /// vacancies — and leave with a grudge and a return chance, feeding the
+    /// rehabilitation/revenge loop. Selection is deterministic (loyalty
+    /// ascending, name tie-break), so no RNG is consumed.
+    /// - Returns: names of the detained officers, for the completion narrative.
+    private func detainLowestLoyaltyOfficers(count: Int, for game: Game) -> [String] {
+        guard count > 0 else { return [] }
+        let candidates = game.characters
+            .filter { character in
+                character.isActive &&
+                character.positionTrack == "militaryPolitical" &&
+                character.positionIndex != nil &&
+                (character.positionIndex ?? 0) < game.currentPositionIndex
+            }
+            .sorted { lhs, rhs in
+                if lhs.personalityLoyal != rhs.personalityLoyal {
+                    return lhs.personalityLoyal < rhs.personalityLoyal
+                }
+                return lhs.name < rhs.name  // deterministic tie-break
+            }
+
+        let victims = candidates.prefix(count)
+        for officer in victims {
+            officer.markRemovedFromPosition(reason: .imprisoned, turn: game.turnNumber)
+            officer.fateNarrative = "Detained in the military purge and sent for reform through labor."
+            officer.canReturnFlag = true
+            officer.returnProbability = BalanceConfig.imprisonedReturnProbability
+            // GameCharacter.grudgeLevel: negative = grudge
+            officer.grudgeLevel = max(-100, officer.grudgeLevel - BalanceConfig.purgedOfficerGrudgePenalty)
+        }
+        return victims.map { $0.name }
+    }
+
     /// Initiate promotion of a target officer
     private func initiatePromotion(target: GameCharacter, game: Game, modelContext: ModelContext) {
         // Increase target position if possible
@@ -409,6 +494,14 @@ final class MilitaryActionService {
 
     /// Advance all active campaigns by one turn
     func advanceCampaigns(for game: Game, modelContext: ModelContext) -> [CampaignCompletionEvent] {
+        // Tier D hook (`military_political_reform`): while the reformed
+        // political-work doctrine holds, readiness consolidates each turn
+        // up to a ceiling.
+        if game.flags.contains(MilitaryAction.doctrineReformFlag),
+           game.militaryReadiness < BalanceConfig.militaryDoctrineReadinessCeiling {
+            game.applyStat("militaryReadiness", change: BalanceConfig.militaryDoctrineReadinessDriftPerTurn)
+        }
+
         var campaigns = getActiveCampaigns(for: game)
         var completionEvents: [CampaignCompletionEvent] = []
         let resolvingTurn = game.turnNumber + 1
@@ -465,14 +558,32 @@ final class MilitaryActionService {
             )
         }
 
-        let effects = succeeded ? action.successEffects : action.failureEffects
+        // Scope dial: theater-scoped purges apply the lighter theater profile
+        var effects = succeeded ? action.successEffects : action.failureEffects
+        if action.id == "nationwide_military_purge", campaign.targetTheater != nil {
+            effects = succeeded ? MilitaryAction.theaterPurgeSuccessEffects : MilitaryAction.theaterPurgeFailureEffects
+        }
         applyEffects(effects, targetOfficer: nil, for: game, modelContext: modelContext)
+
+        // Tier D hook: a successful military purge has roster consequences —
+        // the lowest-loyalty officers are actually detained, vacating their
+        // posts for successor/appointment mechanics.
+        var purgedNames: [String] = []
+        if action.id == "nationwide_military_purge", succeeded {
+            let removalCount = campaign.targetTheater != nil
+                ? BalanceConfig.theaterPurgeOfficerRemovals
+                : BalanceConfig.nationwidePurgeOfficerRemovals
+            purgedNames = detainLowestLoyaltyOfficers(count: removalCount, for: game)
+        }
 
         campaign.phase = succeeded ? .completed : .failed
 
-        let description = succeeded
+        var description = succeeded
             ? "\(campaign.name) campaign completed successfully! Military discipline strengthened."
             : "\(campaign.name) campaign failed to achieve objectives. Political work undermined."
+        if !purgedNames.isEmpty {
+            description += " Detained: \(purgedNames.joined(separator: ", ")) — their commands stand vacant."
+        }
 
         return CampaignCompletionEvent(
             campaignId: campaign.id,
@@ -554,15 +665,6 @@ final class MilitaryActionService {
             )
         }
 
-        // Political education at lowest levels
-        if position >= 1 {
-            return NPCMilitaryActionPlan(
-                actionId: "conduct_study_session",
-                targetOfficerId: nil,
-                priority: 30
-            )
-        }
-
         return nil
     }
 
@@ -639,16 +741,12 @@ final class MilitaryActionService {
 
         if succeeded {
             switch action.id {
-            case "conduct_study_session":
-                return "\(title) \(character.name) conducted political education session."
             case "enforce_discipline":
                 return "\(title) \(character.name) enforced Party discipline in the ranks."
             case "launch_ideological_campaign":
                 return "\(character.name) launched ideological education campaign across their command."
             case "purge_officer":
                 return "\(character.name) initiated purge proceedings against \(targetName)."
-            case "evaluate_officer_loyalty":
-                return "\(character.name) completed loyalty assessment of \(targetName)."
             default:
                 return "\(character.name) executed military-political action: \(action.name)"
             }
@@ -670,35 +768,25 @@ final class MilitaryActionService {
 
         if succeeded {
             switch action.id {
-            case "conduct_study_session":
-                return "Political study session completed. Party doctrine has been reinforced."
-            case "report_political_attitude":
-                return "Political attitudes report filed. Your diligence is noted by superiors."
-            case "flag_suspicious_behavior":
-                return "Suspicious behavior flagged. Investigation file opened on the subject."
             case "enforce_discipline":
                 return "Discipline enforced. The unit's political reliability is strengthened."
-            case "evaluate_officer_loyalty":
-                return "Loyalty evaluation complete. Assessment added to political dossier."
             case "recommend_promotion":
                 return "Promotion recommendation accepted. Your protégé advances in rank."
             case "purge_officer":
                 return "Purge proceedings initiated against \(targetName). Party discipline prevails."
+            case "investigate_corruption":
+                return "Investigation concluded. The corruption dossier on \(targetName) is forwarded to the procuracy — prosecution proceedings open."
             case "launch_ideological_campaign":
                 return "Ideological campaign launched. Political consciousness is being raised."
             case "nationwide_military_purge":
-                return "Nationwide purge initiated. The PLA will be cleansed of disloyal elements."
+                return "Purge initiated. The armed forces will be cleansed of disloyal elements."
             case "military_political_reform":
-                return "Historic reform! The military-political structure has been transformed."
-            case "cmc_personnel_directive":
-                return "CMC directive issued. The entire PLA reorganizes according to your will."
+                return "Historic reform! The military-political structure has been transformed. The new political-work doctrine takes hold — readiness will consolidate in the seasons ahead."
             default:
                 return "\(action.name) completed successfully."
             }
         } else {
             switch action.id {
-            case "flag_suspicious_behavior":
-                return "Report dismissed as unfounded. You face scrutiny for false accusations."
             case "purge_officer":
                 return "Purge attempt failed. \(targetName) retains their position and seeks revenge."
             case "recommend_promotion":

@@ -23,6 +23,9 @@ final class EventGenerationService {
 
     /// Generate a patron warning event
     func generatePatronWarning(patron: GameCharacter, game: Game) -> DynamicEvent {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let titles = [
             "A Word of Caution",
             "Private Communication",
@@ -44,8 +47,8 @@ final class EventGenerationService {
         return DynamicEvent(
             eventType: .patronDirective,
             priority: .elevated,
-            title: titles.randomElement()!,
-            briefText: texts.randomElement()!,
+            title: titles.randomElement(using: &rng)!,
+            briefText: texts.randomElement(using: &rng)!,
             initiatingCharacterId: patron.id,
             initiatingCharacterName: patron.name,
             turnGenerated: game.turnNumber,
@@ -61,13 +64,13 @@ final class EventGenerationService {
                     id: "ask_advice",
                     text: "Ask for their assessment",
                     shortText: "Seek Guidance",
-                    effects: ["patronFavor": 3]
+                    effects: ["patronFavor": BalanceConfig.seekGuidanceFavorGain]
                 ),
                 EventResponse(
                     id: "dismiss",
                     text: "Assure them you have everything under control",
                     shortText: "Dismiss Concerns",
-                    effects: ["patronFavor": -5]
+                    effects: ["patronFavor": BalanceConfig.dismissWarningFavorPenalty]
                 )
             ],
             iconName: "hand.raised.fill",
@@ -77,6 +80,9 @@ final class EventGenerationService {
 
     /// Generate a patron opportunity event
     func generatePatronOpportunity(patron: GameCharacter, game: Game) -> DynamicEvent {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let opportunities = [
             (
                 title: "An Ally's Intelligence",
@@ -105,7 +111,7 @@ final class EventGenerationService {
             )
         ]
 
-        let selected = opportunities.randomElement()!
+        let selected = opportunities.randomElement(using: &rng)!
 
         eventLogger.info("Generated patron opportunity from \(patron.name)")
 
@@ -129,13 +135,13 @@ final class EventGenerationService {
                     id: "accept_cautious",
                     text: "Accept with appropriate caution",
                     shortText: "Accept Cautiously",
-                    effects: ["standing": (selected.effects["standing"] ?? 0) - 2]
+                    effects: ["standing": (selected.effects["standing"] ?? 0) - BalanceConfig.cautiousAcceptStandingDiscount]
                 ),
                 EventResponse(
                     id: "defer",
                     text: "Suggest you are not yet ready",
                     shortText: "Defer",
-                    effects: ["patronFavor": -3]
+                    effects: ["patronFavor": BalanceConfig.deferOpportunityFavorPenalty]
                 )
             ],
             iconName: "star.fill",
@@ -145,6 +151,9 @@ final class EventGenerationService {
 
     /// Generate a patron directive event (crisis mode)
     func generatePatronDirective(patron: GameCharacter, game: Game) -> DynamicEvent {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let crisisArea: String
         if game.stability < GameplayConstants.Stability.criticalThreshold {
             crisisArea = "state stability"
@@ -168,7 +177,7 @@ final class EventGenerationService {
             eventType: .patronDirective,
             priority: .elevated,
             title: "Orders from Above",
-            briefText: "\(patron.name) is direct:\n\n\"\(directives.randomElement()!)\"",
+            briefText: "\(patron.name) is direct:\n\n\"\(directives.randomElement(using: &rng)!)\"",
             initiatingCharacterId: patron.id,
             initiatingCharacterName: patron.name,
             turnGenerated: game.turnNumber,
@@ -178,7 +187,7 @@ final class EventGenerationService {
                     id: "accept_mission",
                     text: "Accept the assignment with determination",
                     shortText: "Accept",
-                    effects: ["patronFavor": 5]
+                    effects: ["patronFavor": BalanceConfig.acceptDirectiveFavorGain]
                 ),
                 EventResponse(
                     id: "request_resources",
@@ -200,6 +209,9 @@ final class EventGenerationService {
 
     /// Generate a patron summons event (critically low favor)
     func generatePatronSummons(patron: GameCharacter, game: Game) -> DynamicEvent {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let summons = [
             "A stern-faced aide appears at your office door.\n\n\"\(patron.name) demands your presence. Immediately.\"\n\nThe walk to their office feels longer than usual. When you arrive, \(patron.name) does not invite you to sit.",
             "You are intercepted in the corridor by \(patron.name)'s secretary.\n\n\"You will come with me. Now.\"\n\nThe tone brooks no argument. Something is very wrong.",
@@ -212,7 +224,7 @@ final class EventGenerationService {
             eventType: .patronDirective,
             priority: .urgent,
             title: "URGENT: Your Ally Demands Audience",
-            briefText: summons.randomElement()!,
+            briefText: summons.randomElement(using: &rng)!,
             initiatingCharacterId: patron.id,
             initiatingCharacterName: patron.name,
             turnGenerated: game.turnNumber,
@@ -234,7 +246,7 @@ final class EventGenerationService {
                     id: "stall",
                     text: "Try to delay, claiming urgent business",
                     shortText: "Stall",
-                    effects: ["patronFavor": -10]
+                    effects: ["patronFavor": BalanceConfig.summonsStallFavorPenalty]
                 )
             ],
             iconName: "bell.badge.fill",
@@ -246,6 +258,9 @@ final class EventGenerationService {
 
     /// Generate a rival confrontation event
     func generateRivalConfrontation(rival: GameCharacter, game: Game) -> DynamicEvent {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let confrontations = [
             (
                 title: "A Challenge",
@@ -269,7 +284,7 @@ final class EventGenerationService {
             )
         ]
 
-        let selected = confrontations.randomElement()!
+        let selected = confrontations.randomElement(using: &rng)!
 
         eventLogger.info("Generated rival confrontation from \(rival.name)")
 
@@ -305,7 +320,7 @@ final class EventGenerationService {
                     id: "gather_intel",
                     text: "Say nothing but begin gathering information on them",
                     shortText: "Investigate",
-                    effects: ["rivalThreat": -3]
+                    effects: ["rivalThreat": BalanceConfig.gatherIntelThreatReduction]
                 )
             ],
             iconName: "exclamationmark.shield.fill",
@@ -315,6 +330,9 @@ final class EventGenerationService {
 
     /// Generate a rival plot discovery event
     func generateRivalPlot(rival: GameCharacter, game: Game) -> DynamicEvent {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let plots = [
             (
                 title: "A Plot Uncovered",
@@ -333,7 +351,7 @@ final class EventGenerationService {
             )
         ]
 
-        let selected = plots.randomElement()!
+        let selected = plots.randomElement(using: &rng)!
 
         eventLogger.info("Generated rival plot discovery regarding \(rival.name)")
 
@@ -363,7 +381,7 @@ final class EventGenerationService {
                     id: "seek_allies",
                     text: "Reach out to potential allies",
                     shortText: "Seek Allies",
-                    effects: ["eliteLoyalty": 5]
+                    effects: ["eliteLoyalty": BalanceConfig.seekAlliesLoyaltyGain]
                 ),
                 EventResponse(
                     id: "expose_plot",
@@ -381,6 +399,9 @@ final class EventGenerationService {
 
     /// Generate an ally assistance event
     func generateAllyAssistance(ally: GameCharacter, game: Game) -> DynamicEvent {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let assistance = [
             (
                 title: "A Friend's Help",
@@ -399,7 +420,7 @@ final class EventGenerationService {
             )
         ]
 
-        let selected = assistance.randomElement()!
+        let selected = assistance.randomElement(using: &rng)!
 
         eventLogger.info("Generated ally assistance from \(ally.name)")
 
@@ -439,6 +460,9 @@ final class EventGenerationService {
 
     /// Generate an ally request event
     func generateAllyRequest(ally: GameCharacter, game: Game) -> DynamicEvent {
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let requests = [
             (
                 title: "A Favor Asked",
@@ -457,7 +481,7 @@ final class EventGenerationService {
             )
         ]
 
-        let selected = requests.randomElement()!
+        let selected = requests.randomElement(using: &rng)!
 
         eventLogger.info("Generated ally request from \(ally.name)")
 
@@ -487,7 +511,7 @@ final class EventGenerationService {
                     id: "decline_politely",
                     text: "Politely decline, citing other commitments",
                     shortText: "Decline",
-                    effects: ["eliteLoyalty": -5]
+                    effects: ["eliteLoyalty": BalanceConfig.declineAllyLoyaltyPenalty]
                 ),
                 EventResponse(
                     id: "promise_later",
@@ -553,6 +577,9 @@ final class EventGenerationService {
     func shouldTriggerPatronEvent(game: Game, eventType: PatronEventType) -> Bool {
         guard let patron = game.patron, patron.isActive else { return false }
 
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let baseChance: Double
         let threshold: Int
 
@@ -561,27 +588,27 @@ final class EventGenerationService {
             baseChance = GameplayConstants.Patron.baseWarningChance
             threshold = GameplayConstants.Patron.lowFavorThreshold
             guard game.patronFavor < threshold else { return false }
-            let modifier = Double(threshold - game.patronFavor) / 100.0
-            return Double.random(in: 0...1) < (baseChance + modifier)
+            let modifier = Double(threshold - game.patronFavor) / BalanceConfig.patronWarningChanceDivisor
+            return Double.random(in: 0...1, using: &rng) < (baseChance + modifier)
 
         case .opportunity:
             baseChance = GameplayConstants.Patron.baseOpportunityChance
             threshold = GameplayConstants.Patron.highFavorThreshold
             guard game.patronFavor > threshold else { return false }
             let modifier = Double(game.patronFavor - threshold) / 100.0
-            return Double.random(in: 0...1) < (baseChance + modifier)
+            return Double.random(in: 0...1, using: &rng) < (baseChance + modifier)
 
         case .directive:
-            baseChance = 0.20
+            baseChance = BalanceConfig.patronDirectiveBaseChance
             guard game.stability < GameplayConstants.Stability.criticalThreshold else { return false }
             let modifier = Double(GameplayConstants.Stability.criticalThreshold - game.stability) / 100.0
-            return Double.random(in: 0...1) < (baseChance + modifier)
+            return Double.random(in: 0...1, using: &rng) < (baseChance + modifier)
 
         case .summons:
             baseChance = GameplayConstants.Patron.baseSummonsChance
             threshold = GameplayConstants.Patron.criticalFavorThreshold
             guard game.patronFavor < threshold else { return false }
-            return Double.random(in: 0...1) < baseChance
+            return Double.random(in: 0...1, using: &rng) < baseChance
         }
     }
 
@@ -589,19 +616,22 @@ final class EventGenerationService {
     func shouldTriggerRivalEvent(game: Game, eventType: RivalEventType) -> Bool {
         guard let rival = game.primaryRival, rival.isActive else { return false }
 
+        var rng = game.rng
+        defer { game.rng = rng }
+
         let baseChance: Double
 
         switch eventType {
         case .confrontation:
             baseChance = GameplayConstants.Rival.baseConfrontationChance
-            let modifier = Double(game.rivalThreat) / 200.0
-            return Double.random(in: 0...1) < (baseChance + modifier)
+            let modifier = Double(game.rivalThreat) / BalanceConfig.rivalConfrontationThreatDivisor
+            return Double.random(in: 0...1, using: &rng) < (baseChance + modifier)
 
         case .plot:
             baseChance = GameplayConstants.Rival.basePlotChance
             guard game.rivalThreat > GameplayConstants.Rival.highThreatThreshold else { return false }
-            let modifier = Double(game.rivalThreat - GameplayConstants.Rival.highThreatThreshold) / 100.0
-            return Double.random(in: 0...1) < (baseChance + modifier)
+            let modifier = Double(game.rivalThreat - GameplayConstants.Rival.highThreatThreshold) / BalanceConfig.rivalPlotThreatDivisor
+            return Double.random(in: 0...1, using: &rng) < (baseChance + modifier)
         }
     }
 }

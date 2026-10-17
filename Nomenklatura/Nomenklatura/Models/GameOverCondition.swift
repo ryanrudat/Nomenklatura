@@ -415,7 +415,9 @@ class GameOverChecker {
 
         if hostileMilitary.count >= 2 {
             // Coup probability
-            let coupRoll = Int.random(in: 1...100)
+            var rng = game.rng
+            let coupRoll = Int.random(in: 1...100, using: &rng)
+            game.rng = rng
             let coupChance = (100 - game.stability) / 2 + (100 - militaryLoyalty) / 2
             if coupRoll <= coupChance {
                 return createGameOver(

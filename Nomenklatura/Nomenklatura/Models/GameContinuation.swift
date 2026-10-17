@@ -245,7 +245,7 @@ struct RehabilitationEvent: Codable {
     var grudgesAgainst: [String]      // Names for display
 
     /// Generate narrative for rehabilitation
-    static func generateNarrative(turnsImprisoned: Int, reason: String) -> String {
+    static func generateNarrative(turnsImprisoned: Int, reason: String, using rng: inout SeededRNG) -> String {
         let years = turnsImprisoned / 6 + 1
         let narratives = [
             "After \(years) years, the errors in your case have been acknowledged. You return to the Capital, older and wiser, with scores to settle.",
@@ -253,7 +253,7 @@ struct RehabilitationEvent: Codable {
             "\"Mistakes were made.\" With these words, your suffering is dismissed - but your return to power begins.",
             "The Party, in its wisdom, has determined that the charges against you were fabricated. Your name is cleared, though the years cannot be returned."
         ]
-        return narratives.randomElement() ?? narratives[0]
+        return narratives.randomElement(using: &rng) ?? narratives[0]
     }
 }
 

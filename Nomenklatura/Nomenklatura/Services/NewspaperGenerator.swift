@@ -22,11 +22,14 @@ final class NewspaperGenerator {
         // Get world events from game if not provided
         let events = worldEvents ?? game.publicWorldEvents(turns: 1)
 
-        let headline = generateHeadline(for: game, worldEvents: events)
-        let secondaryStories = generateSecondaryStories(for: game, worldEvents: events, count: 2)
-        let characterFate = generateCharacterFateReport(for: game)
-        let international = generateInternationalNews(for: game, worldEvents: events)
-        let propaganda = generatePropaganda(for: game)
+        var rng = game.rng
+        defer { game.rng = rng }
+
+        let headline = generateHeadline(for: game, worldEvents: events, using: &rng)
+        let secondaryStories = generateSecondaryStories(for: game, worldEvents: events, count: 2, using: &rng)
+        let characterFate = generateCharacterFateReport(for: game, using: &rng)
+        let international = generateInternationalNews(for: game, worldEvents: events, using: &rng)
+        let propaganda = generatePropaganda(for: game, using: &rng)
 
         return NewspaperEdition(
             turnNumber: game.turnNumber,
@@ -42,10 +45,10 @@ final class NewspaperGenerator {
 
     // MARK: - Headline Generation
 
-    private func generateHeadline(for game: Game, worldEvents: [WorldEvent]) -> HeadlineStory {
+    private func generateHeadline(for game: Game, worldEvents: [WorldEvent], using rng: inout SeededRNG) -> HeadlineStory {
         // Domestic drama outranks everything — a regime's paper spins last
         // night's arrests before it reports foreign affairs.
-        if let domestic = generateDomesticDramaHeadline(for: game) {
+        if let domestic = generateDomesticDramaHeadline(for: game, using: &rng) {
             return domestic
         }
 
@@ -61,32 +64,32 @@ final class NewspaperGenerator {
 
         // World tension headline when tension is critical (50% chance to allow variety)
         let worldTension = worldTensionValue(for: game)
-        if worldTension > 60, Int.random(in: 1...100) <= 50 {
-            return generateWorldTensionHeadline(tension: worldTension)
+        if worldTension > 60, Int.random(in: 1...100, using: &rng) <= 50 {
+            return generateWorldTensionHeadline(tension: worldTension, using: &rng)
         }
 
         // Check for follow-up headlines referencing past events (20% chance)
-        if Int.random(in: 1...100) <= 20,
-           let followUp = generateFollowUpHeadline(for: game) {
+        if Int.random(in: 1...100, using: &rng) <= 20,
+           let followUp = generateFollowUpHeadline(for: game, using: &rng) {
             return followUp
         }
 
         // Fall back to stat-based generation
-        let category = selectHeadlineCategory(for: game)
+        let category = selectHeadlineCategory(for: game, using: &rng)
 
         switch category {
         case .economic:
-            return generateEconomicHeadline(for: game)
+            return generateEconomicHeadline(for: game, using: &rng)
         case .political:
-            return generatePoliticalHeadline(for: game)
+            return generatePoliticalHeadline(for: game, using: &rng)
         case .military:
-            return generateMilitaryHeadline(for: game)
+            return generateMilitaryHeadline(for: game, using: &rng)
         case .international:
-            return generateInternationalHeadline(for: game)
+            return generateInternationalHeadline(for: game, using: &rng)
         case .domestic:
-            return generateDomesticHeadline(for: game)
+            return generateDomesticHeadline(for: game, using: &rng)
         case .ideological:
-            return generateIdeologicalHeadline(for: game)
+            return generateIdeologicalHeadline(for: game, using: &rng)
         }
     }
 
@@ -95,7 +98,7 @@ final class NewspaperGenerator {
     /// the conspiracy-aftermath flash staged by ConspiracyService. A single
     /// dedupe token in variables prevents the same story running two
     /// mornings straight; nil on quiet mornings.
-    private func generateDomesticDramaHeadline(for game: Game) -> HeadlineStory? {
+    private func generateDomesticDramaHeadline(for game: Game, using rng: inout SeededRNG) -> HeadlineStory? {
         let lastStoryKey = "press_last_domestic_story"
 
         // 1. Conspiracy/coup aftermath — staged by ConspiracyService,
@@ -142,7 +145,7 @@ final class NewspaperGenerator {
             let token = "congress-\(session.sessionNumber)"
             if game.variables[lastStoryKey] != token {
                 game.variables[lastStoryKey] = token
-                return generateCongressHeadline(session: session, game: game)
+                return generateCongressHeadline(session: session, game: game, using: &rng)
             }
         }
 
@@ -242,13 +245,13 @@ final class NewspaperGenerator {
     }
 
     /// Generate a follow-up headline referencing a past event
-    private func generateFollowUpHeadline(for game: Game) -> HeadlineStory? {
+    private func generateFollowUpHeadline(for game: Game, using rng: inout SeededRNG) -> HeadlineStory? {
         // Get significant events from past 2-5 turns (not current turn)
         let pastEvents = game.recentWorldEvents(turns: 5)
             .filter { $0.turnOccurred < game.turnNumber && $0.turnOccurred >= game.turnNumber - 5 }
             .filter { !$0.isClassified && $0.severity >= .moderate }
 
-        guard let pastEvent = pastEvents.randomElement() else { return nil }
+        guard let pastEvent = pastEvents.randomElement(using: &rng) else { return nil }
 
         let countryName = game.country(withId: pastEvent.countryId)?.name ?? "foreign nation"
         let country = game.country(withId: pastEvent.countryId)
@@ -463,7 +466,7 @@ final class NewspaperGenerator {
         }
     }
 
-    private func generateWorldTensionHeadline(tension: Int) -> HeadlineStory {
+    private func generateWorldTensionHeadline(tension: Int, using rng: inout SeededRNG) -> HeadlineStory {
         let tensionLevel: String
         if tension > 85 {
             tensionLevel = "CRITICAL"
@@ -493,7 +496,7 @@ final class NewspaperGenerator {
                 category: .international
             )
         ]
-        return headlines.randomElement() ?? headlines[0]
+        return headlines.randomElement(using: &rng) ?? headlines[0]
     }
 
     /// Format a world event for newspaper presentation (state propaganda spin)
@@ -626,7 +629,7 @@ final class NewspaperGenerator {
         }
     }
 
-    private func selectHeadlineCategory(for game: Game) -> HeadlineCategory {
+    private func selectHeadlineCategory(for game: Game, using rng: inout SeededRNG) -> HeadlineCategory {
         // Weight categories based on game state
         var weights: [(HeadlineCategory, Int)] = []
 
@@ -655,17 +658,17 @@ final class NewspaperGenerator {
         weights.append((.domestic, 15))
         weights.append((.ideological, 10))
 
-        return weightedRandomSelection(from: weights) ?? .domestic
+        return weightedRandomSelection(from: weights, using: &rng) ?? .domestic
     }
 
     // MARK: - Category-Specific Headlines
 
-    private func generateEconomicHeadline(for game: Game) -> HeadlineStory {
+    private func generateEconomicHeadline(for game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         if game.industrialOutput >= 70 {
             return HeadlineStory(
                 headline: "FIVE-YEAR PLAN QUOTAS EXCEEDED",
                 subheadline: "Workers Demonstrate Socialist Spirit",
-                body: "Industrial production has surpassed planned targets by \(Int.random(in: 8...15))%, demonstrating the superiority of socialist planning. Factory committees across the nation report unprecedented worker enthusiasm.",
+                body: "Industrial production has surpassed planned targets by \(Int.random(in: 8...15, using: &rng))%, demonstrating the superiority of socialist planning. Factory committees across the nation report unprecedented worker enthusiasm.",
                 category: .economic
             )
         } else if game.industrialOutput < 40 {
@@ -690,11 +693,11 @@ final class NewspaperGenerator {
                     category: .economic
                 )
             ]
-            return headlines.randomElement() ?? headlines[0]
+            return headlines.randomElement(using: &rng) ?? headlines[0]
         }
     }
 
-    private func generatePoliticalHeadline(for game: Game) -> HeadlineStory {
+    private func generatePoliticalHeadline(for game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         if game.stability >= 70 {
             return HeadlineStory(
                 headline: "PARTY CONGRESS AFFIRMS UNITY",
@@ -724,11 +727,11 @@ final class NewspaperGenerator {
                     category: .political
                 )
             ]
-            return headlines.randomElement() ?? headlines[0]
+            return headlines.randomElement(using: &rng) ?? headlines[0]
         }
     }
 
-    private func generateMilitaryHeadline(for game: Game) -> HeadlineStory {
+    private func generateMilitaryHeadline(for game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         let headlines = [
             HeadlineStory(
                 headline: "ALLIANCE EXERCISES CONCLUDE SUCCESSFULLY",
@@ -749,10 +752,10 @@ final class NewspaperGenerator {
                 category: .military
             )
         ]
-        return headlines.randomElement() ?? headlines[0]
+        return headlines.randomElement(using: &rng) ?? headlines[0]
     }
 
-    private func generateInternationalHeadline(for game: Game) -> HeadlineStory {
+    private func generateInternationalHeadline(for game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         let headlines = [
             HeadlineStory(
                 headline: "WESTERN PROVOCATIONS CONDEMNED",
@@ -773,10 +776,10 @@ final class NewspaperGenerator {
                 category: .international
             )
         ]
-        return headlines.randomElement() ?? headlines[0]
+        return headlines.randomElement(using: &rng) ?? headlines[0]
     }
 
-    private func generateDomesticHeadline(for game: Game) -> HeadlineStory {
+    private func generateDomesticHeadline(for game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         if game.popularSupport >= 60 {
             return HeadlineStory(
                 headline: "LIVING STANDARDS CONTINUE TO RISE",
@@ -799,11 +802,11 @@ final class NewspaperGenerator {
                     category: .domestic
                 )
             ]
-            return headlines.randomElement() ?? headlines[0]
+            return headlines.randomElement(using: &rng) ?? headlines[0]
         }
     }
 
-    private func generateIdeologicalHeadline(for game: Game) -> HeadlineStory {
+    private func generateIdeologicalHeadline(for game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         let headlines = [
             HeadlineStory(
                 headline: "REVOLUTIONARY DOCTRINE STUDY CIRCLES EXPAND",
@@ -824,12 +827,12 @@ final class NewspaperGenerator {
                 category: .ideological
             )
         ]
-        return headlines.randomElement() ?? headlines[0]
+        return headlines.randomElement(using: &rng) ?? headlines[0]
     }
 
     // MARK: - Secondary Stories
 
-    private func generateSecondaryStories(for game: Game, worldEvents: [WorldEvent], count: Int) -> [NewspaperStory] {
+    private func generateSecondaryStories(for game: Game, worldEvents: [WorldEvent], count: Int, using rng: inout SeededRNG) -> [NewspaperStory] {
         var stories: [NewspaperStory] = []
 
         // First, add stories from minor/moderate world events (not the main headline)
@@ -845,7 +848,7 @@ final class NewspaperGenerator {
 
         // Add international situation stories based on diplomatic state
         if stories.count < count {
-            stories.append(contentsOf: generateInternationalSituationStories(for: game, limit: count - stories.count))
+            stories.append(contentsOf: generateInternationalSituationStories(for: game, limit: count - stories.count, using: &rng))
         }
 
         // Fill remaining slots with standard stories
@@ -877,7 +880,7 @@ final class NewspaperGenerator {
             ),
             NewspaperStory(
                 headline: "Cultural Exchange with Fraternal Nations",
-                brief: "Delegation from \(game.alliedCountries.randomElement()?.name ?? "Germany") begins cultural tour of the Socialist Republic.",
+                brief: "Delegation from \(game.alliedCountries.randomElement(using: &rng)?.name ?? "Germany") begins cultural tour of the Socialist Republic.",
                 importance: 2
             ),
             NewspaperStory(
@@ -887,14 +890,14 @@ final class NewspaperGenerator {
             ),
             NewspaperStory(
                 headline: "Sports Team Triumphs",
-                brief: "National hockey team defeats \(game.hostileCountries.randomElement()?.name ?? "capitalist") opponents in international competition.",
+                brief: "National hockey team defeats \(game.hostileCountries.randomElement(using: &rng)?.name ?? "capitalist") opponents in international competition.",
                 importance: 2
             )
         ]
 
         let remainingCount = count - stories.count
         if remainingCount > 0 {
-            stories.append(contentsOf: standardStories.shuffled().prefix(remainingCount))
+            stories.append(contentsOf: standardStories.shuffled(using: &rng).prefix(remainingCount))
         }
 
         return Array(stories.prefix(count))
@@ -969,7 +972,7 @@ final class NewspaperGenerator {
     // MARK: - International Situation Stories
 
     /// Generate secondary stories based on the current diplomatic world state
-    private func generateInternationalSituationStories(for game: Game, limit: Int) -> [NewspaperStory] {
+    private func generateInternationalSituationStories(for game: Game, limit: Int, using rng: inout SeededRNG) -> [NewspaperStory] {
         var stories: [NewspaperStory] = []
         let worldTension = worldTensionValue(for: game)
 
@@ -1016,7 +1019,7 @@ final class NewspaperGenerator {
             let hasHostileAction = pastActions.contains { Self.hostileActionTypes.contains($0.action) }
 
             if hasHostileAction {
-                if let ally = allies.randomElement() {
+                if let ally = allies.randomElement(using: &rng) {
                     stories.append(NewspaperStory(
                         headline: "Bloc Responds to PSR Diplomatic Initiative",
                         brief: "\(ally.name) increases cooperation following the Socialist Republic's firm stance on the international stage.",
@@ -1024,7 +1027,7 @@ final class NewspaperGenerator {
                     ))
                 }
 
-                if let hostile = hostiles.randomElement() {
+                if let hostile = hostiles.randomElement(using: &rng) {
                     stories.append(NewspaperStory(
                         headline: "Western Powers Condemn PSR Actions",
                         brief: "\(hostile.name) and allied nations issue predictable protests against the Socialist Republic's sovereign decisions.",
@@ -1032,7 +1035,7 @@ final class NewspaperGenerator {
                     ))
                 }
             } else {
-                if let ally = allies.randomElement() {
+                if let ally = allies.randomElement(using: &rng) {
                     stories.append(NewspaperStory(
                         headline: "Fraternal Nations Welcome PSR Diplomacy",
                         brief: "\(ally.name) praises the Socialist Republic's constructive engagement on the world stage.",
@@ -1055,14 +1058,14 @@ final class NewspaperGenerator {
 
     // MARK: - Character Fate Reports
 
-    private func generateCharacterFateReport(for game: Game) -> CharacterFateReport? {
+    private func generateCharacterFateReport(for game: Game, using rng: inout SeededRNG) -> CharacterFateReport? {
         // 30% chance of a character fate report
-        guard Int.random(in: 1...100) <= 30 else { return nil }
+        guard Int.random(in: 1...100, using: &rng) <= 30 else { return nil }
 
         let fateTypes: [CharacterFateType] = [
             .promoted, .reassigned, .retired, .underInvestigation, .rehabilitated
         ]
-        guard let fateType = fateTypes.randomElement() else { return nil }
+        guard let fateType = fateTypes.randomElement(using: &rng) else { return nil }
 
         let names = [
             ("Deputy Minister Horvat", "Ministry of Heavy Industry"),
@@ -1072,7 +1075,7 @@ final class NewspaperGenerator {
             ("Director Steinberg", "State Planning Commission")
         ]
 
-        guard let (name, title) = names.randomElement() else { return nil }
+        guard let (name, title) = names.randomElement(using: &rng) else { return nil }
 
         let report: String
         let euphemism: String
@@ -1115,8 +1118,8 @@ final class NewspaperGenerator {
 
     // MARK: - International News
 
-    private func generateInternationalNews(for game: Game, worldEvents: [WorldEvent]) -> String? {
-        guard Int.random(in: 1...100) <= 70 else { return nil }  // Increased chance if we have events
+    private func generateInternationalNews(for game: Game, worldEvents: [WorldEvent], using rng: inout SeededRNG) -> String? {
+        guard Int.random(in: 1...100, using: &rng) <= 70 else { return nil }  // Increased chance if we have events
 
         // First, try to use actual world events for international news
         let internationalEvents = worldEvents
@@ -1132,7 +1135,7 @@ final class NewspaperGenerator {
         }
 
         // Check for diplomatic-state-driven international news
-        if let diplomaticNews = generateDiplomaticInternationalNews(for: game) {
+        if let diplomaticNews = generateDiplomaticInternationalNews(for: game, using: &rng) {
             return diplomaticNews
         }
 
@@ -1150,18 +1153,18 @@ final class NewspaperGenerator {
             "Newly liberated territories look to the Socialist Republic's model for development guidance."
         ]
 
-        return news.randomElement()
+        return news.randomElement(using: &rng)
     }
 
     /// Generate international news driven by the current diplomatic landscape
-    private func generateDiplomaticInternationalNews(for game: Game) -> String? {
+    private func generateDiplomaticInternationalNews(for game: Game, using rng: inout SeededRNG) -> String? {
         var candidates: [String] = []
         let worldTension = worldTensionValue(for: game)
 
         let strainedCountries = game.foreignCountries.filter {
             $0.status == .strained || $0.status == .hostile
         }
-        if let strained = strainedCountries.randomElement() {
+        if let strained = strainedCountries.randomElement(using: &rng) {
             candidates.append("Diplomatic relations with \(strained.name) remain strained. The Foreign Ministry continues efforts to resolve outstanding disputes through principled negotiation.")
         }
 
@@ -1183,7 +1186,7 @@ final class NewspaperGenerator {
             candidates.append("Relations with \(adversary.name) have deteriorated sharply. The aggressive posture of the \(adversary.name) regime necessitates heightened vigilance on all fronts.")
         }
 
-        return candidates.randomElement()
+        return candidates.randomElement(using: &rng)
     }
 
     /// Format a world event as brief international news
@@ -1228,8 +1231,8 @@ final class NewspaperGenerator {
 
     // MARK: - Propaganda Piece
 
-    private func generatePropaganda(for game: Game) -> String? {
-        guard Int.random(in: 1...100) <= 50 else { return nil }
+    private func generatePropaganda(for game: Game, using rng: inout SeededRNG) -> String? {
+        guard Int.random(in: 1...100, using: &rng) <= 50 else { return nil }
 
         let pieces = [
             "\"The Party is the mind, honor, and conscience of our epoch.\" — The Founder",
@@ -1240,24 +1243,24 @@ final class NewspaperGenerator {
             "The future belongs to the working class. Capitalism is doomed to the dustbin of history."
         ]
 
-        return pieces.randomElement()
+        return pieces.randomElement(using: &rng)
     }
 
     // MARK: - People's Congress Headlines
 
     /// Generate headlines for People's Congress sessions
-    func generateCongressHeadline(session: CongressSession, game: Game) -> HeadlineStory {
+    func generateCongressHeadline(session: CongressSession, game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         switch session.currentStatus {
         case .convening:
-            return generateCongressConveningHeadline(session: session, game: game)
+            return generateCongressConveningHeadline(session: session, game: game, using: &rng)
         case .deliberating:
-            return generateCongressDeliberatingHeadline(session: session, game: game)
+            return generateCongressDeliberatingHeadline(session: session, game: game, using: &rng)
         case .voting:
-            return generateCongressVotingHeadline(session: session, game: game)
+            return generateCongressVotingHeadline(session: session, game: game, using: &rng)
         case .concluded:
             return generateCongressConclusionHeadline(session: session, game: game)
         case .scheduled:
-            return generateCongressScheduledHeadline(session: session, game: game)
+            return generateCongressScheduledHeadline(session: session, game: game, using: &rng)
         case .cancelled:
             return HeadlineStory(
                 headline: "CONGRESS SESSION POSTPONED",
@@ -1268,7 +1271,7 @@ final class NewspaperGenerator {
         }
     }
 
-    private func generateCongressConveningHeadline(session: CongressSession, game: Game) -> HeadlineStory {
+    private func generateCongressConveningHeadline(session: CongressSession, game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         let delegateCount = session.delegatesPresent
         let sessionOrdinal = ordinalNumber(session.sessionNumber)
 
@@ -1295,7 +1298,7 @@ final class NewspaperGenerator {
                     category: .political
                 )
             ]
-            return headlines.randomElement() ?? headlines[0]
+            return headlines.randomElement(using: &rng) ?? headlines[0]
 
         case .emergency:
             return HeadlineStory(
@@ -1323,7 +1326,7 @@ final class NewspaperGenerator {
         }
     }
 
-    private func generateCongressDeliberatingHeadline(session: CongressSession, game: Game) -> HeadlineStory {
+    private func generateCongressDeliberatingHeadline(session: CongressSession, game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         // Pick a random focus area based on agenda
         let agendaItems = session.agendaItems
 
@@ -1342,7 +1345,7 @@ final class NewspaperGenerator {
                     category: .political
                 )
             ]
-            return headlines.randomElement() ?? headlines[0]
+            return headlines.randomElement(using: &rng) ?? headlines[0]
         }
 
         let generalHeadlines = [
@@ -1371,10 +1374,10 @@ final class NewspaperGenerator {
                 category: .political
             )
         ]
-        return generalHeadlines.randomElement() ?? generalHeadlines[0]
+        return generalHeadlines.randomElement(using: &rng) ?? generalHeadlines[0]
     }
 
-    private func generateCongressVotingHeadline(session: CongressSession, game: Game) -> HeadlineStory {
+    private func generateCongressVotingHeadline(session: CongressSession, game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         let delegateCount = session.delegatesPresent
 
         let headlines = [
@@ -1397,7 +1400,7 @@ final class NewspaperGenerator {
                 category: .political
             )
         ]
-        return headlines.randomElement() ?? headlines[0]
+        return headlines.randomElement(using: &rng) ?? headlines[0]
     }
 
     private func generateCongressConclusionHeadline(session: CongressSession, game: Game) -> HeadlineStory {
@@ -1427,7 +1430,7 @@ final class NewspaperGenerator {
         return headlines[session.sessionNumber % headlines.count]
     }
 
-    private func generateCongressScheduledHeadline(session: CongressSession, game: Game) -> HeadlineStory {
+    private func generateCongressScheduledHeadline(session: CongressSession, game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         let headlines = [
             HeadlineStory(
                 headline: "PEOPLE'S CONGRESS SESSION ANNOUNCED",
@@ -1448,7 +1451,7 @@ final class NewspaperGenerator {
                 category: .political
             )
         ]
-        return headlines.randomElement() ?? headlines[0]
+        return headlines.randomElement(using: &rng) ?? headlines[0]
     }
 
     /// Helper to generate ordinal numbers
@@ -1825,7 +1828,7 @@ final class NewspaperGenerator {
     /// Returns a weighted random selection from `items`, or nil if the input is empty
     /// or has zero/negative total weight. Content-generation code must never crash
     /// the app — callers are expected to nil-coalesce to a sensible default.
-    private func weightedRandomSelection<T>(from items: [(T, Int)]) -> T? {
+    private func weightedRandomSelection<T>(from items: [(T, Int)], using rng: inout SeededRNG) -> T? {
         guard let fallback = items.first?.0 else {
             #if DEBUG
             print("[NewspaperGenerator] WARNING: weightedRandomSelection called with empty items array")
@@ -1839,7 +1842,7 @@ final class NewspaperGenerator {
             #endif
             return fallback
         }
-        var random = Int.random(in: 0..<totalWeight)
+        var random = Int.random(in: 0..<totalWeight, using: &rng)
 
         for (item, weight) in items {
             random -= weight

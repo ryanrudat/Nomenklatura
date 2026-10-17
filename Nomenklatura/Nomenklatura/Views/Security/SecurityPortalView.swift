@@ -997,11 +997,20 @@ struct SecurityActionCard: View {
     @State private var pendingViaDecree = false
     @State private var selectedTarget: GameCharacter?
     @State private var lastResult: SecurityActionService.ExecutionResult?
+    // Intensified variant opt-in (Tier B merge) — e.g. Enhanced Methods on
+    // conduct_interrogation, Mass Detentions on launch_anti_corruption_campaign.
+    @State private var intensified = false
 
     private let actionService = SecurityActionService.shared
 
     private var decreeAvailable: Bool {
         action.canBeDecree && game.decreeChargesRemaining > 0 && !isOnCooldown
+    }
+
+    /// Success chance shown in previews — includes the intensified bonus when toggled.
+    private var previewSuccessChance: Int {
+        guard intensified, action.hasIntensifiedVariant else { return action.baseSuccessChance }
+        return min(100, max(0, action.baseSuccessChance + action.intensifiedSuccessBonus))
     }
 
     var body: some View {
@@ -1058,9 +1067,9 @@ struct SecurityActionCard: View {
                         }
                     } else {
                         VStack {
-                            Text("\(action.baseSuccessChance)%")
+                            Text("\(previewSuccessChance)%")
                                 .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(theme.inkBlack)
+                                .foregroundColor(intensified && action.hasIntensifiedVariant ? theme.sovietRed : theme.inkBlack)
                             Text("base")
                                 .font(.system(size: 8))
                                 .foregroundColor(theme.inkGray)
@@ -1081,6 +1090,26 @@ struct SecurityActionCard: View {
             }
             .buttonStyle(.plain)
             .disabled(isOnCooldown)
+
+            // Intensified variant toggle — opt into the harsher effect profile.
+            // Success chance rises; the political fallout on both outcomes is worse.
+            if let intensifiedLabel = action.intensifiedLabel {
+                Toggle(isOn: $intensified) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(intensifiedLabel.uppercased())
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1)
+                            .foregroundColor(intensified ? theme.sovietRed : theme.inkBlack)
+
+                        Text("+\(action.intensifiedSuccessBonus)% success — harsher methods, harsher fallout")
+                            .font(.system(size: 9))
+                            .foregroundColor(theme.inkGray)
+                    }
+                }
+                .toggleStyle(SwitchToggleStyle(tint: theme.sovietRed))
+                .disabled(isOnCooldown)
+                .padding(.horizontal, 12)
+            }
 
             // Secondary Chairman's Decree button — bypass Standing Committee at steep cost.
             // Only surfaces on actions flagged canBeDecree AND when player has charges.
@@ -1166,9 +1195,11 @@ struct SecurityActionCard: View {
         }
         .sheet(isPresented: $showingConfirmation) {
             ActionConfirmationSheet(
-                title: action.name,
+                title: intensified && action.hasIntensifiedVariant
+                    ? "\(action.name) — \(action.intensifiedLabel ?? "")"
+                    : action.name,
                 description: action.detailedDescription,
-                successChance: action.baseSuccessChance,
+                successChance: previewSuccessChance,
                 riskLevel: action.riskLevel.displayName,
                 riskColor: riskColor(action.riskLevel),
                 accentColor: theme.sovietRed,
@@ -1235,7 +1266,8 @@ struct SecurityActionCard: View {
             targetFaction: nil,
             for: game,
             modelContext: modelContext,
-            viaDecree: pendingViaDecree
+            viaDecree: pendingViaDecree,
+            intensified: intensified && action.hasIntensifiedVariant
         )
         selectedTarget = nil
         pendingViaDecree = false

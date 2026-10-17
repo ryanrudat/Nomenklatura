@@ -760,32 +760,6 @@ struct ForeignAgentStatus: Sendable {
         return ForeignAgentStatus()
     }
 
-    /// Create a new foreign agent
-    static func newAgent(
-        foreignPower: String,
-        recruitedTurn: Int,
-        tradecraft: Int = 50
-    ) -> ForeignAgentStatus {
-        return ForeignAgentStatus(
-            isForeignAgent: true,
-            foreignPower: foreignPower,
-            recruitedTurn: recruitedTurn,
-            handler: generateHandlerName(),
-            tradecraft: tradecraft
-        )
-    }
-
-    /// Generate a random handler codename
-    private static func generateHandlerName() -> String {
-        let codeNames = [
-            "CARDINAL", "BISHOP", "KNIGHT", "ROOK",
-            "FALCON", "EAGLE", "SPARROW", "HAWK",
-            "WINTER", "FROST", "SHADOW", "GHOST",
-            "PHOENIX", "MERCURY", "SATURN", "MARS"
-        ]
-        return codeNames.randomElement() ?? "UNKNOWN"
-    }
-
     /// Overall detection risk combining multiple factors
     var detectionRisk: Int {
         guard isForeignAgent else { return 0 }

@@ -112,11 +112,11 @@ final class AmbientActivityService {
             weights.append((.networking, 20))
             weights.append((.secretMeeting, 15))
         }
-        if needs.power < 40 {
+        if needs.power < BalanceConfig.npcLowPowerNeedThreshold {
             weights.append((.politicalManeuvering, 20))
             weights.append((.meeting, 15))
         }
-        if needs.recognition < 40 {
+        if needs.recognition < BalanceConfig.npcLowRecognitionNeedThreshold {
             weights.append((.socializing, 20))
             weights.append((.working, 15))
         }
@@ -335,7 +335,7 @@ final class AmbientActivityService {
             return .hidden
 
         case .politicalManeuvering:
-            return character.disposition >= 40 ? .hinted : .hidden
+            return character.disposition >= BalanceConfig.maneuveringHintDispositionThreshold ? .hinted : .hidden
 
         case .working, .meeting, .socializing, .ideologicalStudy, .factionMeeting:
             return .visible
@@ -374,9 +374,9 @@ final class AmbientActivityService {
             case .visible:
                 return true
             case .hinted:
-                return observerDisposition >= 50
+                return observerDisposition >= BalanceConfig.hintedActivityVisibilityDisposition
             case .hidden:
-                return observerDisposition >= 80
+                return observerDisposition >= BalanceConfig.hiddenActivityVisibilityDisposition
             }
         }
 

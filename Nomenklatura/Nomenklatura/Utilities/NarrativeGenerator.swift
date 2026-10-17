@@ -18,7 +18,8 @@ class NarrativeGenerator {
     func generateCharacterReaction(
         character: GameCharacter,
         situation: ReactionSituation,
-        playerChoice: String? = nil
+        playerChoice: String? = nil,
+        using rng: inout SeededRNG
     ) -> String {
         let personality = character.personality
         let disposition = character.disposition
@@ -27,7 +28,7 @@ class NarrativeGenerator {
         let reactions = getReactionsForSituation(situation, personality: personality, disposition: disposition)
 
         // Select and personalize based on character traits
-        let selectedReaction = reactions.randomElement() ?? ""
+        let selectedReaction = reactions.randomElement(using: &rng) ?? ""
         return personalizeReaction(selectedReaction, character: character)
     }
 
@@ -179,17 +180,18 @@ class NarrativeGenerator {
 
     /// Generate atmospheric description based on game state
     func generateAtmosphere(for phase: NarrativePhase, game: Game) -> String {
+        var rng = game.rng
         switch phase {
         case .briefing:
-            return generateBriefingAtmosphere(game: game)
+            return generateBriefingAtmosphere(game: game, using: &rng)
         case .personalAction:
-            return generatePersonalActionAtmosphere(game: game)
+            return generatePersonalActionAtmosphere(game: game, using: &rng)
         case .outcome:
             return generateOutcomeAtmosphere(game: game)
         }
     }
 
-    private func generateBriefingAtmosphere(game: Game) -> String {
+    private func generateBriefingAtmosphere(game: Game, using rng: inout SeededRNG) -> String {
         let timeDescriptions: [String]
         // Pseudo time of day, confined to working hours (8:00-19:00) so a
         // briefing never opens at dead of night. Turn 1 lands on 8:00 —
@@ -216,7 +218,7 @@ class NarrativeGenerator {
             ]
         }
 
-        var atmosphere = timeDescriptions.randomElement() ?? ""
+        var atmosphere = timeDescriptions.randomElement(using: &rng) ?? ""
 
         // Add tension based on stability
         if game.stability < 30 {
@@ -225,7 +227,7 @@ class NarrativeGenerator {
                 " Rumors swirl through the corridors.",
                 " Everyone speaks in hushed voices today."
             ]
-            atmosphere += tensionTexts.randomElement() ?? ""
+            atmosphere += tensionTexts.randomElement(using: &rng) ?? ""
         }
 
         // Add mood based on player standing
@@ -235,20 +237,20 @@ class NarrativeGenerator {
                 " Your office feels smaller, more isolated.",
                 " The weight of scrutiny presses down."
             ]
-            atmosphere += worryTexts.randomElement() ?? ""
+            atmosphere += worryTexts.randomElement(using: &rng) ?? ""
         } else if game.standing > 70 {
             let confidenceTexts = [
                 " People step aside as you pass.",
                 " Your name carries weight in these halls.",
                 " Even senior officials nod respectfully."
             ]
-            atmosphere += confidenceTexts.randomElement() ?? ""
+            atmosphere += confidenceTexts.randomElement(using: &rng) ?? ""
         }
 
         return atmosphere
     }
 
-    private func generatePersonalActionAtmosphere(game: Game) -> String {
+    private func generatePersonalActionAtmosphere(game: Game, using rng: inout SeededRNG) -> String {
         let baseTexts = [
             "The corridors of power never truly sleep.",
             "In the shadows of the apparatus, deals are made.",
@@ -257,7 +259,7 @@ class NarrativeGenerator {
             "Here, away from official business, the real work begins."
         ]
 
-        var atmosphere = baseTexts.randomElement() ?? ""
+        var atmosphere = baseTexts.randomElement(using: &rng) ?? ""
 
         // Modify based on rival threat
         if game.rivalThreat >= 70 {
@@ -266,7 +268,7 @@ class NarrativeGenerator {
                 " Your rivals circle like wolves sensing weakness.",
                 " Trust no one. Not tonight."
             ]
-            atmosphere += dangerTexts.randomElement() ?? ""
+            atmosphere += dangerTexts.randomElement(using: &rng) ?? ""
         }
 
         // Modify based on patron favor
@@ -276,7 +278,7 @@ class NarrativeGenerator {
                 " Without allies, the darkness feels deeper.",
                 " You are alone in this."
             ]
-            atmosphere += isolationTexts.randomElement() ?? ""
+            atmosphere += isolationTexts.randomElement(using: &rng) ?? ""
         }
 
         return atmosphere
@@ -350,7 +352,8 @@ class NarrativeGenerator {
         ]
 
         if let texts = flavorTexts[actionId] {
-            return texts.randomElement() ?? ""
+            var rng = game.rng
+            return texts.randomElement(using: &rng) ?? ""
         }
 
         // Generic fallbacks by category
@@ -388,7 +391,8 @@ class NarrativeGenerator {
             descriptions.append("Abroad, your nation's influence grows. Diplomats speak your name with respect.")
         }
 
-        return descriptions.randomElement()
+        var rng = game.rng
+        return descriptions.randomElement(using: &rng)
     }
 
     /// Get a narrative description of the player's personal situation
@@ -414,7 +418,8 @@ class NarrativeGenerator {
             descriptions.append("Your web of contacts spans the apparatus. Little happens without word reaching you.")
         }
 
-        return descriptions.randomElement()
+        var rng = game.rng
+        return descriptions.randomElement(using: &rng)
     }
 }
 

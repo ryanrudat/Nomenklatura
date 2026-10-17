@@ -1,0 +1,123 @@
+//
+//  SimulationBalanceTests.swift
+//  NomenklaturaTests
+//
+//  Full-game balance assertions on top of SimulationHarness. Every test
+//  plays complete games through the real TurnCoordinator/GameEngine path
+//  with AI off and a pinned seed, then asserts on the resulting stat
+//  trajectories. Trajectories are printed as CSV evidence — when an
+//  assertion here fails, the engine is misbehaving; fix the engine,
+//  don't loosen the assertion.
+//
+
+import XCTest
+import SwiftData
+@testable import Nomenklatura
+
+@MainActor
+final class SimulationBalanceTests: XCTestCase {
+
+    private func dump(_ result: SimulationResult) {
+        print("=== sim strategy=\(result.strategyName) seed=\(result.seed) turns=\(result.turnsPlayed) end=\(result.endReason ?? "survived") status=\(result.endStatus ?? "-") ===")
+        print(result.csv())
+    }
+
+    // MARK: - Determinism
+
+    /// Same seed + same strategy twice → bit-identical stat trajectories.
+    /// This is the contract everything else in the harness rests on.
+    func testFullGameDeterminism() async throws {
+        let first = try await SimulationRunner().run(seed: 42, strategy: GreedyStrategy(), maxTurns: 25)
+        let second = try await SimulationRunner().run(seed: 42, strategy: GreedyStrategy(), maxTurns: 25)
+
+        XCTAssertEqual(first.turnsPlayed, second.turnsPlayed, "run length diverged")
+        XCTAssertEqual(first.endReason, second.endReason, "end reason diverged")
+        for stat in SimulationRunner.trackedStats {
+            XCTAssertEqual(first.curves[stat], second.curves[stat], "trajectory diverged for \(stat)")
+        }
+        if first.curves != second.curves {
+            dump(first)
+            dump(second)
+        }
+    }
+
+    /// Different seeds must actually produce different games — otherwise the
+    /// seed isn't reaching the simulation and determinism is vacuous.
+    func testSeedsProduceDistinctRuns() async throws {
+        let a = try await SimulationRunner().run(seed: 1, strategy: RandomStrategy(), maxTurns: 15)
+        let b = try await SimulationRunner().run(seed: 2, strategy: RandomStrategy(), maxTurns: 15)
+        XCTAssertNotEqual(a.curves, b.curves, "seeds 1 and 2 produced identical games — seed plumbing is broken")
+    }
+
+    // MARK: - Invariants
+
+    /// Every tracked stat stays clamped to 0...100 across a full active game.
+    func testStatsStayClampedOverFullGame() async throws {
+        let result = try await SimulationRunner().run(seed: 7, strategy: RandomStrategy(), maxTurns: 40)
+        for (stat, curve) in result.curves {
+            for (i, value) in curve.enumerated() {
+                XCTAssertTrue((0...100).contains(value), "\(stat) left 0...100 on turn \(i + 1): \(value)")
+            }
+        }
+        dump(result)
+    }
+
+    /// Multiple seeds, active random play: full games complete without
+    /// crashing, and flailing isn't instant death (every seed clears turn 5).
+    func testRandomPlayAcrossSeeds() async throws {
+        for seed: UInt64 in [7, 11, 23, 31] {
+            let result = try await SimulationRunner().run(seed: seed, strategy: RandomStrategy(), maxTurns: 40)
+            XCTAssertGreaterThan(result.turnsPlayed, 5, "seed \(seed): game over by turn \(result.turnsPlayed) — flailing shouldn't be near-instant death")
+            dump(result)
+        }
+    }
+
+    // MARK: - Balance shape
+
+    /// The passive-collapse baseline: a Chairman who signs nothing and orders
+    /// nothing. The design intent is decline — not instant death, not
+    /// comfortable coasting. Tuned window (2026-07 survival-arc pass):
+    /// death lands in turns 12...22 on both pinned seeds.
+    func testPassiveCollapseBaseline() async throws {
+        for seed: UInt64 in [42, 99] {
+            let result = try await SimulationRunner().run(seed: seed, strategy: DoNothingStrategy(), maxTurns: 60)
+            dump(result)
+
+            XCTAssertFalse(
+                result.survivedToEnd,
+                "seed \(seed): do-nothing survived all 60 turns — total neglect must eventually end the game"
+            )
+            XCTAssertGreaterThanOrEqual(result.turnsPlayed, 12, "seed \(seed): do-nothing died turn \(result.turnsPlayed) — collapse too fast to teach the player (window 12...22)")
+            XCTAssertLessThanOrEqual(result.turnsPlayed, 22, "seed \(seed): do-nothing lasted \(result.turnsPlayed) turns — neglect is too comfortable (window 12...22)")
+        }
+    }
+
+    /// A competent player proxy must reach the Survival-victory horizon
+    /// (turn 40). Greedy counters rival moves, tends the patron, keeps its
+    /// network shield up, and de-escalates flashpoints — it should live to
+    /// see the retirement offer even if a late-game loss eventually lands.
+    func testGreedySurvivalWindow() async throws {
+        let result = try await SimulationRunner().run(seed: 99, strategy: GreedyStrategy(), maxTurns: 60)
+        dump(result)
+
+        XCTAssertGreaterThanOrEqual(
+            result.turnsPlayed, 40,
+            "greedy reached only turn \(result.turnsPlayed) — a competent player must reach the survival horizon (40+)"
+        )
+    }
+
+    /// Engaged play must outlast catatonia. If random flailing dies faster
+    /// than doing literally nothing, action costs outweigh action value and
+    /// the game punishes participation.
+    func testEngagementOutlastsNeglect() async throws {
+        let passive = try await SimulationRunner().run(seed: 99, strategy: DoNothingStrategy(), maxTurns: 60)
+        let greedy = try await SimulationRunner().run(seed: 99, strategy: GreedyStrategy(), maxTurns: 60)
+        dump(passive)
+        dump(greedy)
+
+        XCTAssertGreaterThanOrEqual(
+            greedy.turnsPlayed, passive.turnsPlayed,
+            "greedy play (\(greedy.turnsPlayed) turns) died before do-nothing (\(passive.turnsPlayed) turns) — engagement is net-negative"
+        )
+    }
+}

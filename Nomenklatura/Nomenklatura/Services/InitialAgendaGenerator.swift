@@ -14,21 +14,23 @@ final class InitialAgendaGenerator {
 
     /// Generate initial agenda items for the Standing Committee at game start
     func generateInitialAgenda(for committee: StandingCommittee, game: Game) {
+        var rng = game.rng
+        defer { game.rng = rng }
         var agenda: [CommitteeAgendaItem] = []
 
         // Always include 1 personnel item (appointment to watch)
-        agenda.append(generatePersonnelItem(game: game))
+        agenda.append(generatePersonnelItem(game: game, using: &rng))
 
         // Add 1-2 policy/economic items
-        agenda.append(generatePolicyItem(game: game))
+        agenda.append(generatePolicyItem(game: game, using: &rng))
 
-        if Bool.random() {
-            agenda.append(generateEconomicItem(game: game))
+        if Bool.random(using: &rng) {
+            agenda.append(generateEconomicItem(game: game, using: &rng))
         }
 
         // Maybe add a foreign policy item based on international standing
-        if game.internationalStanding < 50 || Bool.random() {
-            agenda.append(generateForeignItem(game: game))
+        if game.internationalStanding < 50 || Bool.random(using: &rng) {
+            agenda.append(generateForeignItem(game: game, using: &rng))
         }
 
         committee.pendingAgenda = agenda
@@ -36,7 +38,7 @@ final class InitialAgendaGenerator {
 
     // MARK: - Item Generators
 
-    private func generatePersonnelItem(game: Game) -> CommitteeAgendaItem {
+    private func generatePersonnelItem(game: Game, using rng: inout SeededRNG) -> CommitteeAgendaItem {
         let personnelItems: [(title: String, description: String, priority: CommitteeAgendaItem.AgendaPriority)] = [
             (
                 "Provincial Committee Appointments",
@@ -65,12 +67,12 @@ final class InitialAgendaGenerator {
             )
         ]
 
-        let selected = personnelItems.randomElement()!
+        let selected = personnelItems.randomElement(using: &rng)!
 
         // Pick a sponsor from the committee
         let sponsorId = game.characters
             .filter { $0.isAlive && ($0.positionIndex ?? 0) >= 6 }
-            .randomElement()?.templateId
+            .randomElement(using: &rng)?.templateId
 
         return CommitteeAgendaItem(
             title: selected.title,
@@ -82,7 +84,7 @@ final class InitialAgendaGenerator {
         )
     }
 
-    private func generatePolicyItem(game: Game) -> CommitteeAgendaItem {
+    private func generatePolicyItem(game: Game, using rng: inout SeededRNG) -> CommitteeAgendaItem {
         let policyItems: [(title: String, description: String, priority: CommitteeAgendaItem.AgendaPriority)] = [
             (
                 "Media Guidelines Review",
@@ -111,11 +113,11 @@ final class InitialAgendaGenerator {
             )
         ]
 
-        let selected = policyItems.randomElement()!
+        let selected = policyItems.randomElement(using: &rng)!
 
         let sponsorId = game.characters
             .filter { $0.isAlive && ($0.positionIndex ?? 0) >= 5 }
-            .randomElement()?.templateId
+            .randomElement(using: &rng)?.templateId
 
         return CommitteeAgendaItem(
             title: selected.title,
@@ -127,7 +129,7 @@ final class InitialAgendaGenerator {
         )
     }
 
-    private func generateEconomicItem(game: Game) -> CommitteeAgendaItem {
+    private func generateEconomicItem(game: Game, using rng: inout SeededRNG) -> CommitteeAgendaItem {
         let economicItems: [(title: String, description: String, priority: CommitteeAgendaItem.AgendaPriority)] = [
             (
                 "Five-Year Plan Targets",
@@ -156,11 +158,11 @@ final class InitialAgendaGenerator {
             )
         ]
 
-        let selected = economicItems.randomElement()!
+        let selected = economicItems.randomElement(using: &rng)!
 
         let sponsorId = game.characters
             .filter { $0.isAlive && ($0.factionId == "reformists" || $0.factionId == "youth_league") }
-            .randomElement()?.templateId
+            .randomElement(using: &rng)?.templateId
 
         return CommitteeAgendaItem(
             title: selected.title,
@@ -172,7 +174,7 @@ final class InitialAgendaGenerator {
         )
     }
 
-    private func generateForeignItem(game: Game) -> CommitteeAgendaItem {
+    private func generateForeignItem(game: Game, using rng: inout SeededRNG) -> CommitteeAgendaItem {
         let foreignItems: [(title: String, description: String, priority: CommitteeAgendaItem.AgendaPriority)] = [
             (
                 "Western Trade Relations",
@@ -201,11 +203,11 @@ final class InitialAgendaGenerator {
             )
         ]
 
-        let selected = foreignItems.randomElement()!
+        let selected = foreignItems.randomElement(using: &rng)!
 
         let sponsorId = game.characters
             .filter { $0.isAlive && ($0.positionIndex ?? 0) >= 6 }
-            .randomElement()?.templateId
+            .randomElement(using: &rng)?.templateId
 
         return CommitteeAgendaItem(
             title: selected.title,

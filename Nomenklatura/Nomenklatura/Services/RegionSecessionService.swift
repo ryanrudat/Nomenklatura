@@ -57,11 +57,11 @@ class RegionSecessionService {
 
         // Determine appropriate status
         let newStatus: RegionStatus
-        if instabilityScore >= 80 {
+        if instabilityScore >= BalanceConfig.regionRebellionInstabilityThreshold {
             newStatus = .rebellion
-        } else if instabilityScore >= 60 {
+        } else if instabilityScore >= BalanceConfig.regionCrisisInstabilityThreshold {
             newStatus = .crisis
-        } else if instabilityScore >= 40 {
+        } else if instabilityScore >= BalanceConfig.regionUnrestInstabilityThreshold {
             newStatus = .unrest
         } else {
             newStatus = .stable
@@ -90,20 +90,20 @@ class RegionSecessionService {
         var score = 0
 
         // Base from autonomy desire
-        score += region.autonomyDesire / 2
+        score += region.autonomyDesire / BalanceConfig.autonomyDesireInstabilityDivisor
 
         // Party control (inverted - low control = high instability)
-        score += (100 - region.partyControl) / 3
+        score += (100 - region.partyControl) / BalanceConfig.controlLoyaltyInstabilityDivisor
 
         // Popular loyalty (inverted)
         score += (100 - region.popularLoyalty) / 3
 
         // Military presence stabilizes
-        score -= region.militaryPresence / 4
+        score -= region.militaryPresence / BalanceConfig.militaryPresenceInstabilityDivisor
 
         // National factors
-        if game.stability < 30 {
-            score += 20
+        if game.stability < BalanceConfig.nationalCrisisStabilityThreshold {
+            score += BalanceConfig.nationalCrisisInstabilityPenalty
         } else if game.stability < 50 {
             score += 10
         }
@@ -117,7 +117,7 @@ class RegionSecessionService {
         }
 
         // Historical grievances
-        score += region.historicalGrievances.count * 3
+        score += region.historicalGrievances.count * BalanceConfig.grievanceInstabilityWeight
 
         // Governor effects
         if let governor = region.governor {
@@ -144,15 +144,15 @@ class RegionSecessionService {
         // NOTE: This is the sole stability penalty for 3+ crisis regions.
         // EconomyService.calculateAggregateRegionalEffects() handles only the
         // eliteLoyalty penalty and flag for the same condition, to avoid double-penalizing.
-        if crisisRegions.count >= 3 {
-            game.applyStat("stability", change: -5)
+        if crisisRegions.count >= BalanceConfig.widespreadCrisisRegionCount {
+            game.applyStat("stability", change: BalanceConfig.widespreadCrisisStabilityDrain)
         }
 
         // Multiple rebellions inspire others
         if rebellingRegions.count >= 2 {
             for region in game.regions where region.status.severity < 3 {
                 if region.hasDistinctCulture || region.autonomyDesire > 50 {
-                    region.autonomyDesire = min(100, region.autonomyDesire + 5)
+                    region.autonomyDesire = min(100, region.autonomyDesire + BalanceConfig.rebellionContagionAutonomyGain)
                 }
             }
         }
@@ -167,8 +167,8 @@ class RegionSecessionService {
 
             for region in game.regions where region.canSecede && region.status != .seceded {
                 // Cascade effect is proportional to cultural similarity
-                let cascadeMultiplier = region.hasDistinctCulture ? 1.5 : 1.0
-                region.secessionProgress = min(100, region.secessionProgress + Int(5.0 * cascadeMultiplier))
+                let cascadeMultiplier = region.hasDistinctCulture ? BalanceConfig.distinctCultureCascadeMultiplier : 1.0
+                region.secessionProgress = min(100, region.secessionProgress + Int(BalanceConfig.secessionCascadeProgressGain * cascadeMultiplier))
                 region.autonomyDesire = min(100, region.autonomyDesire + Int(8.0 * cascadeMultiplier))
             }
         }
@@ -284,7 +284,8 @@ class RegionSecessionService {
             turn: game.turnNumber,
             loyaltyToPlayer: loyaltyToPlayer,
             competence: competence,
-            isPlayerAppointed: true
+            isPlayerAppointed: true,
+            using: &rng
         )
 
         // Loyalist appointments may anger locals
@@ -310,10 +311,10 @@ class RegionSecessionService {
         if secededRegions.contains(where: { $0.type == .capital }) {
             game.variables["game_over_reason"] = "capital_seceded"
             game.variables["game_over_turn"] = String(game.turnNumber)
-        } else if secededRegions.count >= 3 {
+        } else if secededRegions.count >= BalanceConfig.territorialCollapseRegions {
             game.variables["game_over_reason"] = "territorial_disintegration"
             game.variables["game_over_turn"] = String(game.turnNumber)
-        } else if lostEconomy >= 40 {
+        } else if lostEconomy >= BalanceConfig.secessionEconomicCollapseThreshold {
             game.variables["game_over_reason"] = "economic_collapse_secession"
             game.variables["game_over_turn"] = String(game.turnNumber)
         }
@@ -327,13 +328,13 @@ class RegionSecessionService {
             let penalizedLevel = game.intVariable("territorial_shock_level")
             if secededRegions.count > penalizedLevel {
                 // New territory just fell — discrete shock.
-                game.applyStat("stability", change: -12)
+                game.applyStat("stability", change: BalanceConfig.newSecessionStabilityShock)
                 game.applyStat("patronFavor", change: -10)
                 game.applyStat("worldTension", change: 15)
                 game.setIntVariable("territorial_shock_level", secededRegions.count)
             } else {
                 // Ongoing fragmentation — recurring but recoverable pressure.
-                game.applyStat("stability", change: -3)
+                game.applyStat("stability", change: BalanceConfig.ongoingFragmentationStabilityDrain)
                 game.applyStat("patronFavor", change: -2)
             }
         }
@@ -357,7 +358,7 @@ class RegionSecessionService {
             // Per-region cooldown: skip if this region had an event within last 3 turns
             let cooldownKey = "regional_event_cooldown_\(region.regionId)"
             let lastEventTurn = game.intVariable(cooldownKey)
-            if lastEventTurn > 0 && (game.turnNumber - lastEventTurn) < 3 {
+            if lastEventTurn > 0 && (game.turnNumber - lastEventTurn) < BalanceConfig.regionalEventCooldownTurns {
                 continue
             }
 
@@ -414,7 +415,7 @@ class RegionSecessionService {
             chance += 10
         }
 
-        return min(60, chance)
+        return min(BalanceConfig.regionalEventChanceCap, chance)
     }
 
     private func generateEvent(for region: Region, game: Game, using rng: inout SeededRNG) -> RegionalCrisisEvent? {
@@ -453,7 +454,8 @@ class RegionSecessionService {
         var roll = Int.random(in: 1...totalWeight, using: &rng)
         var selectedType: RegionEventType = .demonstration
 
-        for (type, weight) in weights {
+        for type in RegionEventType.allCases {
+            guard let weight = weights[type] else { continue }
             roll -= weight
             if roll <= 0 {
                 selectedType = type

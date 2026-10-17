@@ -96,7 +96,8 @@ struct PendingProject: Codable, Identifiable {
         initiatingScenarioId: String? = nil,
         completionEffects: [String: Int] = [:],
         completionNarrative: String? = nil,
-        keywords: [String] = []
+        keywords: [String] = [],
+        using rng: inout SeededRNG
     ) {
         self.id = UUID()
         self.projectType = projectType
@@ -105,7 +106,7 @@ struct PendingProject: Codable, Identifiable {
         self.startTurn = startTurn
 
         // Calculate target completion turn
-        let duration = durationTurns ?? Int.random(in: projectType.defaultDurationRange)
+        let duration = durationTurns ?? Int.random(in: projectType.defaultDurationRange, using: &rng)
         self.targetCompletionTurn = startTurn + duration
 
         self.currentProgress = 0
@@ -197,67 +198,4 @@ struct ProjectProgressUpdate: Codable {
     let turn: Int
     let message: String
     let progressChange: Int  // +/- percentage points
-}
-
-// MARK: - Project Creation Helpers
-
-extension PendingProject {
-    /// Create a construction project
-    static func construction(
-        title: String,
-        description: String,
-        startTurn: Int,
-        completionEffects: [String: Int] = [:],
-        keywords: [String] = []
-    ) -> PendingProject {
-        PendingProject(
-            projectType: .construction,
-            title: title,
-            description: description,
-            startTurn: startTurn,
-            completionEffects: completionEffects,
-            keywords: ["construction"] + keywords
-        )
-    }
-
-    /// Create a reform project
-    static func reform(
-        title: String,
-        description: String,
-        startTurn: Int,
-        completionEffects: [String: Int] = [:],
-        keywords: [String] = []
-    ) -> PendingProject {
-        PendingProject(
-            projectType: .reform,
-            title: title,
-            description: description,
-            startTurn: startTurn,
-            completionEffects: completionEffects,
-            keywords: ["reform", "policy"] + keywords
-        )
-    }
-
-    /// Create an investigation project
-    static func investigation(
-        title: String,
-        description: String,
-        startTurn: Int,
-        targetName: String? = nil,
-        keywords: [String] = []
-    ) -> PendingProject {
-        var allKeywords = ["investigation", "security"]
-        if let target = targetName {
-            allKeywords.append(target.lowercased())
-        }
-        allKeywords.append(contentsOf: keywords)
-
-        return PendingProject(
-            projectType: .investigation,
-            title: title,
-            description: description,
-            startTurn: startTurn,
-            keywords: allKeywords
-        )
-    }
 }

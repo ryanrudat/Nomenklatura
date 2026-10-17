@@ -25,9 +25,9 @@ class NPCLifeEventsService {
 
     /// Network thresholds for layered visibility
     private struct VisibilityThresholds {
-        static let rumor = 30    // "Whispers suggest..."
-        static let intel = 50    // "Your sources report..."
-        static let secret = 70   // Hidden plots revealed
+        static let rumor = BalanceConfig.networkVisibilityRumorThreshold    // "Whispers suggest..."
+        static let intel = BalanceConfig.networkVisibilityIntelThreshold    // "Your sources report..."
+        static let secret = BalanceConfig.networkVisibilitySecretThreshold   // Hidden plots revealed
     }
 
     // MARK: - Main Processing
@@ -40,7 +40,7 @@ class NPCLifeEventsService {
         var results: [NPCLifeEventResult] = []
 
         // Only process after early game protection
-        guard game.turnNumber > 3 else { return [] }
+        guard game.turnNumber > BalanceConfig.lifeEventsGracePeriodTurns else { return [] }
 
         // Process each active character
         for character in game.characters where character.isActive {
@@ -62,7 +62,7 @@ class NPCLifeEventsService {
         }
 
         // Limit to prevent spam (1-2 per turn as per plan)
-        return Array(results.prefix(2))
+        return Array(results.prefix(BalanceConfig.maxVisibleLifeEventsPerTurn))
     }
 
     /// Determines if the player should see this event based on Network stat
@@ -133,13 +133,13 @@ class NPCLifeEventsService {
         var chance = 0 // Base chance
 
         // Personality: Paranoid characters under stress
-        if character.personalityParanoid > 60 {
+        if character.personalityParanoid > BalanceConfig.paranoidHealthRiskThreshold {
             chance += 2
         }
 
         // Status: Under investigation dramatically increases risk
         if character.currentStatus == .underInvestigation {
-            chance += 4
+            chance += BalanceConfig.healthCrisisInvestigationChanceBonus
         }
 
         // Needs: Low security need (constant fear)
@@ -162,7 +162,7 @@ class NPCLifeEventsService {
         // Determine severity
         let severity = Int.random(in: 1...100, using: &rng)
 
-        if severity <= 8 {
+        if severity <= BalanceConfig.healthCrisisFatalPercent {
             // Fatal heart attack (8% of health events)
             return NPCLifeEventResult(
                 character: character,
@@ -173,7 +173,7 @@ class NPCLifeEventsService {
                 severity: .fatal,
                 affectsStatus: .dead
             )
-        } else if severity <= 35 {
+        } else if severity <= BalanceConfig.healthCrisisSeriousIllnessPercent {
             // Serious illness, hospitalized
             return NPCLifeEventResult(
                 character: character,
@@ -203,8 +203,8 @@ class NPCLifeEventsService {
         var chance = 0
 
         // Personality: Corrupt characters attract scandal
-        if character.personalityCorrupt > 70 {
-            chance += 4
+        if character.personalityCorrupt > BalanceConfig.highCorruptionScandalThreshold {
+            chance += BalanceConfig.highCorruptionScandalBonus
         } else if character.personalityCorrupt > 50 {
             chance += 2
         }
@@ -218,7 +218,7 @@ class NPCLifeEventsService {
         let enemyCount = game.npcRelationships.filter {
             $0.targetCharacterId == character.templateId && $0.disposition < -30
         }.count
-        chance += min(enemyCount, 3)
+        chance += min(enemyCount, BalanceConfig.scandalEnemyChanceCap)
 
         guard chance > 0 && Int.random(in: 1...100, using: &rng) <= chance else { return nil }
 
@@ -288,13 +288,13 @@ class NPCLifeEventsService {
         var chance = 0
 
         // Under investigation + paranoid = high risk
-        if character.currentStatus == .underInvestigation && character.personalityParanoid > 60 {
-            chance += 6
+        if character.currentStatus == .underInvestigation && character.personalityParanoid > BalanceConfig.paranoidHealthRiskThreshold {
+            chance += BalanceConfig.breakdownInvestigationParanoidBonus
         }
 
         // Multiple critical needs
         let needs = character.npcNeeds
-        if needs.security < 25 && needs.stability < 25 {
+        if needs.security < BalanceConfig.criticalNeedsBreakdownThreshold && needs.stability < BalanceConfig.criticalNeedsBreakdownThreshold {
             chance += 4
         }
 
@@ -339,7 +339,7 @@ class NPCLifeEventsService {
             visibilityLevel: outcome.3,
             severity: .major,
             affectsStatus: outcome.2,
-            dispositionChange: -15
+            dispositionChange: BalanceConfig.breakdownDispositionPenalty
         )
     }
 
@@ -352,7 +352,7 @@ class NPCLifeEventsService {
         // Higher chance for foreign affairs personnel
         let hasForeignAccess = character.positionTrack == "foreignAffairs"
 
-        var chance = 1
+        var chance = BalanceConfig.defectionBaseChance
 
         if character.npcNeeds.ideologicalCommitment < 20 {
             chance += 3
@@ -367,14 +367,14 @@ class NPCLifeEventsService {
         }
 
         // Foreign agents who feel heat are more likely to flee
-        if character.foreignAgentStatus.isForeignAgent && character.foreignAgentStatus.suspicionLevel > 60 {
-            chance += 8
+        if character.foreignAgentStatus.isForeignAgent && character.foreignAgentStatus.suspicionLevel > BalanceConfig.foreignAgentFleeSuspicionThreshold {
+            chance += BalanceConfig.foreignAgentFleeChanceBonus
         }
 
         guard Int.random(in: 1...100, using: &rng) <= chance else { return nil }
 
         // Determine if defection succeeds (40% success rate)
-        let success = Int.random(in: 1...100, using: &rng) <= 40
+        let success = Int.random(in: 1...100, using: &rng) <= BalanceConfig.defectionSuccessPercent
 
         if success {
             return NPCLifeEventResult(
@@ -407,7 +407,7 @@ class NPCLifeEventsService {
         guard character.personalityLoyal > 60 && character.personalityCompetent > 50 else { return nil }
 
         // Low chance (positive events are rarer)
-        guard Int.random(in: 1...100, using: &rng) <= 2 else { return nil }
+        guard Int.random(in: 1...100, using: &rng) <= BalanceConfig.positiveWindfallChancePercent else { return nil }
 
         let successes = [
             ("Receives State Commendation",
@@ -444,7 +444,7 @@ class NPCLifeEventsService {
         guard character.ageCategory == "elderly" else { return nil }
 
         // Very low chance (1% per turn for elderly)
-        guard Int.random(in: 1...100, using: &rng) <= 1 else { return nil }
+        guard Int.random(in: 1...100, using: &rng) <= BalanceConfig.elderlyNaturalDeathChancePercent else { return nil }
 
         let causes = [
             ("heart failure", "passed away peacefully at home after a brief illness"),
@@ -566,7 +566,7 @@ class NPCLifeEventsService {
                 character.returnProbability = Int.random(in: 15...40, using: &rng)
             case .imprisoned:
                 character.canReturnFlag = true
-                character.returnProbability = Int.random(in: 15...40, using: &rng)
+                character.returnProbability = Int.random(in: BalanceConfig.imprisonedReturnProbabilityRange, using: &rng)
                 // vacancy fix: position must clear so successor mechanics see the slot as open
                 if character.positionIndex != nil {
                     character.previousPositionIndex = character.positionIndex

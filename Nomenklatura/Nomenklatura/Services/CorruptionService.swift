@@ -38,13 +38,13 @@ final class CorruptionService {
             return false
         case .exposed:
             // 5% chance per turn
-            return Int.random(in: 1...100, using: &rng) <= 5
+            return Int.random(in: 1...100, using: &rng) <= BalanceConfig.investigationChanceExposed
         case .dangerous:
             // 15% chance per turn
-            return Int.random(in: 1...100, using: &rng) <= 15
+            return Int.random(in: 1...100, using: &rng) <= BalanceConfig.investigationChanceDangerous
         case .imminent:
             // 30% chance per turn
-            return Int.random(in: 1...100, using: &rng) <= 30
+            return Int.random(in: 1...100, using: &rng) <= BalanceConfig.investigationChanceImminent
         }
     }
 
@@ -55,14 +55,14 @@ final class CorruptionService {
         var rng = game.rng
         defer { game.rng = rng }
         // Can't launder if nothing to launder
-        guard game.personalWealth > 10 else {
+        guard game.personalWealth > BalanceConfig.launderMinWealth else {
             return LaunderResult(success: false, message: "You have no significant wealth to launder.")
         }
 
         // Laundering has a cost and risk
-        let visibilityReduction = Int.random(in: 15...25, using: &rng)
-        let evidenceReduction = Int.random(in: 10...20, using: &rng)
-        let wealthCost = Int.random(in: 5...15, using: &rng)  // Some wealth lost in the process
+        let visibilityReduction = Int.random(in: BalanceConfig.launderVisibilityReductionRange, using: &rng)
+        let evidenceReduction = Int.random(in: BalanceConfig.launderEvidenceReductionRange, using: &rng)
+        let wealthCost = Int.random(in: BalanceConfig.launderWealthCostRange, using: &rng)  // Some wealth lost in the process
 
         game.applyStat("wealthVisibility", change: -visibilityReduction)
         game.applyStat("corruptionEvidence", change: -evidenceReduction)
@@ -84,9 +84,9 @@ final class CorruptionService {
         }
 
         // Spending increases visibility but buys concrete benefits
-        let visibilityGain = amount / 3
-        let networkGain = amount / 4
-        let standingGain = amount / 5
+        let visibilityGain = amount / BalanceConfig.spendVisibilityDivisor
+        let networkGain = amount / BalanceConfig.spendNetworkDivisor
+        let standingGain = amount / BalanceConfig.spendStandingDivisor
 
         game.applyStat("personalWealth", change: -amount)
         game.applyStat("wealthVisibility", change: visibilityGain)
@@ -137,8 +137,8 @@ final class CorruptionService {
         let patronFavor = game.patronFavor
 
         // Higher position = more protection
-        let protectionBonus = position * 5
-        let patronProtection = patronFavor / 4
+        let protectionBonus = position * BalanceConfig.investigationPositionProtectionPerLevel
+        let patronProtection = patronFavor / BalanceConfig.patronProtectionDivisor
 
         // Roll against evidence
         let roll = Int.random(in: 1...100, using: &rng)
@@ -147,8 +147,8 @@ final class CorruptionService {
         if roll > threshold {
             // Survived investigation
             // But it costs political capital
-            game.applyStat("standing", change: -10)
-            game.applyStat("patronFavor", change: -15)
+            game.applyStat("standing", change: BalanceConfig.investigationClearedStandingCost)
+            game.applyStat("patronFavor", change: BalanceConfig.investigationClearedPatronFavorCost)
             game.applyStat("corruptionEvidence", change: -20)  // Some evidence "disappeared"
 
             return InvestigationResult(
@@ -158,7 +158,7 @@ final class CorruptionService {
         } else if roll > threshold / 2 {
             // Partial consequences
             game.applyStat("standing", change: -25)
-            game.applyStat("personalWealth", change: -30)  // Assets seized
+            game.applyStat("personalWealth", change: BalanceConfig.investigationWealthSeized)  // Assets seized
             game.applyStat("corruptionEvidence", change: -40)
 
             return InvestigationResult(
@@ -187,7 +187,7 @@ final class CorruptionService {
     /// Each turn, visibility naturally decays slightly as people forget
     func applyVisibilityDecay(for game: Game) {
         if game.wealthVisibility > 0 {
-            let decay = min(3, game.wealthVisibility / 10 + 1)
+            let decay = min(BalanceConfig.visibilityDecayCap, game.wealthVisibility / BalanceConfig.visibilityDecayDivisor + 1)
             game.applyStat("wealthVisibility", change: -decay)
         }
     }
@@ -402,11 +402,11 @@ extension CorruptionService {
             // Interrogation complete - determine if confession obtained
             let target = game.characters.first { $0.templateId == detention.targetId }
             let confessionChance = detention.evidenceLevel + (100 - (target?.personalityLoyal ?? 50))
-            detention.confessionObtained = Int.random(in: 1...200, using: &rng) < confessionChance
+            detention.confessionObtained = Int.random(in: 1...BalanceConfig.confessionRollMax, using: &rng) < confessionChance
 
             if detention.confessionObtained {
                 // Possibly implicate others
-                if Int.random(in: 1...100, using: &rng) < 40 {
+                if Int.random(in: 1...100, using: &rng) < BalanceConfig.implicationChancePercent {
                     detention.othersImplicated = findPotentialImplicants(target: target, game: game, using: &rng)
                 }
             }
@@ -502,12 +502,12 @@ extension CorruptionService {
         }
 
         // Very high evidence with confession = trial
-        if confessed && evidenceStrength >= 70 {
+        if confessed && evidenceStrength >= BalanceConfig.detentionTrialEvidenceThreshold {
             return .referredToTrial
         }
 
         // High evidence, no confession, small chance of death in detention
-        if !confessed && evidenceStrength >= 80 && Int.random(in: 1...100, using: &rng) < 10 {
+        if !confessed && evidenceStrength >= 80 && Int.random(in: 1...100, using: &rng) < BalanceConfig.detentionDeathChancePercent {
             return .executed
         }
 
@@ -671,13 +671,13 @@ extension CorruptionService {
 
         // Various triggers for campaign launch
         let triggers: [Bool] = [
-            game.corruptionEvidence > 60,                   // Corruption too visible
-            game.stability < 40 && game.popularSupport < 50, // Need to show action
+            game.corruptionEvidence > BalanceConfig.campaignEvidenceTrigger,                   // Corruption too visible
+            game.stability < BalanceConfig.campaignStabilityTrigger && game.popularSupport < BalanceConfig.campaignSupportTrigger, // Need to show action
             game.turnNumber % 20 == 0,                      // Periodic campaign (every 20 turns)
             game.eliteLoyalty < 40                          // Need to shake up elite
         ]
 
-        return triggers.contains(true) && Int.random(in: 1...100, using: &rng) <= 25
+        return triggers.contains(true) && Int.random(in: 1...100, using: &rng) <= BalanceConfig.campaignLaunchChancePercent
     }
 
     /// Launch an anti-corruption campaign
@@ -756,7 +756,9 @@ extension CorruptionService {
         let total = weights.values.reduce(0, +)
         var roll = Int.random(in: 0..<total, using: &rng)
 
-        for (type, weight) in weights {
+        let orderedTypes: [AntiCorruptionCampaign.CampaignType] = [.tigers, .flies, .comprehensive, .factional, .sectoral]
+        for type in orderedTypes {
+            guard let weight = weights[type] else { continue }
             roll -= weight
             if roll < 0 { return type }
         }
@@ -793,7 +795,7 @@ extension CorruptionService {
 
         // Check if campaign should end
         let turnsActive = game.turnNumber - campaign.turnStarted
-        if turnsActive > Int.random(in: 6...12, using: &rng) {
+        if turnsActive > Int.random(in: BalanceConfig.campaignDurationRange, using: &rng) {
             campaign.isActive = false
             campaign.turnEnded = game.turnNumber
             return CampaignTurnResult(
@@ -847,7 +849,7 @@ extension CorruptionService {
             }
 
             // Corrupt characters are more likely targets
-            return char.personalityCorrupt > 30
+            return char.personalityCorrupt > BalanceConfig.campaignTargetCorruptThreshold
         }
     }
 
@@ -924,7 +926,7 @@ extension CorruptionService {
         var riskScore = 0
 
         // Base risk from corruption evidence
-        riskScore += game.corruptionEvidence / 2
+        riskScore += game.corruptionEvidence / BalanceConfig.vulnerabilityEvidenceDivisor
 
         // Position-based risk
         let playerPosition = game.currentPositionIndex
