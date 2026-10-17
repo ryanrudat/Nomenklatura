@@ -828,14 +828,29 @@ struct SCMeetingView: View {
     }
 
     private func memberPositionsPreview(item: CommitteeAgendaItem) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("COMMITTEE POSITIONS")
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .tracking(1)
-                .foregroundColor(theme.schemeText.opacity(0.4))
+        // The service's projection (§7.1.7): determineMemberVote's score
+        // without the variance, read against the vote the player has picked
+        // (AYE until they pick; ABSTAIN when observing). No RNG is drawn.
+        let projection = meetingService.projectVote(item: item, playerVote: projectionVote, game: game)
+        let stances = Dictionary(projection.members.map { ($0.characterId, $0.stance) }, uniquingKeysWith: { first, _ in first })
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("COMMITTEE POSITIONS")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(1)
+                    .foregroundColor(theme.schemeText.opacity(0.4))
+                Spacer()
+                if committee?.playerIsOnCommittee == true {
+                    Text("IF YOU VOTE \(projectionVoteLabel)")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .tracking(0.5)
+                        .foregroundColor(theme.schemeText.opacity(0.4))
+                }
+            }
 
             ForEach(members, id: \.id) { member in
-                let stance = estimateMemberStance(member: member, item: item)
+                let stance = stances[member.templateId] ?? .uncertain
                 HStack(spacing: 8) {
                     Circle()
                         .fill(stanceColor(stance))
@@ -1129,52 +1144,34 @@ struct SCMeetingView: View {
         return atmosphere
     }
 
-    private enum MemberStance {
-        case likely_support
-        case likely_oppose
-        case uncertain
+    /// The vote the positions preview assumes: the one the player has
+    /// picked, else AYE for a member and ABSTAIN for an observer.
+    private var projectionVote: PlayerVote {
+        playerVote ?? (committee?.playerIsOnCommittee == true ? .for : .abstain)
     }
 
-    private func estimateMemberStance(member: GameCharacter, item: CommitteeAgendaItem) -> MemberStance {
-        var score = 50
-
-        // Faction alignment with sponsor
-        if let sponsorId = item.sponsorId,
-           let sponsor = game.characters.first(where: { $0.templateId == sponsorId }),
-           sponsor.factionId == member.factionId {
-            score += 25
+    private var projectionVoteLabel: String {
+        switch projectionVote {
+        case .for: return "AYE"
+        case .against: return "NAY"
+        case .abstain: return "ABSTAIN"
         }
-
-        // Category personality alignment
-        switch item.category {
-        case .security: score += member.personalityRuthless / 5
-        case .personnel: score += member.personalityAmbitious / 5
-        case .economic: score += member.personalityCompetent / 5
-        default: break
-        }
-
-        // Disposition toward player (if player-sponsored)
-        if item.sponsorId == "player" {
-            score += (member.disposition - 50) / 3
-        }
-
-        if score > 60 { return .likely_support }
-        if score < 40 { return .likely_oppose }
-        return .uncertain
     }
 
-    private func stanceColor(_ stance: MemberStance) -> Color {
+    private func stanceColor(_ stance: VoteProjection.Stance) -> Color {
         switch stance {
-        case .likely_support: return SCColors.approvedGreen
-        case .likely_oppose: return theme.sovietRed
+        case .likelyFor: return SCColors.approvedGreen
+        case .likelyAgainst: return theme.sovietRed
+        case .abstains: return SCColors.neutralGray
         case .uncertain: return Color(hex: "B8860B")
         }
     }
 
-    private func stanceLabel(_ stance: MemberStance) -> String {
+    private func stanceLabel(_ stance: VoteProjection.Stance) -> String {
         switch stance {
-        case .likely_support: return "LIKELY AYE"
-        case .likely_oppose: return "LIKELY NAY"
+        case .likelyFor: return "LIKELY AYE"
+        case .likelyAgainst: return "LIKELY NAY"
+        case .abstains: return "ABSTAINS"
         case .uncertain: return "UNCERTAIN"
         }
     }

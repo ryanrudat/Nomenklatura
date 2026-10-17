@@ -438,6 +438,18 @@ final class StandingCommitteeMeetingService {
             StandingCommitteeService.shared.resolveLawChangeIfNeeded(item: result.item, passed: true, game: game)
         }
 
+        // Bureau actions put to the vote (ruling R21): an item whose id or
+        // relatedLeverId reads `lever:<bureau>.<actionId>:<target>:<turn>`
+        // goes back to the bureau that queued it, passed or not, so a carried
+        // order executes with no toll and a defeated one closes its books.
+        for result in results {
+            let leverIds = [result.item.relatedLeverId, result.item.id].compactMap { $0 }
+            guard let owner = leverIds.lazy.compactMap({ BureauActionRegistry.owner(forAgendaItemId: $0) }).first else {
+                continue
+            }
+            owner.resolveAgendaItem(result.item, passed: result.passed, game: game)
+        }
+
         // What the committee blocked over your support can go to a plenum.
         NomenklaturaService.shared.recordBlockedPolicies(results: results, game: game)
 
@@ -458,6 +470,54 @@ final class StandingCommitteeMeetingService {
     ) -> PlayerVote {
         var rng = game.rng
         defer { game.rng = rng }
+
+        let voteScore = memberVoteScore(
+            member: member,
+            item: item,
+            playerVote: playerVote,
+            committee: committee,
+            game: game
+        )
+
+        // Random variance — wider for early game uncertainty
+        // audit-tuning: prior variance was so wide outcomes felt chaotic rather than strategic
+        let halfWidth = voteVarianceHalfWidth(game: game)
+        let variance = Int.random(in: -halfWidth...halfWidth, using: &rng)
+
+        return vote(forScore: voteScore + variance)
+    }
+
+    /// Half-width of the variance `determineMemberVote` adds to the score.
+    private func voteVarianceHalfWidth(game: Game) -> Int {
+        game.turnNumber < 5 ? 8 : 6
+    }
+
+    private func vote(forScore voteScore: Int) -> PlayerVote {
+        if voteScore > BalanceConfig.scVoteForThreshold {
+            return .for
+        } else if voteScore < BalanceConfig.scVoteAgainstThreshold {
+            return .against
+        } else {
+            return .abstain
+        }
+    }
+
+    /// Whether a carried plenum report's mandate is live (design 10.3 item 3;
+    /// the Party lane writes `plenum_mandate_until`).
+    private func plenumMandateActive(game: Game) -> Bool {
+        game.intVariable("plenum_mandate_until") > game.turnNumber
+    }
+
+    /// The deterministic part of a member's vote: everything
+    /// `determineMemberVote` scores except the variance. Draws nothing, so
+    /// `projectVote` can show it before the vote without touching `game.rng`.
+    private func memberVoteScore(
+        member: GameCharacter,
+        item: CommitteeAgendaItem,
+        playerVote: PlayerVote,
+        committee: StandingCommittee,
+        game: Game
+    ) -> Int {
         var voteScore = 50  // Neutral starting point
 
         // Alignment with the chair. With the nomenklatura board seated this is
@@ -503,23 +563,79 @@ final class StandingCommitteeMeetingService {
             break
         }
 
+        // The plenum mandate: a carried report backs the items you sponsor
+        // for a few turns (design 10.3 item 3).
+        if item.sponsorId == "player", plenumMandateActive(game: game) {
+            voteScore += BalanceConfig.partyPlenumMandateBonus
+        }
+
         // Paranoid members hedge — wider abstention range
         if member.personalityParanoid > 60 {
             voteScore = max(30, min(70, voteScore))
         }
 
-        // Random variance — wider for early game uncertainty
-        // audit-tuning: prior variance was so wide outcomes felt chaotic rather than strategic
-        let variance = game.turnNumber < 5 ? Int.random(in: -8...8, using: &rng) : Int.random(in: -6...6, using: &rng)
-        voteScore += variance
+        return voteScore
+    }
 
-        if voteScore > BalanceConfig.scVoteForThreshold {
-            return .for
-        } else if voteScore < BalanceConfig.scVoteAgainstThreshold {
-            return .against
-        } else {
-            return .abstain
+    // MARK: - Vote Projection
+
+    /// What the chair can read before calling the vote (design §7.1.7): each
+    /// member's stance from `determineMemberVote`'s score with the variance
+    /// left out. A member whose score sits within the variance of a threshold
+    /// is uncertain, as is a ceremonial member whose vote may be downgraded.
+    /// Nothing here draws from `game.rng`.
+    func projectVote(item: CommitteeAgendaItem, playerVote: PlayerVote, game: Game) -> VoteProjection {
+        guard let committee = game.standingCommittee else {
+            return VoteProjection(item: item, playerVote: playerVote, members: [], playerVoteWeight: 0)
         }
+
+        let halfWidth = voteVarianceHalfWidth(game: game)
+        let forThreshold = BalanceConfig.scVoteForThreshold
+        let againstThreshold = BalanceConfig.scVoteAgainstThreshold
+
+        let members = committee.memberIds.compactMap { memberId in
+            game.characters.first { $0.templateId == memberId && $0.isAlive }
+        }
+
+        let projections = members.map { member -> VoteProjection.Member in
+            let score = memberVoteScore(
+                member: member,
+                item: item,
+                playerVote: playerVote,
+                committee: committee,
+                game: game
+            )
+            let ceremonial = member.hasCeremonialRole(in: game)
+            let stance: VoteProjection.Stance
+            if score - halfWidth > forThreshold {
+                stance = ceremonial ? .uncertain : .likelyFor
+            } else if score + halfWidth < againstThreshold {
+                stance = ceremonial ? .uncertain : .likelyAgainst
+            } else if score + halfWidth <= forThreshold && score - halfWidth >= againstThreshold {
+                stance = .abstains
+            } else {
+                stance = .uncertain
+            }
+            return VoteProjection.Member(
+                characterId: member.templateId,
+                characterName: member.name,
+                factionId: member.factionId,
+                isChair: member.templateId == committee.chairId,
+                score: score,
+                stance: stance,
+                countsInTally: committee.fullMemberIds.contains(member.templateId)
+                    || member.templateId == committee.chairId
+            )
+        }
+
+        // The player's weight, as resolveVote counts it.
+        var playerVoteWeight = 0
+        if committee.playerIsOnCommittee {
+            let leadershipConfig = CampaignLoader.shared.getColdWarCampaign().leadershipConfig ?? LeadershipConfig()
+            playerVoteWeight = max(max(1, leadershipConfig.gsVoteWeight), game.chairmanshipTier.voteWeight)
+        }
+
+        return VoteProjection(item: item, playerVote: playerVote, members: projections, playerVoteWeight: playerVoteWeight)
     }
 
     /// How strongly a member follows the chair's vote (signed; negative =
@@ -630,6 +746,50 @@ struct SCMeetingVoteResult: Identifiable {
     let votesAgainst: [SCMemberVote]
     let abstentions: [SCMemberVote]
     let playerInfluenceApplied: Bool
+}
+
+/// The projected vote on an agenda item before it is called (§7.1.7).
+struct VoteProjection {
+    enum Stance {
+        case likelyFor
+        case likelyAgainst
+        case abstains
+        case uncertain
+    }
+
+    struct Member: Identifiable {
+        var id: String { characterId }
+        let characterId: String
+        let characterName: String
+        let factionId: String?
+        let isChair: Bool
+        /// `determineMemberVote`'s score without the variance.
+        let score: Int
+        let stance: Stance
+        /// Full members and the chair carry weight; candidates' votes are advisory.
+        let countsInTally: Bool
+    }
+
+    let item: CommitteeAgendaItem
+    let playerVote: PlayerVote
+    let members: [Member]
+    /// How many votes the player casts (0 when not on the committee).
+    let playerVoteWeight: Int
+
+    private func weighted(_ stance: Stance) -> Int {
+        members.filter { $0.countsInTally && $0.stance == stance }.count
+    }
+
+    var likelyFor: Int { weighted(.likelyFor) + (playerVote == .for ? playerVoteWeight : 0) }
+    var likelyAgainst: Int { weighted(.likelyAgainst) + (playerVote == .against ? playerVoteWeight : 0) }
+    var uncertain: Int { weighted(.uncertain) }
+
+    /// true or false when the uncertain votes cannot change it; nil when they can.
+    var projectedPassed: Bool? {
+        if likelyFor > likelyAgainst + uncertain { return true }
+        if likelyFor + uncertain <= likelyAgainst { return false }
+        return nil
+    }
 }
 
 struct NoConfidenceCheck {
