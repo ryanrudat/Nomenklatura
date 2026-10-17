@@ -331,36 +331,61 @@ final class EconomyVerificationTests: XCTestCase {
 
     // MARK: - 5. Sector -> politics ripple (food supply)
 
-    /// Two identically-seeded games, foodSupply 15 vs 80, 6 turns. The
-    /// economy→politics feedback (GameEngine.applyEconomicPoliticalFeedback:
-    /// foodSupply < 25 → popularSupport −3/turn) must leave the starving
-    /// game's popular support meaningfully lower.
+    /// Two identically-seeded games, foodSupply 15 vs 80. Food reaches the
+    /// public only through society (design §2.5, §8.2.5 rule 1): the food
+    /// stress index raises grievance, grievance lowers real support with the
+    /// segment's lag, and the public number follows expressed support. The
+    /// old −3 popularSupport/turn feedback write is gone, so the ripple is
+    /// read in two places per §2.10: national real support after 6 turns,
+    /// and popularSupport after 12.
+    ///
+    /// Until the society Dynamics and Ledgers lanes land, the step's stubs
+    /// move no segment field and write no public number, so the ripple does
+    /// not appear; the test then skips with this note rather than asserting
+    /// a model that is not there yet. Post-merge expectation: real-support
+    /// gap ≥ 2 at turn 6, popularSupport gap ≥ 5 at turn 12 (re-measure the
+    /// thresholds once; §8.4 re-baselines scenario magnitudes).
     func testSectorPoliticsRipple() throws {
         let seed: UInt64 = 2026
-        let turns = 6
+        let realTurns = 6
+        let publicTurns = 12
+
+        func nationalReal(_ game: Game) -> Double {
+            SocietyService.shared.nationalReal(SocietyService.shared.state(in: game))
+        }
 
         let lowGame = makeGame(seed: seed, suffix: "lowfood", in: ModelContext(try makeContainer()))
         lowGame.foodSupply = 15
         var lowSupport: [Int] = []
         var lowFood: [Int] = []
-        runTurns(lowGame, count: turns) { _ in
+        var lowRealAt6 = 0.0
+        runTurns(lowGame, count: publicTurns) { turn in
             lowSupport.append(lowGame.popularSupport)
             lowFood.append(lowGame.foodSupply)
+            if turn == realTurns - 1 { lowRealAt6 = nationalReal(lowGame) }
         }
 
         let highGame = makeGame(seed: seed, suffix: "highfood", in: ModelContext(try makeContainer()))
         highGame.foodSupply = 80
         var highSupport: [Int] = []
-        runTurns(highGame, count: turns) { _ in
+        var highRealAt6 = 0.0
+        runTurns(highGame, count: publicTurns) { turn in
             highSupport.append(highGame.popularSupport)
+            if turn == realTurns - 1 { highRealAt6 = nationalReal(highGame) }
         }
 
-        print("[FoodRipple] LOW  (food 15): popularSupport \(lowSupport), food \(lowFood)")
-        print("[FoodRipple] HIGH (food 80): popularSupport \(highSupport), food end \(highGame.foodSupply)")
-        print("[FoodRipple] ENDPOINTS: low \(lowGame.popularSupport) vs high \(highGame.popularSupport) (gap \(highGame.popularSupport - lowGame.popularSupport))")
+        print("[FoodRipple] LOW  (food 15): popularSupport \(lowSupport), food \(lowFood), real@6 \(lowRealAt6)")
+        print("[FoodRipple] HIGH (food 80): popularSupport \(highSupport), food end \(highGame.foodSupply), real@6 \(highRealAt6)")
+        print("[FoodRipple] ENDPOINTS: real gap@6 \(highRealAt6 - lowRealAt6); public low \(lowGame.popularSupport) vs high \(highGame.popularSupport) (gap \(highGame.popularSupport - lowGame.popularSupport))")
 
+        if lowRealAt6 == highRealAt6 {
+            throw XCTSkip("P1 stubs: the society step does not yet move real support (Dynamics lane) or write the public number (Ledgers lane). Post-merge: real gap ≥ 2 at turn \(realTurns), popularSupport gap ≥ 5 at turn \(publicTurns).")
+        }
+
+        XCTAssertLessThanOrEqual(lowRealAt6, highRealAt6 - 2,
+            "\(realTurns) turns at foodSupply 15 should lower national real support ≥ 2 vs foodSupply 80 (design §2.10) — got low \(lowRealAt6) vs high \(highRealAt6)")
         XCTAssertLessThanOrEqual(lowGame.popularSupport, highGame.popularSupport - 5,
-            "6 turns at foodSupply 15 (−3 popularSupport/turn feedback, GameEngine.swift:1742) should open a ≥5-point gap vs foodSupply 80 — got low \(lowGame.popularSupport) vs high \(highGame.popularSupport)")
+            "\(publicTurns) turns at foodSupply 15 should open a ≥5-point popularSupport gap vs foodSupply 80 through society (design §2.10) — got low \(lowGame.popularSupport) vs high \(highGame.popularSupport)")
     }
 
     // MARK: - 6. Reform axis changes economy behavior

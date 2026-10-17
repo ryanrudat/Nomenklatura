@@ -671,6 +671,14 @@ class GameEngine {
             return structuredSystemLoss
         }
 
+        // The street's loss route (design §2.7, §7.6.1). The society step
+        // writes `end_kind` when the capital garrison refuses to clear
+        // Founders' Square or the uprising holds for a third turn. Both are
+        // plain losses with no heir: the regime, not the ruler, has fallen.
+        if let streetLoss = checkStreetLossConditions(game: game) {
+            return streetLoss
+        }
+
         // Explicit personal-failure flags that were previously dormant in the active flow.
         if let flaggedPersonalLoss = checkFlaggedPersonalLossConditions(game: game) {
             return flaggedPersonalLoss
@@ -776,6 +784,32 @@ class GameEngine {
         }
 
         return nil
+    }
+
+    /// `game.variables["end_kind"]` (§7.6): "square_refused" when Force at
+    /// Founders' Square found a garrison that would not fire and no heir path
+    /// stood, "square_streets" on the third consecutive uprising turn. The
+    /// guardian's "guardian_detention" travels through `stageRemoval` and is
+    /// not read here. No `GameOverType` case is added (§7.6).
+    private func checkStreetLossConditions(game: Game) -> GameEndCheck? {
+        switch game.variables["end_kind"] {
+        case "square_refused":
+            return GameEndCheck(
+                gameOver: true,
+                result: .lost,
+                reason: "The order went to the Capital Garrison at dusk: clear Founders' Square. The commander read it twice and did not give it. By morning the conscripts had put their rifles down among the crowd, the Secretariat's telephones rang unanswered, and the Chairman's car was turned back at the ring road. The regime did not fall to a rival. It fell to a square that would not empty.",
+                allowsHeirSuccession: false
+            )
+        case "square_streets":
+            return GameEndCheck(
+                gameOver: true,
+                result: .lost,
+                reason: "Three quarters of the year the streets belonged to the crowd. The ministries emptied floor by floor, the first secretaries stopped answering the Secretariat, and the state television carried a test pattern. On the last morning a provisional committee read a declaration from the steps of the Secretariat, and nobody in the Capital Garrison moved to stop it. The regime fell in the streets.",
+                allowsHeirSuccession: false
+            )
+        default:
+            return nil
+        }
     }
 
     private func checkStructuredSystemLossConditions(game: Game) -> GameEndCheck? {
@@ -1763,7 +1797,15 @@ class GameEngine {
         gameLogger.info("Economic indicators - GDP: \(game.gdpIndex), Inflation: \(game.inflationRate)%, Unemployment: \(game.unemploymentRate)%")
     }
 
-    /// Apply political consequences of economic conditions
+    /// Apply political consequences of economic conditions.
+    ///
+    /// Conditions reach public mood once (design §2.5, §8.2.5 rule 1): food,
+    /// jobs, prices and growth reach `popularSupport` and `stability` only
+    /// through the society step's grievance → real → expressed support, so
+    /// this pass no longer writes either stat. The food, unemployment,
+    /// inflation and growth writes it carried were 0 at the opening. What
+    /// stays is the apparatus's own mood: treasury → eliteLoyalty and
+    /// growth → eliteLoyalty.
     private func applyEconomicPoliticalFeedback(game: Game) {
         // Treasury crisis erodes elite confidence
         if game.treasury < BalanceConfig.treasuryCrisisThreshold {
@@ -1772,32 +1814,8 @@ class GameEngine {
             game.applyStat("eliteLoyalty", change: -1)
         }
 
-        // Food shortages destroy popular support
-        if game.foodSupply < BalanceConfig.foodShortageSevereThreshold {
-            game.applyStat("popularSupport", change: -3)
-        } else if game.foodSupply < 40 {
-            game.applyStat("popularSupport", change: -1)
-        }
-
-        // High unemployment breeds unrest
-        if game.unemploymentRate > 30 {
-            game.applyStat("stability", change: -2)
-            game.applyStat("popularSupport", change: -1)
-        } else if game.unemploymentRate > 20 {
-            game.applyStat("stability", change: -1)
-        }
-
-        // Hyperinflation destabilizes everything
-        if game.inflationRate > 40 {
-            game.applyStat("stability", change: -2)
-            game.applyStat("popularSupport", change: -2)
-        } else if game.inflationRate > 25 {
-            game.applyStat("stability", change: -1)
-        }
-
-        // Strong economy boosts support (positive feedback)
+        // Strong economy reassures the apparatus (positive feedback)
         if game.gdpGrowthRate > 5 && game.treasury > 60 {
-            game.applyStat("popularSupport", change: 1)
             game.applyStat("eliteLoyalty", change: 1)
         }
 
@@ -1853,7 +1871,16 @@ class GameEngine {
             } else {
                 switch resource {
                 case .grain:
-                    game.applyStat("popularSupport", change: -2)
+                    // Hunger reaches the public through grievance, not a
+                    // direct write (§2.5): rural 2, workers 1.5, retirees 2.
+                    ControlHooks.enqueueSocietyImpulse(SocietyImpulse(
+                        kind: .grievanceShock,
+                        segmentWeights: BalanceConfig.societyGrainShortfallWeights,
+                        regionId: nil,
+                        intensity: BalanceConfig.societyGrainShortfallIntensity,
+                        visible: false,
+                        source: "grain_shortfall"
+                    ), game: game)
                 case .steel:
                     game.applyStat("militaryLoyalty", change: -2)
                     game.applyStat("eliteLoyalty", change: -1)
@@ -1880,11 +1907,29 @@ class GameEngine {
                 }
                 switch sector {
                 case .agriculture:
-                    game.applyStat("popularSupport", change: -2)
+                    // A starved farm sector is a shortage, and shortages reach
+                    // the public through grievance (§8.2.5 rule 1): the grain
+                    // shock's shape, the countryside and the pensioners first.
+                    ControlHooks.enqueueSocietyImpulse(SocietyImpulse(
+                        kind: .grievanceShock,
+                        segmentWeights: BalanceConfig.societyGrainShortfallWeights,
+                        regionId: nil,
+                        intensity: BalanceConfig.societyStarvedAgricultureIntensity,
+                        visible: false,
+                        source: "sector_starved_agriculture"
+                    ), game: game)
                 case .defense:
                     game.applyStat("militaryLoyalty", change: -2)
                 case .lightIndustry:
-                    game.applyStat("popularSupport", change: -1)
+                    // Empty shelves in the towns, likewise through grievance.
+                    ControlHooks.enqueueSocietyImpulse(SocietyImpulse(
+                        kind: .grievanceShock,
+                        segmentWeights: BalanceConfig.societyStarvedLightIndustryWeights,
+                        regionId: nil,
+                        intensity: BalanceConfig.societyStarvedLightIndustryIntensity,
+                        visible: false,
+                        source: "sector_starved_light_industry"
+                    ), game: game)
                 case .heavyIndustry:
                     game.applyStat("eliteLoyalty", change: -1)
                 case .energy:
@@ -2089,11 +2134,13 @@ class GameEngine {
         // Stats naturally drift based on current conditions
         // Low stats tend to get worse (instability breeds instability)
         // High stats tend to decay (hard to maintain excellence)
-        // Note: Treasury is NOT included here - it has its own economy system
+        // Note: Treasury is NOT included here - it has its own economy system.
+        // popularSupport is not included either (design §2.5, §8.2.5 rule 2):
+        // the society step is the one writer of the public number, which
+        // follows expressed support; a drift here would be a second writer.
 
         let driftStats = [
-            ("stability", game.stability),
-            ("popularSupport", game.popularSupport)
+            ("stability", game.stability)
         ]
 
         for (key, value) in driftStats {
@@ -2109,6 +2156,13 @@ class GameEngine {
             if drift != 0 {
                 game.applyStat(key, change: drift)
             }
+        }
+
+        // §10.5.1 fix 9: the barracks forget the drive. Above the ceiling,
+        // militaryLoyalty falls a point a turn, so holding it high takes
+        // directives rather than a one-off campaign.
+        if game.militaryLoyalty > BalanceConfig.milLoyaltyDriftCeiling {
+            game.applyStat("militaryLoyalty", change: -BalanceConfig.milLoyaltyDriftPerTurn)
         }
     }
 

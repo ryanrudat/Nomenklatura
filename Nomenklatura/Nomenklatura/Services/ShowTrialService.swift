@@ -342,10 +342,35 @@ final class ShowTrialService {
         NomenklaturaService.shared.applyRepressionFear(
             intensity: trialCopy.intimidationGained / BalanceConfig.intimidationToEliteLoyaltyDivisor, game: game)
 
-        // Martyr effect
+        // The trial on society (design §2.4): visible repression on the
+        // urban middle, I = intimidation/10, × 0.7 for each trial concluded in
+        // the last 8 turns — the spectacle wears off with repetition.
+        let recentTrials = concludedTrialTurns(game: game)
+            .filter { game.turnNumber - $0 < BalanceConfig.societyShowTrialWindowTurns }
+        let repeatDecay = pow(BalanceConfig.societyShowTrialRepeatDecay, Double(recentTrials.count))
+        let intimidationIntensity = Double(trialCopy.intimidationGained) / BalanceConfig.societyShowTrialIntimidationDivisor * repeatDecay
+        if intimidationIntensity > 0 {
+            ControlHooks.enqueueSocietyImpulse(.on(.urbanMiddle, kind: .visibleRepression,
+                                                   intensity: intimidationIntensity, visible: true,
+                                                   source: "show_trial"), game: game)
+        }
+        recordConcludedTrial(turn: game.turnNumber, game: game)
+
+        // Martyr effect: the defiant defendant is talked about. The design's
+        // "injustice +4 for urbanMiddle and youth" has no restriction-free
+        // impulse kind of its own, so it travels as mobilizing news of I 4 on
+        // both segments (see LANE-NOTES) in place of the old popularSupport
+        // write, which the public ledger would only have faded.
         if trial.confessionType == .resisted || trial.confessionType == .recanted {
             trialCopy.martyrCreated = true
-            game.applyStat("popularSupport", change: BalanceConfig.martyrPopularSupportPenalty)  // Some sympathy for the defiant
+            ControlHooks.enqueueSocietyImpulse(SocietyImpulse(
+                kind: .mobilizingNews,
+                segmentWeights: [SegmentId.urbanMiddle.rawValue: 1, SegmentId.youth.rawValue: 1],
+                regionId: nil,
+                intensity: BalanceConfig.societyMartyrNewsIntensity,
+                visible: true,
+                source: "show_trial_martyr"
+            ), game: game)
         }
 
         // International condemnation
@@ -660,6 +685,25 @@ final class ShowTrialService {
         }
 
         return min(BalanceConfig.maxInternationalCondemnation, condemnation)
+    }
+
+    // MARK: - Concluded trials (for the repetition discount, design §2.4)
+
+    /// Turns on which a trial concluded, kept for the repetition window.
+    /// Completed trials leave `activeShowTrials`, so this is the only record.
+    static let concludedTrialTurnsKey = "show_trial_concluded_turns"
+
+    private func concludedTrialTurns(game: Game) -> [Int] {
+        (game.variables[Self.concludedTrialTurnsKey] ?? "")
+            .split(separator: ",")
+            .compactMap { Int($0) }
+    }
+
+    private func recordConcludedTrial(turn: Int, game: Game) {
+        var turns = concludedTrialTurns(game: game)
+        turns.append(turn)
+        turns = turns.filter { turn - $0 < BalanceConfig.societyShowTrialWindowTurns }
+        game.variables[Self.concludedTrialTurnsKey] = turns.map(String.init).joined(separator: ",")
     }
 
     private func calculateIntimidation(trial: ShowTrial) -> Int {
