@@ -428,7 +428,7 @@ class CharacterDeathSystem {
     }
 
     private func generateExileText(character: GameCharacter, tone: DeathTone, using rng: inout SeededRNG) -> (String, String) {
-        let destinations = ["Highland", "a remote collective farm in the Plains", "Upton on Tye", "the Northern Reaches"]
+        let destinations = ["the Cascade towns", "a village cooperative in the Dalmar Interior", "Sorrask", "the Ulmark colonies"]
         let destination = destinations.randomElement(using: &rng)!
 
         switch tone {

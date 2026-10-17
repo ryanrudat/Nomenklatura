@@ -1652,7 +1652,7 @@ class DynamicEventTriggerService {
                     eventType: .worldNews,
                     priority: .normal,
                     title: "TRADE DISRUPTION: Multiple trade partners near collapse",
-                    briefText: "The Economic Planning Committee reports alarming figures. Trade volumes with \(affectedNames) have collapsed to near-zero levels.\n\nFactories are reporting raw material shortages. The harbor at Red Harbor sits increasingly empty. Without trade, the Five-Year Plan targets are unreachable.\n\nThe Treasury Minister requests emergency consultation.",
+                    briefText: "The Economic Planning Committee reports alarming figures. Trade volumes with \(affectedNames) have collapsed to near-zero levels.\n\nFactories are reporting raw material shortages. The container terminals at Port Selveth sit increasingly empty. Without trade, the Five-Year Plan targets are unreachable.\n\nThe Treasury Minister requests emergency consultation.",
                     turnGenerated: game.turnNumber,
                     isUrgent: false,
                     responseOptions: [

@@ -199,8 +199,8 @@ class DocumentQueueService: ObservableObject {
 
     /// Location data derived from actual game regions for use in documents
     struct DocumentLocation {
-        let zoneName: String       // e.g., "Zone 2: Industrial Zone"
-        let cityName: String       // e.g., "Fitzgerald City"
+        let zoneName: String       // e.g., "The Torvesk Belt"
+        let cityName: String       // e.g., "Torvesk"
         let regionType: String     // e.g., "industrial", "agricultural"
         let shortName: String      // e.g., "Industrial Zone"
     }
@@ -220,40 +220,20 @@ class DocumentQueueService: ObservableObject {
 
         // If no game regions exist, use fallback data
         guard let region = regions.randomElement(using: &rng) else {
+            let fallback = RegionCatalog.torvesk
             return DocumentLocation(
-                zoneName: "Zone 2: Industrial Zone",
-                cityName: "Fitzgerald City",
-                regionType: "industrial",
-                shortName: "Industrial Zone"
+                zoneName: fallback.name,
+                cityName: fallback.city,
+                regionType: fallback.type.rawValue,
+                shortName: fallback.shortName
             )
         }
 
-        // Extract city name from region name (pattern is "Zone N: Name" or just get the main city)
-        let cityNames: [String: String] = [
-            "zone_1": "The Capital",
-            "zone_2": "Fitzgerald City",
-            "zone_3": "The People's Proletarian Town",
-            "zone_4": "Upton on Tye",
-            "zone_5": "Red Harbor",
-            "zone_6": "Highland",
-            "zone_7": "The Frontier"
-        ]
-
-        let shortNames: [String: String] = [
-            "zone_1": "Capital District",
-            "zone_2": "Industrial Zone",
-            "zone_3": "Agricultural Zone",
-            "zone_4": "Northern Zone",
-            "zone_5": "Coastal Zone",
-            "zone_6": "Mountain Zone",
-            "zone_7": "Border Zone"
-        ]
-
         return DocumentLocation(
             zoneName: region.name,
-            cityName: cityNames[region.regionId] ?? "District Center",
+            cityName: RegionCatalog.city(for: region.regionId),
             regionType: region.type.rawValue,
-            shortName: shortNames[region.regionId] ?? "Central Zone"
+            shortName: RegionCatalog.shortName(for: region.regionId)
         )
     }
 
@@ -270,31 +250,11 @@ class DocumentQueueService: ObservableObject {
 
             usedRegionIds.insert(region.regionId)
 
-            let cityNames: [String: String] = [
-                "zone_1": "The Capital",
-                "zone_2": "Fitzgerald City",
-                "zone_3": "The People's Proletarian Town",
-                "zone_4": "Upton on Tye",
-                "zone_5": "Red Harbor",
-                "zone_6": "Highland",
-                "zone_7": "The Frontier"
-            ]
-
-            let shortNames: [String: String] = [
-                "zone_1": "Capital District",
-                "zone_2": "Industrial Zone",
-                "zone_3": "Agricultural Zone",
-                "zone_4": "Northern Zone",
-                "zone_5": "Coastal Zone",
-                "zone_6": "Mountain Zone",
-                "zone_7": "Border Zone"
-            ]
-
             locations.append(DocumentLocation(
                 zoneName: region.name,
-                cityName: cityNames[region.regionId] ?? "District Center",
+                cityName: RegionCatalog.city(for: region.regionId),
                 regionType: region.type.rawValue,
-                shortName: shortNames[region.regionId] ?? "Central Zone"
+                shortName: RegionCatalog.shortName(for: region.regionId)
             ))
         }
 

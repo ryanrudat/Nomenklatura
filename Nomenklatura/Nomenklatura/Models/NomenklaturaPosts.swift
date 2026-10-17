@@ -165,20 +165,20 @@ enum NomenklaturaCatalog {
     ]
 
     private static let regions: [PostDefinition] = [
-        regional("region_capital", "First Secretary of the Capital District Committee", "zone_1", 14,
-                 "The capital's party boss. Fourteen votes, and the streets outside your window."),
-        regional("region_industrial", "First Secretary of the Industrial Zone Committee", "zone_2", 12,
-                 "The foundries and the directors who run them."),
-        regional("region_agricultural", "First Secretary of the Agricultural Zone Committee", "zone_3", 11,
+        regional("region_capital", "First Secretary, Kestrane Municipal Committee", "zone_1", 14,
+                 "The capital's party boss. Fourteen votes, the metro gates, and the streets outside your window."),
+        regional("region_industrial", "First Secretary, Torvesk Belt Committee", "zone_2", 12,
+                 "The fabs, the dormitories, and the directors who pad the yields."),
+        regional("region_agricultural", "First Secretary, Dalmar Interior Committee", "zone_3", 11,
                  "The grain belt. When it lies about the harvest, everyone goes hungry."),
-        regional("region_coastal", "First Secretary of the Coastal Zone Committee", "zone_5", 8,
-                 "The ports, the shipyards, and the foreign sailors."),
-        regional("region_northern", "First Secretary of the Northern Zone Committee", "zone_4", 7,
-                 "Mines, timber, camps. Far from the capital and used to it."),
-        regional("region_mountain", "First Secretary of the Mountain Zone Committee", "zone_6", 6,
-                 "Proud valleys with long memories."),
-        regional("region_border", "First Secretary of the Border Zone Committee", "zone_7", 6,
-                 "The frontier. Loyalty here is a security question."),
+        regional("region_coastal", "First Secretary, Selveth SEZ Committee", "zone_5", 8,
+                 "The port, the platform firms, and the money that leaves for Port Aubric."),
+        regional("region_northern", "First Secretary, Ulmark Committee", "zone_4", 7,
+                 "Mines, tailings, old camps. Far from the capital and used to it."),
+        regional("region_mountain", "First Secretary, Teshar Highlands Committee", "zone_6", 6,
+                 "The dams, the drowned valleys, and the river Marzovia counts."),
+        regional("region_border", "First Secretary, Varesh March Committee", "zone_7", 6,
+                 "The March. Loyalty here is a security question, and a checkpoint."),
     ]
 
     private static func regional(_ id: String, _ title: String, _ regionId: String, _ votes: Int, _ summary: String) -> PostDefinition {

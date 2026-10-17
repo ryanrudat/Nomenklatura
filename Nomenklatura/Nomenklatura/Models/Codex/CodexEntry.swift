@@ -715,125 +715,8 @@ class CodexDatabase {
             ),
 
             // MARK: - REGIONS (Domestic Zones)
-
-            CodexEntry(
-                id: "region_capital",
-                term: "Zone 1: Capital District",
-                shortDescription: "The Capital - the political heart of the PSR",
-                fullDescription: """
-                The Capital District encompasses The Capital and its surrounding administrative zone. It is the seat of all central government institutions: the Politburo, the Council of Ministers, the Central Committee, and the Bureau of People's Security.
-
-                The former colonial administrative buildings have been repurposed for the Revolution. The Governor's Palace became the People's House; the Colonial Assembly now houses the People's Congress. New brutalist ministry buildings have risen alongside the old monuments.
-
-                The Capital is where careers are made and destroyed. Every ambitious official schemes to secure a posting here. To be "sent to the provinces" is understood as punishment. Yet the watchers are also watched—nowhere is surveillance more intense than in the capital itself.
-
-                The Metro has been expanded and beautified in socialist style: palatial stations decorated with murals celebrating the Revolution. Deep underground, it also serves as a bomb shelter for the war everyone fears.
-                """,
-                category: .regions,
-                relatedEntries: ["nova_pravda", "politburo", "general_secretary", "state_protection"]
-            ),
-
-            CodexEntry(
-                id: "region_industrial",
-                term: "Zone 2: Industrial Zone",
-                shortDescription: "Fitzgerald City - manufacturing heartland and revolution's birthplace",
-                fullDescription: """
-                The Industrial Zone encompasses Fitzgerald City and the surrounding factory belt—the original stronghold of the Revolution. Its factories, steel mills, and manufacturing plants produce the goods that power the socialist economy. These cities saw the first workers' council uprisings; their workers remember when they marched on the capital.
-
-                Millions of workers labor here in conditions transformed since the Revolution, though not always for the better. The twelve-hour shifts remain; the factory discipline is stricter than ever. Yet workers take fierce pride in their role as the vanguard of socialism. "We started this Revolution," they say, "and we'll defend it."
-
-                Politically, the Industrial Zone is the Party's most reliable base—its workers are among the most committed Party members in the country. But reliability has limits. When conditions become unbearable, wildcat strikes erupt despite official prohibition. The Party learned early that pushing the zone too hard risks unrest that could spread nationwide.
-
-                The region's Party boss is traditionally one of the most powerful figures in the country, commanding millions of workers and controlling the industrial output that keeps the Republic running.
-                """,
-                category: .regions,
-                relatedEntries: ["five_year_plan", "industrial_output", "revolution"]
-            ),
-
-            CodexEntry(
-                id: "region_agricultural",
-                term: "Zone 3: Agricultural Zone",
-                shortDescription: "The People's Proletarian Town - the breadbasket of the PSR",
-                fullDescription: """
-                The Agricultural Zone stretches across the fertile plains—the breadbasket of the PSR. Vast collective farms have replaced family homesteads, their combines harvesting grain that feeds millions of citizens. The transformation of agriculture into socialist production was brutal but effective.
-
-                The independent farmer—that icon of the old ways—has been replaced by the collective farm worker, living in planned agricultural communities and meeting production quotas set in The Capital. Some adapted; others resisted and were "relocated" to less pleasant assignments.
-
-                The collectivization campaigns left deep scars. Farmers who resisted saw their land seized, their families broken apart. The term "kulak" was applied to any farmer deemed insufficiently enthusiastic about surrendering his property. Many were sent to labor camps; many never returned.
-
-                Today, the zone produces surplus grain that the PSR exports to allied nations. The trauma of collectivization has faded into bitter memory, but the older generation remembers. They work the collective fields and say nothing.
-                """,
-                category: .regions,
-                relatedEntries: ["purge", "five_year_plan", "revolution"]
-            ),
-
-            CodexEntry(
-                id: "region_northern",
-                term: "Zone 4: Northern Zone",
-                shortDescription: "Upton on Tye - harsh climate, vast resources, labor camps",
-                fullDescription: """
-                The Northern Zone encompasses the arctic territories—a vast region of harsh climate and valuable resources. Mining operations extract coal, iron, and precious metals. The cold keeps all but the hardiest workers away—and makes it ideal territory for labor camps.
-
-                The zone serves as the PSR's gulag territory—political prisoners and class enemies contribute their labor to socialist construction in its mines and camps. Those sent here rarely return. The "Northern Archipelago" is a name whispered with dread.
-
-                For those not in the camps, life is hard but offers a certain freedom from the intense surveillance found elsewhere. The vastness breeds independence of spirit that the Party tolerates as long as quotas are met. Some exiles, released but forbidden to return home, have built new lives in mining towns where no one asks too many questions.
-
-                Assignment to the Northern Zone is usually punishment for officials. Yet control of its mineral wealth means control of strategic resources. A few ambitious administrators have transformed exile into opportunity.
-                """,
-                category: .regions,
-                relatedEntries: ["purge", "state_protection", "industrial_output"]
-            ),
-
-            CodexEntry(
-                id: "region_coastal",
-                term: "Zone 5: Coastal Zone",
-                shortDescription: "Red Harbor - ports and the nation's window to the world",
-                fullDescription: """
-                The Coastal Zone encompasses Red Harbor and the surrounding port cities—the PSR's connection to the outside world. Ships from friendly nations dock here; the fishing fleet operates from these harbors. Foreign influences seep in despite Party controls.
-
-                The ports handle trade with socialist allies and neutral nations willing to deal with the PSR. Soviet ships bring machinery and take away raw materials. The occasional Western vessel arrives with goods that cannot be produced domestically—carefully controlled trade that benefits both sides.
-
-                Smugglers and black marketeers find opportunities in the gaps between socialist ideology and human desire. The Bureau maintains a heavy presence, but the cosmopolitan nature of port life makes total control impossible. Here, more than anywhere, citizens glimpse the outside world.
-
-                The Coastal Zone's Party boss must balance the demands of ideological purity with the practical necessity of foreign trade. It's a delicate position—too much openness invites accusations of "bourgeois contamination," too little and the economy suffers.
-                """,
-                category: .regions,
-                relatedEntries: ["state_protection", "soviet_union"]
-            ),
-
-            CodexEntry(
-                id: "region_mountain",
-                term: "Zone 6: Mountain Zone",
-                shortDescription: "Highland - mining, isolation, and internal exile",
-                fullDescription: """
-                The Mountain Zone encompasses the highland territories—rugged terrain sheltering isolated communities. Mining operations extract valuable minerals from the mountains; the remoteness makes this zone ideal for "internal exile."
-
-                Internal exiles are those who have served their sentences in labor camps but cannot return to normal society. They are sent here, to remote towns where they can work and live under less intense—but still present—surveillance. Some build new lives; others waste away in obscurity.
-
-                The mountain communities have preserved traditions that predate the Revolution. Far from the capital, far from the factories, life continues in patterns the Party has never fully penetrated. The Bureau monitors, but its reach is limited by geography and resources.
-
-                For officials, the Mountain Zone represents either punishment or opportunity. Some are sent here as exile; others volunteer, seeking to build power bases far from the capital's intrigues.
-                """,
-                category: .regions,
-                relatedEntries: ["purge", "warren_secret"]
-            ),
-
-            CodexEntry(
-                id: "region_border",
-                term: "Zone 7: Border Zone",
-                shortDescription: "The Frontier - frontier territories and careful watching",
-                fullDescription: """
-                The Border Zone encompasses the frontier territories—where the PSR meets the outside world. Border crossings, customs stations, and military fortifications mark the line between socialist territory and whatever lies beyond.
-
-                The population here has ties to neighboring countries—shared languages, shared customs, family connections that cross the frontier. The Party views such connections with deep suspicion. The Bureau maintains its heaviest presence here, watching for spies, smugglers, and those who might flee.
-
-                Trade routes pass through the Border Zone—both legal commerce and smuggling that no amount of surveillance can fully suppress. Information flows both ways; news of the outside world reaches citizens here before anywhere else.
-
-                For the ambitious, the Border Zone offers opportunities in trade and intelligence. For the unfortunate, it represents the edge of the world—the last posting before exile or worse. Everyone watches everyone else, and everyone is watched from above.
-                """,
-                category: .regions,
-                relatedEntries: ["state_protection"]
-            ),
+            // The seven region entries are written from RegionCatalog's lore seeds
+            // and appended below, after this list.
 
             // MARK: - WORLD ATLAS (Foreign Nations)
 
@@ -1096,7 +979,7 @@ class CodexDatabase {
             )
         ]
 
-        for entry in defaultEntries {
+        for entry in defaultEntries + RegionCatalog.codexEntries {
             entries[entry.id] = entry
         }
     }

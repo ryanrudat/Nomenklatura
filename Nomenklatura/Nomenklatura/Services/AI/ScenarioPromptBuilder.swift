@@ -1715,14 +1715,7 @@ struct ScenarioPromptBuilder {
         - The real world (USA, USSR, UK, etc.) exists as it did in 1950-1951
         - Succession: The previous General Secretary's sudden death created a power vacuum. The player was chosen as a compromise — not everyone's first choice.
 
-        DOMESTIC REGIONS (7 Zones):
-        - Zone 1: Capital District (The Capital) - seat of government
-        - Zone 2: Industrial Zone (Fitzgerald City) - manufacturing heartland, revolution's birthplace
-        - Zone 3: Agricultural Zone (The People's Proletarian Town) - farming collectives, collectivization scars
-        - Zone 4: Northern Zone (Upton on Tye) - arctic resources, labor camps
-        - Zone 5: Coastal Zone (Red Harbor) - ports, foreign trade
-        - Zone 6: Mountain Zone (Highland) - mining, internal exile
-        - Zone 7: Border Zone (The Frontier) - frontier territories
+        \(RegionCatalog.promptBlock)
 
         \(getPositionScopeGuidance(forIndex: game.currentPositionIndex))
 
