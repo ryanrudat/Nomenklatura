@@ -300,6 +300,10 @@ extension NomenklaturaService {
     /// Projected votes with you on a motion, with no noise (for the UI).
     func projectedVotes(on motion: PlenumMotion, game: Game) -> Int? {
         guard let board = board(in: game) else { return nil }
+        return projectedVotes(on: motion, board: board, game: game)
+    }
+
+    func projectedVotes(on motion: PlenumMotion, board: NomenklaturaBoard, game: Game) -> Int {
         let withYou = tally(board: board, game: game, floorShare: eliteMood(game)) { holder in
             let score = Double(stanceScore(of: holder, board: board, game: game))
                 + motionModifier(for: holder, motion: motion, board: board)
@@ -351,7 +355,7 @@ extension NomenklaturaService {
         return (rounded, NomenklaturaCatalog.totalVotes - rounded)
     }
 
-    private func castVotes(on motion: PlenumMotion, board: NomenklaturaBoard, game: Game) -> (withYou: Int, against: Int) {
+    func castVotes(on motion: PlenumMotion, board: NomenklaturaBoard, game: Game) -> (withYou: Int, against: Int) {
         var rng = game.rng
         defer { game.rng = rng }
         return count(delegations(on: motion, board: board, game: game), mood: eliteMood(game), using: &rng)
@@ -587,7 +591,7 @@ extension NomenklaturaService {
         save(board, in: game)
     }
 
-    private func recordPlenum(_ message: String, title: String, game: Game) {
+    func recordPlenum(_ message: String, title: String, game: Game) {
         logEvent(message, game: game, kind: "plenum", importance: 8)
         JournalService.shared.addEntry(
             to: game,

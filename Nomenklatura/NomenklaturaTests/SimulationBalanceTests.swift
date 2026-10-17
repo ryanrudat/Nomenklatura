@@ -82,7 +82,7 @@ final class SimulationBalanceTests: XCTestCase {
     /// old greedy pin — any feature that reorders RNG draws re-rolls a
     /// trajectory. Fixed seed list; every seed must collapse and none may
     /// die before turn 10; at least 5 of 6 must land inside the window.
-    /// Measured after the board phase 2 merge: 13, 24, 17, 16, 14, 15.
+    /// Measured after board phase 3: 19, 28, 17, 12, 16, 12.
     func testPassiveCollapseBaseline() async throws {
         let seeds: [UInt64] = [42, 99, 1, 2, 3, 4]
         var inWindow = 0
@@ -106,23 +106,27 @@ final class SimulationBalanceTests: XCTestCase {
     }
 
     /// A competent player proxy must reach the Survival-victory horizon
-    /// (turn 40) on most seeds. Greedy counters rival moves, tends the patron,
-    /// keeps its network shield up, and de-escalates flashpoints — it should
-    /// live to see the retirement offer even if a late-game loss lands.
+    /// (turn 40) on most seeds — and the late game must still be able to
+    /// kill it. Greedy counters rival moves, tends the patron, keeps its
+    /// network shield up, de-escalates flashpoints, fills the board with
+    /// loyalists and answers plenum warnings; it should live to see the
+    /// retirement offer, but not coast to turn 60.
     ///
     /// Multi-seed by design (2026-10 rebalance): a single pinned seed proved
     /// brittle — any feature that changes the order of RNG draws re-rolls one
     /// trajectory, and the old seed-99 pin was the only seed of 9 that ever
     /// reached turn 40. The seed list is fixed (1...10 plus 99), not picked
-    /// for passing. Greedy now also uses the nomenklatura board (fills
-    /// vacancies, breaks corrupt regional machines). Measured after the
-    /// board phase 2 merge: 9 of 11 reach turn 40 or win.
+    /// for passing. Board phase 3 (the extraordinary plenum) restored the
+    /// late-game threat: before it, all 11 seeds survived to turn 60 (one by
+    /// winning early). Measured after phase 3: 10 of 11 reach turn 40, 3
+    /// survive to 60.
     func testGreedySurvivalWindow() async throws {
         let seeds: [UInt64] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 99]
         var reached: [UInt64] = []
+        var survived: [UInt64] = []
         var turns: [String] = []
         for seed in seeds {
-            let result = try await SimulationRunner().run(seed: seed, strategy: GreedyStrategy(), maxTurns: 40)
+            let result = try await SimulationRunner().run(seed: seed, strategy: GreedyStrategy(), maxTurns: 60)
             turns.append("\(seed):\(result.turnsPlayed)")
             // A victory before turn 40 is success too (Legacy / Reformer endings).
             if result.survivedToEnd || result.turnsPlayed >= 40 || result.endStatus == "won" {
@@ -130,12 +134,44 @@ final class SimulationBalanceTests: XCTestCase {
             } else {
                 dump(result)
             }
+            if result.survivedToEnd || result.endStatus == "won" {
+                survived.append(seed)
+            }
         }
-        print("=== greedy survival window: \(reached.count)/\(seeds.count) reached turn 40 [\(turns.joined(separator: " "))] ===")
+        print("=== greedy survival window: \(reached.count)/\(seeds.count) reached turn 40, \(survived.count) survived to 60 [\(turns.joined(separator: " "))] ===")
 
         XCTAssertGreaterThanOrEqual(
             reached.count, 7,
             "greedy reached turn 40 on only \(reached.count) of \(seeds.count) seeds [\(turns.joined(separator: " "))] — a competent player must usually reach the survival horizon"
+        )
+        XCTAssertLessThanOrEqual(
+            survived.count, 8,
+            "greedy survived to turn 60 on \(survived.count) of \(seeds.count) seeds [\(turns.joined(separator: " "))] — the late game has no teeth"
+        )
+    }
+
+    /// Playing the board well is the defense against the plenum. Patronage
+    /// (greedy elsewhere; rotates barons, appoints the most loyal candidate,
+    /// answers plenum warnings) must survive the late game on most seeds —
+    /// the threat has counterplay. Measured after board phase 3: 10 of 11
+    /// survive to turn 60 or win.
+    func testPatronageSurvivesTheLateGame() async throws {
+        let seeds: [UInt64] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 99]
+        var survived: [UInt64] = []
+        var turns: [String] = []
+        for seed in seeds {
+            let result = try await SimulationRunner().run(seed: seed, strategy: PatronageStrategy(), maxTurns: 60)
+            turns.append("\(seed):\(result.turnsPlayed)\(result.endStatus == "won" ? "W" : "")")
+            if result.survivedToEnd || result.endStatus == "won" {
+                survived.append(seed)
+            } else {
+                dump(result)
+            }
+        }
+        print("=== patronage late game: \(survived.count)/\(seeds.count) survived to 60 or won [\(turns.joined(separator: " "))] ===")
+        XCTAssertGreaterThanOrEqual(
+            survived.count, 7,
+            "patronage survived only \(survived.count) of \(seeds.count) seeds [\(turns.joined(separator: " "))] — tending the Central Committee must be a real defense"
         )
     }
 

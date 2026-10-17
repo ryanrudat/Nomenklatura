@@ -647,6 +647,15 @@ class DiplomaticActionService {
 
     // MARK: - Pending Action Storage
 
+    /// The General Secretary negotiates a summit in person: while one is in
+    /// progress you are out of the capital — the opening plenum plotters wait
+    /// for (NomenklaturaService.plenumOpening).
+    func isGeneralSecretaryAbroad(game: Game) -> Bool {
+        getPendingActions(for: game).contains { record in
+            record.actionId == "summit_diplomacy" && record.initiatedBy == "player" && record.isPending
+        }
+    }
+
     private func getPendingActions(for game: Game) -> [DiplomaticActionRecord] {
         guard let data = game.pendingDiplomaticActionsData else {
             return []

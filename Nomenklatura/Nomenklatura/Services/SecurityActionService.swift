@@ -679,19 +679,36 @@ final class SecurityActionService {
         }
     }
 
-    /// Generate list of implicated characters from confession
-    private func generateImplicatedCharacters(from target: GameCharacter, game: Game, using rng: inout SeededRNG) -> [String] {
+    /// Generate list of implicated characters from confession. A purge
+    /// sweeps the target's tail: their clients and their patron are named
+    /// first and most often, then the faction, then anyone. The named are
+    /// frightened — fear compels (stanceScore weighs it).
+    /// Internal (not private) so the board tests can drive it directly.
+    func generateImplicatedCharacters(from target: GameCharacter, game: Game, using rng: inout SeededRNG) -> [String] {
         var implicated: [String] = []
+        let service = NomenklaturaService.shared
+        let patronOf = service.board(in: game)?.patronOf ?? [:]
+        let targetKey = target.id.uuidString
+        let targetPatron = patronOf[targetKey]
 
-        // 40% chance to implicate each known associate
-        for character in game.characters where character.id != target.id && character.isAlive {
-            // Same faction = more likely to implicate
-            if character.factionId == target.factionId {
-                if Int.random(in: 1...100, using: &rng) <= 40 {
-                    implicated.append(character.id.uuidString)
-                }
-            } else if Int.random(in: 1...100, using: &rng) <= 15 {
+        let associates = game.characters.filter { $0.id != target.id && $0.isAlive && service.isPoliticalActor($0) }
+        func inTail(_ character: GameCharacter) -> Bool {
+            patronOf[character.id.uuidString] == targetKey || character.id.uuidString == targetPatron
+        }
+        let ordered = associates.filter(inTail) + associates.filter { !inTail($0) }
+
+        for character in ordered {
+            let chance: Int
+            if inTail(character) {
+                chance = BalanceConfig.implicationTailChance
+            } else if character.factionId == target.factionId {
+                chance = 40   // same faction = more likely to implicate
+            } else {
+                chance = 15
+            }
+            if Int.random(in: 1...100, using: &rng) <= chance {
                 implicated.append(character.id.uuidString)
+                character.fearLevel = min(100, character.fearLevel + BalanceConfig.implicationFear)
             }
 
             // Limit to 3 implicated

@@ -588,6 +588,8 @@ final class EconomicActionService {
             game.applyStat("standing", change: BalanceConfig.fiveYearPlanFailureStandingPenalty * scale)
             game.applyStat("eliteLoyalty", change: BalanceConfig.fiveYearPlanFailureEliteLoyaltyPenalty * scale)
             game.applyStat("stability", change: BalanceConfig.fiveYearPlanFailureStabilityPenalty * scale)
+            // An opening for anyone counting votes against you.
+            game.setIntVariable(NomenklaturaService.fiveYearPlanFailedTurnKey, game.turnNumber)
             summary = "Five-Year Plan review: failure. Only \(met) of \(total) sectors met their targets. The plan you signed has become a political liability."
             importance = 9
         }

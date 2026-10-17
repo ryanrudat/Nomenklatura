@@ -2184,4 +2184,79 @@ struct BalanceConfig {
     static var plenumSweepEliteCost: Int = -2
     /// Turns the sweep stays available after the plotters are exposed.
     static var plenumSweepWindowTurns: Int = 2
+
+    // Phase 3 — the threat (NomenklaturaService+Gambit, ConspiracyService).
+
+    /// Extraordinary plenum: a challenger calls one when they count at
+    /// least this many votes against you and see an opening.
+    static var gambitTriggerVotes: Int = 80
+    /// An overwhelming count (five votes in six): it needs no opening, and a
+    /// challenger who has it can no longer be bought off.
+    static var gambitOverwhelmingVotes: Int = 125
+    /// No challenger calls a plenum before this turn.
+    static var gambitMinTurn: Int = 10
+    /// The plenum convenes this many turns after it is called.
+    static var gambitLeadTurns: Int = 2
+    /// Second Secretary / Organization Department head: tail needed to challenge.
+    static var gambitKingmakerTailVotes: Int = 30
+    /// Openings: stability below this…
+    static var gambitStabilityOpening: Int = 30
+    /// …a failed Five-Year Plan or a health scare within this many turns.
+    static var gambitOpeningWindowTurns: Int = 6
+    /// Leak chance ceiling (the conspiracy formula, capped so a plenum can
+    /// still come as a surprise).
+    static var gambitLeakChanceCap: Int = 90
+    /// Lobby: AP spent, holders courted, and the debt and goodwill each gains.
+    static var gambitLobbyAPCost: Int = 2
+    static var gambitLobbyHolders: Int = 3
+    static var gambitLobbyGratitude: Int = 20
+    static var gambitLobbyDisposition: Int = 10
+    /// Lobby reaches holders this far below the against line.
+    static var gambitLobbyReach: Int = 12
+    /// Preempt: base arrest chance, its visible costs, and the fear it spreads
+    /// (as repression intensity, see applyRepressionFear).
+    static var gambitPreemptBaseChance: Int = 55
+    static var gambitPreemptEliteCost: Int = -6
+    static var gambitPreemptNetworkCost: Int = -10
+    static var gambitPreemptRepression: Int = 12
+    /// Preempt: the Director of State Protection's backing (with you / against).
+    static var gambitPreemptSecurityBacking: Int = 15
+    static var gambitPreemptSecurityHostility: Int = 25
+    /// Concede: the standing it costs, and how long the challenger waits
+    /// before trying again.
+    static var gambitConcedeStandingCost: Int = -6
+    static var gambitConcedeCooldownTurns: Int = 8
+    /// Concede with no post vacant: their faction's gain in power and standing.
+    static var gambitConcedeFactionGain: Int = 5
+    /// Postpone: turns a decree charge buys.
+    static var gambitPostponeTurns: Int = 3
+    /// The plenum sustains you: standing gained; the defeated challenger's wait.
+    static var gambitSustainedStandingGain: Int = 5
+    static var gambitDefeatCooldownTurns: Int = 10
+    /// The count no longer holds on the day: the challenger withdraws and waits.
+    static var gambitWithdrawCooldownTurns: Int = 4
+
+    /// Conspiracy: a climax whose plotters command at least this many votes
+    /// (the followed share of their own and their clients' delegations)
+    /// goes to a plenum instead of a coup.
+    static var conspiracyPlenumRouteVotes: Int = 60
+    /// A sidelined official (honorary post or embassy) with a tail this
+    /// large can still instigate or join a conspiracy.
+    static var conspiracySidelinedTailVotes: Int = 8
+
+    /// Sidelining the principal rival: their faction's standing with you,
+    /// and the elite's resentment.
+    static var boardSidelineRivalFactionStanding: Int = -8
+    static var boardSidelineRivalResentment: Int = 3
+
+    /// Rival threat growth from structure: the floor, plus one point per
+    /// this many votes in the rival's post and tail, up to the ceiling.
+    static var rivalThreatVotesPerPoint: Int = 10
+    static var rivalThreatStructuralMin: Int = 1
+    static var rivalThreatStructuralMax: Int = 4
+
+    /// Purge implication: chance each of the target's clients and their
+    /// patron is named, and the fear the naming leaves.
+    static var implicationTailChance: Int = 75
+    static var implicationFear: Int = 10
 }

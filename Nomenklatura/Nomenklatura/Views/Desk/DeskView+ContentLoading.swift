@@ -93,6 +93,15 @@ extension DeskView {
             return nil
         }
 
+        // A plenum called against you (or its aftermath) cannot wait for a
+        // quieter day: it convenes on its own date. It jumps the queue, the
+        // one-per-turn cap and the forced quiet turn.
+        if let warning = game.pendingDynamicEvents.first(where: NomenklaturaService.isTimeCritical) {
+            game.pendingDynamicEvents.removeAll { $0.id == warning.id }
+            game.lastDynamicEventTurn = game.turnNumber
+            return warning
+        }
+
         // Hard cap: at most one dynamic interruption per turn.
         if game.lastDynamicEventTurn == game.turnNumber {
             return nil

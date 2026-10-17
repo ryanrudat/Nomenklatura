@@ -1,13 +1,15 @@
 # The Nomenklatura Board + Circular Flow of Power — Design (2026-10-17)
 
-Status: PHASES 1–2 BUILT (2026-10-17) — the board, the moves and the
+Status: PHASES 1–3 BUILT (2026-10-17) — the board, the moves and the
 projected vote count (phase 1); the circular flow (phase 2: debt decay,
 barons, Congress realignment and the Central Committee electing the
 Standing Committee, real plenum votes, no-confidence referred to a plenum,
 the `appointment_approval` law, Name the Heir, the cadre reserve, acting
-holders). Phase 3 is design only. Grounded in a read of
-`chore/health-pass-2026-05`. Code paths below are relative to
-`Nomenklatura/Nomenklatura/`.
+holders); the threat (phase 3: the NPC plenum gambit, the conspiracy's
+plenum route, sidelined voices, structural rival threat, purge sweeps, the
+Patronage harness strategy). The cadre authority dial is not built.
+Grounded in a read of `chore/health-pass-2026-05`. Code paths below are
+relative to `Nomenklatura/Nomenklatura/`.
 
 Phase 1 lives in `Models/NomenklaturaPosts.swift` (catalog, opening seating,
 opening patrons), `Services/NomenklaturaService.swift` (board, projection,
@@ -16,7 +18,10 @@ BOARD). Phase 2 adds `Services/NomenklaturaService+Plenum.swift` (Congress
 and plenum votes), `Models/ReserveCadreNames.swift`, the motion picker in
 `Views/Party/PartyPortalView.swift` and the plenum referral in
 `Views/StandingCommittee/SCMeetingView.swift`; see "Phase 2 — as built" in
-§12. Tests: `NomenklaturaTests/NomenklaturaBoardTests.swift`.
+§12. Phase 3 adds `Services/NomenklaturaService+Gambit.swift` (the NPC
+plenum gambit and the conspiracy's plenum route); see "Phase 3 — as built".
+Tests: `NomenklaturaTests/NomenklaturaBoardTests.swift`,
+`NomenklaturaTests/PlenumGambitTests.swift`.
 
 ## 0. The one-paragraph pitch
 
@@ -572,6 +577,141 @@ rebalance remain phase 3.
 - Tails and sweeps.
 - The consolidation formula and Absolute Power gate.
 - The Patronage harness strategy and rebalance.
+
+**Phase 3 — as built (2026-10-17).** Built: the gambit, the conspiracy's
+plenum route, sidelined voices, structural rival threat, purge sweeps, and
+the Patronage strategy. Not built: the cadre authority dial; the
+consolidation formula was already blended in the engine sync pass. Code:
+`Services/NomenklaturaService+Gambit.swift`; tunables in BalanceConfig's
+"Phase 3 — the threat" block; tests in
+`NomenklaturaTests/PlenumGambitTests.swift`. Choices the design left open:
+- **Challengers** (`plenumChallengers`): the principal rival, the active
+  conspiracy's instigator, the Second Secretary or Head of the
+  Organization Department with a tail of 30+ votes, and the Predecessor
+  when his stance is against you (≤ 45). Nobody whose stance is with you
+  (≥ 55), and nobody on a cooldown. A conspiracy's instigator brings the
+  other plotters as co-organizers.
+- **The count** is the plenum's own model without noise: 150 minus the
+  votes with you on a motion to relieve you, where organizers vote for it,
+  their clients lean with them (−25), undecided holders split, and the
+  unfollowed floor goes with the elite's mood. The rule that "the elite's
+  mood still matters" shows here: with elite loyalty near 0, every
+  unfollowed delegate counts against you.
+- **Trigger**: turn 10+, a count of 80+, and an opening. Openings: a summit
+  in progress (`summit_diplomacy` is the General Secretary negotiating in
+  person: the design's foreign trip), the sanatorium (a health-scare
+  treatment), public illness or a scare within 6 turns, a failed Five-Year
+  Plan within 6 turns (the review now records the turn), or stability
+  below 30. **An overwhelming count (125+, five votes in six) is its own
+  opening.** The scope's openings almost never occur in competent play
+  (health scares start around turn 95), and a committee that has turned
+  that far needs no pretext. The strongest count among the challengers
+  calls the plenum; it convenes 2 turns later. One plenum at a time.
+- **Leak**: the conspiracy formula, members × 4 + network / 10 (+ the
+  parallel directorate's bonus), capped at 90 so a plenum can still
+  surprise you. Members are everyone canvassed: the organizers, their
+  clients in vote-bearing posts, and every holder not already with you.
+  It is rolled when the plenum is called and again the next turn. A leak
+  is a popup (An Extraordinary Plenum, priority elevated so all options
+  show) and a red callout on the BOARD with the live count.
+- **Answers** resolve at once through
+  `TurnCoordinator.applyDynamicEventResponse`, the one path DeskView and
+  the harness now share (flags left by any other path are answered in the
+  pipeline):
+  - *Lobby*: 2 AP. Up to 3 holders whose stance on the motion is 33–54,
+    heaviest followed delegation first, each gain debt +20 and
+    disposition +10.
+  - *Preempt*: elite −6 and network −10 (shown on the card). The odds are
+    55 + (network − 50)/2 − the lead's commanded votes/3, +15 if the
+    Director of State Protection is with you, −25 if against you or
+    their client or one of the organizers, clamped to 5–90. Success
+    imprisons the organizers, frightens the hall (repression 12) and
+    sours their clients (grudge −15). Failure convenes the plenum this
+    turn.
+  - *Concede*: standing −6. A client of the challenger (their clients
+    first, then their faction) takes the weightiest vacancy, or failing
+    that the weightiest seat held by someone not yours and not with
+    you. With no seat at all, their faction gains power and standing +5.
+    The challenger waits 8 turns. **Not offered against an overwhelming
+    count**: they no longer need anything you could give.
+  - *Postpone*: a decree charge buys 3 turns, once per plenum. The
+    warning is offered again the next turn, without postponement.
+- **Convening**: the organizers recount first. Short of 76, they let it
+  lapse and wait 4 turns. Otherwise the hall votes: a real count with the
+  plenum's per-holder noise. 76+ against is a staged removal
+  (`Game.stageRemoval`), so a designated heir inherits like any personal
+  loss. Fewer, and the organizers are exposed as an anti-party group: a
+  popup offers the existing sweep (`sweepAntiPartyGroup`) or restraint,
+  standing +5, and a 10-turn wait for the challenger. A challenger who
+  falls (arrested, dead, removed) calls the plenum off.
+- **Conspiracy plenum route**: at the climax, plotters whose **own bloc**
+  (the followed share of every delegation held by a member or a member's
+  client) is 60+ convene a plenum instead of attempting a coup. The design
+  said "conspirators who command ≥ 60 projected votes". The first build
+  read it as the whole committee's count, and that was too lethal (it
+  removed greedy at turns 25–36 on 5 of 13 seeds). Watching the plot
+  (the WATCH answer) means you worked the delegations first: a free lobby
+  before the vote. Removal is staged; defeat exposes the plotters for the
+  sweep, and any scheduled gambit is cancelled.
+- **Conspiracies on the board**: recruitment asks the instigator's clients
+  and holders against you first (clients join whatever their grievances;
+  embittered returnees still weigh triple). Strength is the votes members
+  command: their own post's votes plus their tails, + 5 a member. Without
+  a board the old rank formula remains.
+- **Sidelined voices**: an honorary or embassy holder whose tail carries 8+
+  votes can instigate (in place of rank 5) or be recruited (in place of
+  rank 4). A rival you sidelined counts as aggrieved at disposition ≤ 10.
+  Sidelining the principal rival (kick upstairs, or the co-opt Promote
+  Sideways) costs their faction's standing −8 and elite resentment +3.
+- **Rival threat from structure**: while the rival holds a working post,
+  threat grows 1 + (their post's votes + tail) / 10 a turn, at most 4. It
+  used to be a flat 1–3. With no rival at all (the interregnum), it fades
+  −2 a turn like a sidelined rival's. Before, it sat wherever it was:
+  greedy seed 10 died of a "rival takeover" at turn 13 with no rival.
+  Games without a board keep the old roll.
+- **Purges sweep tails**: a confession that implicates others names the
+  target's clients and patron first (75% each), then their faction (40%),
+  then anyone (15%), at most 3. The named gain fear +10. The Predecessor
+  (role `leader`) counts as a political actor for challenges, recruitment
+  and implication, though he is still not a cadre for appointments.
+- **Harness**: `BoardMove.rotate`. `BoardPlay.answerPlenumLeak`: lobby when
+  the wavering delegations can cover the margin, postpone when two rounds
+  could, preempt at 65%+ odds, otherwise concede, or preempt when a
+  concession isn't offered. Greedy answers leaks, sweeps exposed groups,
+  appoints only candidates who would be with it (stance ≥ 55), rotates a
+  corrupt regional baron when a post is open (otherwise dismisses), and
+  weighs elite loyalty higher while the committee is LOST. The new
+  **Patronage** strategy is greedy everywhere else. On the board it
+  rotates the longest-entrenched baron whenever a post is open without a
+  demotion, then fills vacancies with the most loyal candidate.
+
+**Phase 3 balance probe** (turns survived; S = survived to the cap, W =
+won). Greedy and Patronage seeds 1–10, 42, 99, 101 to turn 60; random
+seeds 7, 11, 23, 31, 42, 99, 101, 202 to turn 40; DoNothing seeds 42, 99,
+1–4 to turn 60. Same probe on 69b3969 and on phase 3:
+
+| Strategy | 69b3969 | Phase 3 |
+|---|---|---|
+| Greedy | 12 S, 1 W at 17: all 13 reach 40, 12 survive to 60 | 46, 33, 49, 44, 46, S, 45, S, 41, 47, S, S, 35: 11 of 13 reach 40, 4 survive to 60 |
+| Patronage | (new) | S, 36W, S, 56, S, S, S, S, S, S, S, 33W, S: 12 of 13 survive or win |
+| Random | 6, 9, 9, 7, 7, 6, 18, 6 | 13, 22, 17, 6, 6, 25, 28, 6 |
+| DoNothing | 16, 18, 12, 16, 12, 24 | 19, 28, 17, 12, 16, 12 |
+
+Greedy's nine losses: seven extraordinary plenums (turns 33–47, mostly on
+an overwhelming count, one called by the Predecessor) and two late rival
+takeovers (turns 44 and 49; failed preempts had drained its network).
+Across the 13 games, 20 plenums were called and 12 leaked. Greedy answered
+10 by preempting, which worked twice: against five votes in six there is
+no concession, and three wavering holders cannot close the gap. Patronage
+keeps elite mood and its appointees' loyalty. It met two plenums in 13
+games and lost one (turn 56). The lesson the probe shows is the design's:
+the defense against a plenum is the Central Committee. Making greedy
+appoint only candidates who would be with it barely changed its results.
+The deciding factor is elite mood: greedy's anti-rival repression (show
+trials, anticorruption drives) drives elite loyalty to about 0 by turns
+20–35, and then every unfollowed delegate counts against you. The two seed-list balance tests now encode this:
+greedy reaches turn 40 on 7+ of 11 seeds but survives to 60 on at most 8;
+Patronage survives or wins on 7+ of 11.
 
 ## 13. Decisions for the user
 

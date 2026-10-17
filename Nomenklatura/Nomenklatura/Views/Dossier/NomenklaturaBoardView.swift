@@ -29,6 +29,10 @@ struct NomenklaturaBoardView: View {
                     lastPlenum: board.lastPlenum
                 )
 
+                if let plan = board.scheduledPlenum, plan.leaked {
+                    plenumCallout(plan)
+                }
+
                 congressCallout(board: board)
 
                 let vacancies = service.vacantPosts(in: game)
@@ -84,6 +88,31 @@ struct NomenklaturaBoardView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    /// A challenger's extraordinary plenum that your network has uncovered.
+    private func plenumCallout(_ plan: PlenumGambit) -> some View {
+        let lead = plan.organizerIds.first.flatMap { id in game.characters.first { $0.id.uuidString == id } }
+        let count = service.scheduledPlenumCount(game: game) ?? plan.projectedAgainst
+        return HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "building.columns.fill")
+                .foregroundColor(theme.stampRed)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("EXTRAORDINARY PLENUM: TURN \(plan.convenesTurn)")
+                    .font(theme.labelFont)
+                    .tracking(1)
+                    .foregroundColor(theme.stampRed)
+                Text("\(lead?.name ?? "A challenger") is canvassing the delegations to remove you. Their count today: \(count) votes against you; \(NomenklaturaCatalog.majority) removes you. Every delegation you win back is one they cannot count.")
+                    .font(theme.bodyFontSmall)
+                    .foregroundColor(theme.inkGray)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.stampRed.opacity(0.06))
+        .overlay(Rectangle().stroke(theme.stampRed.opacity(0.35), lineWidth: 1))
+        .accessibilityElement(children: .combine)
     }
 
     private var nextCongressTurn: Int {

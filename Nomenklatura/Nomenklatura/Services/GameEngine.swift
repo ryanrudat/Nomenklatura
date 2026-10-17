@@ -1993,13 +1993,24 @@ class GameEngine {
         // below made.)
         if let rival = game.primaryRival, rival.isAlive {
             if NomenklaturaService.shared.holdsWorkingPost(rival, in: game) {
-                var rng = game.rng
-                let threatIncrease = Int.random(in: BalanceConfig.rivalThreatGrowthRange, using: &rng)
-                game.rng = rng
-                game.applyStat("rivalThreat", change: threatIncrease)
+                // The threat grows with the machine behind the rival — their
+                // post's votes plus their tail — not a flat roll. Saves and
+                // bare games without a board keep the legacy 1–3 roll.
+                if let structural = NomenklaturaService.shared.rivalThreatGrowth(for: rival, game: game) {
+                    game.applyStat("rivalThreat", change: structural)
+                } else {
+                    var rng = game.rng
+                    let threatIncrease = Int.random(in: BalanceConfig.rivalThreatGrowthRange, using: &rng)
+                    game.rng = rng
+                    game.applyStat("rivalThreat", change: threatIncrease)
+                }
             } else {
                 game.applyStat("rivalThreat", change: BalanceConfig.sidelinedRivalThreatDecay)
             }
+        } else if game.primaryRival == nil, NomenklaturaService.shared.board(in: game) != nil {
+            // No contender at all (the interregnum before a new rival rises):
+            // there is no machine behind the threat, so it fades too.
+            game.applyStat("rivalThreat", change: BalanceConfig.sidelinedRivalThreatDecay)
         }
 
         // Patron favor decays only when neglected (no interaction in 3+ turns)

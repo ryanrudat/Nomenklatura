@@ -8,7 +8,9 @@
 //  projected vote count, and the circular flow: appointment debt that
 //  decays, barons who entrench, acting holders the Organization Department
 //  installs, a cadre reserve, and the heir's chair. The Party Congress and
-//  plenum votes live in NomenklaturaService+Plenum.swift.
+//  plenum votes live in NomenklaturaService+Plenum.swift; phase 3's threat —
+//  the extraordinary plenum an NPC challenger calls against you — in
+//  NomenklaturaService+Gambit.swift.
 //
 //  The board is the source of truth for posts. Holders have their
 //  positionIndex / positionTrack / title mirrored from the post, so every
@@ -76,6 +78,25 @@ struct PlenumRecord: Codable, Equatable {
     var carried: Bool
 }
 
+/// An extraordinary plenum an NPC challenger has called to remove you
+/// (phase 3, design §7). It convenes on `convenesTurn` unless the
+/// challenger falls, withdraws, or is bought off.
+struct PlenumGambit: Codable, Equatable {
+    /// Character uuids: the challenger first, then any co-organizers.
+    var organizerIds: [String]
+    var calledTurn: Int
+    var convenesTurn: Int
+    /// The weakness the challenger saw ("while you are abroad", …).
+    var opening: String
+    /// Votes the organizers counted against you when they called it.
+    var projectedAgainst: Int
+    var leaked: Bool = false
+    var postponed: Bool = false
+    var lobbied: Bool = false
+    /// The leak warning was offered again after a postponement.
+    var reoffered: Bool = false
+}
+
 struct NomenklaturaBoard: Codable, Equatable {
     var version: Int = 1
     var assignments: [String: PostAssignment] = [:]
@@ -98,6 +119,13 @@ struct NomenklaturaBoard: Codable, Equatable {
     /// The SuccessionRelationship created when you named the heir.
     var heirRelationshipId: String? = nil
     var lastPlenum: PlenumRecord? = nil
+
+    // Phase 3
+
+    /// The extraordinary plenum a challenger has called, if any.
+    var scheduledPlenum: PlenumGambit? = nil
+    /// Challenger uuid → the turn they may call a plenum again.
+    var gambitCooldowns: [String: Int] = [:]
 }
 
 extension NomenklaturaBoard {
@@ -105,9 +133,11 @@ extension NomenklaturaBoard {
         case version, assignments, patronOf
         case reserveIds, reserveSerial, congressSlate, blockedPolicies
         case exposedPlotters, exposedTurn, heirRelationshipId, lastPlenum
+        case scheduledPlenum, gambitCooldowns
     }
 
-    // Phase 1 saves carry only version / assignments / patronOf.
+    // Phase 1 saves carry only version / assignments / patronOf; phase 2
+    // saves have no plenum gambit.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
@@ -121,6 +151,8 @@ extension NomenklaturaBoard {
         exposedTurn = try container.decodeIfPresent(Int.self, forKey: .exposedTurn)
         heirRelationshipId = try container.decodeIfPresent(String.self, forKey: .heirRelationshipId)
         lastPlenum = try container.decodeIfPresent(PlenumRecord.self, forKey: .lastPlenum)
+        scheduledPlenum = try container.decodeIfPresent(PlenumGambit.self, forKey: .scheduledPlenum)
+        gambitCooldowns = try container.decodeIfPresent([String: Int].self, forKey: .gambitCooldowns) ?? [:]
     }
 }
 
@@ -469,6 +501,37 @@ final class NomenklaturaService {
         return total
     }
 
+    /// Votes a character commands: their own post's delegation plus their
+    /// tail. Sidelined officials carry no votes of their own, but their
+    /// clients still answer to them.
+    func commandedVotes(of character: GameCharacter, board: NomenklaturaBoard, game: Game) -> Int {
+        var votes = tailVotes(of: character, board: board, game: game)
+        if let postId = postId(heldBy: character, board: board, game: game),
+           let post = NomenklaturaCatalog.post(postId),
+           case .held = occupancy(of: postId, board: board, game: game) {
+            votes += post.ccVotes
+        }
+        return votes
+    }
+
+    /// A sidelined official (honorary post or embassy) whose clients still
+    /// carry enough votes to make them dangerous: patronage, not rank.
+    func hasSidelinedVoice(_ character: GameCharacter, in game: Game) -> Bool {
+        guard let board = board(in: game),
+              let postId = postId(heldBy: character, board: board, game: game),
+              NomenklaturaCatalog.post(postId)?.isSidelining == true else { return false }
+        return tailVotes(of: character, board: board, game: game) >= BalanceConfig.conspiracySidelinedTailVotes
+    }
+
+    /// The rival's threat grows with the machine behind them: their post's
+    /// votes plus their tail. nil without a board (the legacy flat roll).
+    func rivalThreatGrowth(for rival: GameCharacter, game: Game) -> Int? {
+        guard let board = board(in: game) else { return nil }
+        let votes = commandedVotes(of: rival, board: board, game: game)
+        return min(BalanceConfig.rivalThreatStructuralMax,
+                   BalanceConfig.rivalThreatStructuralMin + votes / max(1, BalanceConfig.rivalThreatVotesPerPoint))
+    }
+
     func vacantPosts(in game: Game, includeSidelining: Bool = false) -> [PostDefinition] {
         guard let board = board(in: game) else { return [] }
         return NomenklaturaCatalog.posts.filter { post in
@@ -640,6 +703,16 @@ final class NomenklaturaService {
     func isCadre(_ character: GameCharacter) -> Bool {
         switch character.currentRole {
         case .leader, .contact, .informant: return false
+        default: return true
+        }
+    }
+
+    /// Anyone in the apparatus's politics: cadres and the Predecessor (the
+    /// former General Secretary, role .leader), but not your personal
+    /// network of contacts and informants.
+    func isPoliticalActor(_ character: GameCharacter) -> Bool {
+        switch character.currentRole {
+        case .contact, .informant: return false
         default: return true
         }
     }
@@ -893,6 +966,7 @@ final class NomenklaturaService {
         game.actionPoints -= BalanceConfig.boardMoveAPCost
         game.applyStat("network", change: BalanceConfig.boardSidelineNetworkCost)
         chargeForMovingBaron(character, board: board, game: game)
+        let wasRival = chargeForSideliningRival(character, game: game)
         seatSidelined(character, in: target, board: &board, game: game)
         character.grudgeLevel = max(-100, character.grudgeLevel
             + (target.isHonorary ? BalanceConfig.boardHonoraryGrudge : BalanceConfig.boardEmbassyGrudge))
@@ -900,9 +974,12 @@ final class NomenklaturaService {
         save(board, in: game)
         syncRegionGovernors(game: game, board: board)
 
-        let message = target.isHonorary
+        var message = target.isHonorary
             ? "\(character.name) leaves \(current.title) for \(target.title). The title is grander. The telephone no longer rings."
             : "\(character.name) leaves \(current.title) to become \(target.title). The capital will be quieter without them."
+        if wasRival {
+            message += " Their faction takes it as a declaration, and the apparatus notes how you treat a contender."
+        }
         record(message, title: "Sidelined: \(character.name)", character: character, game: game, kind: "sidelined")
         return NomenklaturaMoveResult(success: true, message: message)
     }
@@ -980,6 +1057,7 @@ final class NomenklaturaService {
             return false
         }
         guard let target = open.first(where: { $0.isHonorary }) ?? open.first else { return nil }
+        chargeForSideliningRival(character, game: game)
         seatSidelined(character, in: target, board: &board, game: game)
         save(board, in: game)
         syncRegionGovernors(game: game, board: board)
@@ -1009,7 +1087,8 @@ final class NomenklaturaService {
     /// run the circular flow: vacate posts of the dead, purged and demoted;
     /// grow holders' grip on their delegations; entrench barons; let
     /// appointment debt fade; keep the heir's chair honest; let the
-    /// Organization Department fill what you neglected; top up the reserve.
+    /// Organization Department fill what you neglected; top up the reserve;
+    /// and let the challengers count the votes against you.
     func processTurn(game: Game) {
         guard var board = ensureBoard(game: game) else { return }
 
@@ -1098,6 +1177,9 @@ final class NomenklaturaService {
 
         save(board, in: game)
         syncRegionGovernors(game: game, board: board)
+
+        // 6. The threat: an extraordinary plenum called, leaked or convened.
+        processPlenumGambit(game: game)
     }
 
     /// Repression buys compliance, not affection. A purge, arrest or trial
@@ -1163,7 +1245,7 @@ final class NomenklaturaService {
 
     /// The Organization Department looks after its own first: its head's
     /// clients, then their faction, then the most competent cadre available.
-    private func actingPick(for post: PostDefinition, by orgHead: GameCharacter,
+    func actingPick(for post: PostDefinition, by orgHead: GameCharacter,
                             board: inout NomenklaturaBoard, game: Game) -> GameCharacter? {
         let orgKey = orgHead.id.uuidString
         var pool = game.characters.filter { character in
@@ -1253,7 +1335,7 @@ final class NomenklaturaService {
     /// Seat a character: free their old post, record the assignment,
     /// mirror the post onto them, admit a reserve cadre to the relationship
     /// web, and — for the heir's chair, when you fill it — name the heir.
-    private func install(_ character: GameCharacter, in post: PostDefinition, appointedBy: String?,
+    func install(_ character: GameCharacter, in post: PostDefinition, appointedBy: String?,
                          alignment: Double, acting: Bool = false,
                          board: inout NomenklaturaBoard, game: Game) {
         vacatePost(heldBy: character, board: &board, game: game)
@@ -1286,6 +1368,19 @@ final class NomenklaturaService {
               isBaron(postId: currentId, board: board, game: game) else { return false }
         game.setIntVariable("elite_resentment",
                             min(100, game.intVariable("elite_resentment") + BalanceConfig.boardBaronMoveResentment))
+        return true
+    }
+
+    /// Sidelining the principal rival is a declaration: their faction cools
+    /// toward you and the apparatus resents how a contender was handled.
+    @discardableResult
+    private func chargeForSideliningRival(_ character: GameCharacter, game: Game) -> Bool {
+        guard character.isRival else { return false }
+        if let faction = game.factions.first(where: { $0.factionId == character.factionId }) {
+            faction.playerStanding = max(0, min(100, faction.playerStanding + BalanceConfig.boardSidelineRivalFactionStanding))
+        }
+        game.setIntVariable("elite_resentment",
+                            min(100, game.intVariable("elite_resentment") + BalanceConfig.boardSidelineRivalResentment))
         return true
     }
 

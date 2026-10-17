@@ -111,8 +111,56 @@ struct DoNothingStrategy: PlayerStrategy {
 /// A move on the nomenklatura board.
 enum BoardMove {
     case appoint(GameCharacter, postId: String)
+    case rotate(GameCharacter, postId: String)
     case dismiss(GameCharacter)
     case kickUpstairs(GameCharacter, postId: String)
+}
+
+/// Board play shared by the competent strategies: what a player reads off
+/// the BOARD tab and the plenum warnings.
+@MainActor
+enum BoardPlay {
+    /// The plenum warning (An Extraordinary Plenum). The count against you
+    /// is on the card and the BOARD; the votes a lobbying round can win
+    /// back are the wavering delegations the BOARD shows. Lobby when that
+    /// is enough, postpone to lobby twice, preempt when State Protection
+    /// gives good odds, otherwise concede — and when they can no longer be
+    /// bought off, preempt whatever the odds.
+    static func answerPlenumLeak(_ options: [EventResponse], game: Game) -> EventResponse? {
+        let service = NomenklaturaService.shared
+        guard let board = service.board(in: game), let plan = board.scheduledPlenum,
+              let count = service.scheduledPlenumCount(game: game) else { return nil }
+        func option(_ flag: String) -> EventResponse? { options.first { $0.setsFlag == flag } }
+
+        let margin = count - NomenklaturaCatalog.majority + 1   // votes to win back
+        guard margin > 0 else { return nil }                     // the count already fails them
+        let organizers = plan.organizerIds.compactMap { id in game.characters.first { $0.id.uuidString == id } }
+        let reachable = service.lobbyTargets(organizers: organizers, board: board, game: game).reduce(0.0) { total, holder in
+            guard let postId = service.postId(heldBy: holder, board: board, game: game),
+                  let post = NomenklaturaCatalog.post(postId) else { return total }
+            return total + Double(post.ccVotes) * (board.assignments[postId]?.alignment ?? 0) * 0.5
+        }
+        if let lobby = option(NomenklaturaService.gambitLobbyFlag),
+           game.actionPoints >= BalanceConfig.gambitLobbyAPCost, reachable >= Double(margin) {
+            return lobby
+        }
+        if let postpone = option(NomenklaturaService.gambitPostponeFlag), reachable * 2 >= Double(margin) {
+            return postpone
+        }
+        if let preempt = option(NomenklaturaService.gambitPreemptFlag),
+           service.preemptChance(organizers: organizers, board: board, game: game) >= 65 {
+            return preempt
+        }
+        return option(NomenklaturaService.gambitConcedeFlag) ?? option(NomenklaturaService.gambitPreemptFlag)
+    }
+
+    /// A vacancy the baron can move to without a demotion.
+    static func rotationTarget(for baron: PostDefinition, game: Game) -> PostDefinition? {
+        NomenklaturaService.shared.vacantPosts(in: game)
+            .filter { $0.id != NomenklaturaService.heirPostId && $0.ccVotes >= baron.ccVotes && $0.rank >= baron.rank }
+            .sorted { ($0.ccVotes, $1.id) < ($1.ccVotes, $0.id) }
+            .first
+    }
 }
 
 /// Chaotic but engaged: always signs something, spends everything, picks
@@ -175,6 +223,9 @@ struct GreedyStrategy: PlayerStrategy {
         case "popularSupport":
             return game.popularSupport < 25 ? 3 : 2
         case "eliteLoyalty":
+            // The BOARD's Central Committee meter: with the committee lost,
+            // the elite's mood is what the unfollowed delegates vote by.
+            if NomenklaturaService.shared.projection(game: game)?.band == .lost { return 4.5 }
             return game.eliteLoyalty < 40 ? 3.5 : 2
         case "militaryLoyalty":
             return game.militaryLoyalty < 35 ? 3 : 1.5
@@ -293,15 +344,19 @@ struct GreedyStrategy: PlayerStrategy {
 
         // 1. Fill the weightiest vacancy you can afford: a leaderless
         //    delegation drifts with mood, an appointee follows you. Prefer
-        //    cadres who leave no hole behind; the card shows the vote gain.
+        //    cadres who leave no hole behind and who would be with you (the
+        //    card shows their stance and the vote gain): a competent
+        //    appointee who is not yours drifts, and a plenum counts them.
         let vacancies = service.vacantPosts(in: game).sorted { ($0.ccVotes, $1.id) > ($1.ccVotes, $0.id) }
         for post in vacancies where game.actionPoints >= service.apCost(forAppointingTo: post) {
             let fresh = service.candidates(for: post.id, game: game).filter { candidate in
+                guard candidate.stanceAfter >= BalanceConfig.ccWithYouThreshold else { return false }
                 guard let current = candidate.currentPostId else { return true }
                 return NomenklaturaCatalog.post(current)?.isSidelining ?? true
             }
             if let best = fresh.max(by: {
-                ($0.deltaAfterCongress, $0.character.personalityCompetent) < ($1.deltaAfterCongress, $1.character.personalityCompetent)
+                ($0.deltaAfterCongress, $0.stanceAfter, $0.character.personalityCompetent)
+                    < ($1.deltaAfterCongress, $1.stanceAfter, $1.character.personalityCompetent)
             }), best.deltaAfterCongress > 0 {
                 return .appoint(best.character, postId: post.id)
             }
@@ -322,11 +377,15 @@ struct GreedyStrategy: PlayerStrategy {
 
         // 3. Break a corrupt regional machine before its padded books bring
         //    the region down (the BARON badge and the governor's corruption
-        //    are both on screen).
+        //    are both on screen): rotate the baron if a post is open,
+        //    otherwise dismiss them.
         for post in NomenklaturaCatalog.posts(in: .regions) {
             if case .held(let holder) = service.occupancy(of: post.id, board: board, game: game),
                service.isBaron(postId: post.id, board: board, game: game),
                holder.personalityCorrupt >= 70 {
+                if let target = BoardPlay.rotationTarget(for: post, game: game) {
+                    return .rotate(holder, postId: target.id)
+                }
                 return .dismiss(holder)
             }
         }
@@ -396,11 +455,92 @@ struct GreedyStrategy: PlayerStrategy {
             }
             return options.first { $0.setsFlag == "conspiracy_strike" }
         }
+        // An extraordinary plenum against you has leaked: answer it.
+        if options.contains(where: { $0.setsFlag?.hasPrefix(NomenklaturaService.gambitFlagPrefix) == true }) {
+            return BoardPlay.answerPlenumLeak(options, game: game)
+        }
+        // The plenum sustained you: sweep the anti-party group while you can.
+        if let sweep = options.first(where: { $0.setsFlag == NomenklaturaService.sweepGroupFlag }) {
+            return sweep
+        }
         // Otherwise: take the best-scoring response; dismiss when everything
         // on offer is punitive.
         let best = options.max { score($0.effects, game: game) < score($1.effects, game: game) }
         guard let best else { return nil }
         return score(best.effects, game: game) >= 0 ? best : nil
+    }
+}
+
+/// Patronage: greedy everywhere else, but plays the nomenklatura board the
+/// way the design intends (§11): rotates barons before their machines set,
+/// fills every vacancy with the candidate most loyal to you, sidelines a
+/// dangerous rival, and answers plenum warnings.
+@MainActor
+struct PatronageStrategy: PlayerStrategy {
+    let name = "patronage"
+    private let greedy = GreedyStrategy()
+
+    func chooseScenarioOption(scenario: Scenario, game: Game, rng: inout SeededRNG) -> ScenarioOption? {
+        greedy.chooseScenarioOption(scenario: scenario, game: game, rng: &rng)
+    }
+    func voteOn(item: CommitteeAgendaItem, game: Game, rng: inout SeededRNG) -> PlayerVote {
+        greedy.voteOn(item: item, game: game, rng: &rng)
+    }
+    func decideDocument(_ document: DeskDocument, game: Game, rng: inout SeededRNG) -> DocumentOption? {
+        greedy.decideDocument(document, game: game, rng: &rng)
+    }
+    func nextDirective(available: [BureauTask], game: Game, rng: inout SeededRNG) -> BureauTask? {
+        greedy.nextDirective(available: available, game: game, rng: &rng)
+    }
+    func nextPersonalAction(available: [PersonalAction], game: Game, rng: inout SeededRNG) -> PersonalAction? {
+        greedy.nextPersonalAction(available: available, game: game, rng: &rng)
+    }
+    func counterRivalMove(_ move: RivalMove, affordable: [RivalCounterOption], game: Game, rng: inout SeededRNG) -> RivalCounterOption? {
+        greedy.counterRivalMove(move, affordable: affordable, game: game, rng: &rng)
+    }
+    func respondToDynamicEvent(_ event: DynamicEvent, game: Game, rng: inout SeededRNG) -> EventResponse? {
+        greedy.respondToDynamicEvent(event, game: game, rng: &rng)
+    }
+    func pickDirectiveTargetCountry(for task: BureauTask, countries: [ForeignCountry], game: Game, rng: inout SeededRNG) -> ForeignCountry? {
+        greedy.pickDirectiveTargetCountry(for: task, countries: countries, game: game, rng: &rng)
+    }
+
+    func nextBoardMove(game: Game, rng: inout SeededRNG) -> BoardMove? {
+        let service = NomenklaturaService.shared
+        guard let board = service.board(in: game) else { return nil }
+
+        // 1. Rotate the longest-entrenched baron while a post is open for
+        //    them (no demotion): their machine is broken, their delegation
+        //    and their debt to you reset, and their old post opens.
+        if game.actionPoints >= BalanceConfig.boardMoveAPCost {
+            let barons = NomenklaturaCatalog.posts.filter { service.isBaron(postId: $0.id, board: board, game: game) }
+                .sorted { (service.tenure(of: $0.id, board: board, game: game), $1.id) > (service.tenure(of: $1.id, board: board, game: game), $0.id) }
+            for post in barons {
+                guard case .held(let holder) = service.occupancy(of: post.id, board: board, game: game),
+                      post.id != NomenklaturaService.heirPostId,
+                      let target = BoardPlay.rotationTarget(for: post, game: game) else { continue }
+                return .rotate(holder, postId: target.id)
+            }
+        }
+
+        // 2. Fill the weightiest vacancy with the most loyal candidate who
+        //    leaves no hole behind.
+        let vacancies = service.vacantPosts(in: game).sorted { ($0.ccVotes, $1.id) > ($1.ccVotes, $0.id) }
+        for post in vacancies where game.actionPoints >= service.apCost(forAppointingTo: post) {
+            let fresh = service.candidates(for: post.id, game: game).filter { candidate in
+                guard let current = candidate.currentPostId else { return true }
+                return NomenklaturaCatalog.post(current)?.isSidelining ?? true
+            }
+            if let loyalist = fresh.max(by: {
+                ($0.stanceAfter, $0.character.personalityCompetent) < ($1.stanceAfter, $1.character.personalityCompetent)
+            }), loyalist.stanceAfter >= BalanceConfig.ccWithYouThreshold {
+                return .appoint(loyalist.character, postId: post.id)
+            }
+        }
+
+        // 3. Everything else as greedy plays it (sideline a dangerous rival,
+        //    break a corrupt regional machine).
+        return greedy.nextBoardMove(game: game, rng: &rng)
     }
 }
 
@@ -415,6 +555,8 @@ struct SimulationResult {
     var endStatus: String?
     /// stat name -> value after each completed turn (index 0 = after turn 1)
     var curves: [String: [Int]] = [:]
+    /// The Central Committee's story: plenums called, leaked, answered, voted.
+    var boardLog: [String] = []
 
     var survivedToEnd: Bool { endReason == nil }
 
@@ -437,7 +579,8 @@ final class SimulationRunner {
         "treasury", "stability", "popularSupport", "militaryLoyalty",
         "eliteLoyalty", "foodSupply", "industrialOutput", "internationalStanding",
         "standing", "patronFavor", "rivalThreat", "network",
-        "worldTension", "regionsInUnrest", "hostileCountries", "resourceDeficits", "gdpIndex"
+        "worldTension", "regionsInUnrest", "hostileCountries", "resourceDeficits", "gdpIndex",
+        "ccWithYou", "ccAgainst"
     ]
 
     /// Tracked stats on the 0...100 scale (the rest are counts or the
@@ -515,15 +658,8 @@ final class SimulationRunner {
             while let event = game.popNextDynamicEvent() {
                 let response = strategy.respondToDynamicEvent(event, game: game, rng: &strategyRNG)
                 if let response {
-                    for (key, value) in response.effects {
-                        game.applyStat(key, change: value)
-                    }
-                    if let flag = response.setsFlag, !game.flags.contains(flag) {
-                        game.flags.append(flag)
-                    }
-                    if let flag = response.removesFlag {
-                        game.flags.removeAll { $0 == flag }
-                    }
+                    // The same path DeskView.handleDynamicEventDismissed uses.
+                    TurnCoordinator.shared.applyDynamicEventResponse(response, game: game)
                     if trace {
                         print("TRACE t\(game.turnNumber) event: \(event.title) -> \(response.id) effects=\(response.effects)")
                     }
@@ -678,6 +814,8 @@ final class SimulationRunner {
                 switch move {
                 case .appoint(let character, let postId):
                     outcome = NomenklaturaService.shared.appoint(character, to: postId, game: game)
+                case .rotate(let character, let postId):
+                    outcome = NomenklaturaService.shared.rotate(character, to: postId, game: game)
                 case .dismiss(let character):
                     outcome = NomenklaturaService.shared.dismiss(character, game: game)
                 case .kickUpstairs(let character, let postId):
@@ -712,6 +850,10 @@ final class SimulationRunner {
             TurnCoordinator.shared.applyEndOfTurnNeglectPenalties(game: game, unresolvedScenario: unresolvedScenario)
             await GameEngine.shared.endTurnUpdatesWithContext(game: game, ladder: ladder, context: context)
             snapshot("after-pipeline")
+            if let plan = NomenklaturaService.shared.board(in: game)?.scheduledPlenum, plan.calledTurn == game.turnNumber {
+                let lead = plan.organizerIds.first.flatMap { id in game.characters.first { $0.id.uuidString == id }?.name } ?? "?"
+                result.boardLog.append("t\(game.turnNumber) called by \(lead) against=\(plan.projectedAgainst) \(plan.opening) leaked=\(plan.leaked)")
+            }
 
             recordStats(game, into: &result)
             result.turnsPlayed = game.turnNumber
@@ -725,7 +867,20 @@ final class SimulationRunner {
             _ = TurnCoordinator.shared.advanceToNextTurn(game: game, ladder: ladder)
         }
 
+        collectBoardLog(&result, game: game)
         return result
+    }
+
+    private static let boardLogKinds: Set<String> = ["plenum", "plenum_gambit_leaked", "plenum_gambit_answer", "sidelined"]
+
+    private func collectBoardLog(_ result: inout SimulationResult, game: Game) {
+        let entries = game.events
+            .filter { Self.boardLogKinds.contains($0.details["kind"] ?? "") || $0.summary.contains("emerging as your principal rival") }
+            .sorted { $0.turnNumber < $1.turnNumber }
+            .map { "t\($0.turnNumber) \($0.details["kind"] ?? ""): \($0.summary)" }
+        result.boardLog = (result.boardLog + entries).sorted { lhs, rhs in
+            Int(lhs.dropFirst().prefix { $0.isNumber }) ?? 0 < Int(rhs.dropFirst().prefix { $0.isNumber }) ?? 0
+        }
     }
 
     /// Foreign Affairs directive tasks, generated exactly the way
@@ -787,11 +942,15 @@ final class SimulationRunner {
             return game.foreignCountries.filter { $0.diplomaticTension > BalanceConfig.hostileTensionThreshold }.count
         case "resourceDeficits": return game.lastSupplyChainResult?.deficitResources.count ?? 0
         case "gdpIndex": return game.gdpIndex
+        // The Central Committee count on the board (0 without a board).
+        case "ccWithYou": return NomenklaturaService.shared.projection(game: game)?.withYou ?? 0
+        case "ccAgainst": return NomenklaturaService.shared.projection(game: game)?.against ?? 0
         default: return 0
         }
     }
 
     private func finish(_ result: inout SimulationResult, game: Game, check: GameEndCheck) {
+        collectBoardLog(&result, game: game)
         result.turnsPlayed = game.turnNumber
         result.endReason = check.reason ?? "unspecified"
         result.endStatus = check.result.map { String(describing: $0) }
