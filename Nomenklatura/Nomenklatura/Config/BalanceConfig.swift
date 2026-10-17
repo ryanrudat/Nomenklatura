@@ -2091,4 +2091,77 @@ struct BalanceConfig {
     static var boardDismissalDispositionHit: Int = -15
     /// Elite resentment added by dismissing an official of rank 5+.
     static var boardSeniorDismissalResentment: Int = 2
+
+    // Phase 2 — the circular flow.
+
+    /// Appointment debt (gratitude) a holder loses each turn; ambitious
+    /// holders (ambition ≥ boardAmbitiousDecayThreshold) lose the faster rate.
+    /// Holders with no tail and no other patron decay at half speed.
+    static var boardDebtDecayPerTurn: Int = 1
+    static var boardAmbitiousDebtDecayPerTurn: Int = 2
+    static var boardAmbitiousDecayThreshold: Int = 60
+
+    /// Turns in the same post after which a holder becomes a baron.
+    static var boardBaronTenureTurns: Int = 15
+    /// A baron's grip on their delegation can grow past the ordinary cap.
+    static var ccBaronAlignmentCap: Double = 0.95
+    /// A baron's corruption rises each turn they keep their machine.
+    static var boardBaronCorruptionPerTurn: Int = 1
+    /// A regional baron pads their region's reports each turn.
+    static var boardBaronDistortionPerTurn: Int = 1
+    /// Elite resentment added by moving (rotating, dismissing, sidelining) a baron.
+    static var boardBaronMoveResentment: Int = 2
+
+    /// Party Congress: every holder's delegation is re-elected behind them.
+    static var ccCongressAlignmentFloor: Double = 0.80
+    /// Standing Committee seats filled by the Congress (full members first).
+    static var congressSeats: Int = 7
+    static var congressFullMemberSeats: Int = 5
+
+    /// Elite mood when the General Secretary names an heir.
+    static var boardHeirEliteGain: Int = 3
+
+    /// Vacant working posts get an acting holder after this many turns.
+    static var boardActingVacancyTurns: Int = 2
+    /// Alignment an acting holder's delegation starts with.
+    static var ccActingAlignment: Double = 0.30
+    /// Grudge of an acting holder displaced by your own appointee.
+    static var boardActingDisplacedGrudge: Int = -5
+
+    /// Generate reserve cadres when a vacancy has fewer candidates than this.
+    static var boardReserveMinCandidates: Int = 3
+    /// No reserve cadres are generated once the cast reaches this size.
+    static var boardReserveCharacterCap: Int = 70
+
+    /// Plenum: per-holder stance noise at a real vote (± this many points).
+    static var plenumStanceNoise: Int = 8
+    /// Stance a holder needs to vote with you once the hands go up.
+    static var plenumVoteThreshold: Int = 50
+    /// Stance penalty for clients of the motion's target (they defend their patron).
+    static var plenumClientDefensePenalty: Double = 25
+    /// Stance penalty for Standing Committee members asked to overrule themselves.
+    static var plenumOverrulePenalty: Double = 10
+    /// Stance penalty everyone applies to removing a colleague from the committee.
+    static var plenumRemovalUnease: Double = 5
+    /// Stance bonus for the routine motion endorsing your report.
+    static var plenumReportBonus: Double = 5
+    /// Carried report: elite / standing / network.
+    static var plenumReportEliteGain: Int = 3
+    static var plenumReportStandingGain: Int = 10
+    static var plenumReportNetworkGain: Int = 5
+    /// Any defeated motion: elite / standing.
+    static var plenumDefeatEliteCost: Int = -5
+    static var plenumDefeatStandingCost: Int = -12
+    /// Carried removal or censure: the target's grudge and the elite's unease.
+    static var plenumRemovalGrudge: Int = -20
+    static var plenumCensureGrudge: Int = -15
+    static var plenumCensureFear: Int = 15
+    static var plenumCensureEvidence: Int = 30
+    static var plenumRemovalResentment: Int = 2
+    /// Blocked Standing Committee policies stay eligible for a plenum this long.
+    static var plenumBlockedPolicyTurns: Int = 8
+    /// Sweeping an exposed anti-party group: the whole elite cost.
+    static var plenumSweepEliteCost: Int = -2
+    /// Turns the sweep stays available after the plotters are exposed.
+    static var plenumSweepWindowTurns: Int = 2
 }

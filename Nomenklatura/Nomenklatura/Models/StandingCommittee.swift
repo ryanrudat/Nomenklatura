@@ -424,8 +424,12 @@ final class StandingCommitteeService {
         }.sorted { ($0.positionIndex ?? 0) > ($1.positionIndex ?? 0) }
     }
 
-    /// Run Standing Committee election at Party Congress (every 20 turns)
-    /// Returns the new committee composition
+    /// Run Standing Committee election at Party Congress (every 20 turns).
+    /// The Central Committee elects the committee seat by seat: eligible
+    /// post holders stand, the General Secretary endorses a slate, and each
+    /// seat goes to whoever carries the projected Central Committee vote
+    /// (NomenklaturaService.projectCongress). No dice — the count the board
+    /// shows is the count the Congress delivers.
     func runPartyCongressElection(game: Game) -> SCElectionResult {
         guard let committee = game.standingCommittee else {
             return SCElectionResult(
@@ -435,33 +439,8 @@ final class StandingCommitteeService {
             )
         }
 
-        // Get eligible candidates
-        let candidates = getEligibleCandidates(for: game)
-
-        // The General Secretary's endorsement: the player chairs, so the
-        // player's faction is the one the Congress is steered toward.
-        let chair: GameCharacter? = nil
-        let chairFactionId = game.playerFactionId
-
-        // Calculate election scores for each candidate (seeded — elections
-        // must replay identically from the same save)
-        var rng = game.rng
-        defer { game.rng = rng }
-        var candidateScores: [(character: GameCharacter, score: Double)] = []
-
-        for candidate in candidates {
-            let score = calculateElectionScore(
-                candidate: candidate,
-                game: game,
-                chairFactionId: chairFactionId,
-                using: &rng
-            )
-            candidateScores.append((candidate, score))
-        }
-
-        // Sort by score and select top 7
-        candidateScores.sort { $0.score > $1.score }
-        let elected = candidateScores.prefix(7).map { $0.character }
+        let outcome = NomenklaturaService.shared.runCongressElection(game: game)
+        let elected = outcome?.seats.map(\.winner) ?? []
 
         // Determine who was removed and who is new
         let previousMemberIds = Set(committee.memberIds)
@@ -489,7 +468,7 @@ final class StandingCommitteeService {
         }
 
         // Update committee composition - split into full and candidate members
-        let fullMemberCount = 5
+        let fullMemberCount = BalanceConfig.congressFullMemberSeats
         committee.fullMemberIds = elected.prefix(fullMemberCount).map { $0.templateId }
         committee.candidateMemberIds = elected.dropFirst(fullMemberCount).map { $0.templateId }
 
@@ -500,8 +479,7 @@ final class StandingCommitteeService {
         let narrative = generateElectionNarrative(
             addedMembers: addedMembers,
             removedMembers: removedMembers,
-            chair: chair,
-            game: game
+            outcome: outcome
         )
 
         return SCElectionResult(
@@ -511,61 +489,22 @@ final class StandingCommitteeService {
         )
     }
 
-    /// Calculate election score for a candidate
-    /// Weights: Faction power (40%) + GS endorsement (30%) + Competence (20%) + Track (10%)
-    private func calculateElectionScore(
-        candidate: GameCharacter,
-        game: Game,
-        chairFactionId: String?,
-        using rng: inout SeededRNG
-    ) -> Double {
-        var score: Double = 0
-
-        // Faction power (40% weight)
-        if let factionId = candidate.factionId,
-           let faction = game.factions.first(where: { $0.factionId == factionId }) {
-            score += Double(faction.power) * 0.4
-        }
-
-        // GS endorsement (30% weight) - same faction as chair gets bonus
-        if let chairFaction = chairFactionId, candidate.factionId == chairFaction {
-            score += 30.0  // Full endorsement
-        } else if chairFactionId != nil {
-            // Partial endorsement based on faction relations
-            // For now, give 10 points for non-hostile factions
-            score += 10.0
-        }
-
-        // Competence/personality (20% weight)
-        let competenceScore = Double(candidate.personalityCompetent) / 100.0 * 15.0
-        let loyaltyScore = Double(candidate.personalityLoyal) / 100.0 * 5.0
-        score += competenceScore + loyaltyScore
-
-        // Track/position performance (10% weight)
-        let positionScore = Double(candidate.positionIndex ?? 0) * 1.5
-        score += min(positionScore, 10.0)
-
-        // The velvet coffin closes: a member promoted sideways into a
-        // ceremonial role has no real base left to campaign from.
-        if candidate.hasCeremonialRole(in: game) {
-            score *= 0.5
-        }
-
-        // Random variance (+/- 5%)
-        let variance = Double.random(in: -5...5, using: &rng)
-        score += variance
-
-        return max(0, score)
-    }
-
     /// Generate narrative for election results
     private func generateElectionNarrative(
         addedMembers: [GameCharacter],
         removedMembers: [GameCharacter],
-        chair: GameCharacter?,
-        game: Game
+        outcome: CongressProjection?
     ) -> String {
-        var narrative = "The Party Congress has concluded its deliberations on Standing Committee composition.\n\n"
+        var narrative = "The Party Congress has concluded its deliberations on Standing Committee composition. The Central Committee voted seat by seat."
+
+        if let outcome, !outcome.seats.isEmpty {
+            narrative += " Your slate carried \(outcome.slateSeats) of \(outcome.seats.count) seats"
+            narrative += outcome.slateSeats < outcome.seats.count ? "; the rest went to candidates you did not endorse." : "."
+            if !outcome.defeated.isEmpty {
+                narrative += " Defeated despite your endorsement: \(outcome.defeated.map(\.name).joined(separator: ", "))."
+            }
+        }
+        narrative += "\n\n"
 
         if addedMembers.isEmpty && removedMembers.isEmpty {
             narrative += "The existing committee was reconfirmed in its entirety—a vote of confidence in the current leadership."
@@ -579,10 +518,6 @@ final class StandingCommitteeService {
                 let names = removedMembers.map { $0.name }.joined(separator: ", ")
                 narrative += "\nDeparting the Standing Committee: \(names). Their contributions to the Party are acknowledged."
             }
-        }
-
-        if let chair = chair {
-            narrative += "\n\n\(chair.name) continues as Committee Chair, guiding the inner circle's deliberations."
         }
 
         return narrative

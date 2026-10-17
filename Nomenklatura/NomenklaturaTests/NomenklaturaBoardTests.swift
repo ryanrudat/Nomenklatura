@@ -2,11 +2,16 @@
 //  NomenklaturaBoardTests.swift
 //  NomenklaturaTests
 //
-//  Pins phase 1 of the nomenklatura board (docs/plans/NOMENKLATURA_BOARD_DESIGN.md):
-//  the designed opening seating, the Predecessor conversion, the Central
-//  Committee projection, the four moves, the per-turn reconcile that
-//  catches removals from every other system, and the board-backed bureau
-//  chief lookup. Board logic draws no RNG.
+//  Pins phases 1–2 of the nomenklatura board (docs/plans/NOMENKLATURA_BOARD_DESIGN.md).
+//  Phase 1: the designed opening seating, the Predecessor conversion, the
+//  Central Committee projection, the four moves, the per-turn reconcile
+//  that catches removals from every other system, and the board-backed
+//  bureau chief lookup.
+//  Phase 2: appointment debt decay, barons, the Party Congress (realignment
+//  and the Central Committee electing the Standing Committee), plenum
+//  motions and the no-confidence referral, the appointment_approval law,
+//  naming the heir, the cadre reserve, and acting holders. Randomness
+//  (reserve cadres, plenum noise) comes from game.rng only.
 //
 
 import XCTest
@@ -279,5 +284,488 @@ final class NomenklaturaBoardTests: XCTestCase {
         let game = Game(campaignId: "bare_board_test")
         service.processTurn(game: game)
         XCTAssertNil(service.board(in: game), "No characters, no board")
+    }
+
+    // MARK: - Phase 2 helpers
+
+    private func setAlignment(_ value: Double, in game: Game) {
+        var board = board(game)
+        for (postId, var assignment) in board.assignments where assignment.holderId != nil {
+            assignment.alignment = value
+            board.assignments[postId] = assignment
+        }
+        service.save(board, in: game)
+    }
+
+    /// Push every official firmly toward (or against) the General Secretary
+    /// so a Central Committee count is decided well clear of the noise.
+    private func rallyCommittee(_ game: Game, behindYou: Bool) {
+        game.eliteLoyalty = behindYou ? 95 : 5
+        for character in game.characters {
+            character.disposition = behindYou ? 100 : -100
+            character.gratitudeLevel = behindYou ? 100 : 0
+            character.grudgeLevel = behindYou ? 0 : -100
+        }
+        setAlignment(0.9, in: game)
+    }
+
+    private func pinTier(_ game: Game) {
+        game.variables["official_chairmanship_tier"] = "\(ChairmanshipTier.firstAmongEquals.rawValue)"
+    }
+
+    private func abolishAppointmentApproval(_ game: Game) throws {
+        let law = try XCTUnwrap(game.laws.first { $0.lawId == "appointment_approval" })
+        law.modify(to: .abolished, by: "test", forced: true, turn: game.turnNumber)
+    }
+
+    private func makeEveryoneSenior(_ game: Game) {
+        for character in game.characters { character.turnsAtSeniorPosition = 20 }
+    }
+
+    // MARK: - Appointment debt
+
+    func testAppointmentDebtDecaysByAmbitionAndBase() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        let steady = character("sheridan", in: game)     // a patron other than you, no tail
+        let climber = character("armstrong", in: game)   // same, but ambitious
+        let pliant = character("bodine", in: game)       // your client, no tail: no one else to turn to
+
+        var board = board(game)
+        let patron = character("mason", in: game).id.uuidString
+        board.patronOf[steady.id.uuidString] = patron
+        board.patronOf[climber.id.uuidString] = patron
+        board.patronOf[pliant.id.uuidString] = NomenklaturaService.playerPatron
+        service.save(board, in: game)
+        XCTAssertEqual(service.tailVotes(of: pliant, board: board, game: game), 0)
+
+        steady.personalityAmbitious = 40
+        climber.personalityAmbitious = 80
+        pliant.personalityAmbitious = 40
+        for character in [steady, climber, pliant] { character.gratitudeLevel = 50 }
+
+        for _ in 0..<2 {
+            service.processTurn(game: game)
+            game.turnNumber += 1
+        }
+        XCTAssertEqual(steady.gratitudeLevel, 48, "Debt fades a point a turn")
+        XCTAssertEqual(climber.gratitudeLevel, 46, "Ambition burns debt twice as fast")
+        XCTAssertEqual(pliant.gratitudeLevel, 49, "A cadre with no base of their own forgets at half speed")
+    }
+
+    // MARK: - Barons
+
+    func testBaronsEntrenchAndMovingThemIsResented() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        game.actionPoints = 10
+        let sheridan = character("sheridan", in: game)    // Industrial Zone, zone_2
+
+        var board = board(game)
+        board.assignments["region_industrial"]?.appointedTurn = game.turnNumber - BalanceConfig.boardBaronTenureTurns
+        board.assignments["region_industrial"]?.alignment = 0.93
+        service.save(board, in: game)
+        XCTAssertTrue(service.isBaron(postId: "region_industrial", board: self.board(game), game: game))
+
+        game.setStatDistortion(0, for: "zone_2")
+        let corruptBefore = sheridan.personalityCorrupt
+        service.processTurn(game: game)
+        XCTAssertEqual(self.board(game).assignments["region_industrial"]?.alignment ?? 0, BalanceConfig.ccBaronAlignmentCap, accuracy: 0.0001,
+                       "A baron's delegation follows them past the ordinary cap")
+        XCTAssertEqual(sheridan.personalityCorrupt, min(100, corruptBefore + BalanceConfig.boardBaronCorruptionPerTurn))
+        XCTAssertEqual(game.statDistortion(for: "zone_2"), BalanceConfig.boardBaronDistortionPerTurn, "A regional baron pads the region's figures")
+        XCTAssertTrue(game.events.contains { $0.details["kind"] == "baron_entrenched" })
+
+        // Rotating the baron breaks the machine — and unsettles the rest.
+        let resentmentBefore = game.intVariable("elite_resentment")
+        XCTAssertTrue(service.rotate(sheridan, to: "region_border", game: game).success)
+        XCTAssertEqual(game.intVariable("elite_resentment"), resentmentBefore + BalanceConfig.boardBaronMoveResentment)
+        XCTAssertFalse(service.isBaron(postId: "region_border", board: self.board(game), game: game), "Rotation resets tenure")
+
+        // Dismissing a baron: the baron charge on top of the senior-dismissal charge.
+        let armstrong = character("armstrong", in: game)
+        board = self.board(game)
+        board.assignments["region_agricultural"]?.appointedTurn = game.turnNumber - BalanceConfig.boardBaronTenureTurns
+        service.save(board, in: game)
+        let beforeDismissal = game.intVariable("elite_resentment")
+        XCTAssertTrue(service.dismiss(armstrong, game: game).success)
+        XCTAssertEqual(game.intVariable("elite_resentment"),
+                       beforeDismissal + BalanceConfig.boardBaronMoveResentment + BalanceConfig.boardSeniorDismissalResentment)
+    }
+
+    // MARK: - Party Congress
+
+    func testCongressRealignsEveryDelegation() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        let candidate = try XCTUnwrap(service.candidates(for: "region_northern", game: game).first)
+        XCTAssertTrue(service.appoint(candidate.character, to: "region_northern", game: game).success)
+        var board = board(game)
+        board.assignments["second_secretary"]?.alignment = 0.9
+        service.save(board, in: game)
+
+        service.applyCongressRealignment(game: game)
+        board = self.board(game)
+        XCTAssertEqual(board.assignments["region_northern"]?.alignment ?? 0, BalanceConfig.ccCongressAlignmentFloor, accuracy: 0.0001,
+                       "The Congress re-elects a new appointee's delegation behind them")
+        XCTAssertEqual(board.assignments["second_secretary"]?.alignment ?? 0, 0.9, accuracy: 0.0001, "Stronger grips are kept")
+        XCTAssertEqual(board.assignments["region_mountain"]?.alignment ?? 1, 0, accuracy: 0.0001, "Vacant posts have no one to follow")
+    }
+
+    func testCentralCommitteeElectsYourSlateWhenItIsWithYou() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        makeEveryoneSenior(game)
+        rallyCommittee(game, behindYou: true)
+        let board = board(game)
+
+        let candidates = service.congressCandidates(board: board, game: game)
+        XCTAssertGreaterThan(candidates.count, BalanceConfig.congressSeats, "Enough eligible post holders to contest seats")
+        for candidate in candidates {
+            let postId = try XCTUnwrap(service.postId(heldBy: candidate, board: board, game: game))
+            XCTAssertFalse(NomenklaturaCatalog.post(postId)?.isSidelining ?? true, "Only holders of working posts stand")
+        }
+
+        // Endorse only two; the rest of the seats go to the best-supported off the slate.
+        let chosen = Array(candidates.prefix(2))
+        for candidate in service.congressSlate(board: board, game: game) where !chosen.contains(where: { $0.id == candidate.id }) {
+            XCTAssertTrue(service.setEndorsement(candidate, endorsed: false, game: game))
+        }
+        for candidate in chosen where !service.congressSlate(board: self.board(game), game: game).contains(where: { $0.id == candidate.id }) {
+            XCTAssertTrue(service.setEndorsement(candidate, endorsed: true, game: game))
+        }
+
+        let rngBefore = game.rng.currentState
+        let result = StandingCommitteeService.shared.runPartyCongressElection(game: game)
+        XCTAssertEqual(game.rng.currentState, rngBefore, "The Congress is decided on the projected count — no dice")
+
+        let committee = try XCTUnwrap(game.standingCommittee)
+        XCTAssertEqual(committee.memberIds.count, BalanceConfig.congressSeats)
+        for candidate in chosen {
+            XCTAssertTrue(committee.memberIds.contains(candidate.templateId), "\(candidate.name) was endorsed by a Central Committee that is with you")
+        }
+        XCTAssertTrue(result.narrative.contains("seat by seat"))
+        XCTAssertNil(self.board(game).congressSlate, "The slate is spent at the Congress")
+    }
+
+    func testHostileCentralCommitteeDefeatsYourSlate() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        makeEveryoneSenior(game)
+        rallyCommittee(game, behindYou: false)
+
+        let projection = try XCTUnwrap(service.projectCongress(game: game))
+        XCTAssertFalse(projection.defeated.isEmpty, "A hostile Central Committee votes your endorsed candidates down")
+        XCTAssertLessThan(projection.slateSeats, BalanceConfig.congressSeats)
+
+        let first = projection.seats.map(\.winner.id)
+        let second = try XCTUnwrap(service.projectCongress(game: game)).seats.map(\.winner.id)
+        XCTAssertEqual(first, second, "The projection is deterministic")
+    }
+
+    // MARK: - Plenum
+
+    func testPlenumReportIsARealCentralCommitteeVote() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        rallyCommittee(game, behindYou: true)
+        let report = try XCTUnwrap(service.availableMotions(game: game).first { $0.kind == .endorseReport })
+        let standingBefore = game.standing
+
+        let rngBefore = game.rng.currentState
+        let carried = try XCTUnwrap(service.convenePlenum(motion: report, game: game))
+        XCTAssertNotEqual(game.rng.currentState, rngBefore, "The show of hands draws its noise from game.rng")
+        XCTAssertTrue(carried.sustained)
+        XCTAssertGreaterThanOrEqual(carried.withYou, NomenklaturaCatalog.majority)
+        XCTAssertEqual(carried.withYou + carried.against, NomenklaturaCatalog.totalVotes)
+        XCTAssertEqual(game.standing, min(100, standingBefore + BalanceConfig.plenumReportStandingGain))
+        XCTAssertEqual(board(game).lastPlenum?.carried, true)
+
+        rallyCommittee(game, behindYou: false)
+        let standingBeforeDefeat = game.standing
+        let defeated = try XCTUnwrap(service.convenePlenum(motion: report, game: game))
+        XCTAssertFalse(defeated.sustained)
+        XCTAssertLessThan(defeated.withYou, NomenklaturaCatalog.majority)
+        XCTAssertEqual(game.standing, max(0, standingBeforeDefeat + BalanceConfig.plenumDefeatStandingCost), "A defeat is public")
+    }
+
+    func testPlenumCarriesAPolicyTheCommitteeBlocked() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        let blocker = try XCTUnwrap(game.standingCommittee?.fullMemberIds.first)
+        let item = CommitteeAgendaItem(
+            title: "Grain Reserve Release", description: "Open the strategic reserves.",
+            category: .economic, priority: .important, sponsorId: NomenklaturaService.playerPatron,
+            turnSubmitted: game.turnNumber, effects: ["foodSupply": 7]
+        )
+        let vote = SCMeetingVoteResult(
+            item: item, passed: false,
+            votesFor: [SCMemberVote(characterId: "player", characterName: "You", factionId: nil, isChair: true)],
+            votesAgainst: [SCMemberVote(characterId: blocker, characterName: "Blocker", factionId: nil, isChair: false)],
+            abstentions: [], playerInfluenceApplied: false
+        )
+        service.recordBlockedPolicies(results: [vote], game: game)
+        XCTAssertEqual(board(game).blockedPolicies.first?.blockerIds, [blocker])
+
+        let motion = try XCTUnwrap(service.availableMotions(game: game).first { $0.kind == .passBlockedPolicy })
+        XCTAssertEqual(service.defaultMotion(game: game), motion, "A blocked policy is the plenum's default business")
+        rallyCommittee(game, behindYou: true)
+        game.foodSupply = 50
+        let result = try XCTUnwrap(service.convenePlenum(motion: motion, game: game))
+        XCTAssertTrue(result.sustained)
+        XCTAssertEqual(game.foodSupply, 57, "The plenum enacts what the committee blocked")
+        XCTAssertTrue(board(game).blockedPolicies.isEmpty)
+    }
+
+    func testPlenumRemovesACommitteeMemberAndCensuresAnOfficial() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        rallyCommittee(game, behindYou: true)
+        let committee = try XCTUnwrap(game.standingCommittee)
+        let memberTemplate = try XCTUnwrap(committee.fullMemberIds.first)
+        let member = character(memberTemplate, in: game)
+
+        let removal = try XCTUnwrap(service.availableMotions(game: game).first {
+            $0.kind == .removeFromCommittee && $0.targetIds == [member.id.uuidString]
+        })
+        XCTAssertTrue(try XCTUnwrap(service.convenePlenum(motion: removal, game: game)).sustained)
+        XCTAssertFalse(committee.memberIds.contains(memberTemplate), "The plenum that elects the committee can unseat its members")
+
+        let sheridan = character("sheridan", in: game)
+        let censure = try XCTUnwrap(service.availableMotions(game: game).first {
+            $0.kind == .censure && $0.targetIds == [sheridan.id.uuidString]
+        })
+        let grudgeBefore = sheridan.grudgeLevel
+        XCTAssertTrue(try XCTUnwrap(service.convenePlenum(motion: censure, game: game)).sustained)
+        XCTAssertLessThan(sheridan.grudgeLevel, grudgeBefore)
+        XCTAssertTrue(ProsecutionPipelineService.shared.hasActive(for: sheridan.id, in: game), "A carried censure opens a prosecution")
+    }
+
+    func testConvenePartyPlenumActionPutsTheMotionToTheVote() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        rallyCommittee(game, behindYou: true)
+        let action = try XCTUnwrap(PartyAction.allActions.first { $0.id == PartyActionService.plenumActionId })
+        let report = try XCTUnwrap(service.availableMotions(game: game).first { $0.kind == .endorseReport })
+
+        let result = PartyActionService.shared.executeAction(
+            action, targetCadre: nil, targetDepartment: nil, plenumMotion: report,
+            for: game, modelContext: container.mainContext
+        )
+        XCTAssertTrue(result.succeeded)
+        XCTAssertEqual(result.roll, board(game).lastPlenum?.withYou, "The plenum's 'roll' is the count")
+        XCTAssertEqual(board(game).lastPlenum?.title, report.title)
+
+        // The directive path (no motion chosen) still holds a real vote.
+        let cooled = PartyActionService.shared.executeAction(
+            action, targetCadre: nil, targetDepartment: nil,
+            for: game, modelContext: container.mainContext
+        )
+        XCTAssertFalse(cooled.succeeded, "On cooldown after the first plenum")
+    }
+
+    func testNoConfidenceGoesToThePlenumAndExposesThePlotters() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        let committee = try XCTUnwrap(game.standingCommittee)
+        let plotters = committee.fullMemberIds.prefix(2).map { character($0, in: game) }
+
+        // A Central Committee that is with you throws the motion out.
+        rallyCommittee(game, behindYou: true)
+        let verdict = try XCTUnwrap(service.resolveNoConfidencePlenum(plotters: plotters, game: game))
+        XCTAssertTrue(verdict.sustained)
+        XCTAssertEqual(Set(service.exposedPlotters(game: game).map(\.id)), Set(plotters.map(\.id)))
+
+        let eliteBefore = game.eliteLoyalty
+        XCTAssertNotNil(service.sweepAntiPartyGroup(game: game))
+        for plotter in plotters {
+            XCTAssertFalse(committee.memberIds.contains(plotter.templateId), "\(plotter.name) loses the committee seat")
+            XCTAssertNil(service.post(heldBy: plotter, in: game), "\(plotter.name) loses the post")
+        }
+        XCTAssertEqual(game.eliteLoyalty, eliteBefore + BalanceConfig.plenumSweepEliteCost, "The sweep is cheap: the plenum has already condemned them")
+        XCTAssertNil(service.sweepAntiPartyGroup(game: game), "The sweep is one-time")
+
+        // A Central Committee that is against you agrees with the committee.
+        let second = makeGame(seed: 43, in: container.mainContext)
+        let secondPlotters = try XCTUnwrap(second.standingCommittee).fullMemberIds.prefix(2).map { character($0, in: second) }
+        rallyCommittee(second, behindYou: false)
+        let removal = try XCTUnwrap(service.resolveNoConfidencePlenum(plotters: secondPlotters, game: second))
+        XCTAssertFalse(removal.sustained)
+        XCTAssertGreaterThanOrEqual(removal.against, NomenklaturaCatalog.majority)
+        XCTAssertTrue(service.exposedPlotters(game: second).isEmpty)
+    }
+
+    // MARK: - appointment_approval
+
+    func testAppointmentApprovalLawDecidesTheBypassCost() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        pinTier(game)
+        game.actionPoints = 20
+        XCTAssertTrue(service.dismiss(character("kirillova", in: game), game: game).success)   // Party Control, secretariat
+        XCTAssertTrue(service.dismiss(character("graham", in: game), game: game).success)      // Youth League, secretariat
+
+        func bypassEvents() -> Int {
+            game.events.filter { $0.summary.contains("without Standing Committee approval") }.count
+        }
+
+        let firstPick = try XCTUnwrap(service.candidates(for: "party_control", game: game).first).character
+        let eliteBefore = game.eliteLoyalty
+        let eventsBefore = bypassEvents()
+        XCTAssertTrue(service.appoint(firstPick, to: "party_control", game: game).success)
+        XCTAssertEqual(bypassEvents(), eventsBefore + 1, "While the confirmation process stands, a senior appointment bypasses the committee")
+        XCTAssertLessThan(game.eliteLoyalty, eliteBefore)
+
+        try abolishAppointmentApproval(game)
+        let post = try XCTUnwrap(NomenklaturaCatalog.post("youth_league"))
+        XCTAssertFalse(service.appointmentBypassesCommittee(post, game: game))
+        let secondPick = try XCTUnwrap(service.candidates(for: "youth_league", game: game).first).character
+        let eliteBeforeAbolished = game.eliteLoyalty
+        let eventsBeforeAbolished = bypassEvents()
+        XCTAssertTrue(service.appoint(secondPick, to: "youth_league", game: game).success)
+        XCTAssertEqual(bypassEvents(), eventsBeforeAbolished, "Abolished: senior appointments need no one's approval")
+        XCTAssertEqual(game.eliteLoyalty, eliteBeforeAbolished)
+    }
+
+    // MARK: - Name the Heir
+
+    func testNamingTheHeirCreatesASuccessionRelationship() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        try abolishAppointmentApproval(game)
+        game.actionPoints = 20
+        XCTAssertTrue(service.dismiss(character("ozols", in: game), game: game).success)
+        XCTAssertTrue(game.successorRelationships.isEmpty)
+
+        let heir = try XCTUnwrap(service.candidates(for: NomenklaturaService.heirPostId, game: game).first).character
+        let eliteBefore = game.eliteLoyalty
+        XCTAssertTrue(service.appoint(heir, to: NomenklaturaService.heirPostId, game: game).success)
+
+        let relationship = try XCTUnwrap(game.successorRelationships.first { $0.isActive })
+        XCTAssertEqual(relationship.protegeId, heir.id)
+        XCTAssertEqual(relationship.currentMentorshipType, .designated)
+        XCTAssertEqual(game.eliteLoyalty, min(100, eliteBefore + BalanceConfig.boardHeirEliteGain), "Naming the heir settles the elite")
+        XCTAssertEqual(service.heir(in: game)?.id, heir.id)
+
+        // An heir removed from the chair is no longer the heir.
+        XCTAssertTrue(service.dismiss(heir, game: game).success)
+        XCTAssertFalse(relationship.isActive)
+        XCTAssertNil(service.heir(in: game))
+    }
+
+    // MARK: - Cadre reserve
+
+    func testThinVacancyDrawsOnTheCadreReserve() throws {
+        let container = try SimulationFixtures.makeContainer()
+
+        func thinOut(_ game: Game) {
+            // Everyone who could take a rank-5 post is gone.
+            for character in game.characters where (character.positionIndex ?? 0) < 6 {
+                character.status = CharacterStatus.imprisoned.rawValue
+            }
+        }
+
+        let game = makeGame(seed: 5, in: container.mainContext)
+        thinOut(game)
+        let castBefore = game.characters.count
+        let rowsBefore = game.npcRelationships.count
+        XCTAssertTrue(service.candidates(for: "region_northern", game: game).isEmpty)
+
+        service.prepareCandidates(for: "region_northern", game: game)
+        let reserve = game.characters.filter { service.isUnpostedReserve($0, in: game) }
+        XCTAssertEqual(game.characters.count, castBefore + BalanceConfig.boardReserveMinCandidates)
+        XCTAssertEqual(reserve.count, BalanceConfig.boardReserveMinCandidates)
+        XCTAssertEqual(service.candidates(for: "region_northern", game: game).count, BalanceConfig.boardReserveMinCandidates)
+        XCTAssertEqual(game.npcRelationships.count, rowsBefore, "Reserve cadres get no relationship rows until they hold a post")
+        for cadre in reserve {
+            XCTAssertTrue((30...80).contains(cadre.personalityCompetent))
+            XCTAssertNil(board(game).patronOf[cadre.id.uuidString], "No patron, no tail")
+        }
+
+        // Same seed, same reserve.
+        let twin = makeGame(seed: 5, in: container.mainContext)
+        thinOut(twin)
+        service.prepareCandidates(for: "region_northern", game: twin)
+        XCTAssertEqual(twin.characters.filter { service.isUnpostedReserve($0, in: twin) }.map(\.name).sorted(),
+                       reserve.map(\.name).sorted())
+
+        // Seated: into the relationship web.
+        game.actionPoints = 5
+        let cadre = try XCTUnwrap(reserve.first)
+        XCTAssertTrue(service.appoint(cadre, to: "region_northern", game: game).success)
+        XCTAssertFalse(service.isUnpostedReserve(cadre, in: game))
+        XCTAssertTrue(game.npcRelationships.contains { $0.sourceCharacterId == cadre.templateId })
+        XCTAssertTrue(game.npcRelationships.contains { $0.targetCharacterId == cadre.templateId })
+    }
+
+    func testReserveRespectsTheCharacterCap() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        for character in game.characters where (character.positionIndex ?? 0) < 6 {
+            character.status = CharacterStatus.imprisoned.rawValue
+        }
+        let savedCap = BalanceConfig.boardReserveCharacterCap
+        defer { BalanceConfig.boardReserveCharacterCap = savedCap }
+        BalanceConfig.boardReserveCharacterCap = game.characters.count
+
+        let castBefore = game.characters.count
+        service.prepareCandidates(for: "region_northern", game: game)
+        XCTAssertEqual(game.characters.count, castBefore, "No reserve cadres past the cap")
+    }
+
+    // MARK: - Acting holders
+
+    func testNeglectedVacanciesGetActingHoldersFromTheOrganizationDepartment() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        game.actionPoints = 20
+        let orgHead = character("steinmetz", in: game)
+        XCTAssertTrue(service.dismiss(character("ozols", in: game), game: game).success)   // the heir's chair, vacant
+
+        service.processTurn(game: game)
+        XCTAssertNil(service.holder(of: "region_northern", in: game), "One turn of neglect is not yet a vacancy problem")
+
+        game.turnNumber += BalanceConfig.boardActingVacancyTurns
+        service.processTurn(game: game)
+        let board = board(game)
+        for postId in ["region_northern", "region_mountain", "region_border"] {
+            let acting = try XCTUnwrap(service.holder(of: postId, in: game), "\(postId) should have an acting holder")
+            XCTAssertTrue(service.isActing(postId: postId, board: board))
+            XCTAssertEqual(board.patronOf[acting.id.uuidString], orgHead.id.uuidString, "Acting holders owe the Organization Department, not you")
+            XCTAssertEqual(board.assignments[postId]?.appointedBy, orgHead.id.uuidString)
+        }
+        XCTAssertNil(service.holder(of: NomenklaturaService.heirPostId, in: game), "Only the General Secretary names the heir")
+        XCTAssertTrue(game.events.contains { $0.details["kind"] == "acting_appointment" })
+
+        // Your own appointee displaces the stopgap.
+        let acting = try XCTUnwrap(service.holder(of: "region_northern", in: game))
+        let replacement = try XCTUnwrap(service.candidates(for: "region_northern", game: game).first).character
+        XCTAssertTrue(service.appoint(replacement, to: "region_northern", game: game).success)
+        XCTAssertEqual(service.holder(of: "region_northern", in: game)?.id, replacement.id)
+        XCTAssertFalse(service.isActing(postId: "region_northern", board: self.board(game)))
+        XCTAssertNil(acting.positionIndex, "The acting holder returns to the reserve")
+    }
+
+    // MARK: - Saves
+
+    func testPhaseOneBoardsStillDecode() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        let raw = try XCTUnwrap(game.variables[NomenklaturaService.storageKey])
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+        for key in ["reserveIds", "reserveSerial", "congressSlate", "blockedPolicies", "exposedPlotters",
+                    "exposedTurn", "heirRelationshipId", "lastPlenum"] {
+            json.removeValue(forKey: key)
+        }
+        var assignments = try XCTUnwrap(json["assignments"] as? [String: [String: Any]])
+        for key in assignments.keys { assignments[key]?.removeValue(forKey: "isActing") }
+        json["assignments"] = assignments
+        let phaseOne = try JSONSerialization.data(withJSONObject: json, options: [.sortedKeys])
+        game.variables[NomenklaturaService.storageKey] = String(decoding: phaseOne, as: UTF8.self)
+
+        let decoded = try XCTUnwrap(service.board(in: game), "A phase 1 save must not be re-seated")
+        XCTAssertEqual(decoded.assignments.count, NomenklaturaCatalog.posts.count)
+        XCTAssertTrue(decoded.reserveIds.isEmpty)
+        XCTAssertFalse(decoded.assignments.values.contains { $0.isActing })
     }
 }

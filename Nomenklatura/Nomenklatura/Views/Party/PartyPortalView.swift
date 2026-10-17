@@ -790,11 +790,15 @@ struct PartyActionRow: View {
     @State private var showingConfirmation = false
     @State private var showingCadrePicker = false
     @State private var showingFactionPicker = false
+    @State private var showingMotionPicker = false
     @State private var selectedCadre: GameCharacter?
     @State private var selectedFaction: GameFaction?
+    @State private var selectedMotion: PlenumMotion?
     @State private var lastResult: PartyActionService.ExecutionResult?
 
     private let actionService = PartyActionService.shared
+
+    private var isPlenum: Bool { action.id == PartyActionService.plenumActionId }
 
     /// Validation preview — once a cadre is picked this includes the target's
     /// difficulty modifier, so the confirmation chance matches the real roll.
@@ -803,7 +807,7 @@ struct PartyActionRow: View {
     }
 
     private var hasSelectedTarget: Bool {
-        selectedCadre != nil || selectedFaction != nil
+        selectedCadre != nil || selectedFaction != nil || selectedMotion != nil
     }
 
     /// Confirmation copy — surfaces the chosen target so the player sees
@@ -814,8 +818,20 @@ struct PartyActionRow: View {
             description += "\n\nTarget: \(cadre.name)"
         } else if let faction = selectedFaction {
             description += "\n\nTarget: \(faction.name)"
+        } else if let motion = selectedMotion {
+            let projected = NomenklaturaService.shared.projectedVotes(on: motion, game: game) ?? 0
+            description += "\n\nMotion: \(motion.title). Projected \(projected) of \(NomenklaturaCatalog.totalVotes) with you; \(NomenklaturaCatalog.majority) carry it."
         }
         return description
+    }
+
+    /// For the plenum there is no roll — the chance is the count's.
+    private var confirmationChance: Int {
+        guard isPlenum, let motion = selectedMotion,
+              let chance = NomenklaturaService.shared.carryChance(on: motion, game: game) else {
+            return validation.successChance
+        }
+        return chance
     }
 
     var body: some View {
@@ -861,9 +877,15 @@ struct PartyActionRow: View {
 
             if validation.canExecute {
                 HStack(spacing: 16) {
-                    Text("Success: \(validation.successChance)%")
-                        .font(.system(size: 9))
-                        .foregroundColor(theme.inkGray)
+                    if isPlenum, let projection = NomenklaturaService.shared.projection(game: game) {
+                        Text("CC with you: \(projection.withYou)/\(NomenklaturaCatalog.totalVotes)")
+                            .font(.system(size: 9))
+                            .foregroundColor(theme.inkGray)
+                    } else {
+                        Text("Success: \(validation.successChance)%")
+                            .font(.system(size: 9))
+                            .foregroundColor(theme.inkGray)
+                    }
 
                     Text("Risk: \(action.riskLevel.displayName)")
                         .font(.system(size: 9))
@@ -925,11 +947,27 @@ struct PartyActionRow: View {
                 }
             )
         }
+        .sheet(isPresented: $showingMotionPicker) {
+            PlenumMotionSelectionSheet(
+                action: action,
+                game: game,
+                onSelect: { motion in
+                    selectedMotion = motion
+                    showingMotionPicker = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        showingConfirmation = true
+                    }
+                },
+                onCancel: {
+                    showingMotionPicker = false
+                }
+            )
+        }
         .sheet(isPresented: $showingConfirmation) {
             ActionConfirmationSheet(
                 title: action.name,
                 description: confirmationDescription,
-                successChance: validation.successChance,
+                successChance: confirmationChance,
                 riskLevel: action.riskLevel.displayName,
                 riskColor: riskColor(action.riskLevel),
                 accentColor: Color(hex: "#CC0000"),
@@ -942,6 +980,7 @@ struct PartyActionRow: View {
                     showingConfirmation = false
                     selectedCadre = nil
                     selectedFaction = nil
+                    selectedMotion = nil
                 }
             )
             .presentationDetents([.height(hasSelectedTarget ? 420 : 380)])
@@ -954,6 +993,11 @@ struct PartyActionRow: View {
     /// actions route through a picker first (tap action → picker → confirm);
     /// everything else goes straight to confirmation.
     private func beginActionFlow() {
+        // A plenum needs a motion before it needs a confirmation.
+        if isPlenum && NomenklaturaService.shared.board(in: game) != nil {
+            showingMotionPicker = true
+            return
+        }
         switch action.targetType {
         case .character:
             showingCadrePicker = true
@@ -970,11 +1014,13 @@ struct PartyActionRow: View {
             targetCadre: selectedCadre,
             targetDepartment: nil,
             targetFactionId: selectedFaction?.factionId,
+            plenumMotion: selectedMotion,
             for: game,
             modelContext: modelContext
         )
         selectedCadre = nil
         selectedFaction = nil
+        selectedMotion = nil
     }
 
     private func riskColor(_ risk: PartyRiskLevel) -> Color {
@@ -1095,6 +1141,103 @@ struct PartyCadreSelectionSheet: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Plenum Motion Sheet
+
+/// Motion picker for Convene Party Plenum. Each motion shows the projected
+/// Central Committee count (no noise) — the plenum itself adds the hall's
+/// uncertainty. 76 of 150 carries a motion.
+struct PlenumMotionSelectionSheet: View {
+    let action: PartyAction
+    let game: Game
+    let onSelect: (PlenumMotion) -> Void
+    let onCancel: () -> Void
+    @Environment(\.theme) var theme
+
+    private var groups: [(title: String, motions: [PlenumMotion])] {
+        let motions = NomenklaturaService.shared.availableMotions(game: game)
+        let order: [(PlenumMotionKind, String)] = [
+            (.endorseReport, "THE REPORT"),
+            (.passBlockedPolicy, "POLICIES THE STANDING COMMITTEE BLOCKED"),
+            (.removeFromCommittee, "THE STANDING COMMITTEE"),
+            (.censure, "CENSURE AN OFFICIAL"),
+        ]
+        return order.compactMap { kind, title in
+            let matching = motions.filter { $0.kind == kind }
+            return matching.isEmpty ? nil : (title, matching)
+        }
+    }
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 0) {
+                VStack(spacing: 8) {
+                    Image(systemName: action.iconName)
+                        .font(.system(size: 24))
+                        .foregroundColor(Color(hex: "#CC0000"))
+                    Text(action.name)
+                        .font(theme.headerFont)
+                        .foregroundColor(theme.inkBlack)
+                    Text("Put a motion to the Central Committee. \(NomenklaturaCatalog.majority) of \(NomenklaturaCatalog.totalVotes) votes carry it; a defeat is public.")
+                        .font(theme.tagFont)
+                        .foregroundColor(theme.inkGray)
+                        .multilineTextAlignment(.center)
+                }
+                .padding()
+                .frame(maxWidth: .infinity)
+                .background(theme.parchmentDark)
+
+                List {
+                    ForEach(groups, id: \.title) { group in
+                        Section(group.title) {
+                            ForEach(group.motions) { motion in
+                                motionRow(motion)
+                            }
+                        }
+                    }
+                }
+                .listStyle(.plain)
+            }
+            .navigationTitle("Choose a Motion")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { onCancel() }
+                }
+            }
+        }
+    }
+
+    private func motionRow(_ motion: PlenumMotion) -> some View {
+        let projected = NomenklaturaService.shared.projectedVotes(on: motion, game: game) ?? 0
+        return Button {
+            onSelect(motion)
+        } label: {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(motion.title)
+                        .font(theme.bodyFont)
+                        .foregroundColor(theme.inkBlack)
+                    Text(motion.detail)
+                        .font(theme.tagFont)
+                        .foregroundColor(theme.inkGray)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text("\(projected)")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(projected >= NomenklaturaCatalog.majority ? .statHigh : .statLow)
+                    Text("PROJECTED")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundColor(theme.inkLight)
+                }
+            }
+            .padding(.vertical, 4)
+        }
+        .accessibilityLabel("\(motion.title). Projected \(projected) of \(NomenklaturaCatalog.totalVotes) votes with you.")
     }
 }
 

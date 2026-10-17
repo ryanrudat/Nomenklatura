@@ -636,7 +636,11 @@ class CharacterAgencyService {
         var rng = game.rng
         defer { game.rng = rng }
         npcLogger.info("Evaluating NPC autonomous actions for turn \(game.turnNumber)")
-        let activeNPCs = game.characters.filter { $0.isActive && !$0.isPatron && !$0.isRival }
+        // Unposted reserve cadres stay out of the web (no relationship rows)
+        // until they hold a post.
+        let activeNPCs = game.characters.filter {
+            $0.isActive && !$0.isPatron && !$0.isRival && !NomenklaturaService.shared.isUnpostedReserve($0, in: game)
+        }
         npcLogger.info("Found \(activeNPCs.count) active NPCs to evaluate")
 
         // Sort by position (higher positions act first), with aggressive NPCs prioritized
@@ -2351,11 +2355,40 @@ class CharacterAgencyService {
         return informingEvents
     }
 
+    /// Admit a newcomer to the relationship web — a reserve cadre taking
+    /// their first post. Rows both ways with every active NPC except the
+    /// still-unposted reserve (`excluding`: character uuids), initialized the
+    /// way the opening cast's were.
+    func initializeRelationships(for newcomer: GameCharacter, excluding unposted: Set<String>, game: Game) {
+        var rng = game.rng
+        defer { game.rng = rng }
+        let existing = Set(game.npcRelationships
+            .filter { $0.sourceCharacterId == newcomer.templateId || $0.targetCharacterId == newcomer.templateId }
+            .map { "\($0.sourceCharacterId)>\($0.targetCharacterId)" })
+        // Cast order, not templateId order: spawned contacts carry random
+        // templateIds, and the draw order must replay identically.
+        let others = game.characters
+            .filter { $0.isActive && !$0.isPatron && !$0.isRival && $0.id != newcomer.id
+                && !unposted.contains($0.id.uuidString) }
+
+        for other in others {
+            for (source, target) in [(newcomer, other), (other, newcomer)]
+            where !existing.contains("\(source.templateId)>\(target.templateId)") {
+                let relationship = NPCRelationship(sourceId: source.templateId, targetId: target.templateId, turn: game.turnNumber)
+                relationship.game = game
+                initializeRelationshipValues(relationship, source: source, target: target, using: &rng)
+                game.npcRelationships.append(relationship)
+            }
+        }
+    }
+
     /// Initialize NPC-NPC relationships at game start
     func initializeNPCRelationships(game: Game) {
         var rng = game.rng
         defer { game.rng = rng }
-        let activeNPCs = game.characters.filter { $0.isActive && !$0.isPatron && !$0.isRival }
+        let activeNPCs = game.characters.filter {
+            $0.isActive && !$0.isPatron && !$0.isRival && !NomenklaturaService.shared.isUnpostedReserve($0, in: game)
+        }
 
         for source in activeNPCs {
             for target in activeNPCs where source.id != target.id {

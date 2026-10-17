@@ -5,6 +5,8 @@
 //  The BOARD tab of the Dossier: every named post, who holds it, whom
 //  they owe, and how the Central Committee would vote today. Tapping a
 //  post opens its file — appoint, rotate, sideline or dismiss from there.
+//  The Congress slate (whom you endorse for the Standing Committee) is
+//  set from the meter.
 //
 
 import SwiftUI
@@ -12,6 +14,7 @@ import SwiftUI
 struct NomenklaturaBoardView: View {
     @Bindable var game: Game
     @State private var selectedPost: PostDefinition?
+    @State private var showingSlate = false
     @Environment(\.theme) var theme
 
     private let service = NomenklaturaService.shared
@@ -22,8 +25,11 @@ struct NomenklaturaBoardView: View {
                 CentralCommitteeMeter(
                     projection: service.projection(board: board, game: game),
                     nextCongressTurn: nextCongressTurn,
-                    turnNumber: game.turnNumber
+                    turnNumber: game.turnNumber,
+                    lastPlenum: board.lastPlenum
                 )
+
+                congressCallout(board: board)
 
                 let vacancies = service.vacantPosts(in: game)
                 if !vacancies.isEmpty {
@@ -44,6 +50,40 @@ struct NomenklaturaBoardView: View {
         .sheet(item: $selectedPost) { post in
             PostFileSheet(game: game, post: post)
         }
+        .sheet(isPresented: $showingSlate) {
+            CongressSlateSheet(game: game)
+        }
+    }
+
+    private func congressCallout(board: NomenklaturaBoard) -> some View {
+        let projection = service.projectCongress(board: board, game: game)
+        return Button {
+            showingSlate = true
+        } label: {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "person.3.sequence.fill")
+                    .foregroundColor(theme.inkBlack)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("STANDING COMMITTEE SLATE")
+                        .font(theme.labelFont)
+                        .tracking(1)
+                        .foregroundColor(theme.inkBlack)
+                    Text("At the Congress on turn \(nextCongressTurn) the Central Committee elects the Standing Committee seat by seat. On today's count your slate carries \(projection.slateSeats) of \(projection.seats.count) seats. Tap to choose whom you endorse.")
+                        .font(theme.bodyFontSmall)
+                        .foregroundColor(theme.inkGray)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10))
+                    .foregroundColor(theme.inkLight)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var nextCongressTurn: Int {
@@ -114,6 +154,7 @@ struct CentralCommitteeMeter: View {
     let projection: CCProjection
     let nextCongressTurn: Int
     let turnNumber: Int
+    var lastPlenum: PlenumRecord? = nil
     @Environment(\.theme) var theme
 
     private var total: Double { Double(NomenklaturaCatalog.totalVotes) }
@@ -164,6 +205,13 @@ struct CentralCommitteeMeter: View {
                 .font(theme.bodyFontSmall)
                 .foregroundColor(theme.inkGray)
                 .fixedSize(horizontal: false, vertical: true)
+
+            if let lastPlenum {
+                Text("Last plenum (turn \(lastPlenum.turn)): \(lastPlenum.title) — \(lastPlenum.carried ? "you prevailed" : "you were defeated"), \(lastPlenum.withYou) to \(lastPlenum.against).")
+                    .font(theme.tagFont)
+                    .foregroundColor(lastPlenum.carried ? theme.inkGray : theme.stampRed)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(12)
         .background(theme.parchmentDark)
@@ -237,6 +285,7 @@ private struct PostCard: View {
                     .foregroundColor(theme.inkBlack)
                     .lineLimit(1)
                 allegianceLine(holder)
+                badges(holder)
                 if post.ccVotes > 0 {
                     alignmentBar
                 }
@@ -247,6 +296,30 @@ private struct PostCard: View {
         .background(theme.parchment)
         .overlay(Rectangle().stroke(borderColor(occupancy), lineWidth: 1))
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private func badges(_ holder: GameCharacter) -> some View {
+        let isBaron = service.isBaron(postId: post.id, board: board, game: game)
+        let isActing = service.isActing(postId: post.id, board: board)
+        let isHeir = post.id == NomenklaturaService.heirPostId && service.heir(in: game)?.id == holder.id
+        if isBaron || isActing || isHeir {
+            HStack(spacing: 4) {
+                if isHeir { badge("HEIR", color: theme.inkBlack) }
+                if isActing { badge("ACTING", color: theme.stampRed) }
+                if isBaron { badge("BARON", color: theme.stampRed) }
+            }
+        }
+    }
+
+    private func badge(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(theme.tagFont)
+            .tracking(1)
+            .foregroundColor(color)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 1)
+            .overlay(Rectangle().stroke(color.opacity(0.6), lineWidth: 1))
     }
 
     private func allegianceLine(_ holder: GameCharacter) -> some View {
@@ -332,7 +405,10 @@ struct PostFileSheet: View {
                         switch service.occupancy(of: post.id, board: board, game: game) {
                         case .held(let holder):
                             holderFile(holder, board: board)
-                            if !post.isHonorary && holder.currentRole != .leader {
+                            if service.isActing(postId: post.id, board: board) {
+                                actingNote(holder)
+                                candidateList()
+                            } else if !post.isHonorary && holder.currentRole != .leader {
                                 holderMoves(holder)
                             }
                         case .suspended(let holder):
@@ -350,6 +426,10 @@ struct PostFileSheet: View {
                 .padding(16)
             }
             .background(theme.parchment)
+            .onAppear {
+                // A thin candidate list draws on the cadre reserve.
+                service.prepareCandidates(for: post.id, game: game)
+            }
             .navigationTitle(post.group.displayName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -444,11 +524,18 @@ struct PostFileSheet: View {
             factRow("Faction", factionName(holder.factionId))
             factRow("Competence", "\(holder.personalityCompetent)")
             factRow("Ambition", "\(holder.personalityAmbitious)")
+            factRow("Appointment debt", holder.gratitudeLevel > 0 ? "\(holder.gratitudeLevel)" : "Spent")
             if let assignment {
                 factRow("In post", "\(max(0, game.turnNumber - assignment.appointedTurn)) turns")
                 if post.ccVotes > 0 {
                     factRow("Delegation follows them", "\(Int((assignment.alignment * 100).rounded()))%")
                 }
+            }
+            if service.isBaron(postId: post.id, board: board, game: game) {
+                Text("A baron: \(BalanceConfig.boardBaronTenureTurns)+ turns in this post. The machine is theirs, the delegation follows them almost to a man, and their hands are in the till\(post.regionId != nil ? " — and in the region's figures" : ""). Moving them will unsettle every other boss.")
+                    .font(theme.tagFont)
+                    .foregroundColor(theme.stampRed)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             let tail = service.tailVotes(of: holder, board: board, game: game)
             factRow("Their clients' votes", tail > 0 ? "\(tail)" : "None")
@@ -543,6 +630,13 @@ struct PostFileSheet: View {
         .contentShape(Rectangle())
     }
 
+    private func actingNote(_ holder: GameCharacter) -> some View {
+        Text("\(holder.name) is only acting in this post, installed by the Organization Department while it sat vacant. They owe it to \(service.patronName(of: holder, in: game)), not to you. Appoint your own candidate and they step aside.")
+            .font(theme.bodyFontSmall)
+            .foregroundColor(theme.inkGray)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     private func suspendedNote(_ holder: GameCharacter) -> some View {
         Text("\(holder.name) is \(holder.currentStatus == .detained ? "in detention" : "suspended pending investigation"). Their delegation has no one to follow. Appointing a replacement ends their claim on the post.")
             .font(theme.bodyFontSmall)
@@ -564,9 +658,7 @@ struct PostFileSheet: View {
         let cost = service.apCost(forAppointingTo: post)
         return VStack(alignment: .leading, spacing: 10) {
             sectionTitle("CANDIDATES")
-            Text(post.isSenior
-                 ? "A senior appointment costs \(cost) AP and goes ahead without Standing Committee approval — the committee will note it."
-                 : "An appointment costs \(cost) AP. Your appointee's delegation follows them more closely each turn they serve.")
+            Text(candidateCostNote(cost: cost))
                 .font(theme.bodyFontSmall)
                 .foregroundColor(theme.inkGray)
                 .fixedSize(horizontal: false, vertical: true)
@@ -613,7 +705,7 @@ struct PostFileSheet: View {
             Button {
                 pendingConfirmation = PendingMove(
                     title: "Appoint \(character.name)?",
-                    detail: "As \(post.title). Costs \(cost) AP.\(post.isSenior ? " Proceeds without Standing Committee approval." : "")",
+                    detail: "As \(post.title). Costs \(cost) AP.\(service.appointmentBypassesCommittee(post, game: game) ? " Proceeds without Standing Committee approval." : "")",
                     perform: { service.appoint(character, to: post.id, game: game) }
                 )
             } label: {
@@ -631,6 +723,23 @@ struct PostFileSheet: View {
         .padding(12)
         .background(theme.parchmentDark)
         .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 1))
+    }
+
+    private func candidateCostNote(cost: Int) -> String {
+        let heirNote = post.id == NomenklaturaService.heirPostId
+            ? "Naming the heir settles the elite (+\(BalanceConfig.boardHeirEliteGain) mood) and gives everyone an obvious alternative to you. "
+            : ""
+        return heirNote + costNote(cost: cost)
+    }
+
+    private func costNote(cost: Int) -> String {
+        if service.appointmentBypassesCommittee(post, game: game) {
+            return "A senior appointment costs \(cost) AP. The Appointment Confirmation Process says the Standing Committee must approve it; you sign it anyway, and the committee will note it. Abolish the law and the cost goes away."
+        }
+        if post.isSenior {
+            return "A senior appointment costs \(cost) AP. With the confirmation process abolished, the Standing Committee is not consulted."
+        }
+        return "An appointment costs \(cost) AP. Your appointee's delegation follows them more closely each turn they serve."
     }
 
     // MARK: Helpers
@@ -662,5 +771,134 @@ struct PostFileSheet: View {
 
     private func signed(_ value: Int) -> String {
         value > 0 ? "+\(value)" : "\(value)"
+    }
+}
+
+// MARK: - Congress Slate Sheet
+
+/// Whom you endorse for the Standing Committee at the next Party Congress,
+/// and how each seat would go on today's Central Committee count.
+struct CongressSlateSheet: View {
+    @Bindable var game: Game
+    @Environment(\.theme) var theme
+    @Environment(\.dismiss) private var dismiss
+
+    private let service = NomenklaturaService.shared
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let board = service.board(in: game) {
+                        content(board: board)
+                    }
+                }
+                .padding(16)
+            }
+            .background(theme.parchment)
+            .navigationTitle("CONGRESS SLATE")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func content(board: NomenklaturaBoard) -> some View {
+        let candidates = service.congressCandidates(board: board, game: game)
+        let slate = Set(service.congressSlate(board: board, game: game).map(\.id))
+        let projection = service.projectCongress(board: board, game: game)
+
+        Text("The Central Committee elects \(BalanceConfig.congressSeats) members of the Standing Committee, one seat at a time: your strongest endorsed candidate against the strongest candidate you did not endorse. Delegations that are with you vote your slate; those against you vote against it; each holder's own clients vote for their patron. Endorse up to \(BalanceConfig.congressSeats).")
+            .font(theme.bodyFontSmall)
+            .foregroundColor(theme.inkGray)
+            .fixedSize(horizontal: false, vertical: true)
+
+        Text("ON TODAY'S COUNT")
+            .font(theme.labelFont)
+            .tracking(1.5)
+            .foregroundColor(theme.inkGray)
+        ForEach(projection.seats) { seat in
+            HStack(alignment: .firstTextBaseline) {
+                Text("Seat \(seat.seat)")
+                    .font(theme.tagFont)
+                    .foregroundColor(theme.inkGray)
+                    .frame(width: 44, alignment: .leading)
+                Text(seat.winner.name)
+                    .font(theme.bodyFontSmall)
+                    .foregroundColor(theme.inkBlack)
+                Spacer(minLength: 8)
+                Text(seatLabel(seat))
+                    .font(theme.tagFont)
+                    .foregroundColor(seat.wonBySlate ? Color.statHigh : theme.stampRed)
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+        if projection.seats.isEmpty {
+            Text("No official currently meets the Standing Committee's requirements.")
+                .font(theme.bodyFontSmall)
+                .foregroundColor(theme.inkLight)
+        }
+
+        Text("CANDIDATES")
+            .font(theme.labelFont)
+            .tracking(1.5)
+            .foregroundColor(theme.inkGray)
+            .padding(.top, 4)
+        ForEach(candidates, id: \.id) { candidate in
+            candidateRow(candidate, endorsed: slate.contains(candidate.id), slateFull: slate.count >= BalanceConfig.congressSeats, board: board)
+        }
+    }
+
+    private func seatLabel(_ seat: CongressSeat) -> String {
+        guard let votes = seat.slateVotes, let challenger = seat.challenger, let candidate = seat.slateCandidate else {
+            return seat.wonBySlate ? "YOUR SLATE · UNOPPOSED" : "OFF YOUR SLATE · UNOPPOSED"
+        }
+        let rest = NomenklaturaCatalog.totalVotes - votes
+        return seat.wonBySlate
+            ? "YOUR SLATE \(votes)–\(rest) over \(challenger.name)"
+            : "BEATS \(candidate.name) \(rest)–\(votes)"
+    }
+
+    private func candidateRow(_ candidate: GameCharacter, endorsed: Bool, slateFull: Bool, board: NomenklaturaBoard) -> some View {
+        let score = service.stanceScore(of: candidate, board: board, game: game)
+        let stance = service.stance(forScore: score)
+        let postTitle = service.post(heldBy: candidate, in: game)?.title ?? "No post"
+        return HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(candidate.name)
+                    .font(theme.labelFont)
+                    .foregroundColor(theme.inkBlack)
+                Text(postTitle)
+                    .font(theme.tagFont)
+                    .foregroundColor(theme.inkGray)
+                    .lineLimit(2)
+                Text("\(stance.displayName) (\(score)) · \(service.tailVotes(of: candidate, board: board, game: game)) votes in their tail")
+                    .font(theme.tagFont)
+                    .foregroundColor(theme.inkGray)
+            }
+            Spacer(minLength: 8)
+            Button {
+                service.setEndorsement(candidate, endorsed: !endorsed, game: game)
+            } label: {
+                Text(endorsed ? "ENDORSED" : "ENDORSE")
+                    .font(theme.tagFont)
+                    .tracking(1)
+                    .foregroundColor(endorsed ? theme.parchment : theme.inkBlack)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(endorsed ? theme.stampRed : Color.clear)
+                    .overlay(Rectangle().stroke(endorsed ? theme.stampRed : theme.borderTan, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .disabled(!endorsed && slateFull)
+            .accessibilityLabel(endorsed ? "Withdraw endorsement of \(candidate.name)" : "Endorse \(candidate.name)")
+        }
+        .padding(10)
+        .background(theme.parchmentDark)
+        .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 1))
     }
 }
