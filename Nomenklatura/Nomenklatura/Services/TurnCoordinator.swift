@@ -623,7 +623,7 @@ final class TurnCoordinator {
             guard let action = PartyAction.allActions.first(where: { $0.id == task.actionId }) else {
                 return "Party action not found: \(task.actionId)"
             }
-            let validation = PartyActionService.shared.validateAction(action, targetCadre: resolvedCharacter(target, game: game), for: game)
+            let validation = PartyActionService.shared.validateAction(action, target: target, for: game)
             return validation.canExecute ? nil : validation.reason
         case "military":
             guard let action = MilitaryAction.allActions.first(where: { $0.id == task.actionId }) else {
@@ -641,8 +641,7 @@ final class TurnCoordinator {
             guard let action = StateMinistryAction.allActions.first(where: { $0.id == task.actionId }) else {
                 return "State ministry action not found: \(task.actionId)"
             }
-            let (ministry, official) = resolvedMinistryTargets(target, game: game)
-            let validation = StateMinistryActionService.shared.validateAction(action, targetMinistry: ministry, targetOfficial: official, for: game)
+            let validation = StateMinistryActionService.shared.validateAction(action, target: target, for: game)
             return validation.canExecute ? nil : validation.reason
         default:
             return "Unknown bureau category"
@@ -682,20 +681,6 @@ final class TurnCoordinator {
 
     /// `.post` → the post's holder (and the matching department where the post
     /// id is one: finance, agriculture); `.character`/`.cadre` → the official.
-    private func resolvedMinistryTargets(_ target: DirectiveTarget?, game: Game) -> (MinistryDepartment?, GameCharacter?) {
-        switch target {
-        case .post(let postId, _)?:
-            let holder = NomenklaturaService.shared.holder(of: postId, in: game)
-            return (MinistryDepartment(rawValue: postId), holder)
-        case .character(let id)?, .cadre(let id)?:
-            return (nil, game.characters.first { $0.id == id })
-        case .region?:
-            // P0 (10.7.1): StateMinistryActionService.executeAction takes no region yet.
-            return (nil, nil)
-        default:
-            return (nil, nil)
-        }
-    }
 
     // MARK: Per-bureau executors
 
@@ -797,22 +782,15 @@ final class TurnCoordinator {
             return .failure(task.unavailableReason ?? "Task cannot be initiated")
         }
 
-        let (ministry, official) = resolvedMinistryTargets(target, game: game)
-        if action.targetType == .official, target != nil, official == nil {
-            return .failure("The named official could not be found")
-        }
-
-        let validation = StateMinistryActionService.shared.validateAction(
-            action, targetMinistry: ministry, targetOfficial: official, for: game
-        )
+        // The DirectiveTarget (.region, .post, .issue) goes to the service as it is (§10.7.1).
+        let validation = StateMinistryActionService.shared.validateAction(action, target: target, for: game)
         guard validation.canExecute else {
             return .failure(validation.reason ?? "Action cannot be executed")
         }
 
         let result = StateMinistryActionService.shared.executeAction(
             action,
-            targetMinistry: ministry,
-            targetOfficial: official,
+            target: target,
             for: game,
             modelContext: modelContext
         )

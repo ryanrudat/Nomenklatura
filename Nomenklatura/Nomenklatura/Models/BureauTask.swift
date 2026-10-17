@@ -570,7 +570,7 @@ extension BureauTask {
                 return
             }
             card.cooldownRemaining = cooldownRemaining(actionId: card.actionId, bureau: bureau, game: game)
-            let validation = PartyActionService.shared.validateAction(action, targetCadre: nil, for: game)
+            let validation = PartyActionService.shared.validateAction(action, target: nil, for: game)
             if !validation.canExecute {
                 card.isAvailable = false
                 card.unavailableReason = validation.reason ?? "Unavailable"
@@ -614,7 +614,7 @@ extension BureauTask {
                 return
             }
             card.cooldownRemaining = cooldownRemaining(actionId: card.actionId, bureau: bureau, game: game)
-            let validation = StateMinistryActionService.shared.validateAction(action, targetMinistry: nil, targetOfficial: nil, for: game)
+            let validation = StateMinistryActionService.shared.validateAction(action, target: nil, for: game)
             if !validation.canExecute {
                 card.isAvailable = false
                 card.unavailableReason = validation.reason ?? "Unavailable"

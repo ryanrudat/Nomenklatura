@@ -656,11 +656,10 @@ final class BureauOperationsService {
 
     // MARK: Party
 
-    /// Execute a party task. `.faction` travels as the service's
-    /// `targetFactionId`; `.cadre`/`.character` as `targetCadre`. A nil target
-    /// auto-picks inside the service (`mostHostileFactionId`, the appointment
-    /// default). The old `.department` branch is gone: no Party action takes
-    /// a department string any more.
+    /// Execute a party task. The DirectiveTarget goes to the service as it is
+    /// (`.faction`, `.character`/`.cadre`, `.segment`); a nil target
+    /// auto-picks inside the service (`mostHostileFactionId`). The old
+    /// `.department` branch is gone: no Party action takes a department.
     private func executePartyTask(
         _ task: BureauTask,
         for game: Game,
@@ -671,30 +670,16 @@ final class BureauOperationsService {
             return .failure("Party action not found: \(task.actionId)")
         }
 
-        var targetCadre: GameCharacter? = nil
-        var targetFactionId: String? = nil
-        switch target {
-        case .character(let id)?, .cadre(let id)?:
-            targetCadre = game.characters.first { $0.id == id }
-        case .faction(let factionId)?:
-            targetFactionId = factionId
-        case .segment?:
-            // P1 (10.3.3): PartyActionService.executeAction gains targetSegment for Common Cause.
-            break
-        default:
-            break
-        }
-
-        let validation = PartyActionService.shared.validateAction(action, targetCadre: targetCadre, for: game)
+        // `.faction`, `.character`/`.cadre` and `.segment` travel inside the
+        // DirectiveTarget; the service resolves them and auto-picks on nil.
+        let validation = PartyActionService.shared.validateAction(action, target: target, for: game)
         guard validation.canExecute else {
             return .failure(validation.reason ?? "Action cannot be executed")
         }
 
         let result = PartyActionService.shared.executeAction(
             action,
-            targetCadre: targetCadre,
-            targetDepartment: nil,
-            targetFactionId: targetFactionId,
+            target: target,
             for: game,
             modelContext: modelContext
         )
@@ -734,8 +719,8 @@ final class BureauOperationsService {
         default:
             break
         }
-        let informantIds = Set(SecurityActionService.shared.informantRoster(for: game).map(\.templateId))
-        if informantIds.contains(character.templateId) { return false }
+        // Placed sources (SecurityActionService.sourceRoster) sit beside an
+        // official and are not characters, so the role check above covers them.
         return true
     }
 

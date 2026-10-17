@@ -21,9 +21,8 @@ extension BalanceConfig {
     /// A carried report sets `plenum_mandate_until` this many turns ahead.
     static var partyPlenumMandateTurns: Int = 4
 
-    /// While the mandate is live, every Standing Committee member adds this to
-    /// their vote on items you sponsor (read by StandingCommitteeMeetingService).
-    static var partyPlenumMandateBonus: Int = 5
+    // The mandate's vote bonus, `partyPlenumMandateBonus`, lives in
+    // BalanceConfig+Committee.swift with the code that reads it.
 
     // Dissolve a Faction (`purge_faction`, §10.3.2)
 

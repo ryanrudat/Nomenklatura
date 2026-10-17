@@ -1041,9 +1041,8 @@ struct DirectivePhaseView: View {
             guard let action = PartyAction.allActions.first(where: { $0.id == task.actionId }) else { return nil }
             switch action.targetType {
             case .faction: return .faction
-            case .character: return .character(title: "SELECT CADRE", track: nil, maxPosition: nil)
-            case .unitedFront: return .segment
-            case .department, .mediaOutlet, .none: return nil
+            case .segment: return .segment
+            case .department, .none: return nil
             }
 
         case "military":
@@ -1055,9 +1054,12 @@ struct DirectivePhaseView: View {
             switch action.targetType {
             case .officer:
                 return .character(title: "SELECT TARGET OFFICER", track: ExpandedCareerTrack.militaryPolitical.rawValue, maxPosition: nil)
+            case .cadre:
+                // The clearance hold (10.5.3): any active cadre who holds no army command.
+                return .character(title: "SELECT CADRE", track: nil, maxPosition: nil)
             case .theater:
                 return .theater(allowNationwide: false)
-            case .unit, .serviceArm, .none:
+            case .none:
                 return nil
             }
 
