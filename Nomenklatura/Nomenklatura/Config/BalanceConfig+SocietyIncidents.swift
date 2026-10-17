@@ -121,14 +121,11 @@ extension BalanceConfig {
     static var societyIncidentMinorityAutonomy: Int = 2
     static var societyIncidentMinorityRegionId: String = "zone_7"
 
-    // MARK: - Society: stability (§2.6 "Stability"; read by the Ledgers lane)
-
-    /// Δstability = clamp(RoutineUnrest − Σ impact·m/5 (visible) − 0.1·Σ m/5
-    /// (suppressed), −StabilityCap, +QuietRecoveryMax) − the stage drain.
-    static var societyRoutineUnrest: Double = 1.0
-    static var societyQuietRecoveryMax: Double = 0.5
-    static var societyIncidentStabilityCap: Double = 4
-    static var societySuppressedStabilityWeight: Double = 0.1
+    // §2.6's stability change (societyRoutineUnrest 1.0,
+    // societyQuietRecoveryMax 0.5, societyIncidentStabilityCap 4 and the
+    // suppressed weight 0.1) is the Ledgers lane's `applyStabilityChange`,
+    // and its tunables live in BalanceConfig+SocietyLedgers.swift, so they
+    // are not declared here (one declaration each at merge).
 
     // MARK: - Society: cards and the calendar (§2.6, §2.7, ruling R7)
 

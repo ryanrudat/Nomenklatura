@@ -23,7 +23,9 @@
 //  which cells fired. Nothing here tie-breaks on an id string.
 //
 //  What this lane reads from the other lanes' state: `cells` (the Cascade
-//  lane's participation, for a region's mobilization M_r), `pentSegment`,
+//  lane's participation, for a region's mobilization M_r, and the
+//  Dynamics lane's grievance deviation under "<segment>.dev" when it is
+//  stored there, for g[r][s]), `pentSegment`,
 //  `portalResponsiveness` and `protestLearning` (the Levers lane's, ruling
 //  R2). What it leaves to them: the stability change (Ledgers, from the
 //  incidents and `BalanceConfig.societyIncidentTypes`), the sparks and the
@@ -88,23 +90,24 @@ extension SocietyService {
         var rng = game.rng
         let turn = game.turnNumber
         let zones = SocietyGeography.zones(in: game)
-        let distribution = cellDistributions(zones: zones, game: game)
+        let distribution = incidentCellDistributions(zones: zones, game: game)
         let shares = shares()
         let context = makeIncidentContext(state: state, inputs: inputs, game: game)
+        let cellGrievances = incidentCellGrievances(state, zones: zones)
         var incidents: [SocietyIncident] = []
 
         for regionId in zones {
             let zoneFactor = inputs.zoneAssemblyFactor[regionId] ?? 1
             let blackout = inputs.zoneBlackout.contains(regionId)
-            let mobilization = regionMobilization(state, regionId: regionId, game: game)
-            let hideShare = governorHideShare(regionId: regionId, game: game)
+            let mobilization = incidentRegionMobilization(state, regionId: regionId, game: game)
+            let hideShare = incidentHideShare(regionId: regionId, game: game)
 
             for segment in SegmentId.allCases {
                 let fields = state[segment]
                 let d = distribution[segment]?[regionId] ?? 0
                 let share = shares[segment] ?? 0
                 let cellWeight = share / 100 * d / 100
-                let grievance = cellGrievance(state, regionId: regionId, segment: segment)
+                let grievance = cellGrievances[regionId]?[segment] ?? fields.grievance
                 let pressure = max(0, grievance - BalanceConfig.societyIncidentGrievanceFloor) / 65
 
                 var chance = BalanceConfig.societyIncidentBaseRate * (49 * cellWeight).squareRoot() * pressure
@@ -164,9 +167,20 @@ extension SocietyService {
             }
         }
 
+        // The cell draws are done: hand the stream back before anything
+        // else that may draw this step.
+        game.rng = rng
+
+        // MERGE (Cascade lane, LANE-NOTES.md): the Year 99 anniversary
+        // protest roll (§2.7) belongs here, after the cell draws, so the
+        // incident enters the feed and the card candidates:
+        //   if let protest = rollAnniversaryProtest(game: game) { incidents.append(protest) }
+        // It threads game.rng itself and draws once an anniversary turn.
+
         // The anniversary releases every pent stock (§2.6, §2.7), never in
         // the quiet turns (ruling R7): the first release can fall on turn 6.
-        if Self.isAnniversaryTurn(turn), turn > BalanceConfig.societyAnniversaryQuietTurns {
+        // Draws no RNG.
+        if Self.isPentReleaseAnniversary(turn) {
             for regionId in zones {
                 if let release = releasePentStock(&state, regionId: regionId, turn: turn, game: game) {
                     incidents.append(release)
@@ -178,7 +192,6 @@ extension SocietyService {
         // region), friction lowered, a connectivity suspension ending — call
         // `releasePentStock` from their owners' steps.
 
-        game.rng = rng
         return incidents
     }
 
@@ -191,7 +204,7 @@ extension SocietyService {
     /// Ledgers lane's (`applyStabilityChange`). Draws no RNG.
     func resolveIncidentEffects(_ state: inout SocietyState, incidents: [SocietyIncident], inputs: SocietyInputs, game: Game) {
         let zones = SocietyGeography.zones(in: game)
-        let distribution = cellDistributions(zones: zones, game: game)
+        let distribution = incidentCellDistributions(zones: zones, game: game)
 
         // Stocks decay before this turn's additions: the pent stock 10% a
         // turn (§2.6), withdrawal 20% (§2.6 "Effects by type").
@@ -372,10 +385,12 @@ extension SocietyService {
                                                     preemptability: 0.3, keyLayer: nil, stabilityImpact: 0.5, card: nil)
     }
 
-    /// Whether a turn falls in the Red Pass Spring's quarter (turns 2, 6,
-    /// 10, …; ruling R7). Callers gate the quiet turns themselves.
-    static func isAnniversaryTurn(_ turn: Int) -> Bool {
-        turn > 0 && turn % quartersPerYear == incidentAnniversaryQuarter % quartersPerYear
+    /// Whether the Red Pass Spring's anniversary releases the pent stocks
+    /// this turn: its quarter (turns 2, 6, 10, …) after ruling R7's quiet
+    /// turns, so the first release falls on turn 6.
+    static func isPentReleaseAnniversary(_ turn: Int) -> Bool {
+        turn > BalanceConfig.societyAnniversaryQuietTurns
+            && turn % quartersPerYear == incidentAnniversaryQuarter % quartersPerYear
     }
 
     /// Release a region's pent stock (§2.6): a visible protest of magnitude
@@ -390,7 +405,7 @@ extension SocietyService {
         guard magnitude >= 1 else { return nil }
         state.pent[regionId] = 0
         let segment = state.pentSegment[regionId].flatMap(SegmentId.init(rawValue:))
-            ?? dominantSegment(in: regionId, game: game)
+            ?? incidentDominantSegment(in: regionId, game: game)
         return SocietyIncident(
             id: "pent:\(turn):\(regionId)",
             turn: turn,
@@ -403,12 +418,30 @@ extension SocietyService {
         )
     }
 
-    /// g[r][s] for the incident odds. The regional deviation dev[r][s] is
-    /// §2.3's (the Dynamics lane); until it is stored the cell reads its
-    /// segment's grievance, which the national rate was calibrated against.
-    func cellGrievance(_ state: SocietyState, regionId: String, segment: SegmentId) -> Double {
-        state[segment].grievance
+    /// g[r][s] = clamp(grievance_s + dev[r][s], 0, 100) for the incident
+    /// odds and the riot modifier, per zone and segment. dev[r][s] is §2.3's
+    /// (the Dynamics lane): it is read from `state.cells[r]["<segment>.dev"]`
+    /// when stored there (the key the Cascade lane reads too) and is 0
+    /// otherwise, so the cell falls back to its segment's grievance, which
+    /// the national rate was calibrated against. The one swap point if the
+    /// merge settles on the Dynamics lane's `derivedCells` instead.
+    func incidentCellGrievances(_ state: SocietyState, zones: [String]) -> [String: [SegmentId: Double]] {
+        var result: [String: [SegmentId: Double]] = [:]
+        for regionId in zones {
+            let cell = state.cells[regionId] ?? [:]
+            var row: [SegmentId: Double] = [:]
+            for segment in SegmentId.allCases {
+                let deviation = cell[segment.rawValue + Self.incidentCellDeviationSuffix] ?? 0
+                row[segment] = min(100, max(0, state[segment].grievance + deviation))
+            }
+            result[regionId] = row
+        }
+        return result
     }
+
+    /// Where a cell's grievance deviation lives beside its participation in
+    /// `state.cells[r]` (the Cascade lane's `cellDeviationSuffix`).
+    static let incidentCellDeviationSuffix = ".dev"
 }
 
 // MARK: - The capital-flight line (§2.6, 8.2.6)
@@ -485,7 +518,7 @@ extension SocietyService {
         }
 
         return IncidentContext(
-            assemblyFactor: assemblyFactor(game: game),
+            assemblyFactor: incidentAssemblyFactor(game: game),
             exitOpen: exitOpen,
             diasporaFactor: 1 + inputs.diasporaPull / 200,
             petitionFactor: (4 * answerRate + 1) / 2,
@@ -499,7 +532,7 @@ extension SocietyService {
 
     /// 0.9 under a strengthened assembly law, 1.0 at its default (and for a
     /// game with no laws), 1.1 when loosened (§2.6).
-    private func assemblyFactor(game: Game) -> Double {
+    private func incidentAssemblyFactor(game: Game) -> Double {
         guard let law = game.law(withId: "assembly_rights"),
               let lawState = LawState(rawValue: law.currentState) else { return 1 }
         switch lawState {
@@ -570,7 +603,7 @@ extension SocietyService {
     /// d[s][r] over the game's zones, in percent summing to 100 per segment.
     /// A bare game's pseudo-region holds the whole segment; a game whose
     /// regions the geography table does not know spreads it evenly.
-    private func cellDistributions(zones: [String], game: Game) -> [SegmentId: [String: Double]] {
+    private func incidentCellDistributions(zones: [String], game: Game) -> [SegmentId: [String: Double]] {
         var result: [SegmentId: [String: Double]] = [:]
         for segment in SegmentId.allCases {
             if game.regions.isEmpty, let pseudo = zones.first {
@@ -595,14 +628,16 @@ extension SocietyService {
 
     /// mix[r][s] for a region, in percent; the national shares for a bare
     /// game's pseudo-region and for a region the geography table does not know.
-    private func regionMix(_ regionId: String, game: Game) -> [SegmentId: Double] {
+    private func incidentRegionMix(_ regionId: String, game: Game) -> [SegmentId: Double] {
         if game.regions.isEmpty { return shares() }
         return SocietyGeography.mix[regionId] ?? shares()
     }
 
     /// M_r = Σ_s mix[r][s]·P[r][s], in % of the region's people (§2.3).
-    private func regionMobilization(_ state: SocietyState, regionId: String, game: Game) -> Double {
-        let mix = regionMix(regionId, game: game)
+    /// MERGE: the Cascade lane's `regionMobilization(_:regionId:game:)` is
+    /// the same figure; collapse onto it (LANE-NOTES.md).
+    private func incidentRegionMobilization(_ state: SocietyState, regionId: String, game: Game) -> Double {
+        let mix = incidentRegionMix(regionId, game: game)
         var total = 0.0
         for segment in SegmentId.allCases {
             total += (mix[segment] ?? 0) / 100 * (state.cells[regionId]?[segment.rawValue] ?? 0)
@@ -611,8 +646,8 @@ extension SocietyService {
     }
 
     /// The segment most of a region's people belong to (ties: table order).
-    private func dominantSegment(in regionId: String, game: Game) -> SegmentId {
-        let mix = regionMix(regionId, game: game)
+    private func incidentDominantSegment(in regionId: String, game: Game) -> SegmentId {
+        let mix = incidentRegionMix(regionId, game: game)
         var best = SegmentId.allCases.first ?? .urbanMiddle
         var bestShare = -1.0
         for segment in SegmentId.allCases {
@@ -628,7 +663,10 @@ extension SocietyService {
     /// The first secretary's hide share for suppressed incidents (§2.8's
     /// regional report): 0.15 + 0.02·statDistortion, +0.1 for a baron; 0
     /// where the post is vacant, since nobody is there to hide them.
-    private func governorHideShare(regionId: String, game: Game) -> Double {
+    /// MERGE: §2.8's figure is the Instruments lane's
+    /// `governorHideShare(regionId:game:)`; collapse onto it and keep or drop
+    /// the vacancy rule there (LANE-NOTES.md).
+    private func incidentHideShare(regionId: String, game: Game) -> Double {
         guard let region = game.regions.first(where: { $0.regionId == regionId }),
               region.governor != nil else { return 0 }
         var hide = 0.15 + 0.02 * Double(game.statDistortion(for: regionId))
