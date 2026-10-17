@@ -220,8 +220,8 @@ struct NewspaperConfig: Codable, Sendable {
     static var psra: NewspaperConfig {
         NewspaperConfig(
             publicationName: "The Party Daily",
-            masthead: "Organ of the Central Committee of the Communist Party",
-            currency: "dollars",
+            masthead: "Organ of the Central Committee",
+            currency: "vels",
             leaderTitle: "Comrade General Secretary"
         )
     }

@@ -681,15 +681,15 @@ final class NewspaperGenerator {
         } else {
             let headlines = [
                 HeadlineStory(
-                    headline: "NEW TRACTOR FACTORY OPENS IN NORTHERN PROVINCE",
+                    headline: "NEW FAB LINE OPENS IN THE TORVESK BELT",
                     subheadline: "Thousands Attend Ceremony",
-                    body: "The Karsten Tractor Works opened today, adding significant capacity to agricultural mechanization efforts. Party officials praised the dedication of construction brigades.",
+                    body: "The Torvesk mature-node line opened today, adding significant capacity to the Republic's component supply. Party officials praised the dedication of the construction brigades and the Minister of Industry & Networks.",
                     category: .economic
                 ),
                 HeadlineStory(
                     headline: "HARVEST COLLECTION PROCEEDS ON SCHEDULE",
-                    subheadline: "Collective Farms Report Strong Yields",
-                    body: "Agricultural officials report satisfactory progress in this year's harvest collection. The application of scientific methods continues to improve yields across collective farms.",
+                    subheadline: "Agri-Conglomerates Report Strong Yields",
+                    body: "Agricultural officials report satisfactory progress in this year's harvest collection. The farm-payment app and sensor-guided machinery continue to improve yields across the conglomerates.",
                     category: .economic
                 )
             ]
@@ -723,7 +723,7 @@ final class NewspaperGenerator {
                 HeadlineStory(
                     headline: "PARTY MEMBERSHIP GROWS",
                     subheadline: "Youth Organizations Show Particular Enthusiasm",
-                    body: "Party membership continues to expand as workers and intellectuals seek to contribute to socialist construction. Young Pioneer organizations report record applications.",
+                    body: "Party membership continues to expand as workers and intellectuals seek to contribute to socialist construction. The Youth League's commenter teams report record applications.",
                     category: .political
                 )
             ]
@@ -758,7 +758,7 @@ final class NewspaperGenerator {
     private func generateInternationalHeadline(for game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         let headlines = [
             HeadlineStory(
-                headline: "WESTERN PROVOCATIONS CONDEMNED",
+                headline: "CONCORD PROVOCATIONS CONDEMNED",
                 subheadline: "The Socialist Republic Remains Committed to Peace",
                 body: "The Foreign Ministry has issued a strong protest against recent provocative actions by imperialist forces near our borders. Despite Concord aggression, the People's Socialist Republic maintains its peaceful foreign policy.",
                 category: .international
@@ -770,9 +770,9 @@ final class NewspaperGenerator {
                 category: .international
             ),
             HeadlineStory(
-                headline: "THIRD WORLD LIBERATION MOVEMENTS ADVANCE",
-                subheadline: "Colonial Powers Face Inevitable Defeat",
-                body: "Reports from the Commonwealth colonies indicate continued progress in the struggle against colonialism. The Socialist Republic's solidarity with liberation movements remains unwavering.",
+                headline: "UNALIGNED STATES CHOOSE THE REPUBLIC'S SYSTEMS",
+                subheadline: "Civic Shield Contracts Signed Across the South",
+                body: "Reports from the Southern Republics indicate continued demand for the Republic's Civic Shield systems over the Concord's. The Socialist Republic's solidarity with the Unaligned remains unwavering.",
                 category: .international
             )
         ]
@@ -783,7 +783,7 @@ final class NewspaperGenerator {
         if game.popularSupport >= 60 {
             return HeadlineStory(
                 headline: "LIVING STANDARDS CONTINUE TO RISE",
-                subheadline: "New Housing Complexes Open",
+                subheadline: "New Smart Estates Open",
                 body: "Thousands of families have moved into new apartment complexes this quarter, continuing the Party's commitment to improving living conditions. Consumer goods availability shows steady improvement.",
                 category: .domestic
             )
@@ -798,7 +798,7 @@ final class NewspaperGenerator {
                 HeadlineStory(
                     headline: "HEALTHCARE ACHIEVEMENTS RECOGNIZED",
                     subheadline: "Infant Mortality Rates Decline",
-                    body: "The socialist healthcare system continues to demonstrate its superiority over capitalist medicine. New clinics in rural areas have significantly improved access to care.",
+                    body: "The socialist healthcare system continues to demonstrate its superiority over Concord medicine. New clinics in rural areas have significantly improved access to care.",
                     category: .domestic
                 )
             ]
@@ -821,9 +821,9 @@ final class NewspaperGenerator {
                 category: .ideological
             ),
             HeadlineStory(
-                headline: "SOCIALIST REALISM IN THE ARTS FLOURISHES",
+                headline: "UPLIFT IN THE ARTS FLOURISHES",
                 subheadline: "New Works Celebrate Working Class Heroes",
-                body: "The Writers' Union has announced the publication of new works depicting the heroism of socialist labor. Artists continue to draw inspiration from the achievements of the working class.",
+                body: "The Writers' Federation has announced new works depicting the heroism of the Pacesetter brigades. Artists continue to draw inspiration from the achievements of the working class.",
                 category: .ideological
             )
         ]
@@ -875,7 +875,7 @@ final class NewspaperGenerator {
             ),
             NewspaperStory(
                 headline: "Worker-Hero Honored at People's Congress",
-                brief: "Exemplary steel worker receives Order of Labor for production achievements.",
+                brief: "Exemplary fab technician receives the Order of Labour for production achievements.",
                 importance: 2
             ),
             NewspaperStory(
@@ -1358,7 +1358,7 @@ final class NewspaperGenerator {
             HeadlineStory(
                 headline: "WORKERS' VOICES HEARD IN GREAT HALL",
                 subheadline: "Delegate Speeches Reflect Laboring Masses",
-                body: "Moving speeches from worker-delegates highlighted the Congress session today. A steel worker from the Donbass region described improvements in working conditions. A textile worker praised new factory canteens. Each testimony demonstrated the Party's close connection to the masses it serves.",
+                body: "Moving speeches from worker-delegates highlighted the Congress session today. A fab technician from the Torvesk Belt described improvements in working conditions. A textile worker praised new factory canteens. Each testimony demonstrated the Party's close connection to the masses it serves.",
                 category: .political
             ),
             HeadlineStory(

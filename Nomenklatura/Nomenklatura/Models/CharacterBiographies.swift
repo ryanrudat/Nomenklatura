@@ -1651,7 +1651,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Mary Kirane (née O'Sullivan)",
+                    name: "Mira Kirane (born Sulveth)",
                     relation: "Mother",
                     status: "Alive",
                     occupation: "Factory Worker (retired)",

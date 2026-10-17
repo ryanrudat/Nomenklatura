@@ -534,7 +534,7 @@ final class RivalMoveGenerator {
                 ),
                 RivalCounterOption(
                     label: "[CONFRONT]",
-                    description: "Summon him publicly. Make the campaign explicit and let the Politburo see it.",
+                    description: "Summon him publicly. Name the campaign out loud and let the Politburo see it.",
                     cost: CounterCost(actionPoints: 1, network: 5, treasury: 0),
                     outcome: CounterOutcome(
                         successChance: 0.45,

@@ -111,7 +111,8 @@ def main():
         print("no denylist terms loaded", file=sys.stderr)
         return 2
     alternation = "|".join(re.escape(t) for t in sorted(terms, key=len, reverse=True))
-    pattern = re.compile(r"(?<![A-Za-z0-9_'])(?:" + alternation + r")(?![A-Za-z0-9_])")
+    # A \n or \t escape inside a literal is a boundary, so "\n\nKennedy" is a hit.
+    pattern = re.compile(r"(?:(?<![A-Za-z0-9_'])|(?<=\\n)|(?<=\\t))(?:" + alternation + r")(?![A-Za-z0-9_])")
 
     hits = []
     for path in sorted(swift_files(args.root)):

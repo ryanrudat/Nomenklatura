@@ -114,8 +114,9 @@ final class ContentScrubTests: XCTestCase {
         for match in literalPattern.matches(in: code, options: [], range: NSRange(location: 0, length: ns.length)) {
             let line = ns.substring(to: match.range.location).components(separatedBy: "\n").count
             var literal = ns.substring(with: match.range)
-            // A \u{2014} escape is not a year.
+            // A \u{2014} escape is not a year, and a \n escape is a word boundary.
             literal = unicodeEscape.stringByReplacingMatches(in: literal, options: [], range: NSRange(location: 0, length: (literal as NSString).length), withTemplate: " ")
+            literal = literal.replacingOccurrences(of: "\\n", with: " ").replacingOccurrences(of: "\\t", with: " ")
             result.append((line, literal))
         }
         return result
@@ -129,6 +130,8 @@ final class ContentScrubTests: XCTestCase {
         var failures: [String] = []
         var counts: [String: Int] = [:]
         for file in files {
+            // The guard's own list of blocked words is not game text.
+            if file.lastPathComponent == "SettingGuard.swift" { continue }
             let src = try String(contentsOf: file, encoding: .utf8)
             let rawLines = src.components(separatedBy: "\n")
             let code = Self.stripComments(src)
