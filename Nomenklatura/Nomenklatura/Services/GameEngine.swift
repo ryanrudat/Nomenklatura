@@ -1121,6 +1121,9 @@ class GameEngine {
             }
 
             if game.turnNumber > 0 && game.turnNumber % 20 == 0 {
+                // The Congress re-elects every delegation behind its holder,
+                // then that Central Committee elects the Standing Committee.
+                NomenklaturaService.shared.applyCongressRealignment(game: game)
                 let result = service.runPartyCongressElection(game: game)
                 let event = GameEvent(
                     turnNumber: game.turnNumber,

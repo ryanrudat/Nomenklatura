@@ -34,6 +34,8 @@ struct SCMeetingView: View {
     @State private var playerVote: PlayerVote? = nil
     @State private var noConfidenceCheck: NoConfidenceCheck? = nil
     @State private var noConfidenceResult: NoConfidenceResult? = nil
+    @State private var plenumResult: PlenumResult? = nil
+    @State private var sweepMessage: String? = nil
     @State private var showContent = false
 
     private let meetingService = StandingCommitteeMeetingService.shared
@@ -45,6 +47,7 @@ struct SCMeetingView: View {
         case voteResult
         case noConfidence
         case noConfidenceResult
+        case plenum
         case closing
     }
 
@@ -95,6 +98,10 @@ struct SCMeetingView: View {
                         case .noConfidenceResult:
                             if let result = noConfidenceResult {
                                 noConfidenceResultSection(result: result)
+                            }
+                        case .plenum:
+                            if let result = plenumResult {
+                                plenumSection(result: result)
                             }
                         case .closing:
                             closingSection
@@ -503,12 +510,14 @@ struct SCMeetingView: View {
                     .foregroundColor(theme.accentGold)
             }
 
-            Text(result.passed ? "REMOVED FROM OFFICE" : "CONFIDENCE SUSTAINED")
+            Text(result.passed ? "THE COMMITTEE MOVES AGAINST YOU" : "CONFIDENCE SUSTAINED")
                 .font(.system(size: 18, weight: .black))
                 .tracking(3)
                 .foregroundColor(result.passed ? theme.sovietRed : theme.accentGold)
 
-            Text(result.narrative)
+            Text(result.passed
+                 ? "The Standing Committee has voted \(result.votesFor) to \(result.votesAgainst) to relieve you. Under the Party rules it cannot do so alone: the motion goes to a plenum of the Central Committee, which elected you and which alone can remove you."
+                 : result.narrative)
                 .font(.system(size: 14, weight: .regular, design: .serif))
                 .foregroundColor(theme.schemeText.opacity(0.8))
                 .multilineTextAlignment(.center)
@@ -525,14 +534,105 @@ struct SCMeetingView: View {
                     .stroke(theme.schemeBorder, lineWidth: 1)
             )
 
-            proceedButton(text: "CONTINUE") {
-                if result.passed {
+            if result.passed {
+                proceedButton(text: "FACE THE PLENUM", color: theme.sovietRed) {
+                    let plotters = noConfidenceCheck?.hostileMembers ?? []
+                    if let verdict = NomenklaturaService.shared.resolveNoConfidencePlenum(plotters: plotters, game: game) {
+                        plenumResult = verdict
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            meetingPhase = .plenum
+                        }
+                    } else {
+                        // No Central Committee to appeal to: the committee's verdict stands.
+                        game.status = GameStatus.lost.rawValue
+                        game.endReason = "The Standing Committee voted to remove you from office."
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            meetingPhase = .closing
+                        }
+                    }
+                }
+            } else {
+                proceedButton(text: "CONTINUE") {
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        meetingPhase = .closing
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Plenum (no confidence referred to the Central Committee)
+
+    private func plenumSection(result: PlenumResult) -> some View {
+        let plotters = NomenklaturaService.shared.exposedPlotters(game: game)
+        return VStack(spacing: 20) {
+            Image(systemName: result.sustained ? "building.columns.fill" : "xmark.seal.fill")
+                .font(.system(size: 46))
+                .foregroundColor(result.sustained ? theme.accentGold : theme.sovietRed)
+
+            Text(result.sustained ? "THE PLENUM SUSTAINS YOU" : "RELIEVED OF YOUR DUTIES")
+                .font(.system(size: 18, weight: .black))
+                .tracking(3)
+                .foregroundColor(result.sustained ? theme.accentGold : theme.sovietRed)
+                .multilineTextAlignment(.center)
+
+            Text(result.narrative)
+                .font(.system(size: 14, weight: .regular, design: .serif))
+                .foregroundColor(theme.schemeText.opacity(0.8))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 20)
+
+            HStack(spacing: 30) {
+                voteCountColumn(count: result.withYou, label: "WITH YOU", color: SCColors.approvedGreen)
+                voteCountColumn(count: result.against, label: "FOR REMOVAL", color: theme.sovietRed)
+            }
+            .padding(16)
+            .background(SCColors.cardBackground)
+            .overlay(Rectangle().stroke(theme.schemeBorder, lineWidth: 1))
+
+            if !result.sustained {
+                proceedButton(text: "CONTINUE", color: theme.sovietRed) {
                     // Game over triggered in ContentView
                     game.status = GameStatus.lost.rawValue
-                    game.endReason = "The Standing Committee voted to remove you from office."
+                    game.endReason = "A plenum of the Central Committee relieved you of your duties."
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        meetingPhase = .closing
+                    }
                 }
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    meetingPhase = .closing
+            } else if let sweepMessage {
+                Text(sweepMessage)
+                    .font(.system(size: 13, weight: .regular, design: .serif))
+                    .foregroundColor(theme.schemeText.opacity(0.8))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20)
+                proceedButton(text: "CONCLUDE SESSION") {
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        meetingPhase = .closing
+                    }
+                }
+            } else if !plotters.isEmpty {
+                Text("THE ANTI-PARTY GROUP")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(1)
+                    .foregroundColor(theme.sovietRed.opacity(0.7))
+                ForEach(plotters, id: \.id) { plotter in
+                    Text(plotter.name)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(theme.schemeText)
+                }
+                proceedButton(text: "SWEEP THEM AWAY", color: theme.sovietRed) {
+                    sweepMessage = NomenklaturaService.shared.sweepAntiPartyGroup(game: game)
+                        ?? "The group has already scattered."
+                }
+                proceedButton(text: "SHOW RESTRAINT") {
+                    NomenklaturaService.shared.spareAntiPartyGroup(game: game)
+                    sweepMessage = "You let them keep their seats. They will not forget that you could have taken them."
+                }
+            } else {
+                proceedButton(text: "CONCLUDE SESSION") {
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        meetingPhase = .closing
+                    }
                 }
             }
         }

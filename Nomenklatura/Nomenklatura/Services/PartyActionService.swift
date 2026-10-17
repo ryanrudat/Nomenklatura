@@ -194,12 +194,14 @@ final class PartyActionService {
         let promotionInitiated: Bool
     }
 
-    /// Execute a party action
+    /// Execute a party action. `plenumMotion` is the motion put to a
+    /// Convene Party Plenum; without one the plenum takes the default motion.
     func executeAction(
         _ action: PartyAction,
         targetCadre: GameCharacter?,
         targetDepartment: String?,
         targetFactionId: String? = nil,
+        plenumMotion: PlenumMotion? = nil,
         for game: Game,
         modelContext: ModelContext
     ) -> ExecutionResult {
@@ -243,6 +245,12 @@ final class PartyActionService {
                 resolvedFactionId = targetFactionId ?? mostHostileFactionId(in: game)
             }
             return initiateCampaign(action, targetDepartment: targetDepartment, targetFactionId: resolvedFactionId, successChance: validation.successChance, for: game)
+        }
+
+        // A plenum is decided by the Central Committee's count, not a roll.
+        if action.id == Self.plenumActionId,
+           let result = resolvePlenum(action, motion: plenumMotion, for: game) {
+            return result
         }
 
         // Immediate resolution
@@ -303,6 +311,33 @@ final class PartyActionService {
             description: initiationDescription,
             effects: PartyEffects(),
             campaignStarted: campaign,
+            expulsionInitiated: false,
+            promotionInitiated: false
+        )
+    }
+
+    static let plenumActionId = "convene_party_plenum"
+
+    /// Convene Party Plenum: a real Central Committee vote on a motion. Its
+    /// consequences replace the action's flat stat effects. Returns nil when
+    /// there is no board to vote (no cast) — the old stat-only plenum runs.
+    private func resolvePlenum(_ action: PartyAction, motion: PlenumMotion?, for game: Game) -> ExecutionResult? {
+        let board = NomenklaturaService.shared
+        guard let motion = motion ?? board.defaultMotion(game: game),
+              let projected = board.projectedVotes(on: motion, game: game),
+              let result = board.convenePlenum(motion: motion, game: game) else { return nil }
+
+        var cooldowns = getPartyCooldowns(for: game)
+        cooldowns.setCooldown(actionId: action.id, availableTurn: game.turnNumber + action.cooldownTurns)
+        savePartyCooldowns(cooldowns, for: game)
+
+        return ExecutionResult(
+            succeeded: result.sustained,
+            roll: result.withYou,
+            successChance: projected,
+            description: result.narrative,
+            effects: PartyEffects(),
+            campaignStarted: nil,
             expulsionInitiated: false,
             promotionInitiated: false
         )

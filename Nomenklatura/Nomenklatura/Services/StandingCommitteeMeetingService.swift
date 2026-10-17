@@ -440,6 +440,9 @@ final class StandingCommitteeMeetingService {
             StandingCommitteeService.shared.resolveLawChangeIfNeeded(item: result.item, passed: true, game: game)
         }
 
+        // What the committee blocked over your support can go to a plenum.
+        NomenklaturaService.shared.recordBlockedPolicies(results: results, game: game)
+
         // Update faction balance
         StandingCommitteeService.shared.updateFactionBalance(committee: committee, game: game)
 

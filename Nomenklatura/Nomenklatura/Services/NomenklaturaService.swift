@@ -3,9 +3,12 @@
 //  Nomenklatura
 //
 //  The appointments board: who holds each named post, whom they owe, and
-//  how the Central Committee would vote. Phase 1 of
-//  docs/plans/NOMENKLATURA_BOARD_DESIGN.md — the board, the moves, and a
-//  projected vote count. No new ways to lose yet.
+//  how the Central Committee would vote. Phases 1–2 of
+//  docs/plans/NOMENKLATURA_BOARD_DESIGN.md — the board, the moves, the
+//  projected vote count, and the circular flow: appointment debt that
+//  decays, barons who entrench, acting holders the Organization Department
+//  installs, a cadre reserve, and the heir's chair. The Party Congress and
+//  plenum votes live in NomenklaturaService+Plenum.swift.
 //
 //  The board is the source of truth for posts. Holders have their
 //  positionIndex / positionTrack / title mirrored from the post, so every
@@ -14,7 +17,8 @@
 //  reconcile rather than by hooks in each of the many removal paths.
 //
 //  Deliberately schema-free: JSON in game.variables["nomenklatura_board"]
-//  (the Conspiracy / RivalMove pattern). No RNG is consumed.
+//  (the Conspiracy / RivalMove pattern). Randomness (reserve cadres,
+//  plenum votes) is drawn from game.rng only.
 //
 
 import Foundation
@@ -27,6 +31,49 @@ struct PostAssignment: Codable, Equatable {
     var appointedBy: String?       // "player" | patron character uuid | "bootstrap"
     var alignment: Double          // 0...1 — share of the delegation that follows the holder
     var vacantSince: Int?
+    /// Installed by the Organization Department after the post sat vacant.
+    /// Your own appointee can displace an acting holder.
+    var isActing: Bool = false
+}
+
+extension PostAssignment {
+    private enum CodingKeys: String, CodingKey {
+        case holderId, appointedTurn, appointedBy, alignment, vacantSince, isActing
+    }
+
+    // Phase 1 saves have no isActing key.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        holderId = try container.decodeIfPresent(String.self, forKey: .holderId)
+        appointedTurn = try container.decode(Int.self, forKey: .appointedTurn)
+        appointedBy = try container.decodeIfPresent(String.self, forKey: .appointedBy)
+        alignment = try container.decode(Double.self, forKey: .alignment)
+        vacantSince = try container.decodeIfPresent(Int.self, forKey: .vacantSince)
+        isActing = try container.decodeIfPresent(Bool.self, forKey: .isActing) ?? false
+    }
+}
+
+/// A policy the Standing Committee voted down over your support — eligible
+/// to be carried over its head by a Central Committee plenum.
+struct BlockedPolicy: Codable, Equatable, Identifiable {
+    var id: String                 // the agenda item id
+    var title: String
+    var summary: String
+    var effects: [String: Int]
+    var relatedLawId: String?
+    var proposedLawState: String?
+    var blockedTurn: Int
+    /// Template ids of the committee members who voted it down.
+    var blockerIds: [String]
+}
+
+/// The last plenum's result, for the board header.
+struct PlenumRecord: Codable, Equatable {
+    var turn: Int
+    var title: String
+    var withYou: Int
+    var against: Int
+    var carried: Bool
 }
 
 struct NomenklaturaBoard: Codable, Equatable {
@@ -34,6 +81,47 @@ struct NomenklaturaBoard: Codable, Equatable {
     var assignments: [String: PostAssignment] = [:]
     /// Client character uuid → patron ("player" or a character uuid).
     var patronOf: [String: String] = [:]
+
+    // Phase 2
+
+    /// Generated reserve cadres who have never held a post. They get no
+    /// NPCRelationship rows until they are seated.
+    var reserveIds: [String] = []
+    var reserveSerial: Int = 0
+    /// Character uuids you endorse for the Standing Committee at the next
+    /// Party Congress. nil = the default slate (your strongest supporters).
+    var congressSlate: [String]? = nil
+    var blockedPolicies: [BlockedPolicy] = []
+    /// Standing Committee plotters exposed when a plenum sustained you.
+    var exposedPlotters: [String] = []
+    var exposedTurn: Int? = nil
+    /// The SuccessionRelationship created when you named the heir.
+    var heirRelationshipId: String? = nil
+    var lastPlenum: PlenumRecord? = nil
+}
+
+extension NomenklaturaBoard {
+    private enum CodingKeys: String, CodingKey {
+        case version, assignments, patronOf
+        case reserveIds, reserveSerial, congressSlate, blockedPolicies
+        case exposedPlotters, exposedTurn, heirRelationshipId, lastPlenum
+    }
+
+    // Phase 1 saves carry only version / assignments / patronOf.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        assignments = try container.decode([String: PostAssignment].self, forKey: .assignments)
+        patronOf = try container.decodeIfPresent([String: String].self, forKey: .patronOf) ?? [:]
+        reserveIds = try container.decodeIfPresent([String].self, forKey: .reserveIds) ?? []
+        reserveSerial = try container.decodeIfPresent(Int.self, forKey: .reserveSerial) ?? 0
+        congressSlate = try container.decodeIfPresent([String].self, forKey: .congressSlate)
+        blockedPolicies = try container.decodeIfPresent([BlockedPolicy].self, forKey: .blockedPolicies) ?? []
+        exposedPlotters = try container.decodeIfPresent([String].self, forKey: .exposedPlotters) ?? []
+        exposedTurn = try container.decodeIfPresent(Int.self, forKey: .exposedTurn)
+        heirRelationshipId = try container.decodeIfPresent(String.self, forKey: .heirRelationshipId)
+        lastPlenum = try container.decodeIfPresent(PlenumRecord.self, forKey: .lastPlenum)
+    }
 }
 
 // MARK: - Query Types
@@ -150,6 +238,10 @@ final class NomenklaturaService {
     static let storageKey = "nomenklatura_board"
     static let playerPatron = "player"
     static let bootstrapAppointer = "bootstrap"
+    /// The heir's chair: only the General Secretary names its holder.
+    static let heirPostId = "deputy_gs"
+    /// The cadres post: its holder picks acting holders for neglected vacancies.
+    static let cadresPostId = "org_department"
 
     private static let removalStatuses: Set<CharacterStatus> = [.dead, .executed, .imprisoned, .exiled, .retired]
     private static let suspendedStatuses: Set<CharacterStatus> = [.detained, .underInvestigation, .disappeared]
@@ -370,6 +462,52 @@ final class NomenklaturaService {
         }
     }
 
+    /// Turns the current holder has sat in this post.
+    func tenure(of postId: String, board: NomenklaturaBoard, game: Game) -> Int {
+        guard let assignment = board.assignments[postId], assignment.holderId != nil else { return 0 }
+        return max(0, game.turnNumber - assignment.appointedTurn)
+    }
+
+    /// A holder entrenched in a working post long enough to have built a
+    /// machine: their delegation follows them almost completely, their
+    /// corruption climbs, and moving them unsettles every other boss.
+    func isBaron(postId: String, board: NomenklaturaBoard, game: Game) -> Bool {
+        guard let post = NomenklaturaCatalog.post(postId), !post.isSidelining,
+              case .held = occupancy(of: postId, board: board, game: game) else { return false }
+        return tenure(of: postId, board: board, game: game) >= BalanceConfig.boardBaronTenureTurns
+    }
+
+    func isActing(postId: String, board: NomenklaturaBoard) -> Bool {
+        board.assignments[postId]?.isActing ?? false
+    }
+
+    /// The named heir: the Deputy General Secretary while the succession
+    /// relationship you created stands.
+    func heir(in game: Game) -> GameCharacter? {
+        guard let board = board(in: game),
+              let relationship = activeHeirRelationship(board: board, game: game),
+              let holder = holder(of: Self.heirPostId, in: game),
+              holder.id == relationship.protegeId else { return nil }
+        return holder
+    }
+
+    func activeHeirRelationship(board: NomenklaturaBoard, game: Game) -> SuccessionRelationship? {
+        guard let id = board.heirRelationshipId else { return nil }
+        return game.successorRelationships.first { $0.id.uuidString == id && $0.isActive }
+    }
+
+    /// A generated cadre who has never held a post (no relationship rows yet).
+    func isUnpostedReserve(_ character: GameCharacter, in game: Game) -> Bool {
+        board(in: game)?.reserveIds.contains(character.id.uuidString) ?? false
+    }
+
+    /// While the Appointment Confirmation Process stands, senior
+    /// appointments need the Standing Committee — or pay for bypassing it.
+    func appointmentsNeedCommitteeApproval(game: Game) -> Bool {
+        guard let law = game.laws.first(where: { $0.lawId == "appointment_approval" }) else { return true }
+        return law.lawCurrentState != .abolished
+    }
+
     // MARK: - Stance and Vote Projection
 
     /// How strongly a holder would back you in a Central Committee vote on
@@ -472,17 +610,43 @@ final class NomenklaturaService {
     // MARK: - Candidates
 
     func candidates(for postId: String, game: Game) -> [AppointmentCandidate] {
-        guard let board = board(in: game), let post = NomenklaturaCatalog.post(postId) else { return [] }
+        guard let board = board(in: game) else { return [] }
+        return candidates(for: postId, board: board, game: game)
+    }
 
-        let pool = game.characters
+    /// The nomenklatura deals in cadres: not you, and not your personal
+    /// network of contacts and informants.
+    func isCadre(_ character: GameCharacter) -> Bool {
+        switch character.currentRole {
+        case .leader, .contact, .informant: return false
+        default: return true
+        }
+    }
+
+    /// A deterministic tiebreak: the cast's order. (Spawned contacts and
+    /// discovered characters carry random UUID templateIds, so templateId
+    /// order must never decide game state.)
+    func castOrder(_ game: Game) -> [UUID: Int] {
+        Dictionary(game.characters.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Everyone who could be appointed to the post, before the four-card cut.
+    func candidatePool(for post: PostDefinition, board: NomenklaturaBoard, game: Game) -> [GameCharacter] {
+        game.characters
             .filter { character in
-                guard character.isActive, character.isAlive, character.currentRole != .leader else { return false }
+                guard character.isActive, character.isAlive, isCadre(character) else { return false }
                 guard let currentId = self.postId(heldBy: character, board: board, game: game) else { return true }
-                guard currentId != postId, let current = NomenklaturaCatalog.post(currentId) else { return false }
+                guard currentId != post.id, let current = NomenklaturaCatalog.post(currentId) else { return false }
                 // Sidelined officials stay sidelined; demotions go through Rotate.
                 return !current.isHonorary && current.rank <= post.rank
             }
             .sorted { $0.templateId < $1.templateId }
+    }
+
+    func candidates(for postId: String, board: NomenklaturaBoard, game: Game) -> [AppointmentCandidate] {
+        guard let post = NomenklaturaCatalog.post(postId) else { return [] }
+
+        let pool = candidatePool(for: post, board: board, game: game)
 
         var chosen: [(GameCharacter, AppointmentCandidate.Kind)] = []
         func take(_ character: GameCharacter?, _ kind: AppointmentCandidate.Kind) {
@@ -567,7 +731,14 @@ final class NomenklaturaService {
         post.isSenior ? BalanceConfig.boardSeniorAppointmentAPCost : BalanceConfig.boardMoveAPCost
     }
 
-    /// Appoint a candidate to a vacant (or suspended) post.
+    /// Senior appointments go to the Standing Committee while the
+    /// Appointment Confirmation Process stands; you sign them anyway and pay
+    /// for not asking.
+    func appointmentBypassesCommittee(_ post: PostDefinition, game: Game) -> Bool {
+        post.isSenior && appointmentsNeedCommitteeApproval(game: game)
+    }
+
+    /// Appoint a candidate to a vacant, suspended or acting-held post.
     @discardableResult
     func appoint(_ character: GameCharacter, to postId: String, game: Game) -> NomenklaturaMoveResult {
         guard var board = ensureBoard(game: game), let post = NomenklaturaCatalog.post(postId) else {
@@ -577,7 +748,8 @@ final class NomenklaturaService {
             return NomenklaturaMoveResult(success: false, message: "Honorary posts and embassies are filled by sidelining, not appointment.")
         }
         let seat = self.occupancy(of: postId, board: board, game: game)
-        if case .held = seat {
+        // An acting holder can be displaced — or confirmed as your own.
+        if case .held = seat, !isActing(postId: postId, board: board) {
             return NomenklaturaMoveResult(success: false, message: "\(post.title) is occupied.")
         }
         guard character.isActive else {
@@ -589,27 +761,27 @@ final class NomenklaturaService {
         }
 
         game.actionPoints -= cost
-        if post.isSenior {
+        if appointmentBypassesCommittee(post, game: game) {
             _ = game.applyCommitteeBypassCost(actionTitle: "Appointment of the \(post.title)")
         }
 
-        // A suspended holder loses the post for good.
-        if case .suspended(let displaced) = seat {
-            displaced.previousPositionIndex = post.rank
-            displaced.positionIndex = nil
-            displaced.positionTrack = nil
+        switch seat {
+        case .suspended(let displaced):
+            // A suspended holder loses the post for good.
+            unseat(displaced, rank: post.rank)
+        case .held(let acting) where acting.id != character.id:
+            // The Organization Department's stopgap steps aside.
+            unseat(acting, rank: post.rank)
+            acting.title = "Cadre of the Reserve"
+            acting.grudgeLevel = max(-100, acting.grudgeLevel + BalanceConfig.boardActingDisplacedGrudge)
+        case .held, .vacant:
+            break
         }
-        vacatePost(heldBy: character, board: &board, game: game)
+        chargeForMovingBaron(character, board: board, game: game)
 
-        board.assignments[postId] = PostAssignment(
-            holderId: character.id.uuidString,
-            appointedTurn: game.turnNumber,
-            appointedBy: Self.playerPatron,
-            alignment: BalanceConfig.ccNewAppointeeAlignment,
-            vacantSince: nil
-        )
+        install(character, in: post, appointedBy: Self.playerPatron,
+                alignment: BalanceConfig.ccNewAppointeeAlignment, board: &board, game: game)
         board.patronOf[character.id.uuidString] = Self.playerPatron
-        mirror(post: post, onto: character, game: game)
         character.disposition = min(100, character.disposition + BalanceConfig.boardAppointmentDispositionGain)
         character.gratitudeLevel = min(100, character.gratitudeLevel + BalanceConfig.boardAppointmentGratitudeGain)
 
@@ -619,7 +791,10 @@ final class NomenklaturaService {
             game: game, character: character, toPositionIndex: post.rank, positionTitle: post.title
         )
 
-        let message = "\(character.name) is appointed \(post.title). The appointment is entered in the nomenklatura register under your name."
+        var message = "\(character.name) is appointed \(post.title). The appointment is entered in the nomenklatura register under your name."
+        if post.id == Self.heirPostId {
+            message += " The Republic has an heir, and everyone now knows whom to court."
+        }
         record(message, title: "Appointment: \(post.title)", character: character, game: game, kind: "appointment_made")
         return NomenklaturaMoveResult(success: true, message: message)
     }
@@ -647,15 +822,9 @@ final class NomenklaturaService {
         }
 
         game.actionPoints -= BalanceConfig.boardMoveAPCost
-        vacatePost(heldBy: character, board: &board, game: game)
-        board.assignments[postId] = PostAssignment(
-            holderId: character.id.uuidString,
-            appointedTurn: game.turnNumber,
-            appointedBy: Self.playerPatron,
-            alignment: BalanceConfig.ccNewAppointeeAlignment,
-            vacantSince: nil
-        )
-        mirror(post: target, onto: character, game: game)
+        let brokeMachine = chargeForMovingBaron(character, board: board, game: game)
+        install(character, in: target, appointedBy: Self.playerPatron,
+                alignment: BalanceConfig.ccNewAppointeeAlignment, board: &board, game: game)
         character.gratitudeLevel = min(100, character.gratitudeLevel + BalanceConfig.boardRotationGratitudeGain)
 
         let demotion = target.ccVotes < current.ccVotes || target.rank < current.rank
@@ -667,9 +836,12 @@ final class NomenklaturaService {
         save(board, in: game)
         syncRegionGovernors(game: game, board: board)
 
-        let message = demotion
+        var message = demotion
             ? "\(character.name) is transferred from \(current.title) to \(target.title). It is a step down, and everyone knows it."
             : "\(character.name) is transferred from \(current.title) to \(target.title). The old machine is left behind."
+        if brokeMachine {
+            message += " Every other entrenched boss wonders whether they are next."
+        }
         record(message, title: "Rotation: \(character.name)", character: character, game: game, kind: "appointment")
         return NomenklaturaMoveResult(success: true, message: message)
     }
@@ -699,6 +871,7 @@ final class NomenklaturaService {
 
         game.actionPoints -= BalanceConfig.boardMoveAPCost
         game.applyStat("network", change: BalanceConfig.boardSidelineNetworkCost)
+        chargeForMovingBaron(character, board: board, game: game)
         seatSidelined(character, in: target, board: &board, game: game)
         character.grudgeLevel = max(-100, character.grudgeLevel
             + (target.isHonorary ? BalanceConfig.boardHonoraryGrudge : BalanceConfig.boardEmbassyGrudge))
@@ -730,10 +903,9 @@ final class NomenklaturaService {
         }
 
         game.actionPoints -= BalanceConfig.boardMoveAPCost
+        chargeForMovingBaron(character, board: board, game: game)
         vacatePost(heldBy: character, board: &board, game: game)
-        character.previousPositionIndex = current.rank
-        character.positionIndex = nil
-        character.positionTrack = nil
+        unseat(character, rank: current.rank)
         character.title = "Relieved of Duties"
         character.grudgeLevel = max(-100, character.grudgeLevel + BalanceConfig.boardDismissalGrudge)
         character.disposition = max(-100, character.disposition + BalanceConfig.boardDismissalDispositionHit)
@@ -768,16 +940,9 @@ final class NomenklaturaService {
         let ordered = open.sorted { ($0.rank, -$0.ccVotes, $0.id) < ($1.rank, -$1.ccVotes, $1.id) }
         guard let target = ordered.first(where: { $0.track == character.positionTrack }) ?? ordered.first else { return nil }
 
-        vacatePost(heldBy: character, board: &board, game: game)
-        board.assignments[target.id] = PostAssignment(
-            holderId: character.id.uuidString,
-            appointedTurn: game.turnNumber,
-            appointedBy: Self.playerPatron,
-            alignment: BalanceConfig.ccNewAppointeeAlignment,
-            vacantSince: nil
-        )
+        install(character, in: target, appointedBy: Self.playerPatron,
+                alignment: BalanceConfig.ccNewAppointeeAlignment, board: &board, game: game)
         board.patronOf[character.id.uuidString] = Self.playerPatron
-        mirror(post: target, onto: character, game: game)
         save(board, in: game)
         syncRegionGovernors(game: game, board: board)
         return target
@@ -819,37 +984,151 @@ final class NomenklaturaService {
 
     // MARK: - Turn Processing
 
-    /// Reconcile the board with everything the rest of the turn did:
-    /// vacate posts of the dead, purged and demoted; keep holders' fields
-    /// mirrored; grow holders' grip on their delegations; sync governors.
+    /// Reconcile the board with everything the rest of the turn did, then
+    /// run the circular flow: vacate posts of the dead, purged and demoted;
+    /// grow holders' grip on their delegations; entrench barons; let
+    /// appointment debt fade; keep the heir's chair honest; let the
+    /// Organization Department fill what you neglected; top up the reserve.
     func processTurn(game: Game) {
         guard var board = ensureBoard(game: game) else { return }
 
+        // 1. Reconcile.
         for post in NomenklaturaCatalog.posts {
             guard var assignment = board.assignments[post.id], let holderId = assignment.holderId else { continue }
-            switch occupancy(of: post.id, board: board, game: game) {
-            case .vacant:
-                let former = game.characters.first { $0.id.uuidString == holderId }
-                assignment.holderId = nil
-                assignment.alignment = 0
-                assignment.vacantSince = game.turnNumber
-                board.assignments[post.id] = assignment
-                if !post.isSidelining {
-                    let who = former?.name ?? "its holder"
-                    logEvent("\(post.title) is vacant: \(who) no longer holds it. \(post.ccVotes) Central Committee votes are leaderless.",
-                             game: game, kind: "post_vacated", importance: 6)
+            guard case .vacant = occupancy(of: post.id, board: board, game: game) else { continue }
+            let former = game.characters.first { $0.id.uuidString == holderId }
+            assignment.holderId = nil
+            assignment.alignment = 0
+            assignment.vacantSince = game.turnNumber
+            assignment.isActing = false
+            board.assignments[post.id] = assignment
+            if post.id == Self.heirPostId { endHeir(board: &board, game: game) }
+            if !post.isSidelining {
+                let who = former?.name ?? "its holder"
+                logEvent("\(post.title) is vacant: \(who) no longer holds it. \(post.ccVotes) Central Committee votes are leaderless.",
+                         game: game, kind: "post_vacated", importance: 6)
+            }
+        }
+
+        // 2. Holders: grip, entrenchment, appointment debt.
+        let held: [(post: PostDefinition, holder: GameCharacter)] = NomenklaturaCatalog.posts.compactMap { post in
+            if case .held(let holder) = occupancy(of: post.id, board: board, game: game) { return (post, holder) }
+            return nil
+        }
+        var tails: [String: Int] = [:]
+        for (post, holder) in held where post.ccVotes > 0 {
+            if let patron = board.patronOf[holder.id.uuidString] { tails[patron, default: 0] += post.ccVotes }
+        }
+        for (post, holder) in held {
+            guard var assignment = board.assignments[post.id] else { continue }
+            mirror(post: post, onto: holder, game: game)
+
+            let tenure = max(0, game.turnNumber - assignment.appointedTurn)
+            let isBaron = !post.isSidelining && tenure >= BalanceConfig.boardBaronTenureTurns
+            let cap = isBaron ? BalanceConfig.ccBaronAlignmentCap : BalanceConfig.ccAlignmentCap
+            if assignment.alignment < cap {
+                assignment.alignment = min(cap, assignment.alignment + BalanceConfig.ccAlignmentGrowthPerTurn)
+            }
+            board.assignments[post.id] = assignment
+
+            if isBaron {
+                entrench(holder, in: post, game: game)
+                if tenure == BalanceConfig.boardBaronTenureTurns {
+                    logEvent("\(holder.name) has held the post of \(post.title) for \(tenure) turns. The machine there now answers to them before it answers to you.",
+                             game: game, kind: "baron_entrenched", importance: 5, characterId: holder.id.uuidString)
                 }
-            case .held(let character):
-                mirror(post: post, onto: character, game: game)
-                assignment.alignment = min(BalanceConfig.ccAlignmentCap, assignment.alignment + BalanceConfig.ccAlignmentGrowthPerTurn)
-                board.assignments[post.id] = assignment
-            case .suspended:
-                break
+            }
+
+            let patron = board.patronOf[holder.id.uuidString]
+            let baseless = tails[holder.id.uuidString, default: 0] == 0 && (patron == nil || patron == Self.playerPatron)
+            decayDebt(of: holder, baseless: baseless, game: game)
+        }
+
+        // 3. The heir's chair: a relationship only lasts while they sit in it
+        //    (a suspended heir keeps the claim until replaced).
+        if let relationship = activeHeirRelationship(board: board, game: game),
+           board.assignments[Self.heirPostId]?.holderId != relationship.protegeId.uuidString {
+            endHeir(board: &board, game: game)
+        }
+
+        // 4. Neglect: the Organization Department fills what you left empty.
+        appointActingHolders(board: &board, game: game)
+
+        // 5. Thin candidate lists draw on the cadre reserve.
+        for post in NomenklaturaCatalog.posts where !post.isSidelining {
+            if case .vacant = occupancy(of: post.id, board: board, game: game) {
+                replenishReserve(for: post, board: &board, game: game)
             }
         }
 
         save(board, in: game)
         syncRegionGovernors(game: game, board: board)
+    }
+
+    /// Debt is short; ambition is long. A cadre with no tail and no other
+    /// patron has no one else to turn to, so their debt fades at half speed.
+    private func decayDebt(of holder: GameCharacter, baseless: Bool, game: Game) {
+        guard holder.gratitudeLevel > 0 else { return }
+        let rate = holder.personalityAmbitious >= BalanceConfig.boardAmbitiousDecayThreshold
+            ? BalanceConfig.boardAmbitiousDebtDecayPerTurn
+            : BalanceConfig.boardDebtDecayPerTurn
+        // Half speed: an odd rate's remainder lands on even turns.
+        let decay = baseless ? (rate + (game.turnNumber % 2 == 0 ? 1 : 0)) / 2 : rate
+        holder.gratitudeLevel = max(0, holder.gratitudeLevel - decay)
+    }
+
+    /// A baron's machine pays them, and a regional baron's books flatter them.
+    private func entrench(_ holder: GameCharacter, in post: PostDefinition, game: Game) {
+        holder.personalityCorrupt = min(100, holder.personalityCorrupt + BalanceConfig.boardBaronCorruptionPerTurn)
+        if let regionId = post.regionId {
+            game.setStatDistortion(game.statDistortion(for: regionId) + BalanceConfig.boardBaronDistortionPerTurn, for: regionId)
+        }
+    }
+
+    // MARK: - Acting Holders
+
+    /// A working post you leave empty long enough gets an acting holder,
+    /// chosen by the Head of the Organization Department from the unposted
+    /// cadres — their client, not yours. The heir's chair is yours alone.
+    private func appointActingHolders(board: inout NomenklaturaBoard, game: Game) {
+        guard case .held(let orgHead) = occupancy(of: Self.cadresPostId, board: board, game: game) else { return }
+        for post in NomenklaturaCatalog.posts
+        where !post.isSidelining && post.id != Self.heirPostId && post.id != Self.cadresPostId {
+            guard case .vacant = occupancy(of: post.id, board: board, game: game),
+                  let since = board.assignments[post.id]?.vacantSince,
+                  game.turnNumber - since >= BalanceConfig.boardActingVacancyTurns,
+                  let pick = actingPick(for: post, by: orgHead, board: &board, game: game) else { continue }
+
+            install(pick, in: post, appointedBy: orgHead.id.uuidString,
+                    alignment: BalanceConfig.ccActingAlignment, acting: true, board: &board, game: game)
+            board.patronOf[pick.id.uuidString] = orgHead.id.uuidString
+
+            let message = "With the post of \(post.title) vacant for \(game.turnNumber - since) turns, the Organization Department has named \(pick.name) to act in it. \(pick.name) owes the appointment to \(orgHead.name), not to you. Appoint your own candidate to replace them."
+            record(message, title: "Acting Appointment: \(post.title)", character: pick, game: game, kind: "acting_appointment")
+        }
+    }
+
+    /// The Organization Department looks after its own first: its head's
+    /// clients, then their faction, then the most competent cadre available.
+    private func actingPick(for post: PostDefinition, by orgHead: GameCharacter,
+                            board: inout NomenklaturaBoard, game: Game) -> GameCharacter? {
+        let orgKey = orgHead.id.uuidString
+        var pool = game.characters.filter { character in
+            character.isActive && character.isAlive && isCadre(character)
+                && character.id != orgHead.id
+                && postId(heldBy: character, board: board, game: game) == nil
+        }
+        if pool.isEmpty {
+            pool = generateReserveCadres(count: 1, for: post, board: &board, game: game)
+        }
+        let order = castOrder(game)
+        func key(_ character: GameCharacter) -> (Int, Int, Int, Int) {
+            (board.patronOf[character.id.uuidString] == orgKey ? 0 : 1,
+             character.factionId != nil && character.factionId == orgHead.factionId ? 0 : 1,
+             -character.personalityCompetent,
+             order[character.id] ?? Int.max)
+        }
+        return pool.min { key($0) < key($1) }
     }
 
     /// Region governors are the regional first secretaries.
@@ -878,7 +1157,7 @@ final class NomenklaturaService {
 
     // MARK: - Helpers
 
-    private func eliteMood(_ game: Game) -> Double {
+    func eliteMood(_ game: Game) -> Double {
         Double(clamp(game.eliteLoyalty, 0, 100)) / 100
     }
 
@@ -896,29 +1175,184 @@ final class NomenklaturaService {
         }
     }
 
-    private func vacatePost(heldBy character: GameCharacter, board: inout NomenklaturaBoard, game: Game) {
+    func vacatePost(heldBy character: GameCharacter, board: inout NomenklaturaBoard, game: Game) {
         let key = character.id.uuidString
         for (postId, var assignment) in board.assignments where assignment.holderId == key {
             assignment.holderId = nil
             assignment.alignment = 0
             assignment.vacantSince = game.turnNumber
+            assignment.isActing = false
             board.assignments[postId] = assignment
+            if postId == Self.heirPostId { endHeir(board: &board, game: game) }
         }
     }
 
-    private func seatSidelined(_ character: GameCharacter, in target: PostDefinition, board: inout NomenklaturaBoard, game: Game) {
+    /// Seat a character: free their old post, record the assignment,
+    /// mirror the post onto them, admit a reserve cadre to the relationship
+    /// web, and — for the heir's chair, when you fill it — name the heir.
+    private func install(_ character: GameCharacter, in post: PostDefinition, appointedBy: String?,
+                         alignment: Double, acting: Bool = false,
+                         board: inout NomenklaturaBoard, game: Game) {
         vacatePost(heldBy: character, board: &board, game: game)
-        board.assignments[target.id] = PostAssignment(
+        board.assignments[post.id] = PostAssignment(
             holderId: character.id.uuidString,
             appointedTurn: game.turnNumber,
-            appointedBy: Self.playerPatron,
-            alignment: 0,
-            vacantSince: nil
+            appointedBy: appointedBy,
+            alignment: alignment,
+            vacantSince: nil,
+            isActing: acting
         )
-        mirror(post: target, onto: character, game: game)
+        mirror(post: post, onto: character, game: game)
+        admitFromReserve(character, board: &board, game: game)
+        if post.id == Self.heirPostId && appointedBy == Self.playerPatron {
+            nameHeir(character, board: &board, game: game)
+        }
     }
 
-    private func record(_ message: String, title: String, character: GameCharacter, game: Game, kind: String) {
+    /// Strip a character's office fields; the board seat is handled by the caller.
+    func unseat(_ character: GameCharacter, rank: Int) {
+        character.previousPositionIndex = rank
+        character.positionIndex = nil
+        character.positionTrack = nil
+    }
+
+    /// Moving a baron breaks a machine — and every other boss notices.
+    @discardableResult
+    private func chargeForMovingBaron(_ character: GameCharacter, board: NomenklaturaBoard, game: Game) -> Bool {
+        guard let currentId = postId(heldBy: character, board: board, game: game),
+              isBaron(postId: currentId, board: board, game: game) else { return false }
+        game.setIntVariable("elite_resentment",
+                            min(100, game.intVariable("elite_resentment") + BalanceConfig.boardBaronMoveResentment))
+        return true
+    }
+
+    // MARK: - The Heir
+
+    /// Name the heir: a real succession relationship for whoever you seat in
+    /// the Deputy General Secretary's chair. The elite exhales — and now
+    /// knows whom to court.
+    private func nameHeir(_ character: GameCharacter, board: inout NomenklaturaBoard, game: Game) {
+        endHeir(board: &board, game: game)
+        let relationship = SuccessionRelationship(
+            mentorId: game.id,
+            protegeId: character.id,
+            protegeName: character.name,
+            protegeTitle: NomenklaturaCatalog.post(Self.heirPostId)?.title,
+            mentorshipType: .designated,
+            protegeAmbition: character.personalityAmbitious,
+            protegeCompetence: character.personalityCompetent,
+            protegeLoyalty: character.personalityLoyal
+        )
+        relationship.lastMentoringTurn = game.turnNumber
+        relationship.game = game
+        game.successorRelationships.append(relationship)
+        board.heirRelationshipId = relationship.id.uuidString
+        game.applyStat("eliteLoyalty", change: BalanceConfig.boardHeirEliteGain)
+    }
+
+    private func endHeir(board: inout NomenklaturaBoard, game: Game) {
+        guard let id = board.heirRelationshipId else { return }
+        game.successorRelationships.first { $0.id.uuidString == id }?.deactivate()
+        board.heirRelationshipId = nil
+    }
+
+    // MARK: - The Cadre Reserve
+
+    /// Top up a post's candidate list: when fewer than three people could
+    /// take it, the Organization Department finds new names. Mutates the
+    /// game — call from onAppear or turn processing, never a view body.
+    func prepareCandidates(for postId: String, game: Game) {
+        guard var board = ensureBoard(game: game),
+              let post = NomenklaturaCatalog.post(postId), !post.isSidelining else { return }
+        // Only a post you can fill: vacant, suspended, or held by an acting stopgap.
+        if case .held = occupancy(of: postId, board: board, game: game), !isActing(postId: postId, board: board) { return }
+        if !replenishReserve(for: post, board: &board, game: game).isEmpty {
+            save(board, in: game)
+        }
+    }
+
+    @discardableResult
+    private func replenishReserve(for post: PostDefinition, board: inout NomenklaturaBoard, game: Game) -> [GameCharacter] {
+        let shortfall = BalanceConfig.boardReserveMinCandidates - candidatePool(for: post, board: board, game: game).count
+        guard shortfall > 0 else { return [] }
+        return generateReserveCadres(count: shortfall, for: post, board: &board, game: game)
+    }
+
+    /// New cadres for the reserve: seeded names, a faction weighted toward
+    /// the post's region, competence 30–80, no tail and no patron. They get
+    /// no NPCRelationship rows until they hold a post (rows are N²).
+    @discardableResult
+    func generateReserveCadres(count: Int, for post: PostDefinition?,
+                               board: inout NomenklaturaBoard, game: Game) -> [GameCharacter] {
+        let room = BalanceConfig.boardReserveCharacterCap - game.characters.count
+        let total = min(count, room)
+        guard total > 0 else { return [] }
+
+        var rng = game.rng
+        defer { game.rng = rng }
+        var usedNames = Set(game.characters.map(\.name))
+        let usedTemplates = Set(game.characters.map(\.templateId))
+        var created: [GameCharacter] = []
+
+        for _ in 0..<total {
+            repeat { board.reserveSerial += 1 } while usedTemplates.contains("reserve_\(board.reserveSerial)")
+            let name = ReserveCadreNames.draw(avoiding: usedNames, using: &rng)
+            usedNames.insert(name)
+
+            let cadre = GameCharacter(templateId: "reserve_\(board.reserveSerial)", name: name,
+                                      title: "Cadre of the Reserve", role: .neutral)
+            cadre.positionTrack = post?.track
+            cadre.personalityCompetent = Int.random(in: 30...80, using: &rng)
+            cadre.personalityLoyal = Int.random(in: 40...75, using: &rng)
+            cadre.personalityAmbitious = Int.random(in: 20...70, using: &rng)
+            cadre.personalityParanoid = Int.random(in: 20...70, using: &rng)
+            cadre.personalityRuthless = Int.random(in: 20...65, using: &rng)
+            cadre.personalityCorrupt = Int.random(in: 10...60, using: &rng)
+            cadre.disposition = Int.random(in: 40...60, using: &rng)
+            cadre.aggressionLevel = Int.random(in: 20...50, using: &rng)
+            cadre.factionId = reserveFaction(for: post, game: game, using: &rng)
+            cadre.introducedTurn = game.turnNumber
+
+            cadre.game = game
+            game.characters.append(cadre)
+            board.reserveIds.append(cadre.id.uuidString)
+            created.append(cadre)
+        }
+        return created
+    }
+
+    /// Regional posts draw half their reserve from the regional bloc; the
+    /// rest of the reserve follows faction strength.
+    private func reserveFaction(for post: PostDefinition?, game: Game, using rng: inout SeededRNG) -> String? {
+        let factions = game.factions.sorted { $0.factionId < $1.factionId }
+        guard !factions.isEmpty else { return nil }
+        if post?.group == .regions, factions.contains(where: { $0.factionId == "regional" }),
+           Int.random(in: 1...100, using: &rng) <= 50 {
+            return "regional"
+        }
+        let weights = factions.map { max(1, $0.power) }
+        var roll = Int.random(in: 0..<weights.reduce(0, +), using: &rng)
+        for (faction, weight) in zip(factions, weights) {
+            if roll < weight { return faction.factionId }
+            roll -= weight
+        }
+        return factions.last?.factionId
+    }
+
+    /// A reserve cadre who takes a post joins the relationship web.
+    private func admitFromReserve(_ character: GameCharacter, board: inout NomenklaturaBoard, game: Game) {
+        guard let index = board.reserveIds.firstIndex(of: character.id.uuidString) else { return }
+        board.reserveIds.remove(at: index)
+        // The in-memory reserve, not the saved one: cadres generated earlier
+        // this turn are unsaved but still unposted.
+        CharacterAgencyService.shared.initializeRelationships(for: character, excluding: Set(board.reserveIds), game: game)
+    }
+
+    private func seatSidelined(_ character: GameCharacter, in target: PostDefinition, board: inout NomenklaturaBoard, game: Game) {
+        install(character, in: target, appointedBy: Self.playerPatron, alignment: 0, board: &board, game: game)
+    }
+
+    func record(_ message: String, title: String, character: GameCharacter, game: Game, kind: String) {
         logEvent(message, game: game, kind: kind, importance: 6, characterId: character.id.uuidString)
         JournalService.shared.addEntry(
             to: game,
@@ -931,7 +1365,7 @@ final class NomenklaturaService {
         )
     }
 
-    private func logEvent(_ summary: String, game: Game, kind: String, importance: Int, characterId: String? = nil) {
+    func logEvent(_ summary: String, game: Game, kind: String, importance: Int, characterId: String? = nil) {
         let event = GameEvent(turnNumber: game.turnNumber, eventType: .personalAction, summary: summary)
         event.importance = importance
         var details = ["kind": kind]

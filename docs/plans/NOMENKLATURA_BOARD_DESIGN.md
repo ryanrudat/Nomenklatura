@@ -1,14 +1,22 @@
 # The Nomenklatura Board + Circular Flow of Power — Design (2026-10-17)
 
-Status: PHASE 1 BUILT (2026-10-17) — the board, the moves and the projected
-vote count. Phases 2–3 are design only. Grounded in a read of
+Status: PHASES 1–2 BUILT (2026-10-17) — the board, the moves and the
+projected vote count (phase 1); the circular flow (phase 2: debt decay,
+barons, Congress realignment and the Central Committee electing the
+Standing Committee, real plenum votes, no-confidence referred to a plenum,
+the `appointment_approval` law, Name the Heir, the cadre reserve, acting
+holders). Phase 3 is design only. Grounded in a read of
 `chore/health-pass-2026-05`. Code paths below are relative to
 `Nomenklatura/Nomenklatura/`.
 
 Phase 1 lives in `Models/NomenklaturaPosts.swift` (catalog, opening seating,
 opening patrons), `Services/NomenklaturaService.swift` (board, projection,
 moves, reconcile) and `Views/Dossier/NomenklaturaBoardView.swift` (Dossier →
-BOARD). Tests: `NomenklaturaTests/NomenklaturaBoardTests.swift`.
+BOARD). Phase 2 adds `Services/NomenklaturaService+Plenum.swift` (Congress
+and plenum votes), `Models/ReserveCadreNames.swift`, the motion picker in
+`Views/Party/PartyPortalView.swift` and the plenum referral in
+`Views/StandingCommittee/SCMeetingView.swift`; see "Phase 2 — as built" in
+§12. Tests: `NomenklaturaTests/NomenklaturaBoardTests.swift`.
 
 ## 0. The one-paragraph pitch
 
@@ -444,7 +452,7 @@ harness. The Absolute Power victory additionally requires ≥ 105 CC votes (70%)
 
 ## 12. Build order
 
-**Phase 1 — The board (no new ways to lose).**
+**Phase 1 — The board (no new ways to lose).** Built 2026-10-17.
 - Post catalog and board storage.
 - Predecessor conversion and the `chairId` fix.
 - Bootstrap seating, with the three regional vacancies.
@@ -454,7 +462,7 @@ harness. The Absolute Power victory additionally requires ≥ 105 CC votes (70%)
 - Region governors.
 - Board UI with the projected CC count, displayed only.
 
-**Phase 2 — The circular flow.**
+**Phase 2 — The circular flow.** Built 2026-10-17; see "as built" below.
 - Alignment, debt and entrenchment.
 - Party Congress realignment, and the CC electing the Standing Committee.
 - The plenum as a real vote (`convene_party_plenum` motions).
@@ -462,6 +470,100 @@ harness. The Absolute Power victory additionally requires ≥ 105 CC votes (70%)
 - The `appointment_approval` law.
 - Name the Heir.
 - Cadre reserve.
+
+**Phase 2 — as built (2026-10-17).** All tunables are in BalanceConfig's
+"Nomenklatura Board" section. Choices the design left open:
+- **Debt decay** applies to post holders: −1 a turn, −2 at ambition ≥ 60.
+  "No tail and no other patron" means no client votes and a patron that is
+  you or nobody; those holders decay at half speed (odd turns skip).
+- **Barons** (15+ turns in a working post): alignment cap 0.95, corruption
+  +1 a turn, and a regional baron adds +1 a turn to that region's
+  `statDistortion` (the Growth Tournament's padding). Moving a baron —
+  rotate, dismiss, kick upstairs, or appoint them elsewhere — adds +2
+  `elite_resentment`. BARON badge on the card.
+- **Party Congress** (turn % 20 in `processCommitteeRoster`): every
+  vote-bearing holder's alignment is raised to 0.8, then the CC elects the
+  Standing Committee seat by seat. Candidates are SC-eligible holders of
+  working posts. Each seat pits your strongest remaining endorsed candidate
+  against the strongest candidate off your slate: a delegation's aligned
+  share backs a candidate who is its holder or its holder's patron,
+  otherwise your slate if the holder is with you, the challenger if against,
+  half each if undecided; the floor gives your slate `mood`. The slate needs
+  more than 75 of 150. A beaten slate candidate is out; a beaten challenger
+  may contest the next seat. **No dice**: the count the board shows (Dossier
+  → BOARD → Standing Committee slate) is the count the Congress delivers.
+  Default slate = your seven highest-stance candidates; it is spent at the
+  Congress. The old faction-power score formula and the `chairId` faction
+  preference in the election are gone.
+- **Plenum motions** (`convene_party_plenum`, picked in the Party portal):
+  endorse your report (the default when no motion is chosen, e.g. from a
+  directive), carry a policy the Standing Committee blocked over your
+  support (recorded at `completeMeeting`, live for 8 turns), remove a
+  Standing Committee member, or censure a post holder (grudge, fear, and a
+  prosecution at the investigation stage). At a real vote nobody abstains:
+  each holder's stance plus the motion's pull plus seeded noise (±8,
+  game.rng) decides their bloc at ≥ 50; the floor goes your way at `mood`.
+  76 carries. Targets vote against; their clients get −25; members asked to
+  overrule themselves −10. A defeat costs elite −5 and standing −12. The
+  confirmation sheet shows the carry chance from 200 simulated counts on a
+  private RNG. The action's old flat stat effects no longer apply.
+- **No confidence → plenum.** When the Standing Committee's no-confidence
+  vote passes, SCMeetingView sends it to a plenum instead of ending the
+  game. Plotters vote for removal and their clients lean with them; removal
+  needs 76. If the CC sustains you, the plotters are exposed for 2 turns and
+  you choose: sweep them (off the committee and out of their posts, status
+  retired, elite −2 in all) or show restraint (fear +15). If the CC agrees
+  with the committee, the existing loss stands ("A plenum of the Central
+  Committee relieved you of your duties"). The NPC-initiated plenum gambit
+  and heir succession on plenum removal remain phase 3.
+- **`appointment_approval`**: senior (Leadership and Secretariat)
+  appointments pay `applyCommitteeBypassCost` unless the law is abolished
+  (the existing `modify_constitution` amendment). Other law states keep the
+  cost. Senior posts still cost 2 AP.
+- **Name the Heir**: whenever you seat someone in the Deputy General
+  Secretary's chair (appoint, rotate, or a bureau promotion), a
+  `SuccessionRelationship` (designated) is created and elite mood +3. It is
+  deactivated when the holder leaves the chair. HEIR badge on the card. The
+  existing continuation logic already reads active relationships.
+- **Cadre reserve**: when a vacancy's candidate pool is under 3 (checked
+  each turn for vacancies, and when you open a post's file), the
+  Organization Department generates seeded cadres (game.rng; given and
+  surnames in `ReserveCadreNames`, half from the regional bloc for regional
+  posts, otherwise weighted by faction power; competence 30–80; no patron,
+  no tail). Total cast capped at 70. Unposted reserve cadres are skipped by
+  NPC-vs-NPC actions and get NPCRelationship rows only when seated.
+- **Acting holders**: a working post vacant for 2+ turns gets an acting
+  holder chosen by the Head of the Organization Department from the
+  unposted cadres (their clients first, then their faction, then
+  competence), alignment 0.30, as the head's client. Not for the heir's
+  chair or the Organization Department itself; nothing happens while that
+  post is empty. Your appointment displaces an acting holder (grudge −5) or
+  confirms them as your own. This makes the three opening regional
+  vacancies a deadline: fill them by turn 3 or the Organization Department
+  will.
+- **Determinism**: board decisions never tie-break on `templateId`
+  (spawned network contacts carry random `contact_<UUID>` ids); they use the
+  cast's order. Contacts and informants are not cadres and never enter the
+  candidate or acting pools.
+
+**Phase 2 balance probe** (harness turns survived, seeds 7, 11, 23, 31, 42,
+99, 101, 202; bcf89d6 vs phase 2, same probe on both trees):
+
+| Strategy (max turns) | bcf89d6 mean / median / range | Phase 2 mean / median / range |
+|---|---|---|
+| Greedy (60) | 29.6 / 24 / 20–51 (2 of 8 reach 40) | 25.0 / 24.5 / 19–33 (0 of 8) |
+| Random (40) | 8.5 / 8.5 / 5–13 | 9.6 / 8 / 5–16 |
+| DoNothing (60) | 15.3 / 16 / 12–17 | 16.5 / 16.5 / 15–18 |
+
+Medians barely move; greedy's mean falls because baseline's two long runs
+(seeds 23 and 42) do not recur on the shifted RNG stream. New in phase 2:
+secession endings (DoNothing seeds 23 and 42, greedy seed 7). Barons'
+corruption climbs past the existing governor threshold (> 70: popular
+loyalty −2 a turn, instability +5) when no one is ever rotated, and the
+harness never rotates. The same two seed-pinned assertions fail before and
+after (greedy seed 99 reaches turn 19–20, needs 40; random seed 31 ends at
+turn 5, needs > 5); every other test passes. The Patronage strategy and the
+rebalance remain phase 3.
 
 **Phase 3 — The threat.**
 - The NPC plenum gambit.
