@@ -1052,27 +1052,9 @@ struct ScenarioPromptBuilder {
         var section = """
         ## INTERNATIONAL SITUATION
 
-        **THE PSR IN THE REAL 1950s WORLD:**
+        \(WorldCast.promptBlock)
 
-        SOCIALIST ALLIES:
-        - Soviet Union: Revolutionary ally who provided aid during our war for independence
-        - People's Republic of China: Fellow revolutionary state under its Chairman
-        - Eastern Bloc: Poland, Czechoslovakia, Hungary, Romania, Bulgaria, East Germany
-
-        CAPITALIST ADVERSARIES:
-        - United States: Global superpower, refuses to recognize the PSR
-        - United Kingdom: Former colonial power, leads Western opposition
-        - France: Unstable republic, swings between left and right
-        - West Germany: Firmly in the Western camp
-
-        NON-ALIGNED NATIONS:
-        - Yugoslavia: an independent socialist path - a model we study
-        - India: a neutral stance, potential trade partner
-        - Egypt: Revolutionary potential brewing
-        - Mexico: Southern neighbor, pragmatic relations
-
-        The PSR occupies a unique position: tentative Soviet ally but NOT an Eastern Bloc satellite.
-        We maintain more independence than Poland or Hungary, and are willing to trade with the West.
+        The PSR leads the Fraternal Compact, sells Grid systems to the Unaligned, depends on the Concord for advanced components, and shares the March border with Korvath.
 
         """
 
@@ -1084,7 +1066,7 @@ struct ScenarioPromptBuilder {
         } else if worldTension > 50 {
             section += "International tensions are elevated. Careful diplomacy is required to prevent escalation.\n"
         } else {
-            section += "The international situation is relatively stable, though Cold War rivalries simmer beneath the surface.\n"
+            section += "The international situation is relatively stable, though the blocs' rivalries simmer beneath the surface.\n"
         }
         section += "\n"
 
@@ -1123,9 +1105,9 @@ struct ScenarioPromptBuilder {
         let nonAligned = game.foreignCountries.filter { $0.politicalBloc == .nonAligned }
         let rivals = game.foreignCountries.filter { $0.politicalBloc == .rival }
 
-        // Socialist Bloc
+        // The Fraternal Compact
         if !socialistAllies.isEmpty {
-            section += "**SOCIALIST BLOC (Our Allies):**\n"
+            section += "**THE FRATERNAL COMPACT (Our Allies):**\n"
             for country in socialistAllies.sorted(by: { $0.relationshipScore > $1.relationshipScore }) {
                 section += "- \(country.name): Relations \(country.relationshipScore)/100"
                 if country.relationshipScore < 40 {
@@ -1139,41 +1121,40 @@ struct ScenarioPromptBuilder {
             section += "\n"
         }
 
-        // Main Adversary - USA and UK
-        if let usa = capitalistEnemies.first(where: { $0.countryId == "united_states" }) {
+        // The Concord's leading power and the havens
+        if let superpower = capitalistEnemies.first(where: { $0.countryId == WorldCast.superpowerId }) {
             section += """
-            **PRIMARY ADVERSARY:**
-            - United States: Relations \(usa.relationshipScore)/100, Tension \(usa.diplomaticTension)/100
-              Global capitalist superpower. Refuses to recognize the PSR.
+            **THE CONCORD'S LEADING POWER:**
+            - \(superpower.name): Relations \(superpower.relationshipScore)/100, Tension \(superpower.diplomaticTension)/100
+              Keeps the Denial Roll of component export controls. Sanctions, shelters exiles, keeps trading.
 
             """
         }
 
-        // United Kingdom as major power
-        if let uk = capitalistEnemies.first(where: { $0.countryId == "united_kingdom" }) {
+        if let haven = capitalistEnemies.first(where: { $0.countryId == "commonwealth_islands" }) {
             section += """
-            **FORMER COLONIAL POWER:**
-            - United Kingdom: Relations \(uk.relationshipScore)/100, Tension \(uk.diplomaticTension)/100
-              Follows Washington's lead. British intelligence services remain active.
+            **THE EXILES' HAVEN:**
+            - \(haven.name): Relations \(haven.relationshipScore)/100, Tension \(haven.diplomaticTension)/100
+              Freezes officials' assets, hosts the exile media, recruits defectors.
 
             """
         }
 
-        // Other Capitalist powers (abbreviated)
-        let otherCapitalist = capitalistEnemies.filter { $0.countryId != "united_states" && $0.countryId != "united_kingdom" }
+        // Other Concord states (abbreviated)
+        let otherCapitalist = capitalistEnemies.filter { $0.countryId != WorldCast.superpowerId && $0.countryId != "commonwealth_islands" }
         if !otherCapitalist.isEmpty {
-            section += "**OTHER WESTERN POWERS:** "
+            section += "**OTHER CONCORD STATES:** "
             section += otherCapitalist.map { "\($0.name) (\($0.relationshipScore))" }.joined(separator: ", ")
             section += "\n\n"
         }
 
-        // Rival Socialist Powers - important for border tensions
+        // The Rival Power - important for border tensions
         if !rivals.isEmpty {
-            section += "**RIVAL SOCIALIST POWERS:**\n"
+            section += "**THE RIVAL POWER:**\n"
             for country in rivals {
                 section += "- \(country.name): Relations \(country.relationshipScore)/100, Tension \(country.diplomaticTension)/100"
                 if let borderingRegion = country.borderingRegionId {
-                    section += " (borders our \(borderingRegion) region)"
+                    section += " (borders \(RegionCatalog.name(for: borderingRegion)))"
                 }
                 section += "\n"
             }
@@ -1184,7 +1165,7 @@ struct ScenarioPromptBuilder {
         if !nonAligned.isEmpty {
             let keyNonAligned = nonAligned.filter { $0.relationshipScore > 20 || $0.relationshipScore < -20 }
             if !keyNonAligned.isEmpty {
-                section += "**KEY NON-ALIGNED NATIONS:** "
+                section += "**KEY UNALIGNED STATES:** "
                 section += keyNonAligned.map { "\($0.name) (\($0.relationshipScore))" }.joined(separator: ", ")
                 section += "\n\n"
             }

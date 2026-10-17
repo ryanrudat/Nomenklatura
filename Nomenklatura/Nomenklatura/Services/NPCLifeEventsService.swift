@@ -380,8 +380,8 @@ class NPCLifeEventsService {
             return NPCLifeEventResult(
                 character: character,
                 eventType: .defection,
-                headline: "\(character.name) Defects to the West",
-                details: "In a stunning betrayal, \(character.name) has defected to the Atlantic Union, reportedly taking sensitive documents. State media denounces them as a 'traitor and provocateur seduced by imperialist lies.'",
+                headline: "\(character.name) Defects to the Concord",
+                details: "In a stunning betrayal, \(character.name) has defected to \(WorldCast.name(for: WorldCast.primaryDiasporaHavenId)), reportedly taking sensitive documents and a copy of the files. State media denounces them as a 'traitor and provocateur seduced by hegemonist lies.'",
                 visibilityLevel: .public,  // Major defections are always public
                 severity: .catastrophic,
                 affectsStatus: .exiled,

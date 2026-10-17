@@ -432,85 +432,82 @@ extension TradeAgreement {
 
 extension TradeAgreement {
 
-    /// Create the initial trade agreements that exist at game start (turn 0).
-    /// Returns agreements with Soviet Union, Czechoslovakia, and Poland.
+    /// Create the initial trade agreements that exist at game start (turn 0):
+    /// Brechtland's machinery, the Compact exchange with Zimograd, and the
+    /// Frontier Energy Accord with Korvath (§1.3). Each slot keeps its numbers.
     static func createStarterAgreements(
         countries: [ForeignCountry]
     ) -> [TradeAgreement] {
         var agreements: [TradeAgreement] = []
 
-        // 1. Basic Trade Agreement with the Soviet Union
-        if let soviet = countries.first(where: { $0.countryId == "soviet_union" }) {
+        // 1. Brechtland Machinery Accord: the fabs' tools, our grain
+        if let brechtland = countries.first(where: { $0.countryId == "brechtland" }) {
             let trade = TradeAgreement(
-                partnerId: soviet.countryId,
-                partnerName: soviet.name,
+                partnerId: brechtland.countryId,
+                partnerName: brechtland.name,
                 type: .basicTrade
             )
-            trade.agreementName = "Soviet Trade Pact"
+            trade.agreementName = "Brechtland Machinery Accord"
             trade.agreementDescription = """
-                Foundational bilateral trade agreement with the Soviet Union, established \
-                at the birth of the People's Socialist Republic. Soviet machinery and raw \
-                materials flow in; agricultural goods and strategic minerals flow out.
+                The Republic's oldest trade agreement, signed in the High Plan years and \
+                renewed through the Opening. Brechtland machine tools and components \
+                flow in; grain from the Dalmar Interior flows out. Every tightening of \
+                the Concord's Denial Roll is felt here first.
                 """
             trade.activate(on: 0)
             trade.treasuryEffect = 2
             trade.industrialEffect = 1
             trade.relationshipEffect = 5
-            // Phase 3.6: machinery and raw materials flow in;
-            // agricultural goods flow out.
             trade.commodityImports = [.components: 3]
             trade.commodityExports = [.grain: 4]
             agreements.append(trade)
         }
 
-        // 2. Technical Cooperation with Czechoslovakia
-        if let czech = countries.first(where: { $0.countryId == "czechoslovakia" }) {
+        // 2. Compact Technical Exchange with Zimograd
+        if let zimograd = countries.first(where: { $0.countryId == "zimograd" }) {
             let techCoop = TradeAgreement(
-                partnerId: czech.countryId,
-                partnerName: czech.name,
+                partnerId: zimograd.countryId,
+                partnerName: zimograd.name,
                 type: .technicalCooperation
             )
-            techCoop.agreementName = "Czech Technical Exchange"
+            techCoop.agreementName = "Compact Technical Exchange"
             techCoop.agreementDescription = """
-                Technology transfer and industrial cooperation with Czechoslovakia. \
-                Czech engineers assist our factories while our specialists share \
-                advances in mining and metallurgy.
+                Technology transfer and industrial cooperation within the Fraternal \
+                Compact. Zimograd's rare-earth parts come south while our specialists \
+                install and service Grid systems in its cities.
                 """
             techCoop.durationTurns = 20
             techCoop.activate(on: 0)
             techCoop.industrialEffect = 1
             techCoop.technologyEffect = 1
             techCoop.relationshipEffect = 5
-            // Phase 3.6: Czech industry sends aluminum stock in
-            // exchange for our agricultural surplus.
             techCoop.commodityImports = [.components: 2]
             techCoop.commodityExports = [.grain: 2]
             agreements.append(techCoop)
         }
 
-        // 3. Oil Agreement with Poland (coal-for-oil barter)
-        if let poland = countries.first(where: { $0.countryId == "poland" }) {
-            let oil = TradeAgreement(
-                partnerId: poland.countryId,
-                partnerName: poland.name,
+        // 3. Frontier Energy Accord with Korvath (gas in, power out)
+        if let korvath = countries.first(where: { $0.countryId == "korvath" }) {
+            let energy = TradeAgreement(
+                partnerId: korvath.countryId,
+                partnerName: korvath.name,
                 type: .oilDeal
             )
-            oil.agreementName = "Polish Energy Accord"
-            oil.agreementDescription = """
-                Energy cooperation agreement with Poland. Polish coal supplements our \
-                domestic supply while we provide petroleum products at preferential \
-                rates, keeping both nations' factories running.
+            energy.agreementName = "Frontier Energy Accord"
+            energy.agreementDescription = """
+                Energy agreement with Korvath across the March. Korvathi gas comes \
+                through the pipeline corridor at a negotiated price while Teshar \
+                power runs the other way, keeping both sides' industry lit. The \
+                rival can turn the valve.
                 """
-            oil.durationTurns = 16
-            oil.activate(on: 0)
-            oil.treasuryEffect = 1
-            oil.industrialEffect = 1
-            oil.relationshipEffect = 5
-            // Phase 3.6: the coal-for-oil barter the description mentions
-            // — Polish coal in, our petroleum out.
-            oil.commodityImports = [.energy: 4]
-            oil.commodityExports = [.energy: 3]
-            agreements.append(oil)
+            energy.durationTurns = 16
+            energy.activate(on: 0)
+            energy.treasuryEffect = 1
+            energy.industrialEffect = 1
+            energy.relationshipEffect = 5
+            energy.commodityImports = [.energy: 4]
+            energy.commodityExports = [.energy: 3]
+            agreements.append(energy)
         }
 
         return agreements

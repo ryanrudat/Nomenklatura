@@ -132,10 +132,10 @@ struct NationDossiersSection: View {
 
     private func blocDisplayName(_ bloc: String) -> String {
         switch bloc {
-        case "socialist": return "SOCIALIST BLOC"
-        case "rivalSocialist": return "RIVAL SOCIALIST STATES"
-        case "nonAligned": return "NON-ALIGNED NATIONS"
-        case "capitalist": return "CAPITALIST POWERS"
+        case "socialist": return "THE FRATERNAL COMPACT"
+        case "rival", "rivalSocialist": return "THE RIVAL POWER"
+        case "nonAligned": return "THE UNALIGNED"
+        case "capitalist": return "THE CONCORD"
         default: return bloc.uppercased()
         }
     }

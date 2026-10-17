@@ -155,7 +155,7 @@ final class WorldSimulationService {
         case .strengthenedAlliance:
             return "Consultations led by \(officialName) have resulted in strengthened ties with \(countryName), reinforcing socialist bloc unity."
         case .counteredWesternInfluence:
-            return "Through diplomatic efforts directed by \(officialName), Western attempts to extend influence over \(countryName) have been successfully countered."
+            return "Through diplomatic efforts directed by \(officialName), Concord attempts to extend influence over \(countryName) have been successfully countered."
         case .expandedTrade:
             return "New trade arrangements with \(countryName), negotiated by \(officialName), will increase economic cooperation between our nations."
         case .defusedCrisis:
@@ -179,7 +179,7 @@ final class WorldSimulationService {
         let maxEvents = Int.random(in: BalanceConfig.worldEventCountRange, using: &rng)
         var eventCount = 0
 
-        for country in game.foreignCountries {
+        for country in game.foreignCountries.sorted(by: { $0.countryId < $1.countryId }) {
             guard eventCount < maxEvents else { break }
 
             // Determine eligible event types based on country characteristics
@@ -541,7 +541,7 @@ final class WorldSimulationService {
                         country.countryId != event.countryId &&
                         country.economicPower < BalanceConfig.revolutionSpreadEconomicPowerMax &&
                         country.diplomaticTension > BalanceConfig.revolutionSpreadTensionMin
-                    }
+                    }.sorted { $0.countryId < $1.countryId }
 
                     for vulnerable in vulnerableCountries.prefix(2) {  // Max 2 potential spreads
                         if Double.random(in: 0...1, using: &rng) < BalanceConfig.revolutionSpreadChance {
@@ -559,10 +559,10 @@ final class WorldSimulationService {
                         }
                     }
 
-                    // Atlantic Union response to capitalist revolution (25% chance)
+                    // The Concord's leading power answers unrest in a Concord state (25% chance)
                     if originCountry.politicalBloc == .capitalist {
                         if Double.random(in: 0...1, using: &rng) < 0.25 {
-                            if let atlanticUnion = game.foreignCountries.first(where: { $0.countryId == "atlantic_union" }) {
+                            if let atlanticUnion = game.foreignCountries.first(where: { $0.countryId == WorldCast.superpowerId }) {
                                 if let cascadeEvent = createCascadeEvent(
                                     type: .militaryExercise,
                                     parentEvent: event,
@@ -865,7 +865,7 @@ final class WorldSimulationService {
         defer { game.rng = rng }
         let playerSystem = game.currentEconomicSystem
 
-        for country in game.foreignCountries {
+        for country in game.foreignCountries.sorted(by: { $0.countryId < $1.countryId }) {
             // --- Trade Proposal Events ---
             // Country with good relationship, high compatibility, and no existing trade deal
             let compatibility = country.economicCompatibility(with: playerSystem)
@@ -1008,7 +1008,7 @@ final class WorldSimulationService {
         defer { game.rng = rng }
         var events: [WorldEvent] = []
 
-        for country in game.foreignCountries {
+        for country in game.foreignCountries.sorted(by: { $0.countryId < $1.countryId }) {
             // Skip if no reform pressure
             guard country.hasReformPressure else { continue }
 

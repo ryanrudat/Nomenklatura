@@ -2649,18 +2649,18 @@ class DocumentQueueService: ObservableObject {
         defer { game.rng = rng }
 
         let embassies = [
-            ("London", "Ambassador Mitchell", "British academics propose cultural symposium"),
-            ("Paris", "Ambassador Rousseau", "French trade delegation requests expanded access"),
-            ("Vienna", "Ambassador Hartmann", "Austrian officials suggest bilateral talks")
+            ("Thaleport", "Chargé d'affaires, Thaleport", "Maritime Union academics propose a symposium"),
+            ("Oberhal", "Chargé d'affaires, Oberhal", "Brechtland machine-tool makers request a technical exchange"),
+            ("Arcenna", "Chargé d'affaires, Arcenna", "Tamaran officials suggest bilateral talks")
         ]
 
         let (city, ambassador, topic) = embassies.randomElement(using: &rng)!
 
         let body = """
-        DECODED CABLE - CONFIDENTIAL
+        DECRYPTED CABLE - CONFIDENTIAL
         FROM: Embassy, \(city)
 
-        \(topic) on "shared European heritage."
+        \(topic) on "shared Mainland heritage."
 
         Initial assessment: Key foreign participants may have intelligence connections.
 
