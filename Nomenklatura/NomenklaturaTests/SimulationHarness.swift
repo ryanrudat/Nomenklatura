@@ -177,20 +177,13 @@ enum RetirementChoice {
 
 // MARK: - Control-state moves (placeholders)
 
-/// Moves for the §2–§6 hooks. The owners' apply functions arrive with P1–P5
-/// (SocietyService.apply, SurveillanceService.execute, TechFirmService); until
-/// then the runner records a move and executes nothing, so the hooks have
-/// their final shape and the legacy strategies (every hook nil) are untouched.
-/// P1, P2 and P5 replace these with the app target's types and delete them.
-enum SocietyMove: Equatable {                                               // §2.10
-    case welfare(Int)
-    case benefit(SegmentId)
-    case survey
-    case assessment
-    case portal(Int)
-    case equalHearing(Bool)
-}
-
+/// Moves for the §3–§6 hooks. The owners' apply functions arrive with P2–P5
+/// (SurveillanceService.execute, TechFirmService); until then the runner
+/// records a move and executes nothing, so the hooks have their final shape
+/// and the legacy strategies (every hook nil) are untouched. P2 and P5
+/// replace these with the app target's types and delete them. §2's
+/// `SocietyMove` is the app target's (Models/Society.swift) since P1, and the
+/// runner executes it through `SocietyService.apply(_:game:)`.
 enum SurveillanceMove: Equatable {                                          // §3.9
     case rollout(LayerId, decree: Bool)
     case mothball(LayerId)
@@ -705,6 +698,215 @@ struct PatronageStrategy: PlayerStrategy {
         // 3. Everything else as greedy plays it (sideline a dangerous rival,
         //    break a corrupt regional machine).
         return greedy.nextBoardMove(game: game, rng: &rng)
+    }
+}
+
+/// GreedyControl (design §2.10, §7.8, §8.4): Greedy everywhere, plus a
+/// moderate use of the control hooks. The new balance windows are pinned on
+/// it, so the legacy Greedy keeps every hook nil. Society play (§2.10's row):
+/// a survey every 8 turns if the treasury holds ≥ 30; welfare 3 when the
+/// estimated retiree or rural private support falls under 40 and the treasury
+/// is above 50; a targeted benefit for the segment with the highest estimated
+/// grievance while the risk estimate is ≥ 55; at Founders' Square, Force at
+/// ≥ 60% odds, else Concede. Every decision reads `SocietyService.estimate`
+/// and the public state of the levers, never the truth (§8.4's rule); the
+/// Square and the crisis cards arrive through `respondToDynamicEvent` and
+/// `respondToCrisis` as today. The §3–§6 hooks stay nil until their owners
+/// land (P2–P5).
+@MainActor
+struct GreedyControlStrategy: PlayerStrategy {
+    let name = "greedy-control"
+    private let greedy = GreedyStrategy()
+
+    /// The control strategies see the whole directive list (§10.1).
+    var seesNewDirectives: Bool { true }
+
+    // Survey cadence and the two thresholds (§2.10's GreedyControl row).
+    static let surveyEveryTurns = 8
+    static let surveyTreasuryFloor = 30
+    static let welfareRealThreshold = 40.0
+    static let welfareTreasuryFloor = 50
+    static let welfareTargetLevel = 3
+    static let benefitRiskThreshold = 55.0
+    static let squareForceOddsThreshold = 60
+
+    func chooseScenarioOption(scenario: Scenario, game: Game, rng: inout SeededRNG) -> ScenarioOption? {
+        greedy.chooseScenarioOption(scenario: scenario, game: game, rng: &rng)
+    }
+    func voteOn(item: CommitteeAgendaItem, game: Game, rng: inout SeededRNG) -> PlayerVote {
+        greedy.voteOn(item: item, game: game, rng: &rng)
+    }
+    func decideDocument(_ document: DeskDocument, game: Game, rng: inout SeededRNG) -> DocumentOption? {
+        greedy.decideDocument(document, game: game, rng: &rng)
+    }
+    func nextDirective(available: [BureauTask], game: Game, rng: inout SeededRNG) -> BureauTask? {
+        greedy.nextDirective(available: available, game: game, rng: &rng)
+    }
+    func nextPersonalAction(available: [PersonalAction], game: Game, rng: inout SeededRNG) -> PersonalAction? {
+        greedy.nextPersonalAction(available: available, game: game, rng: &rng)
+    }
+    func nextBoardMove(game: Game, rng: inout SeededRNG) -> BoardMove? {
+        greedy.nextBoardMove(game: game, rng: &rng)
+    }
+    func counterRivalMove(_ move: RivalMove, affordable: [RivalCounterOption], game: Game, rng: inout SeededRNG) -> RivalCounterOption? {
+        greedy.counterRivalMove(move, affordable: affordable, game: game, rng: &rng)
+    }
+    func pickDirectiveTargetCountry(for task: BureauTask, countries: [ForeignCountry], game: Game, rng: inout SeededRNG) -> ForeignCountry? {
+        greedy.pickDirectiveTargetCountry(for: task, countries: countries, game: game, rng: &rng)
+    }
+
+    // MARK: Society (§2.10)
+
+    /// The regime's own view of a field: the best current reading, never the
+    /// truth. nil until an instrument has reported it.
+    private func estimate(_ field: SocietyField, _ segment: SegmentId? = nil, game: Game) -> Double? {
+        SocietyService.shared.estimate(field, segment: segment, regionId: nil, game: game)?.value
+    }
+
+    func nextSocietyMove(game: Game, rng: inout SeededRNG) -> SocietyMove? {
+        let service = SocietyService.shared
+        // The levers' public state (welfare level, benefits, survey turns) is
+        // the regime's own record, which the Society screen shows; the
+        // segment fields in the same struct are the truth and are not read.
+        let levers = service.state(in: game)
+        guard game.directivePoints >= 1 else { return nil }
+
+        // 1. A survey every 8 turns while the treasury can carry its 8.
+        let lastSurvey = levers.surveyTurns.max()
+        if game.treasury >= Self.surveyTreasuryFloor,
+           lastSurvey == nil || game.turnNumber - (lastSurvey ?? 0) >= Self.surveyEveryTurns {
+            return .survey
+        }
+
+        // 2. Welfare 3 when the estimated retiree or rural private support
+        //    reads under 40 and the treasury is above 50.
+        if levers.welfareLevel < Self.welfareTargetLevel, game.treasury > Self.welfareTreasuryFloor {
+            let retirees = estimate(.realSupport, .retirees, game: game) ?? 100
+            let rural = estimate(.realSupport, .rural, game: game) ?? 100
+            if retirees < Self.welfareRealThreshold || rural < Self.welfareRealThreshold {
+                return .welfare(Self.welfareTargetLevel)
+            }
+        }
+
+        // 3. A targeted benefit for the highest estimated grievance while the
+        //    risk estimate is ≥ 55 (at most two benefits, §2.9).
+        if let risk = estimate(.cascadeRisk, game: game), risk >= Self.benefitRiskThreshold,
+           levers.benefits.count < 2 {
+            let covered = Set(levers.benefits.map(\.segment))
+            var best: (segment: SegmentId, grievance: Double)?
+            for segment in SegmentId.allCases where !covered.contains(segment.rawValue) {
+                guard let grievance = estimate(.grievance, segment, game: game) else { continue }
+                if best == nil || grievance > best!.grievance {   // ties keep allCases order
+                    best = (segment, grievance)
+                }
+            }
+            if let best { return .benefit(best.segment) }
+        }
+        return nil
+    }
+
+    /// The Square's odds as the card prints them (§2.7's Force formula from
+    /// the stats the player sees): militaryLoyalty − 10, +15 if the Capital
+    /// District commander's stance is ≥ 55 or −25 if ≤ 45, ±5 for the
+    /// Minister of Internal Affairs, clamped 5–95. The crowd's own term
+    /// (zone_1 mobilization / 2) is the street as the regime estimates it;
+    /// `estimate` carries no mobilization field, so it is taken at the
+    /// uprising floor (15% → −7.5), the smallest capital crowd the stage
+    /// implies. P1-merge: when the Cascade lane exposes the odds the card
+    /// prints (§7.6.1), read those instead.
+    static func squareForceOdds(game: Game) -> Int {
+        var odds = Double(game.militaryLoyalty) - 10
+        let board = NomenklaturaService.shared
+        if let seated = board.board(in: game) {
+            if let commander = board.holder(of: "capital_district", in: game) {
+                let stance = board.stanceScore(of: commander, board: seated, game: game)
+                if stance >= 55 { odds += 15 } else if stance <= 45 { odds -= 25 }
+            }
+            if let minister = board.holder(of: "internal_affairs", in: game) {
+                let stance = board.stanceScore(of: minister, board: seated, game: game)
+                odds += stance >= 55 ? 5 : (stance <= 45 ? -5 : 0)
+            }
+        }
+        odds -= 15.0 / 2
+        return Int(max(5, min(95, odds)).rounded())
+    }
+
+    func respondToDynamicEvent(_ event: DynamicEvent, game: Game, rng: inout SeededRNG) -> EventResponse? {
+        guard let options = event.responseOptions, !options.isEmpty else {
+            return greedy.respondToDynamicEvent(event, game: game, rng: &rng)
+        }
+        // Founders' Square (§2.7): Force at ≥ 60% odds, else Concede.
+        func square(_ action: String) -> EventResponse? {
+            options.first { option in
+                if case .society(let a, _)? = EventResponseRoute(responseId: option.id) { return a == action }
+                return false
+            }
+        }
+        let isSquare = options.contains { option in
+            if case .society(let a, _)? = EventResponseRoute(responseId: option.id) { return a.hasPrefix("square_") }
+            return false
+        }
+        if isSquare {
+            if let force = square("square_force"),
+               Self.squareForceOdds(game: game) >= Self.squareForceOddsThreshold {
+                return force
+            }
+            // Concede when it is on the card; otherwise the dismissal default
+            // (Hold while a hold remains, §7.4.4) applies.
+            return square("square_concede")
+        }
+        return greedy.respondToDynamicEvent(event, game: game, rng: &rng)
+    }
+}
+
+// MARK: - The truth, for `observe` (§2.10, §8.4)
+
+/// What a test's `observe` closure may read that no strategy may: the
+/// society model's true state. Strategies decide from `SocietyService.estimate`
+/// and the public lever state; assertions read these.
+@MainActor
+enum SocietyTruth {
+    /// The saved `society_state` (seeded for a game that has none).
+    static func state(_ game: Game) -> SocietyState {
+        SocietyService.shared.state(in: game)
+    }
+
+    /// Share-weighted private support, 0–100.
+    static func nationalReal(_ game: Game) -> Double {
+        SocietyService.shared.nationalReal(state(game))
+    }
+
+    /// National participation P_nat in % of the population: Σ_s share_s/100 ·
+    /// Σ_r d[s][r]/100 · P[r][s], over the cells the game has (§2.7).
+    static func nationalParticipation(_ state: SocietyState) -> Double {
+        var total = 0.0
+        for segment in SegmentId.allCases {
+            let share = Double(segment.openingShare) / 100
+            let distribution = SocietyGeography.distribution(segment)
+            for regionId in state.cells.keys.sorted() {
+                let p = state.cells[regionId]?[segment.rawValue] ?? 0
+                // A bare game's pseudo-region carries the whole segment.
+                let d = state.cells.count == 1 ? 100.0 : (distribution[regionId] ?? 0)
+                total += share * d / 100 * p
+            }
+        }
+        return total
+    }
+
+    /// A region's mobilization M_r = Σ_s mix[r][s]·P[r][s] / 100 (§2.3).
+    static func mobilization(_ state: SocietyState, regionId: String) -> Double {
+        guard let cells = state.cells[regionId] else { return 0 }
+        let mix = SocietyGeography.mix[regionId] ?? [:]
+        return SegmentId.allCases.reduce(0.0) { total, segment in
+            total + (mix[segment] ?? 0) / 100 * (cells[segment.rawValue] ?? 0)
+        }
+    }
+
+    /// Whether the run ended through Founders' Square: §2.7's two losses
+    /// write `end_kind` "square_refused" or "square_streets" (§7.6).
+    static func endedAtTheSquare(_ game: Game) -> Bool {
+        guard let kind = game.variables["end_kind"] else { return false }
+        return kind.hasPrefix("square")
     }
 }
 
@@ -1300,10 +1502,11 @@ final class SimulationRunner {
     // MARK: - The control step
 
     /// The control hooks in §8.4's fixed order, each looping until nil,
-    /// unaffordable or `harnessControlMovesPerHook`. The §2–§6 hooks have no
-    /// owner yet, so their moves are recorded and nothing executes; the §1.5
-    /// hooks run through Game.setSectorFocus and EmergencyDecreeService; the
-    /// bureau moves run through the UI's execution paths.
+    /// unaffordable or `harnessControlMovesPerHook`. The §2 hook executes
+    /// through SocietyService.apply (P1); the §3–§6 hooks have no owner yet,
+    /// so their moves are recorded and nothing executes; the §1.5 hooks run
+    /// through Game.setSectorFocus and EmergencyDecreeService; the bureau
+    /// moves run through the UI's execution paths.
     private func runControlStep(strategy: PlayerStrategy, game: Game, rng: inout SeededRNG, ledger: inout SimulationTurnLedger, trace: Bool) {
         let cap = Self.harnessControlMovesPerHook
         func record(_ hook: String, _ move: String) {
@@ -1311,9 +1514,30 @@ final class SimulationRunner {
             if trace { print("TRACE t\(game.turnNumber) control \(hook): \(move)") }
         }
 
+        // §2.10: the Society screen's levers, executed through the owner's
+        // `apply`, the UI's path. The loop ends on nil, on a refused or
+        // unaffordable move, on a move already tried this turn (loop safety:
+        // the strategies are stateless and read the saved state back), or at
+        // the cap. Every applied move costs one directive point.
+        // P1-merge: GridOrderService.sign(.society(move), game:) charges Grid
+        // points first and falls back to the general pool; until the Grid
+        // lane merges, the harness spends 1 general DP per applied move
+        // itself so the AP/DP accounting stays honest, booked under the
+        // "society" hook of the per-hook ledger.
         var made = 0
-        while made < cap, let move = strategy.nextSocietyMove(game: game, rng: &rng) {
-            record("society", String(describing: move))        // P1: §2.10 SocietyService.apply
+        var societyTried: [String] = []
+        while made < cap, game.directivePoints >= 1,
+              let move = strategy.nextSocietyMove(game: game, rng: &rng) {
+            let key = String(describing: move)
+            guard !societyTried.contains(key) else { break }
+            societyTried.append(key)
+            let applied = ledger.charging(game, hook: "society") {
+                let ok = SocietyService.shared.apply(move, game: game)
+                if ok { game.directivePoints = max(0, game.directivePoints - 1) }
+                return ok
+            }
+            record("society", "\(key)\(applied ? "" : " (refused)")")
+            guard applied else { break }
             made += 1
         }
         made = 0
