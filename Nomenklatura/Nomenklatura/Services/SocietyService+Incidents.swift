@@ -22,7 +22,14 @@
 //  and a blackout region still rolls, so the draw count depends only on
 //  which cells fired. The Year 99 anniversary roll (the Cascade lane's
 //  `rollAnniversaryProtest`) follows the cell draws, on the stream they
-//  hand back. Nothing here tie-breaks on an id string.
+//  hand back; when it fires, its catch and visibility rolls follow (two
+//  draws, blackout or not). Nothing here tie-breaks on an id string.
+//
+//  Exits (post-merge balance ruling, 2026-10-18). Withdrawal, capital
+//  flight and emigration have censor reach "—": one nobody saw is unseen,
+//  not censored (`isUnseenExit`), and withdrawal is never visible nor
+//  known to the regime ("no instrument sees it", `isUnobservable`). They
+//  keep the five draws and their per-type effects.
 //
 //  One writer each (§8.2.5). Owned elsewhere and not repeated here:
 //  - a visible incident's organization +0.3·m/5 (cap +2): the Dynamics
@@ -131,10 +138,12 @@ extension SocietyService {
                 let coverage = inputs.coverage[segment] ?? fields.coverage
                 let pCatch = preemptionChance(profile: profile, type: type, regionId: regionId,
                                               coverage: coverage, inputs: inputs, context: context)
-                let pVisible = min(1, max(0, profile.visibility * (1 - inputs.deleteRate * profile.censorReach)
-                                              + BalanceConfig.societyIncidentMagnitudeVisibility * Double(magnitude)))
+                let pVisible = incidentVisibility(profile: profile, magnitude: magnitude, inputs: inputs)
 
-                // Preemption first; under a blackout nothing that happens is seen (§2.4).
+                // Preemption first; under a blackout nothing that happens is
+                // seen (§2.4). An exit the censor cannot reach that nobody saw
+                // is stored as `.suppressed` but read as unseen
+                // (`isUnseenExit`): no censorship happened to it.
                 let outcome: IncidentOutcome
                 if catchRoll < pCatch {
                     outcome = .preempted
@@ -145,9 +154,11 @@ extension SocietyService {
                 }
 
                 // Visible and preempted incidents are always known; a suppressed
-                // one with chance coverage/100 × (1 − the governor's hide share).
+                // one with chance coverage/100 × (1 − the governor's hide share),
+                // except a type no instrument sees (withdrawal), which is never
+                // known. The knows roll is drawn above either way.
                 let regimeKnows = outcome == .suppressed
-                    ? knowsRoll < coverage / 100 * (1 - hideShare)
+                    ? !profile.isUnobservable && knowsRoll < coverage / 100 * (1 - hideShare)
                     : true
 
                 incidents.append(SocietyIncident(
@@ -170,12 +181,35 @@ extension SocietyService {
         // The Year 99 anniversary protest (§2.7, the Cascade lane's roll):
         // one game.rng draw an anniversary turn, marked so the cascade does
         // not draw it again. Returned among the turn's incidents, it enters
-        // the feed, the stability change and the card candidates. In a
-        // blacked-out capital it is not seen (§2.4): Suppressed, no spark.
+        // the feed, the stability change and the card candidates. It is an
+        // ordinary protest incident (§2.6 exempts only pent releases from
+        // censorship), so it takes §2.6's preemption and visibility rolls:
+        // both drawn whenever it fires, in that order, even under a
+        // blackout (the roll is still drawn, §2.4), so the stream depends
+        // only on whether it fired. Caught: Preempted (quietPreemption,
+        // I = m, through `resolveIncidentEffects`). Otherwise Visible unless
+        // the capital is blacked out or the visibility roll fails, then
+        // Suppressed. The regime knows its own date either way.
         if var protest = rollAnniversaryProtest(game: game) {
-            if inputs.zoneBlackout.contains(protest.regionId) {
+            var rng = game.rng
+            let catchRoll = Double.random(in: 0..<1, using: &rng)
+            let visibleRoll = Double.random(in: 0..<1, using: &rng)
+            game.rng = rng
+
+            let segment = SegmentId(rawValue: protest.segment) ?? .youth
+            let profile = Self.incidentProfile(protest.type)
+            let coverage = inputs.coverage[segment] ?? state[segment].coverage
+            let pCatch = preemptionChance(profile: profile, type: protest.type, regionId: protest.regionId,
+                                          coverage: coverage, inputs: inputs, context: context)
+            let pVisible = incidentVisibility(profile: profile, magnitude: protest.magnitude, inputs: inputs)
+            if catchRoll < pCatch {
+                protest.outcome = .preempted
+            } else if !inputs.zoneBlackout.contains(protest.regionId) && visibleRoll < pVisible {
+                protest.outcome = .visible
+            } else {
                 protest.outcome = .suppressed
             }
+            protest.regimeKnows = true
             incidents.append(protest)
         }
 
@@ -208,8 +242,9 @@ extension SocietyService {
     }
 
     /// Apply the outcome table: suppressed incidents raise the cell's
-    /// grievance, cost credibility (through §4) and feed the pent stock;
-    /// preempted ones send `quietPreemption` (whose §2.4 row adds the pent
+    /// grievance, cost credibility (through §4) and feed the pent stock,
+    /// except an exit the censor cannot reach, which nobody censored
+    /// (`isUnseenExit`); preempted ones send `quietPreemption` (whose §2.4 row adds the pent
     /// +0.25·m). Then the per-type effects (strike output, withdrawal,
     /// flight, emigration, minority unrest). A visible incident is a spark
     /// (the Cascade lane) and raises organization next step (the Dynamics
@@ -243,6 +278,13 @@ extension SocietyService {
                 // The spark (r, s, m) is the incident itself: runCascadeRound
                 // reads this array. The organization +0.3·m/5 is the Dynamics
                 // lane's (next step's updateOrganization), not repeated here.
+                break
+
+            case .suppressed where Self.isUnseenExit(incident):
+                // An exit nobody saw (withdrawal, capital flight, emigration):
+                // unseen, not censored. None of the Suppressed row (no cell
+                // grievance, no credibility cost, no pent stock); its
+                // per-type effects below still apply.
                 break
 
             case .suppressed:
@@ -396,6 +438,26 @@ extension SocietyService {
         BalanceConfig.societyIncidentTypes[type.rawValue]
             ?? BalanceConfig.SocietyIncidentProfile(baseMagnitude: 3, visibility: 0.5, censorReach: 0.5,
                                                     preemptability: 0.3, keyLayer: nil, stabilityImpact: 0.5, card: nil)
+    }
+
+    /// An exit the censor cannot reach (withdrawal, capital flight,
+    /// emigration) that nobody saw. It is stored as `.suppressed` (no fourth
+    /// outcome, so `SocietyIncident` decodes as before), but no censorship
+    /// happened to it: `resolveIncidentEffects` skips the Suppressed row,
+    /// the cascade takes no local spark from it and the stability change
+    /// no suppressed cost. Its per-type effects still apply.
+    static func isUnseenExit(_ incident: SocietyIncident) -> Bool {
+        incident.outcome == .suppressed && incidentProfile(incident.type).isUncensorable
+    }
+
+    /// pVisible = clamp(visibility·(1 − deleteRate·censorReach) + 0.05·m, 0, 1)
+    /// (§2.6). A type no instrument sees (base visibility 0: withdrawal,
+    /// `isUnobservable`) is never visible, whatever its size.
+    func incidentVisibility(profile: BalanceConfig.SocietyIncidentProfile, magnitude: Int,
+                            inputs: SocietyInputs) -> Double {
+        guard !profile.isUnobservable else { return 0 }
+        return min(1, max(0, profile.visibility * (1 - inputs.deleteRate * profile.censorReach)
+                             + BalanceConfig.societyIncidentMagnitudeVisibility * Double(magnitude)))
     }
 
     /// Release a region's pent stock (§2.6): a visible protest of magnitude

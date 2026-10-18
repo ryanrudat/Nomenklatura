@@ -197,6 +197,12 @@ struct SocietyInputs {
     var zoneBlackout: Set<String>                // regionIds under a connectivity suspension
     var preemptBonus: [String: [String: Double]] // regionId → incident type → +preemptability
     var standingGrievanceShocks: [SegmentId: Double]  // flows a turn (strain arrears, identity, finance, mobility, program)
+    /// §2.1's `fearImpulse_s` (§3.4): the fear the standing apparatus renews
+    /// each turn, a flow that saturates as `(1 − fear/100)` (§2.3). Frozen
+    /// at the flow that holds §2.3's stated equilibria at the opening floor
+    /// (`fearRenewal(coverage:creditTerms:)`); the outlook ("8 turns in which
+    /// no fear is renewed", §2.7) leaves it out.
+    var fearRenewal: [SegmentId: Double]
     var securityStructureSplit: Bool
     // §4
     var targetOffsets: [SegmentId: SocietyTermDelta]  // real and grievance used
@@ -222,16 +228,56 @@ struct SocietyInputs {
 
     private static let zoneIds = ["zone_1", "zone_2", "zone_3", "zone_4", "zone_5", "zone_6", "zone_7"]
 
+    /// §3.1's Year 104 coverage, the one copy `.opening`'s coverage row and
+    /// its fear renewal read.
+    private static let openingCoverage = bySegment([53, 39, 22, 51, 42, 24, 65])
+
+    /// The fear renewal that holds `societyFearEquilibrium` (§2.3: "at the
+    /// opening each segment's fear is above its equilibrium under §4's
+    /// settings, 32, 29, 28, 28, 29, 36, 37") against §2.3's decay at the
+    /// opening floor: r_s = decay_s·(E_s − floor_s)/(1 − E_s/100), with
+    /// floor_s = coverageFloor·coverage_s + injusticeFloor·injustice_s +
+    /// credit_s.fear read from the same constants the per-turn step uses,
+    /// and the opening injustice no lower than its memory floor (as the
+    /// bootstrap seeds it). The saturation is read at E_s rather than at the
+    /// decayed value the step applies it to, so at that floor the step's
+    /// fixed point sits 0.1–0.3 above E_s (32.2, 29.2, 28.3, 28.2, 29.2,
+    /// 36.3, 37.1). As injustice depreciates toward its memory floors the
+    /// level fear settles at falls with it (the periphery's to about 34.7 in
+    /// the long run, the others within 1 of E_s): §2.3's depreciating asset.
+    /// Derived rather than typed in, so a later coverage ruling keeps the
+    /// equilibria. Never negative: a floor above the equilibrium renews
+    /// nothing.
+    static func fearRenewal(coverage: [SegmentId: Double],
+                            creditTerms: [SegmentId: SocietyTermDelta] = [:]) -> [SegmentId: Double] {
+        var renewal: [SegmentId: Double] = [:]
+        for segment in SegmentId.allCases {
+            let key = segment.rawValue
+            let equilibrium = BalanceConfig.societyFearEquilibrium[key] ?? 30
+            let injustice = max(BalanceConfig.societyMemoryFloors[key] ?? 0,
+                                BalanceConfig.societyOpeningInjustice[key] ?? 0)
+            let floor = BalanceConfig.societyFearCoverageFloor * (coverage[segment] ?? 0)
+                + BalanceConfig.societyFearInjusticeFloor * injustice
+                + (creditTerms[segment]?.fear ?? 0)
+            let decay = BalanceConfig.societyFearDecay[key] ?? 0.06
+            let saturation = max(0.01, 1 - equilibrium / 100)
+            renewal[segment] = max(0, decay * (equilibrium - floor) / saturation)
+        }
+        return renewal
+    }
+
     /// Year 104, in `SegmentId.allCases` order (urbanMiddle, workers, rural,
     /// youth, entrepreneurs, retirees, periphery). Sources: §3.1 coverage and
     /// grid reach; §3.4 funnel stocks; §3.2 travel bans (0.5% × ban affinity
-    /// at mobility 2) and the inherited identity-3 and stage-1 shocks; §4.15
+    /// at mobility 2) and the inherited identity-3 and stage-1 shocks; §3.4's
+    /// fear renewal (`fearRenewal(coverage:)`: 1.48, 1.50, 1.49, 1.59, 1.48,
+    /// 1.38, 1.00 at this coverage); §4.15
     /// settings (deleteRate 0.60, IQ term −18.7, Sentiment Engine bias 13 ×
     /// platform exposure, credibility 55, underground shares); §5.12 lists and
     /// interception 30 where a first secretary is seated; §6 raids 5, pull 19.
     /// The restricted components sum to §2.12's totals.
     static let opening = SocietyInputs(
-        coverage: bySegment([53, 39, 22, 51, 42, 24, 65]),
+        coverage: openingCoverage,
         gridReach: bySegment([54, 50, 48, 53, 53, 50, 73]),
         disruption: bySegment([0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]),
         flaggedShare: bySegment([1.58, 0.83, 0.48, 0.53, 1.53, 0.23, 4.28]),
@@ -249,6 +295,7 @@ struct SocietyInputs {
         zoneBlackout: [],
         preemptBonus: [:],
         standingGrievanceShocks: bySegment([0, 0, 0.2, 0, 0, 0.2, 0.19]),
+        fearRenewal: fearRenewal(coverage: openingCoverage),
         securityStructureSplit: true,
         targetOffsets: Dictionary(uniqueKeysWithValues: SegmentId.allCases.map { ($0, SocietyTermDelta.zero) }),
         falsificationPressureMult: bySegment([1, 1, 1, 1, 1, 1, 1]),

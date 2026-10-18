@@ -217,24 +217,33 @@ class NPCWorldActionService {
         // Find pairs of NPCs who share a common enemy
         let activeNPCs = game.characters.filter { $0.isActive && !$0.isPatron }
 
+        // One pass over the relationships instead of three filters per pair
+        // (the pair loop was O(N²·R) through SwiftData getters): each holder's
+        // rivals as a set, and the first relationship from a holder to a
+        // target in array order, which is what the per-pair `first` found.
+        // Same pairs, same order, same answers; nothing here draws RNG.
+        var enemiesBySource: [String: Set<String>] = [:]
+        var firstRelation: [String: [String: NPCRelationship]] = [:]
+        for relation in game.npcRelationships {
+            if relation.isRival {
+                enemiesBySource[relation.sourceCharacterId, default: []].insert(relation.targetCharacterId)
+            }
+            if firstRelation[relation.sourceCharacterId]?[relation.targetCharacterId] == nil {
+                firstRelation[relation.sourceCharacterId, default: [:]][relation.targetCharacterId] = relation
+            }
+        }
+
         for npc1 in activeNPCs {
+            let npc1Enemies = enemiesBySource[npc1.templateId] ?? []
+            guard !npc1Enemies.isEmpty else { continue }
             for npc2 in activeNPCs where npc1.id != npc2.id {
                 // Check if they share a common enemy
-                let npc1Enemies = game.npcRelationships.filter {
-                    $0.sourceCharacterId == npc1.templateId && $0.isRival
-                }.map { $0.targetCharacterId }
-
-                let npc2Enemies = game.npcRelationships.filter {
-                    $0.sourceCharacterId == npc2.templateId && $0.isRival
-                }.map { $0.targetCharacterId }
-
-                let commonEnemies = Set(npc1Enemies).intersection(Set(npc2Enemies))
+                let npc2Enemies = enemiesBySource[npc2.templateId] ?? []
+                let commonEnemies = npc1Enemies.intersection(npc2Enemies)
 
                 if !commonEnemies.isEmpty {
                     // Check if they're not already allied
-                    let existingRelation = game.npcRelationships.first {
-                        $0.sourceCharacterId == npc1.templateId && $0.targetCharacterId == npc2.templateId
-                    }
+                    let existingRelation = firstRelation[npc1.templateId]?[npc2.templateId]
 
                     if existingRelation?.isAllied != true && (existingRelation?.disposition ?? 0) > 0 {
                         // Form alliance

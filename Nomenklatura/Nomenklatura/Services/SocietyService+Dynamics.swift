@@ -761,10 +761,13 @@ extension SocietyService {
 
     // MARK: - 5. Fear, injustice, restricted (§2.3)
 
-    /// Fear decays toward its floor (0.25·coverage + 0.1·injustice + terms),
-    /// injustice decays 1.5% a turn above its memory floor, restricted is the
-    /// sum of §3's, §5's and §2's components. §2's own lists faded at the
-    /// start of the step, before this turn's additions.
+    /// Fear decays toward its floor (0.25·coverage + 0.1·injustice + terms)
+    /// and §3.4's renewal (`inputs.fearRenewal`, §2.1's fearImpulse_s) and
+    /// the impulses flow back in, saturating as (1 − fear/100), so fear
+    /// settles near §2.3's equilibria rather than at the floor; injustice decays
+    /// 1.5% a turn above its memory floor, restricted is the sum of §3's,
+    /// §5's and §2's components. §2's own lists faded at the start of the
+    /// step, before this turn's additions.
     func updateFearInjusticeRestricted(_ state: inout SocietyState, inputs: SocietyInputs, game: Game) {
         let fearFlows = dynTakeFlows(.fear, from: &state)
         let injusticeFlows = dynTakeFlows(.injustice, from: &state)
@@ -775,10 +778,13 @@ extension SocietyService {
             let fearBefore = fields.fear
             let drifted = unrenewedFearAndInjustice(fields, segment: segment, state: state, inputs: inputs, turn: game.turnNumber)
 
-            // Fear: being watched, plus memory; impulses saturate.
-            // P2: + §3.4's fearImpulse_s once SocietyInputs carries the row
-            // (it has only standingGrievanceShocks); it saturates the same way.
-            let fearFlow = (fearFlows[segment] ?? 0) * (1 - drifted.fear / 100)
+            // Fear: being watched, plus memory; §2.3's
+            // fear += (fearImpulse_s(§3) + impulses)·(1 − fear/100). The
+            // renewal is §3.4's standing flow (frozen in P1; P2's funnel
+            // supplies it live), the impulses this turn's acts.
+            let saturation = 1 - drifted.fear / 100
+            let renewalFlow = (inputs.fearRenewal[segment] ?? 0) * saturation
+            let fearFlow = ((fearFlows[segment] ?? 0) + (inputs.fearRenewal[segment] ?? 0)) * saturation
             fields.fear = dynClamp(drifted.fear + fearFlow)
 
             // Injustice: a slow memory with a floor no relief goes below.
@@ -803,8 +809,10 @@ extension SocietyService {
                              text: "a quarter of the March under restriction; History's Judgment records it", game: game)
             }
 
-            // The impulses wrote their own lines; this names the drift.
-            let drift = drifted.fear - fearBefore
+            // The impulses wrote their own lines; this names the drift, the
+            // standing renewal included, so fear held at its equilibrium
+            // reads as no movement rather than as fading memory.
+            let drift = drifted.fear + renewalFlow - fearBefore
             if abs(drift) >= BalanceConfig.societyDriverFieldMinMove {
                 recordDriver(&state, field: .fear, segment: segment,
                              text: drift < 0 ? "the memory of repression fading" : "the sense of being watched",
@@ -815,10 +823,11 @@ extension SocietyService {
 
     /// One turn of §2.3's fear and injustice with no impulses: fear moves
     /// toward its floor, read from the injustice the turn starts with, then
-    /// injustice loses 1.5% above its memory floor. The step adds the
-    /// impulse flows on top; a projection (the Cascade lane's outlook, "8
-    /// turns in which no fear is renewed") calls it turn by turn, so the two
-    /// share one order and one set of tunables. Pure.
+    /// injustice loses 1.5% above its memory floor. The step adds §3.4's
+    /// renewal and the impulse flows on top; a projection (the Cascade
+    /// lane's outlook, "8 turns in which no fear is renewed") calls it turn
+    /// by turn without either, so the two share one order and one set of
+    /// tunables. Pure.
     func unrenewedFearAndInjustice(_ fields: SegmentState, segment: SegmentId, state: SocietyState,
                                    inputs: SocietyInputs, turn: Int) -> (fear: Double, injustice: Double) {
         let coverage = inputs.coverage[segment] ?? fields.coverage

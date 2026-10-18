@@ -75,6 +75,18 @@ final class SocietyServiceTests: XCTestCase {
         return 0.25 * coverage + 0.1 * fields.injustice + credit
     }
 
+    /// Where §2.3's fear settles for the current floor F: the fixed point of
+    /// one turn's decay toward F followed by §3.4's renewal r·(1 − fear/100)
+    /// on the decayed value (`SocietyInputs.fearRenewal`, frozen in P1):
+    /// x = (r + d·F·(1 − r/100)) / (d·(1 − r/100) + r/100). With r = 0 it is
+    /// the floor itself.
+    private func fearEquilibrium(_ fields: SegmentState, _ segment: SegmentId) -> Double {
+        let floor = fearFloor(fields, segment)
+        let r = inputs.fearRenewal[segment] ?? 0
+        let d = BalanceConfig.societyFearDecay[segment.rawValue] ?? 0.06
+        return (r + d * floor * (1 - r / 100)) / (d * (1 - r / 100) + r / 100)
+    }
+
     /// A national visible-repression impulse on every segment at unit weight.
     private func crackdown(_ intensity: Double) -> SocietyImpulse {
         SocietyImpulse(
@@ -165,8 +177,18 @@ final class SocietyServiceTests: XCTestCase {
 
     /// Six turns of a national crackdown (I 7.5 at unit gains, §2.7's heavy
     /// run) raise expressed support and lower real support against the same
-    /// seed left alone; once it stops, fear decays toward its floor (half-life
-    /// about 11 turns) and injustice never falls below an active memory floor.
+    /// seed left alone; once it stops, fear decays (half-life about 11
+    /// turns), never through its floor, and injustice never falls below an
+    /// active memory floor.
+    ///
+    /// Updated at the post-merge balance pass (2026-10-18): P1 now carries
+    /// §2.1's fearImpulse_s (`SocietyInputs.fearRenewal`), so with the
+    /// crackdown over fear settles at `fearEquilibrium` (the level the
+    /// renewal holds above the floor), not at the bare floor. The floor-
+    /// relative bounds are kept exactly as they were (excess over the floor
+    /// non-increasing within +0.05 a turn, ×0.9 after 20 turns, never below
+    /// floor − 0.5); the same two decay bounds are now also asserted on the
+    /// excess over that equilibrium, in addition.
     func testVisibleRepressionRaisesExpressedLowersRealFearDecaysInjusticeFloors() throws {
         let game = try freshGame(tag: "repressed")
         let control = try freshGame(tag: "control")
@@ -190,9 +212,13 @@ final class SocietyServiceTests: XCTestCase {
                                  "§2.10 case 2: visible repression must add \(segment.rawValue) injustice (passive \(passive[segment].injustice), repressed \(repressed[segment].injustice))")
         }
 
-        // The repression stops: fear decays toward the floor, never through it.
+        // The repression stops: fear decays, never through the floor, and
+        // toward the renewal's equilibrium above it.
         var excessBefore = Dictionary(uniqueKeysWithValues: SegmentId.allCases.map {
             ($0, repressed[$0].fear - fearFloor(repressed[$0], $0))
+        })
+        var aboveEquilibriumBefore = Dictionary(uniqueKeysWithValues: SegmentId.allCases.map {
+            ($0, repressed[$0].fear - fearEquilibrium(repressed[$0], $0))
         })
         for _ in 0..<20 {
             step(game)
@@ -200,10 +226,14 @@ final class SocietyServiceTests: XCTestCase {
             for segment in SegmentId.allCases {
                 let excess = now[segment].fear - fearFloor(now[segment], segment)
                 XCTAssertLessThanOrEqual(excess, (excessBefore[segment] ?? 0) + 0.05,
-                                         "§2.10 case 2: turn \(game.turnNumber) \(segment.rawValue) fear above its floor grew (\(excessBefore[segment] ?? 0) → \(excess)) with no new repression; fear must decay toward 0.25·coverage + 0.1·injustice")
+                                         "§2.10 case 2: turn \(game.turnNumber) \(segment.rawValue) fear above its floor grew (\(excessBefore[segment] ?? 0) → \(excess)) with no new repression; fear must decay toward 0.25·coverage + 0.1·injustice plus what §3.4's renewal holds above it")
+                let aboveEquilibrium = now[segment].fear - fearEquilibrium(now[segment], segment)
+                XCTAssertLessThanOrEqual(aboveEquilibrium, (aboveEquilibriumBefore[segment] ?? 0) + 0.05,
+                                         "§2.10 case 2: turn \(game.turnNumber) \(segment.rawValue) fear above its renewed equilibrium grew (\(aboveEquilibriumBefore[segment] ?? 0) → \(aboveEquilibrium)) with no new repression; fear must decay toward the level §3.4's renewal holds it at")
                 XCTAssertGreaterThanOrEqual(now[segment].fear, fearFloor(now[segment], segment) - 0.5,
                                             "§2.10 case 2: \(segment.rawValue) fear \(now[segment].fear) fell below its floor \(fearFloor(now[segment], segment))")
                 excessBefore[segment] = excess
+                aboveEquilibriumBefore[segment] = aboveEquilibrium
                 if let floor = Self.memoryFloors[segment], now.memoryFloorActive {
                     XCTAssertGreaterThanOrEqual(now[segment].injustice, floor - 0.01,
                                                 "§2.10 case 2: \(segment.rawValue) injustice \(now[segment].injustice) fell below its active memory floor \(floor) (the Year-99 file / the Removal of Year 35)")
@@ -216,6 +246,76 @@ final class SocietyServiceTests: XCTestCase {
             let excessAtStop = repressed[segment].fear - fearFloor(repressed[segment], segment)
             XCTAssertLessThan(excessNow, excessAtStop * 0.9,
                               "§2.10 case 2: \(segment.rawValue) fear above its floor barely decayed in 20 quiet turns (\(excessAtStop) → \(excessNow)); it halves in about 11")
+            let aboveNow = settled[segment].fear - fearEquilibrium(settled[segment], segment)
+            let aboveAtStop = repressed[segment].fear - fearEquilibrium(repressed[segment], segment)
+            XCTAssertLessThan(aboveNow, aboveAtStop * 0.9,
+                              "§2.10 case 2: \(segment.rawValue) fear above its renewed equilibrium barely decayed in 20 quiet turns (\(aboveAtStop) → \(aboveNow)); it halves in about 11")
+        }
+    }
+
+    /// §2.3's equilibria hold (32, 29, 28, 28, 29, 36, 37 in table order,
+    /// `societyFearEquilibrium`): with every input frozen at the opening and
+    /// no act sending a fear impulse, §3.4's standing renewal (`fearRenewal`,
+    /// §2.1's fearImpulse_s) keeps fear there instead of letting it sink to
+    /// the floor (about 15, 11, 6.5, 15, 11.5, 6.5, 21). Two readings:
+    ///
+    /// 1. Held. Fear seated at its equilibrium, with injustice held at the
+    ///    opening (the floor the renewal is derived from), stays within ±0.5
+    ///    of it every turn for 40 turns. The derivation reads the saturation
+    ///    at the equilibrium rather than at the decayed value, so the step's
+    ///    own fixed point sits 0.1–0.3 above it (32.2, 29.2, 28.3, 28.2,
+    ///    29.2, 36.3, 37.1); without the renewal fear would leave the band
+    ///    in the first turn.
+    /// 2. Over the horizon. From the real opening (fear above its
+    ///    equilibrium, injustice depreciating), after 40 society steps, §2.7's
+    ///    last passive checkpoint, each segment's fear is within ±1.5 of its
+    ///    equilibrium. This is not a long-run claim: as injustice reaches its
+    ///    memory floors the floor, and with it the level fear settles at,
+    ///    keeps falling (the periphery's to about 34.7 after some 200 turns,
+    ///    2.3 below its 37; every other segment ends within 1 of its own),
+    ///    which is §2.3's depreciating asset; at turn 40 the periphery is
+    ///    still coming down from its opening 50.
+    ///
+    /// Added at the post-merge balance pass (2026-10-18).
+    func testFrozenFearRenewalHoldsTheStatedEquilibria() throws {
+        for segment in SegmentId.allCases {
+            XCTAssertGreaterThan(inputs.fearRenewal[segment] ?? 0, 0,
+                                 "§2.1: SocietyInputs.opening must carry a positive \(segment.rawValue) fear renewal (fearImpulse_s); got \(inputs.fearRenewal[segment] ?? 0)")
+        }
+        func equilibrium(_ segment: SegmentId) -> Double {
+            BalanceConfig.societyFearEquilibrium[segment.rawValue] ?? 0
+        }
+
+        // 1. Held at the opening floor.
+        let held = try freshGame(tag: "fear_renewal_held")
+        var seated = truth(held)
+        let openingInjustice = Dictionary(uniqueKeysWithValues: SegmentId.allCases.map { ($0, seated[$0].injustice) })
+        for segment in SegmentId.allCases {
+            var fields = seated[segment]
+            fields.fear = equilibrium(segment)
+            seated[segment] = fields
+        }
+        society.save(seated, in: held)
+        for _ in 0..<40 {
+            step(held)
+            var now = truth(held)
+            for segment in SegmentId.allCases {
+                XCTAssertEqual(now[segment].fear, equilibrium(segment), accuracy: 0.5,
+                               "§2.3: turn \(held.turnNumber) \(segment.rawValue) fear \(now[segment].fear) left ±0.5 of its equilibrium \(equilibrium(segment)) with injustice held at the opening \(openingInjustice[segment] ?? 0); §3.4's renewal must hold it there (the bare floor is \(fearFloor(now[segment], segment)))")
+                var fields = now[segment]
+                fields.injustice = openingInjustice[segment] ?? fields.injustice
+                now[segment] = fields
+            }
+            society.save(now, in: held)
+        }
+
+        // 2. From the real opening, at §2.7's turn-40 checkpoint.
+        let game = try freshGame(tag: "fear_renewal")
+        step(game, turns: 40)
+        let settled = truth(game)
+        for segment in SegmentId.allCases {
+            XCTAssertEqual(settled[segment].fear, equilibrium(segment), accuracy: 1.5,
+                           "§2.3: after 40 frozen society steps \(segment.rawValue) fear is \(settled[segment].fear); §3.4's renewal must hold it within ±1.5 of its stated equilibrium \(equilibrium(segment)) over §2.7's 40-turn horizon (the bare floor is \(fearFloor(settled[segment], segment)))")
         }
     }
 

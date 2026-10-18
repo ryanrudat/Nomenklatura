@@ -61,11 +61,10 @@ extension SocietyService {
     /// place the drain is applied (the Cascade lane computes it with
     /// `stageDrain(_:)` and leaves it here).
     ///
-    /// Following §2.6's formula word for word, every suppressed incident
-    /// costs suppressedWeight·m/5, whatever its type: that includes the
-    /// withdrawals, capital flight and emigration the Incidents lane
-    /// resolves as suppressed because nobody saw them (a decision for the
-    /// user, p1-integration.md).
+    /// Only censored incidents carry the suppressed cost (the post-merge
+    /// balance ruling, 2026-10-18, p1-integration.md): an exit the censor
+    /// cannot reach that nobody saw (withdrawal, capital flight, emigration;
+    /// `isUnseenExit`) was never suppressed and costs nothing here.
     func applyStabilityChange(_ state: inout SocietyState, incidents: [SocietyIncident], game: Game) {
         var visibleImpact = 0.0
         var suppressedSize = 0.0
@@ -74,6 +73,8 @@ extension SocietyService {
             switch incident.outcome {
             case .visible:
                 visibleImpact += (BalanceConfig.societyIncidentTypes[incident.type.rawValue]?.stabilityImpact ?? 0) * perFive
+            case .suppressed where Self.isUnseenExit(incident):
+                continue
             case .suppressed:
                 suppressedSize += perFive
             case .preempted:

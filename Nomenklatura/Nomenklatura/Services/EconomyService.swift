@@ -1482,8 +1482,9 @@ class EconomyService {
 
     /// §2.8: an audit uncovers the region's hidden incidents — every
     /// suppressed incident still on record there that the regime did not
-    /// know of. Returns how many. Outside the society step, so it loads,
-    /// modifies and saves (§8.2.3); draws no RNG.
+    /// know of, except a type no instrument sees (withdrawal, §2.6), which
+    /// the books do not show either. Returns how many. Outside the society
+    /// step, so it loads, modifies and saves (§8.2.3); draws no RNG.
     private func revealHiddenIncidents(regionId: String, game: Game) -> Int {
         let society = SocietyService.shared
         var state = society.state(in: game)
@@ -1491,7 +1492,8 @@ class EconomyService {
         for index in state.incidents.indices
         where state.incidents[index].regionId == regionId
             && state.incidents[index].outcome == .suppressed
-            && !state.incidents[index].regimeKnows {
+            && !state.incidents[index].regimeKnows
+            && !SocietyService.incidentProfile(state.incidents[index].type).isUnobservable {
             state.incidents[index].regimeKnows = true
             revealed += 1
         }
@@ -2303,8 +2305,9 @@ class EconomyService {
             game.applyStat("gdpIndex", change: -1)
         }
 
-        // Count crisis regions
-        let crisisRegions = game.regions.filter { $0.status.severity >= 2 }.count
+        // Count crisis regions (a seceded one is gone, not in crisis; the
+        // same count as RegionSecessionService.processCascadeEffects).
+        let crisisRegions = game.regions.filter { $0.status != .seceded && $0.status.severity >= 2 }.count
         if crisisRegions >= BalanceConfig.widespreadCrisisRegionCount {
             // NOTE: Stability penalty for widespread regional crisis is handled by
             // RegionSecessionService.processCascadeEffects() to avoid double-penalizing.

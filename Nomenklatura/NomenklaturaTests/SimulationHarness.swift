@@ -298,6 +298,35 @@ enum BoardPlay {
     }
 }
 
+/// The Founders' Square card (§2.7) as a player reads it: its answers route
+/// to `society:square_<answer>:<zone>`.
+@MainActor
+enum SquareCard {
+    /// The card's answer for `action` (`square_force`, `square_hold`,
+    /// `square_concede`), nil when the card does not offer it.
+    static func answer(_ action: String, in options: [EventResponse]) -> EventResponse? {
+        options.first { option in
+            if case .society(let a, _)? = EventResponseRoute(responseId: option.id) { return a == action }
+            return false
+        }
+    }
+
+    /// Whether these are the Square's answers.
+    static func isSquare(_ options: [EventResponse]) -> Bool {
+        options.contains { option in
+            if case .society(let a, _)? = EventResponseRoute(responseId: option.id) { return a.hasPrefix("square_") }
+            return false
+        }
+    }
+
+    /// The Square action a response routes to, nil for any other response.
+    static func action(of response: EventResponse?) -> String? {
+        guard let response, case .society(let a, _)? = EventResponseRoute(responseId: response.id),
+              a.hasPrefix("square_") else { return nil }
+        return a
+    }
+}
+
 /// Chaotic but engaged: always signs something, spends everything, picks
 /// uniformly at random. A floor for "actively playing, however badly."
 @MainActor
@@ -602,6 +631,18 @@ struct GreedyStrategy: PlayerStrategy {
         // The plenum sustained you: sweep the anti-party group while you can.
         if let sweep = options.first(where: { $0.setsFlag == NomenklaturaService.sweepGroupFlag }) {
             return sweep
+        }
+        // Founders' Square (§2.7): Force at any odds, said here rather than
+        // left to the scorer below, which reached Force only by option
+        // order (every answer carries `effects: [:]`, so all three tie at 0
+        // and `max` keeps options[0]); the answer is unchanged. The card
+        // prints the odds (reading them is allowed, §8.4), and the runner
+        // records them for every Square answer in `SimulationResult.squareLog`.
+        // No concede threshold: as built, Concede and Hold cannot end an
+        // uprising (the balance plan's ruling C1), and "Concede below 60%"
+        // measured worse. Patronage answers through this delegate.
+        if SquareCard.isSquare(options), let force = SquareCard.answer("square_force", in: options) {
+            return force
         }
         // Otherwise: take the best-scoring response; dismiss when everything
         // on offer is punitive.
@@ -977,6 +1018,10 @@ struct SimulationResult {
     var curves: [String: [Int]] = [:]
     /// The Central Committee's story: plenums called, leaked, answered, voted.
     var boardLog: [String] = []
+    /// Every Founders' Square card answered (§2.7): "t<turn> <answer>
+    /// shown=<odds>%", the Force odds as the card printed them and the
+    /// answer taken (the strategy's, or the dismissal default).
+    var squareLog: [String] = []
     /// Per-turn AP, DP and Grid-point spending, bureau neglect penalties and
     /// control-step moves (one entry per turn played, the last one partial
     /// when the game ended before the pipeline ran).
@@ -1156,6 +1201,10 @@ final class SimulationRunner {
             // dismisses. Mirrors DeskView.handleDynamicEventDismissed minus
             // journal/position-offer bookkeeping the sim doesn't model.
             while let event = game.popNextDynamicEvent() {
+                // The Square prints its Force odds; record them as shown,
+                // before the answer rolls against them. Reads, draws nothing.
+                let shownSquareOdds = SquareCard.isSquare(event.responseOptions ?? [])
+                    ? SocietyService.shared.shownSquareForceOdds(game: game) : nil
                 let chosen = strategy.respondToDynamicEvent(event, game: game, rng: &strategyRNG)
                 var response = chosen
                 var viaDefault = false
@@ -1169,9 +1218,14 @@ final class SimulationRunner {
                     response = DynamicEventResponseService.shared.applyDefaultResponse(for: event, game: game)
                     viaDefault = response != nil
                 }
+                if let shownSquareOdds {
+                    let answer = SquareCard.action(of: response) ?? "dismissed"
+                    result.squareLog.append("t\(game.turnNumber) \(answer)\(viaDefault ? " (default)" : "") shown=\(shownSquareOdds)%")
+                }
                 if trace {
                     if let response {
-                        print("TRACE t\(game.turnNumber) event: \(event.title) -> \(response.id)\(viaDefault ? " (default)" : "") effects=\(response.effects)")
+                        let odds = shownSquareOdds.map { " shownForceOdds=\($0)%" } ?? ""
+                        print("TRACE t\(game.turnNumber) event: \(event.title) -> \(response.id)\(viaDefault ? " (default)" : "")\(odds) effects=\(response.effects)")
                     } else {
                         print("TRACE t\(game.turnNumber) event: \(event.title) -> dismissed")
                     }

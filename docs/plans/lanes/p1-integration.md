@@ -265,7 +265,8 @@ What the Incidents lane changed in its own files (`Services/SocietyService+Incid
      pent +0.5·m, a local spark, the 0.1·m/5 stability term and a regimeKnows roll. That sits
      uneasily with "no instrument sees it". Fixing it needs either a fourth `IncidentOutcome` (Society.swift,
      plus the Cascade and Ledgers readers) or forcing pVisible to 0 for withdrawal. §2.6's 0.85
-     visible a turn includes these types under the generic rule.
+     visible a turn includes these types under the generic rule. *Superseded 2026-10-18: ruled and
+     built in "Post-merge balance" below.*
    - Coverage column: `SocietyInputs.opening` (53/39/22/51/42/24/65) gives about 0.39 preemptions
      a turn. §2.12's column (32/27/22/33/24/25/45) gives the design's 0.28.
    - R7: the pent release and the anniversary threshold shift are also gated to turns >
@@ -366,7 +367,8 @@ What the Ledgers lane changed in its own files (`Services/SocietyService+Ledgers
    Σ mix·(expressed − 0.5·dev) with the stored dev. Then the regional report's truth and
    `popularLoyalty` read the same figure.
 
-6. **Decision for the user (no change made; §2.6 is kept literally).** Every suppressed incident
+6. **Decision for the user (no change made; §2.6 is kept literally).** *Superseded 2026-10-18:
+   unseen exits no longer cost stability; see "Post-merge balance" below.* Every suppressed incident
    costs 0.1·m/5 stability. That includes withdrawal (visibility 0, impact 0), capital flight and
    emigration, which the Incidents lane resolves as suppressed because nobody saw them. If the ruling is
    that only censored incidents cost stability, the one-line change in `applyStabilityChange` is
@@ -967,7 +969,8 @@ What the Cascade lane changed in its own files (`Services/SocietyService+Cascade
      is displaced by the regime's own error in national real support. Fear and organization fall
      back to the truth until the turn-4 assessment. Instruments' request to Bootstrap (an inherited
      Data Administration assessment dated turn 0) would remove that last truth fallback.
-   - **The anniversary protest stays `.visible`** with `regimeKnows` true (§2.7: "a roll … brings a
+   - *Superseded 2026-10-18 (see "Post-merge balance" below): the protest now takes §2.6's
+     preemption and visibility rolls.* **The anniversary protest stays `.visible`** with `regimeKnows` true (§2.7: "a roll … brings a
      youth protest"). It skips pCatch. The Incidents lane marks it `.suppressed` under a capital
      blackout.
    - **`societyAnniversaryQuietTurns` and `societySquareForceGarrisonReliance` keep their names**, as
@@ -1353,9 +1356,10 @@ rule 1 covers both), 2, 4; Cascade 2b, 5's odds helper; Removals 2
 
 ### Rulings taken as built (for sign-off)
 
-- Types the censor cannot reach (withdrawal, capital flight, emigration) keep
+- ~~Types the censor cannot reach (withdrawal, capital flight, emigration) keep
   §2.6's generic outcome rule, and an unseen one costs 0.1·m/5 stability
-  (Incidents 5a, Ledgers 6): §2.6 literal.
+  (Incidents 5a, Ledgers 6): §2.6 literal.~~ Superseded 2026-10-18: see
+  "Post-merge balance" below.
 - Coverage comes from `SocietyInputs.opening` (38.75), not §2.12's column
   (the P1 ruling); the opening's preemption rate is the inputs' 0.39 a turn.
 - R7's quiet-turn gate also covers the pent release (§4.9).
@@ -1510,3 +1514,7 @@ the economy's opening macro is not its steady state (unemployment 5 → 0 and
 inflation 5 → 0 within five turns, GDP +12 by turn 6), and the society now
 reads it. DoNothing still dies on the elite and board side. For the economy
 owner, with the growth-index item above.
+
+## Post-merge balance (2026-10-18)
+
+Batch 1 of the post-merge balance plan: fear is renewed each turn by a frozen `SocietyInputs.fearRenewal` (§2.1's fearImpulse_s, derived from the new `societyFearEquilibrium` so §2.3's 32/29/28/28/29/36/37 hold at the opening floor (to within 0.3; the periphery settles lower, about 34.7, once its injustice reaches its memory floor), the outlook still unrenewed, and the target-4 fear-debt pin switched on) (fix 1); exits the censor cannot reach (withdrawal, capital flight, emigration) are never treated as censored, and withdrawal is never visible nor known to the regime, which settles the exit ruling left open above (Incidents 5a, Ledgers 6) (fix 2); the anniversary protest takes §2.6's preemption and visibility rolls (fix 3); seceded regions no longer count as in crisis or rebelling (fix 5); Greedy and Patronage answer the Square with an explicit Force while the runner logs the shown odds (fix 8); and `checkAllianceFormation` builds its rival sets once instead of per pair (fix D) — while fixes 4, 6 and 7 and the Concede/Hold ruling (plan C1) are deferred.

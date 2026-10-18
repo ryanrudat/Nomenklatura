@@ -36,6 +36,19 @@ extension BalanceConfig {
         var stabilityImpact: Double
         /// The crisis card a large visible incident raises; nil for none.
         var card: String?
+
+        /// An exit the censor cannot reach (censor reach "—" in §2.6's
+        /// table: withdrawal, capital flight, emigration). One nobody saw
+        /// is unseen, not censored: it keeps its per-type effects but takes
+        /// none of the Suppressed row (no cell grievance, no credibility
+        /// cost, no pent stock, no local spark, no stability cost).
+        var isUncensorable: Bool { censorReach == 0 }
+
+        /// A type no instrument sees (base visibility 0 in §2.6's table:
+        /// withdrawal; "it lowers effort and sector morale, and no
+        /// instrument sees it"). Never visible, and the regime never learns
+        /// of one: no report line, no street-feed entry, no audit find.
+        var isUnobservable: Bool { visibility == 0 }
     }
 
     /// Keyed by `IncidentType.rawValue`.

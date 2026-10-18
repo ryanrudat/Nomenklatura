@@ -48,7 +48,8 @@
 //
 //  RNG: `rollAnniversaryProtest` (one draw an anniversary turn, inside the
 //  step: the Incidents lane's `drawIncidents` calls it right after the cell
-//  draws) and the Force roll (one draw, outside the step) thread
+//  draws, and draws the fired protest's catch and visibility rolls itself)
+//  and the Force roll (one draw, outside the step) thread
 //  `var rng = game.rng … game.rng = rng` themselves. Nothing else here
 //  draws; the round itself draws nothing.
 //
@@ -215,10 +216,11 @@ extension SocietyService {
         let sigma = surpriseFactor(state)
 
         // Sparks: visible incidents anywhere, suppressed ones in their own
-        // region; none from a zone under a connectivity suspension (§2.4),
-        // none under the curfew. The Year 99 anniversary protest arrives
-        // among the incidents: the Incidents lane's `drawIncidents` draws
-        // `rollAnniversaryProtest` (the one draw a turn) and returns it.
+        // region (not an unseen exit, which nobody censored); none from a
+        // zone under a connectivity suspension (§2.4), none under the
+        // curfew. The Year 99 anniversary protest arrives among the
+        // incidents: the Incidents lane's `drawIncidents` draws
+        // `rollAnniversaryProtest` and its outcome rolls and returns it.
         var sparks: [CascadeSpark] = []
         if !holdActive {
             for incident in incidents where !inputs.zoneBlackout.contains(incident.regionId) {
@@ -228,6 +230,9 @@ extension SocietyService {
                     sparks.append(CascadeSpark(regionId: incident.regionId, segment: segment,
                                                magnitude: Double(incident.magnitude), visible: true,
                                                undamped: incident.id.hasPrefix(Self.pentReleaseIdPrefix)))
+                case .suppressed where Self.isUnseenExit(incident):
+                    // An exit nobody saw was never censored: no local spark.
+                    continue
                 case .suppressed:
                     sparks.append(CascadeSpark(regionId: incident.regionId, segment: segment,
                                                magnitude: Double(incident.magnitude), visible: false,
@@ -859,9 +864,11 @@ extension SocietyService {
     /// protest in the capital of magnitude round(5 + 4u), with u the draw
     /// rescaled inside the firing band, so one draw serves both. Its one
     /// caller is the Incidents lane's `drawIncidents`, right after the cell
-    /// draws, which returns the protest among the turn's incidents (so it
-    /// reaches the feed, the stability change, the cards and this lane's
-    /// round as a spark). Marks the turn as rolled: a second call in the same
+    /// draws, which settles its outcome with §2.6's preemption and
+    /// visibility rolls (it is returned here as Visible) and returns it
+    /// among the turn's incidents (so it reaches the feed, the stability
+    /// change, the cards and this lane's round as a spark, or as quiet
+    /// preemption when caught). Marks the turn as rolled: a second call in the same
     /// turn draws nothing and returns nil.
     func rollAnniversaryProtest(game: Game) -> SocietyIncident? {
         let turn = game.turnNumber

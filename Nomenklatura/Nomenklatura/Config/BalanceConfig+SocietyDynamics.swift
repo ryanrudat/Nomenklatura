@@ -279,6 +279,16 @@ extension BalanceConfig {
     static var societyFearInjusticeFloor: Double = 0.1
     /// Below its floor fear closes 1/divisor of the gap a turn.
     static var societyFearRiseDivisor: Double = 4
+    /// §2.3's fear equilibrium under §4's settings ("32, 29, 28, 28, 29, 36,
+    /// 37 in table order"): the level the standing apparatus's renewal
+    /// (`SocietyInputs.fearRenewal`, §2.1's fearImpulse_s) holds fear at
+    /// against its decay at the opening floor (to within 0.3).
+    /// `SocietyInputs.fearRenewal(coverage:creditTerms:)` derives the frozen
+    /// renewal from it and the floor constants above. (shared)
+    static var societyFearEquilibrium: [String: Double] = [
+        "urbanMiddle": 32, "workers": 29, "rural": 28, "youth": 28,
+        "entrepreneurs": 29, "retirees": 36, "periphery": 37,
+    ]
     /// Injustice loses this share a turn above its memory floor.
     static var societyInjusticeDecay: Double = 0.015
     /// Every memory floor while `memoryFloorActive`: the Year-99 file

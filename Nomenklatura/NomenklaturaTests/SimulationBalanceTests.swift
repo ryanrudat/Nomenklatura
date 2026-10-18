@@ -104,9 +104,17 @@ final class SimulationBalanceTests: XCTestCase {
     /// Measured at 860ee3e (P0 merged, society stubbed): 30, 31, 15, 16, 12,
     /// 19 (median 17.5); turn-12 outlook − risk 14 on every seed, the
     /// skeleton's stored opening figures.
-    /// True once §3's flag funnel renews fear each turn (P2). Target 4's
-    /// turn-12 fear-debt pin depends on it.
-    static let surveillanceRenewsFear = false
+    /// True: fear is renewed each turn. Target 4's turn-12 fear-debt pin
+    /// depends on it. Since the post-merge balance pass (2026-10-18) P1
+    /// ships §2.1's fearImpulse_s as `SocietyInputs.fearRenewal`, frozen at
+    /// the flow that holds §2.3's equilibria (32, 29, 28, 28, 29, 36, 37)
+    /// at the opening floor;
+    /// P2's flag funnel replaces the frozen row with its live output. The
+    /// outlook still projects with no renewal (§2.7), so the debt is the
+    /// renewed fear the outlook takes away. Measured with the renewal in
+    /// the investigators' snapshot: turn-12 outlook − risk 11.25–12.5 on
+    /// all six passive seeds (without it, about 5).
+    static let surveillanceRenewsFear = true
 
     func testPassiveCollapseBaseline() async throws {
         let seeds: [UInt64] = [42, 99, 1, 2, 3, 4]
@@ -162,12 +170,11 @@ final class SimulationBalanceTests: XCTestCase {
             let medianGap = gaps.count % 2 == 0
                 ? (gaps[gaps.count / 2 - 1] + gaps[gaps.count / 2]) / 2
                 : gaps[gaps.count / 2]
-            // The debt measures fear that is not renewed. In P1 nothing renews
-            // fear under passive play (§3's flag funnel and its fearImpulse_s
-            // row arrive with P2), so the opening debt simply decays: 13.75 at
-            // the seed, about 5 by turn 12. The pin moves to P2, when the
-            // funnel's fear renewal is live; until then the figure is printed.
-            // P1 measured (171f4bc): median 5.0 at turn 12.
+            // The debt measures fear that is not renewed: the outlook drops
+            // §3.4's renewal (`SocietyInputs.fearRenewal`), the step keeps
+            // it. Before the renewal row (171f4bc) nothing renewed fear
+            // under passive play and the opening debt simply decayed, 13.75
+            // at the seed to a median 5.0 at turn 12.
             if Self.surveillanceRenewsFear {
                 XCTAssertGreaterThanOrEqual(
                     medianGap, 10,

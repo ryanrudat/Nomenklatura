@@ -182,9 +182,12 @@ class RegionSecessionService {
 
     /// Process how instability in one region affects others
     private func processCascadeEffects(game: Game) {
-        // Count regions in crisis or worse
-        let crisisRegions = game.regions.filter { $0.status.severity >= 2 }
-        let rebellingRegions = game.regions.filter { $0.status.severity >= 3 }
+        // Count regions in crisis or worse. A seceded region (severity 5) is
+        // no longer part of the country: its one effect on the rest is the
+        // one-time secession cascade below, so it counts toward neither the
+        // widespread-crisis drain nor rebellion contagion.
+        let crisisRegions = game.regions.filter { $0.status != .seceded && $0.status.severity >= 2 }
+        let rebellingRegions = game.regions.filter { $0.status != .seceded && $0.status.severity >= 3 }
 
         // Widespread crisis affects national stability
         // NOTE: This is the sole stability penalty for 3+ crisis regions.

@@ -15,7 +15,9 @@
 //  The equilibria are §2.3's formulas with their per-turn drift removed, so
 //  the segment fields seeded here are the fixed point the Dynamics lane's
 //  step holds with the inputs frozen, given the inherited fear and
-//  injustice (which then depreciate toward their floors, as §2.3 intends).
+//  injustice (which then depreciate: fear toward §2.3's equilibria, which
+//  §3.4's renewal holds above the floor, injustice toward its memory floor,
+//  as §2.3 intends).
 //  §4's offsets, multipliers and organization rate, §3's disruption and
 //  standing flows and §5's terms are read from `SocietyInputs` and never
 //  recomputed (rulings R3, R4); credibility is §4's and is not stored (R1).
