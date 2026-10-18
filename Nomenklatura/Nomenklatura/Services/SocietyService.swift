@@ -36,7 +36,9 @@ import Foundation
 @MainActor
 final class SocietyService {
     static let shared = SocietyService()
-    private init() {}
+    private init() {
+        LeverOwnerRegistry.register(prefix: "society") { item, passed, game in SocietyService.shared.resolveAgendaItem(item, passed: passed, game: game) }
+    }
 
     static let stateKey = "society_state"
 
