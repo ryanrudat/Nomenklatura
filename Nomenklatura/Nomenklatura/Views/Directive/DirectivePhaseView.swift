@@ -10,6 +10,8 @@
 //  `TurnCoordinator.executeDirective`, the only place a directive point is
 //  spent (design §10.1, rulings R17 and R21). Drafts written on the portals
 //  appear in the DRAFTS block above the bureau list and are signed here.
+//  Agency orders drafted on the Grid appear in the GRID ORDERS block above
+//  them and are signed through GridOrderService (design §7.1.7).
 //
 
 import SwiftUI
@@ -91,6 +93,10 @@ struct DirectivePhaseView: View {
                         let cardsByBureau = Dictionary(uniqueKeysWithValues: bureaus.map { bureau in
                             (bureau, BureauTask.directiveTasks(for: bureau, game: game))
                         })
+
+                        // Agency orders drafted on the Grid, signed here with
+                        // the Grid's points first (design §7.1.7).
+                        GridOrdersBlock(game: game)
 
                         // Drafts written on the portals, waiting for a signature
                         let drafts = DirectiveDraftStore.drafts(in: game)

@@ -330,6 +330,10 @@ final class TurnCoordinator {
         // Regenerate +1/turn capped at 2. Stockpile by skipping, but spend both
         // and you only have 1 next turn — forces real prioritization between bureaus.
         game.directivePoints = min(game.directivePoints + BalanceConfig.directivePointRegenPerTurn, BalanceConfig.maxDirectivePoints)
+        // The Grid's earmarked points (design §7.1.7 "The budget"): +1 to a
+        // cap of 2, spent by Grid orders before the general pool. Bureau
+        // directives cannot use them.
+        GridOrderService.shared.regenerateGridPoints(game: game)
         game.phase = GamePhase.directive.rawValue
         return .enteredDirective
     }
@@ -370,6 +374,8 @@ final class TurnCoordinator {
 
         // Unsigned directive drafts do not carry over (ruling R17).
         DirectiveDraftStore.clear(game: game)
+        // Nor do unsigned Grid orders (design §7.1.7 "Why drafts").
+        GridOrderService.shared.clear(game: game)
 
         // Advance turn
         game.phase = GamePhase.briefing.rawValue

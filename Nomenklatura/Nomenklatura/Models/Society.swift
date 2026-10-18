@@ -353,8 +353,9 @@ struct SocietyState: Codable, Equatable {
 // MARK: - Moves (§2.9, §2.10)
 
 /// A society lever as the Grid and the harness play it, through
-/// `SocietyService.apply(_:game:)`.
-enum SocietyMove: Equatable {
+/// `SocietyService.apply(_:game:)`. Codable so a drafted Grid order can
+/// carry it as JSON in `game.variables["grid_orders"]` (§7.1.7).
+enum SocietyMove: Equatable, Codable {
     case welfare(Int)
     case benefit(SegmentId)
     case survey
