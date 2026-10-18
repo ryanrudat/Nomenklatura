@@ -280,7 +280,7 @@ final class GoalDrivenAgencyService {
         case .negotiateTreaty:
             return generateTreatyNegotiationEvent(character: character, goal: goal, game: game, using: &rng)
 
-        // Security Goals (CCDI/MSS)
+        // Security Goals (discipline / state security)
         case .investigateCorruption:
             return generateInvestigateCorruptionEvent(character: character, goal: goal, game: game, using: &rng)
         case .expandSurveillance:
@@ -1634,7 +1634,7 @@ final class GoalDrivenAgencyService {
         )
     }
 
-    // MARK: - Security Goal Events (CCDI/MSS)
+    // MARK: - Security Goal Events (discipline / state security)
 
     private func generateInvestigateCorruptionEvent(character: GameCharacter, goal: NPCGoal, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
         // Security NPC investigating corruption - find a corrupt target
@@ -1932,7 +1932,7 @@ final class GoalDrivenAgencyService {
     }
 
     private func generateHuntForeignSpiesEvent(character: GameCharacter, goal: NPCGoal, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
-        // MSS counter-intelligence - looking for spies
+        // Counter-intelligence - looking for spies
         let potentialSpies = game.characters.filter { other in
             other.isActive && other.foreignAgentStatus.isForeignAgent
         }
@@ -2027,7 +2027,7 @@ final class GoalDrivenAgencyService {
 
     private func generateExceedQuotaEvent(character: GameCharacter, goal: NPCGoal, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
         // Pacesetter-style overachievement
-        let success = Int.random(in: 0...100, using: &rng) < BalanceConfig.stakhanoviteSuccessChancePercent
+        let success = Int.random(in: 0...100, using: &rng) < BalanceConfig.pacesetterSuccessChancePercent
 
         guard success else { return nil }
 
@@ -2404,7 +2404,7 @@ final class GoalDrivenAgencyService {
             eventType: .characterMessage,
             priority: .elevated,
             title: "Military Reform Proposal",
-            briefText: "\(character.name) has drafted a proposal to restructure the military's political work system, similar to recent PLA reforms. The changes would consolidate commissar authority but face resistance from traditionalists.",
+            briefText: "\(character.name) has drafted a proposal to restructure the military's political work system along the lines of the Army Political Department's recent reforms. The changes would consolidate the political officers' authority but face resistance from traditionalists.",
             initiatingCharacterId: character.id,
             initiatingCharacterName: character.name,
             turnGenerated: game.turnNumber,
@@ -2804,7 +2804,7 @@ final class GoalDrivenAgencyService {
             return .goalPursuit
         case .proposeForeignPolicy:
             return .policyProposal
-        // Security goals (CCDI/MSS)
+        // Security goals (discipline / state security)
         case .investigateCorruption, .expandSurveillance, .conductPurge,
              .protectRegime, .huntForeignSpies:
             return .goalPursuit

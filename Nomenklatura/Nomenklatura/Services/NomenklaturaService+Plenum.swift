@@ -483,7 +483,7 @@ extension NomenklaturaService {
                     pipeline.updateStage(for: target.id, stage: .investigation,
                                          evidenceLevel: BalanceConfig.plenumCensureEvidence, in: game)
                 }
-                narrative += " \(target.name) is censured for conduct unbecoming a member of the Party. The Party Control Commission opens a file."
+                narrative += " \(target.name) is censured for conduct unbecoming a member of the Party. The Central Discipline Commission opens a file."
             }
 
         default:

@@ -496,7 +496,7 @@ class EconomyService {
     }
 
     private func calculateForeignAid(game: Game) -> Int {
-        // Aid from socialist allies (USSR, Germany)
+        // Aid from fraternal allies
         var aid = 0
 
         for country in game.foreignCountries {
@@ -2510,7 +2510,7 @@ class EconomyService {
 
         // Economic powerhouse countries affect global conditions
         if country.economicPower >= 80 {
-            // Soviet Union or major power economic shifts affect us
+            // Superpower or major-power economic shifts affect us
             if country.hasEconomicCrisis {
                 game.applyStat("stability", change: -2)  // Global uncertainty
             }
@@ -2666,14 +2666,10 @@ class EconomyService {
         }
     }
 
-    // MARK: - Per-Sector Budget Effects
+    // MARK: - Foreign loans (removed)
 
-    /// Apply investment and production changes based on sector budget allocations
-    // MARK: - Foreign Loan Processing (removed 2026-06)
-
-    // Foreign-loan processing (processLoanPayments / takeLoan / availableLoanSources /
-    // lenderRelationship) was removed in the 2026-06 economy simplification and the
-    // `LoanSource` catalog was deleted in Year 104 (design §10.4.5): it was never
-    // Codable and nothing read it. `Game.foreignLoansData` and `ForeignLoan` stay for
-    // the stored schema. Crisis borrowing lives on the Crisis Panel only.
+    // EconomyService no longer processes foreign loans, and the `LoanSource`
+    // lender catalog is gone (design §10.4.5). `ForeignLoan` and
+    // `Game.foreignLoansData` stay only for the stored schema; crisis borrowing
+    // lives on the Crisis Panel.
 }

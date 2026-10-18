@@ -2,7 +2,7 @@
 //  EconomicActionService.swift
 //  Nomenklatura
 //
-//  Service for executing economic planning actions following Soviet Gosplan structure.
+//  Service for executing economic planning actions following the Central Plan Office structure.
 //  Handles quota setting, resource allocation and industrial projects. Since Year
 //  104 (design §10.4) it is also the bureau's BureauActionOwner: one price (AP,
 //  executed at once), one chance on every surface, the Committee route for

@@ -1125,7 +1125,7 @@ final class SimulationRunner {
             generateCodexWelcome: false,
             rngSeed: seed
         )
-        let ladder = CampaignLoader.shared.getColdWarCampaign().ladder
+        let ladder = CampaignLoader.shared.currentCampaign().ladder
         setup?(game)
 
         defer {

@@ -3,12 +3,12 @@
 //  Nomenklatura
 //
 //  State Security Commission Bureau (State Security) Portal - hub for security operations
-//  Modeled on CCP's Central Commission for Discipline Inspection (CCDI)
+//  Modeled on the Central Discipline Commission
 //
 //  Four sections:
 //  - Operations: Active investigations and case management
 //  - Intelligence: Position-gated security briefings
-//  - Detention: Shuanggui management and interrogation
+//  - Detention: Special Measures detention and interrogation
 //  - Actions: Execute security actions based on position
 //
 

@@ -242,7 +242,7 @@ class SecurityBriefingService {
                 relatedCharacterId: spy.id.uuidString,
                 relatedCharacterName: spy.name,
                 headline: "Counter-Intel: Suspicious activity detected",
-                summary: "MSS has identified unusual patterns in communications and behavior of certain officials.",
+                summary: "State Security has identified unusual patterns in communications and behavior of certain officials.",
                 fullDetails: "Counter-intelligence has flagged potential foreign intelligence activity within the apparatus. Details restricted to Director level.",
                 rawIntelligence: "COUNTERINTEL ALERT: Subject \(spy.name) (Pos \(spy.positionIndex ?? 0)) displays patterns consistent with foreign asset. Track: \(spy.positionTrack ?? "unknown"). Faction: \(spy.factionId ?? "none"). Goals analysis indicates hostile intent. Recommend: Intensive surveillance, possible extraction for questioning.",
                 isUrgent: true,

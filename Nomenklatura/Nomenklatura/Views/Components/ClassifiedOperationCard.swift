@@ -620,7 +620,7 @@ struct OperationFlowLayout: Layout {
             operation: ClassifiedOperation(
                 decisionNumber: "#1147",
                 ministry: "MINISTRY OF DEFENSE",
-                operationName: "IRON CURTAIN",
+                operationName: "IRON SHUTTER",
                 imageRef: "MIL_OPS_047.12",
                 briefingText: "Border tensions with the Meridian Republic have reached critical levels. Deploying additional troops to the northern frontier will demonstrate resolve but may escalate the conflict.",
                 projectedOutcomes: [

@@ -85,7 +85,7 @@ private struct TeletypeCycleWidthKey: PreferenceKey {
             "DOC SSC-104-Q1-0211",
             "CLASSIFICATION: SECRET",
             "BUREAU OF STATE SECURITY",
-            "ORIGIN: PETRENKO/K"
+            "ORIGIN: VALESK/E"
         ])
     }
     .padding(40)

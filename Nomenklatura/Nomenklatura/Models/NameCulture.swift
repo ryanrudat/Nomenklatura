@@ -115,8 +115,10 @@ enum NameCulture: String, Codable, CaseIterable {
         ["orra", "ell", "ine"].contains { surname.hasSuffix($0) }
     }
 
+    /// Every stem + suffix must stay clear of the setting denylist (an earlier
+    /// stem composed a real surname), so the generated pools stay fictional.
     static let republicStems: [String] = [
-        "Brenn", "Morv", "Kad", "Stenn", "Polv", "Kir", "Corv", "Marv", "Sulv", "Kolv", "Val", "Edr",
+        "Brenn", "Morv", "Kadd", "Stenn", "Polv", "Kir", "Corv", "Marv", "Sulv", "Kolv", "Val", "Edr",
         "Strell", "Ren", "Marr", "Grav", "Rob", "Larr", "Sant", "Kamm", "Kov", "Karp", "Tol", "Er",
         "Fess", "Bell", "Orv", "Span", "Sher", "Arm", "Linv", "Bod", "Petr", "Walv", "Sutt", "Zorv",
         "Ned", "Halv", "Ostr", "Telv", "Venn", "Dorr", "Kest", "Tavr", "Selm", "Brek", "Stavr", "Morr",

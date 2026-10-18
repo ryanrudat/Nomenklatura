@@ -658,7 +658,7 @@ final class StandingCommitteeMeetingService {
         // The player's weight, as resolveVote counts it.
         var playerVoteWeight = 0
         if committee.playerIsOnCommittee {
-            let leadershipConfig = CampaignLoader.shared.getColdWarCampaign().leadershipConfig ?? LeadershipConfig()
+            let leadershipConfig = CampaignLoader.shared.currentCampaign().leadershipConfig ?? LeadershipConfig()
             playerVoteWeight = max(max(1, leadershipConfig.gsVoteWeight), game.chairmanshipTier.voteWeight)
         }
 

@@ -606,9 +606,9 @@ class PolicyService {
             game.applyStat("stability", change: 3)  // Ideological fervor
 
         case "nationalist_focus":
-            // Mixed effects - USSR concerned, others neutral
-            if let sovietUnion = game.foreignCountries.first(where: { $0.countryId == "soviet_union" }) {
-                sovietUnion.modifyRelationship(by: -10)
+            // Mixed effects - the border rival (Korvath) is concerned, others neutral
+            if let rival = game.foreignCountries.first(where: { $0.countryId == WorldCast.borderRivalId }) {
+                rival.modifyRelationship(by: -10)
             }
             game.applyStat("popularSupport", change: 5)  // Patriotic appeal
 

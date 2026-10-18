@@ -13,7 +13,7 @@ import Foundation
 enum EconomicSystemType: String, Codable, CaseIterable {
     case commandEconomy       // Full central planning (classic Zimograd model)
     case marketSocialism      // State ownership with market mechanisms (CCP-style)
-    case mixedEconomy         // State intervention with private sector (European model)
+    case mixedEconomy         // State intervention with private sector (social-market model)
     case freeMarket           // Minimal state intervention (Anglo-Concord capitalism)
     case cronyCapitalism      // State-favored oligarchs (authoritarian capitalism)
 

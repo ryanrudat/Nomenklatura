@@ -10,24 +10,20 @@
 //  Components (chips and advanced parts, the Year 104 setting's "steel") fold
 //  the old heavy materials; Grain folds the old food consumables.
 //
-//  The `steel` case name is kept as the logic key the engine switches on; its
-//  raw value and every display string read "components". New code may use the
-//  `components` alias.
+//  The case is `components` (raw value "components"); the old `steel` logic
+//  key and its alias are gone.
 //
 
 import Foundation
 
 enum StrategicResource: String, Codable, CaseIterable, Hashable {
-    case steel = "components"   // chips and advanced parts (Advanced Manufacturing / Mining)
+    case components             // chips and advanced parts (Advanced Manufacturing / Mining)
     case grain                  // food feeder (Agriculture)
     case energy                 // coal + gas + power (Energy sector + regions)
 
-    /// The components resource, by its Year 104 name.
-    static let components: StrategicResource = .steel
-
     var category: ResourceCategory {
         switch self {
-        case .steel:  return .heavyMaterial
+        case .components: return .heavyMaterial
         case .grain:  return .consumable
         case .energy: return .energy
         }
@@ -35,7 +31,7 @@ enum StrategicResource: String, Codable, CaseIterable, Hashable {
 
     var displayName: String {
         switch self {
-        case .steel:  return "Components"
+        case .components: return "Components"
         case .grain:  return "Grain"
         case .energy: return "Energy"
         }
@@ -44,7 +40,7 @@ enum StrategicResource: String, Codable, CaseIterable, Hashable {
     /// SF Symbol for at-a-glance icon.
     var iconName: String {
         switch self {
-        case .steel:  return "cpu"
+        case .components: return "cpu"
         case .grain:  return "leaf.fill"
         case .energy: return "bolt.fill"
         }
@@ -58,7 +54,7 @@ enum StrategicResource: String, Codable, CaseIterable, Hashable {
     /// Components are a processed/manufactured good; grain and energy are extracted.
     var isRaw: Bool {
         switch self {
-        case .steel:  return false
+        case .components: return false
         default:      return true
         }
     }

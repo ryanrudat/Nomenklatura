@@ -48,7 +48,6 @@ final class CalendarTests: XCTestCase {
         XCTAssertEqual(RevolutionaryCalendar.formatTurnFull(1), "First Quarter, Year 104")
         XCTAssertEqual(RevolutionaryCalendar.formatLong(104), "104th Year of the Revolution")
         XCTAssertEqual(RevolutionaryCalendar.formatStamp(turn: 1, serial: 211), "104-Q1-0211")
-        XCTAssertEqual(RevolutionaryCalendar.formatTurnWithMonth(6), RevolutionaryCalendar.formatTurnWithQuarter(6), "the legacy name is an alias")
         for turn in 1...80 {
             let text = RevolutionaryCalendar.formatTurnFull(turn) + RevolutionaryCalendar.formatTurnShort(turn)
             XCTAssertNil(text.range(of: #"\b(1[89]|20)\d\d\b"#, options: .regularExpression), "no Gregorian year at turn \(turn): \(text)")

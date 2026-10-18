@@ -371,7 +371,7 @@ final class Game {
 
         // Five-Year Plan: the game opens in the third year of the 20th plan
         // (Years 102–106), which completes at turn 12.
-        self.currentFiveYearPlan = RevolutionaryCalendar.openingFiveYearPlan
+        self.currentFiveYearPlan = BalanceConfig.openingFiveYearPlan
         self.fiveYearPlanYear = 3     // Year 3 of the opening plan
         self.planTargetsMet = 0
 

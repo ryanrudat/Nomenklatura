@@ -223,7 +223,7 @@ struct InvestigationResult {
     let message: String
 }
 
-// MARK: - CCDI-Style Detention System (Shuanggui)
+// MARK: - Special Measures Detention System
 //
 // Models the off-site detention used by anti-corruption bodies
 // Target is isolated, interrogated, and must confess or face trial

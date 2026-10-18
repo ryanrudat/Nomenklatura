@@ -484,7 +484,7 @@ final class NewspaperGenerator {
                 category: .international
             ),
             HeadlineStory(
-                headline: "COLD WAR TENSIONS ESCALATE",
+                headline: "BLOC TENSIONS ESCALATE",
                 subheadline: "Global Powers on Edge as Crisis Deepens",
                 body: "The international situation has deteriorated significantly, with military readiness increasing across multiple nations. The Socialist Republic maintains its principled stance for peace while preparing to defend the achievements of socialism against any aggressor.",
                 category: .international

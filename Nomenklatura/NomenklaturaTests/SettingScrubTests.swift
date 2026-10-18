@@ -276,4 +276,16 @@ extension SettingScrubTests {
             XCTAssertFalse(post.title.contains("BPS") || post.title.contains("Gosplan"), post.id)
         }
     }
+
+    /// Composed surnames never reach the source lint, so every stem + suffix
+    /// pairing is checked here (one stem once composed a real surname).
+    func testEveryComposedRepublicSurnameIsClean() {
+        XCTAssertTrue(SettingGuard.denylistLoaded)
+        for stem in NameCulture.republicStems {
+            for suffix in NameCulture.allRepublicSuffixes {
+                let surname = stem + suffix
+                XCTAssertTrue(SettingGuard.isClean(surname), "composed surname \(surname) is on the denylist")
+            }
+        }
+    }
 }

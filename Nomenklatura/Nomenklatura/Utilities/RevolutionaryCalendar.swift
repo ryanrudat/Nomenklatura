@@ -23,10 +23,6 @@ struct RevolutionaryCalendar {
     /// Months in a turn (a quarter).
     static let monthsPerTurn = 3
 
-    /// The Five-Year Plan in progress when the game opens: the 20th
-    /// (Years 102–106). The game opens in its third year.
-    static let openingFiveYearPlan = 20
-
     /// Party Congresses meet every five years from Year 3 (the nth in
     /// Year 3 + 5(n − 1)), so the 21st met in Year 103 and the 22nd meets in
     /// Year 108, turn 20.
@@ -116,12 +112,6 @@ struct RevolutionaryCalendar {
     /// Format a turn with its quarter: "Second Quarter, Year 104"
     static func formatTurnWithQuarter(_ turn: Int) -> String {
         formatWithQuarter(yearFromTurn(turn), quarter: quarterFromTurn(turn))
-    }
-
-    /// Legacy name for `formatTurnWithQuarter`, kept for call sites in files
-    /// the content pass does not own.
-    static func formatTurnWithMonth(_ turn: Int) -> String {
-        formatTurnWithQuarter(turn)
     }
 
     /// Format a turn as the formal date documents carry: "Second Quarter, Year 104"

@@ -324,6 +324,10 @@ struct BalanceConfig {
     /// RevolutionaryCalendar is the single date source; one turn is a quarter.
     static var openingRevolutionaryYear: Int = 104
 
+    /// The Five-Year Plan in progress when the game opens: the 20th
+    /// (Years 102–106). The game opens in its third year.
+    static var openingFiveYearPlan: Int = 20
+
     /// Turns at the start of a game during which neither the Revolution's
     /// anniversary (Q1) nor the Red Pass Spring's (Q2) rolls an anniversary
     /// protest, draws a tightening line or offers the spectacle. Covers the
@@ -1248,7 +1252,7 @@ struct BalanceConfig {
     /// most to this level (the nuclear-war loss fires at 95).
     static var standFirmTensionCeiling: Int = 90
 
-    /// World tension never eases below this on its own — the Cold War floor.
+    /// World tension never eases below this on its own — the standing-rivalry floor.
     static var worldTensionNaturalFloor: Int = 20
 
     /// Diplomatic tension above which a country counts as hostile for world tension
@@ -1753,8 +1757,8 @@ struct BalanceConfig {
     /// Percent chance a frustrated production official meets quotas
     static var quotaFrustratedSuccessChancePercent: Int = 40
 
-    /// Percent chance an exceed-quota goal produces a Stakhanovite achievement event
-    static var stakhanoviteSuccessChancePercent: Int = 45
+    /// Percent chance an exceed-quota goal produces a pacesetter achievement event
+    static var pacesetterSuccessChancePercent: Int = 45
 
     /// Industrial output below which resource-allocation requests escalate to urgent
     static var lowIndustrialOutputUrgencyThreshold: Int = 40

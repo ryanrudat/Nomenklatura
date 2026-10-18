@@ -51,15 +51,15 @@ enum NPCGoalType: String, Codable, CaseIterable {
     case escapeDetention         // If detained
     case findProtector           // Secure patron relationship
 
-    // SECURITY Goals (CCDI/MSS Security Services NPCs)
-    case investigateCorruption   // CCDI primary mission - find corrupt officials
+    // SECURITY Goals (discipline and state-security NPCs)
+    case investigateCorruption   // Discipline commission's primary mission - find corrupt officials
     case expandSurveillance      // CPLAC coordination - increase monitoring
     case conductPurge            // Recommend anti-corruption campaign
     case buildDossiers           // Gather compromising info for leverage
     case protectPatron           // Shield patron from investigation
     case protectRegime           // Defend current leadership structure
     case eliminateRivals         // Use security apparatus against personal enemies
-    case huntForeignSpies        // MSS domain - find foreign agents
+    case huntForeignSpies        // Counter-intelligence domain - find foreign agents
 
     // ECONOMIC Goals (Gosplan/Economic Planning NPCs)
     case meetProductionQuotas    // Primary mission - fulfill assigned targets
@@ -221,7 +221,7 @@ enum NPCGoalType: String, Codable, CaseIterable {
         }
     }
 
-    /// Whether this is a security/CCDI/MSS goal
+    /// Whether this is a security/discipline goal
     var isSecurityGoal: Bool {
         switch self {
         case .investigateCorruption, .expandSurveillance, .conductPurge,

@@ -773,7 +773,7 @@ final class MinistryEconomyTests: XCTestCase {
                 producedBySector: [:],
                 consumedBySector: [:],
                 shortfallBySector: [EconomicSector.defense.rawValue: 30],
-                deficitResources: [StrategicResource.steel.rawValue],
+                deficitResources: [StrategicResource.components.rawValue],
                 tradeImportsByPartner: [:],
                 tradeExportsByPartner: [:]
             )

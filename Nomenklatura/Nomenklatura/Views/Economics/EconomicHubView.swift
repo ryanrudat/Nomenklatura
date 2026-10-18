@@ -144,7 +144,7 @@ struct EconomicHubView: View {
                 .cornerRadius(1.5)
 
             VStack(spacing: 2) {
-                Text("STATE PLANNING COMMITTEE")
+                Text("CENTRAL PLAN OFFICE")
                     .font(.system(size: 14, weight: .bold, design: .monospaced))
                     .tracking(2)
                     .foregroundColor(theme.accentGold)

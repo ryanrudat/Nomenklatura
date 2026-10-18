@@ -354,11 +354,6 @@ class CampaignLoader {
         return fallback
     }
 
-    /// Legacy name for `currentCampaign()`, kept for the simulation harness.
-    func getColdWarCampaign() -> CampaignConfig {
-        currentCampaign()
-    }
-
     private func createRepublicConfig() -> CampaignConfig {
         CampaignConfig(
             id: RepublicContent.campaignId,
@@ -2825,7 +2820,7 @@ class CampaignLoader {
             positionIndex: 2,
             positionTrack: "foreignAffairs",
             personality: CharacterPersonality(ambitious: 60, paranoid: 55, ruthless: 35, competent: 70, loyal: 55, corrupt: 35),
-            speechPattern: "Speaks with the careful enthusiasm of a junior diplomat. 'The Canadians are most receptive to cultural exchange.' Reports everything to multiple masters. 'I thought the Ministry would want to know...' Caught between diplomatic service and security obligations. 'Some of my colleagues have... additional duties.' Wants a proper ambassadorship.",
+            speechPattern: "Speaks with the careful enthusiasm of a junior diplomat. 'The Velmorans are most receptive to cultural exchange.' Reports everything to multiple masters. 'I thought the Ministry would want to know...' Caught between diplomatic service and security obligations. 'Some of my colleagues have... additional duties.' Wants a proper ambassadorship.",
             factionId: "youth_league",
             isPatron: false,
             isRival: false,

@@ -1788,7 +1788,7 @@ class CharacterBiographyProvider {
                         relation: "Sister",
                         status: "Alive",
                         occupation: "Party Hostess",
-                        notes: "Married Hollen Brekund the younger, connecting the Crawfords to revolutionary aristocracy. A survival strategy.",
+                        notes: "Married Hollen Brekund the younger, connecting the Corveths to revolutionary aristocracy. A survival strategy.",
                         isSecret: false
                     )
                 ],

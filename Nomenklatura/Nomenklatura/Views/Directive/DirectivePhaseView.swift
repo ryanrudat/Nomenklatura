@@ -218,7 +218,7 @@ struct DirectivePhaseView: View {
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
                         .foregroundColor(theme.carbonCopy)
 
-                    Text(RevolutionaryCalendar.formatTurnWithMonth(game.turnNumber))
+                    Text(RevolutionaryCalendar.formatTurnWithQuarter(game.turnNumber))
                         .font(.system(size: 8, weight: .regular, design: .monospaced))
                         .foregroundColor(theme.carbonCopy.opacity(0.7))
                 }

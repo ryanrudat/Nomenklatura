@@ -551,7 +551,7 @@ final class CrisisResponseService {
         CrisisResponseOption(
             id: "western_imf_loan",
             crisisType: .treasuryCrisis,
-            label: "[WESTERN LOAN]",
+            label: "[CONCORD LOAN]",
             shortDescription: "Accept Concord credit. The patron will hear about it.",
             costAP: 2,
             costTreasury: 0,

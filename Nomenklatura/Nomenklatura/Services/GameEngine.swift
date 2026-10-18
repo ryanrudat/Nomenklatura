@@ -118,7 +118,7 @@ class GameEngine {
                 let cleared = family.clearInformants()
                 family.damageHarmony(amount: 15)
                 if !cleared.isEmpty {
-                    outcomeText = "The truth comes out at the kitchen table: \(cleared.joined(separator: ", ")) had been reporting to BPS handlers. There are tears, promises, and a silence that will take years to mend. But the leak is closed."
+                    outcomeText = "The truth comes out at the kitchen table: \(cleared.joined(separator: ", ")) had been reporting to State Security handlers. There are tears, promises, and a silence that will take years to mend. But the leak is closed."
                 }
             default: break
             }
@@ -1259,7 +1259,7 @@ class GameEngine {
             ShowTrialService.shared.advanceTrialsEndOfTurn(game: game)
         }
 
-        // Family pressure — the household as attack surface. The BPS and the
+        // Family pressure — the household as attack surface. State Security and the
         // rival reach for your family when you're exposed; members who break
         // become informants inside your own home.
         runStep("processFamily") {
@@ -1294,7 +1294,7 @@ class GameEngine {
                     let intel = GameEvent(
                         turnNumber: game.turnNumber,
                         eventType: .crisis,
-                        summary: "Your sources report that someone inside your own household has begun meeting with BPS handlers."
+                        summary: "Your sources report that someone inside your own household has begun meeting with State Security handlers."
                     )
                     intel.importance = 8
                     intel.game = game
@@ -1843,7 +1843,7 @@ class GameEngine {
         var unmetShortages = 0
         var importedResources: Set<StrategicResource> = []
 
-        for resource in [StrategicResource.steel, .grain, .energy] where deficits.contains(resource.rawValue) {
+        for resource in [StrategicResource.components, .grain, .energy] where deficits.contains(resource.rawValue) {
             if game.treasury >= importCost {
                 game.applyStat("treasury", change: -importCost)
                 // A paid import must actually land in the stockpile, or the
@@ -1881,7 +1881,7 @@ class GameEngine {
                         visible: false,
                         source: "grain_shortfall"
                     ), game: game)
-                case .steel:
+                case .components:
                     game.applyStat("militaryLoyalty", change: -2)
                     game.applyStat("eliteLoyalty", change: -1)
                 case .energy:

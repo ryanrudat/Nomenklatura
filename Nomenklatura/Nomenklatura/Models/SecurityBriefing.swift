@@ -5,7 +5,7 @@
 //  Position-gated security intelligence briefings following CCP-style information hierarchy.
 //  Lower ranks receive sanitized summaries, higher ranks get raw intelligence and source identities.
 //
-//  Based on CCDI (Central Commission for Discipline Inspection) internal reporting structure.
+//  Based on the Central Discipline Commission's internal reporting structure.
 //
 
 import Foundation
@@ -50,12 +50,12 @@ enum SecurityClassification: String, Codable, CaseIterable, Comparable {
 
 // MARK: - Briefing Category
 
-/// Type of security briefing content (CCDI/MSS domains)
+/// Type of security briefing content (internal-discipline and external-threat domains)
 enum SecurityBriefingCategory: String, Codable, CaseIterable {
-    case counterIntelligence    // Foreign spy activity (MSS domain)
+    case counterIntelligence    // Foreign spy activity (external-threat domain)
     case domesticThreats        // Internal enemies, dissidents
     case factionActivity        // Faction scheming, power plays
-    case corruptionWatch        // Economic crimes (CCDI primary mission)
+    case corruptionWatch        // Economic crimes (discipline commission's primary mission)
     case disciplineViolation    // Party rule violations
     case patronNetworks         // Guanxi mapping, connection analysis
     case personalSecurity       // Threats to player or senior officials
@@ -93,7 +93,7 @@ enum SecurityBriefingCategory: String, Codable, CaseIterable {
         }
     }
 
-    /// Whether this category relates to CCDI (internal discipline) vs MSS (external threats)
+    /// Whether this category relates to internal discipline vs external threats
     var isCCDIDomain: Bool {
         switch self {
         case .corruptionWatch, .disciplineViolation, .factionActivity,
@@ -266,12 +266,12 @@ struct DailySecurityBriefing: Codable, Identifiable {
         items.filter { $0.category == category }
     }
 
-    /// CCDI-domain items only (internal party discipline)
+    /// Internal-discipline items only
     func ccdiItems(forPositionIndex positionIndex: Int) -> [SecurityBriefingItem] {
         visibleItems(forPositionIndex: positionIndex).filter { $0.category.isCCDIDomain }
     }
 
-    /// MSS-domain items only (external threats)
+    /// External-threat items only
     func mssItems(forPositionIndex positionIndex: Int) -> [SecurityBriefingItem] {
         visibleItems(forPositionIndex: positionIndex).filter { !$0.category.isCCDIDomain }
     }

@@ -2726,7 +2726,7 @@ class CharacterAgencyService {
                 if action == .formAlliance { bonus += 20 }
                 if action == .curryFavor { bonus += 10 }
 
-            // SECURITY Goals (CCDI/MSS)
+            // SECURITY Goals (discipline / state security)
             case .investigateCorruption:
                 if action == .launchInvestigation { bonus += 30 }
                 if action == .conductSurveillance { bonus += 25 }

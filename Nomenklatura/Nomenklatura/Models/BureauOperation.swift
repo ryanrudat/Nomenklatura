@@ -153,7 +153,7 @@ enum BureauRiskLevel: String, Codable, CaseIterable, Sendable {
         case .minimal: return "4A7C59"    // Green
         case .low: return "6B8E23"        // Olive green
         case .moderate: return "DAA520"   // Goldenrod
-        case .high: return "CD853F"       // Peru/orange
+        case .high: return "CD853F"       // Tan/orange
         case .critical: return "8B0000"   // Dark red
         }
     }

@@ -1,5 +1,12 @@
 # Notes for the engine session (from the content pass, lane C)
 
+> **Status (content follow-ups commit):** every item under "Files the content
+> pass did not touch" and "Text the content pass could not reach" is applied
+> (`StrategicResource.components`, `pacesetterSuccessChancePercent`,
+> `formatTurnWithQuarter` only, `BalanceConfig.openingFiveYearPlan`,
+> `currentCampaign()` only, the five strings, the loan comment), and
+> `scripts/setting_pending.txt` is empty. The last two sections stay open.
+
 Things the content pass could not do because the file belongs to the P0/P1
 session, or because they are mechanics rather than content. Each line names the
 design section and the file.
