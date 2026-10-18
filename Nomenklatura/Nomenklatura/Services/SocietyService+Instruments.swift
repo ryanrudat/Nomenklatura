@@ -10,44 +10,564 @@
 //  Administration assessment and the anonymous survey, each truth + bias +
 //  noise with its own cadence, drawn in the step (game.rng, threaded
 //  here) and never in the UI. Also `estimate`, the one function the Grid,
-//  the chips and the strategies read, the KNOWN DRIVERS lines and the
-//  survey-leak document. Nothing is redacted: value, band, source and bias
-//  in words.
+//  the chips and the strategies read, and the KNOWN DRIVERS lines. Nothing
+//  is redacted: value, band, source and bias in words.
 //
-//  Every function is a stub until the lane lands: IQ stands, no readings
-//  are drawn, `estimate` has nothing to report. `recordDriver` works.
+//  Contracts with the other lanes (LANE-NOTES.md):
+//  - Dynamics adds `informationShock` (and consultation's IQ term) straight
+//    to `state.informationQuality` when it lands the impulse, clamped 5–95;
+//    the Square's one-off IQ hits arrive the same way. This file only drifts
+//    the stock a quarter toward IQ* and clamps.
+//  - Levers commissions the survey by appending the turn to
+//    `state.surveyTurns` (and charges it and rolls its leak at commission),
+//    and requests an assessment in its own ledger; `drawReadings` draws both
+//    in that turn's step.
+//  - Incidents rolls a suppressed incident's `regimeKnows` with its own hide
+//    share (the same formula as the regional report's note here).
+//  - The IQ preemption term reads the latest recorded turn of
+//    `state.incidents`. The core appends a turn's incidents in
+//    `recordHistory`, after this step, so in play that is last turn's count:
+//    a deterministic one-turn lag.
 //
 
 import Foundation
 
+// MARK: - Seams to other lanes (collapse at merge; LANE-NOTES.md)
+
+/// §2.2's platform exposure column, the Segments group's
+/// `societyPlatformExposure` (Dynamics lane), mirrored so this lane builds
+/// alone. The Sentiment Engine's σ divides by it.
+private let instrumentPlatformExposure: [SegmentId: Double] = [
+    .urbanMiddle: 1.0, .workers: 0.7, .rural: 0.35, .youth: 1.0,
+    .entrepreneurs: 0.9, .retirees: 0.3, .periphery: 0.5,
+]
+
+/// The Levers lane keeps the assessment requests and the Year 99
+/// reassessment turn in its own ledger under this key (`SocietyLeverLedger`).
+/// Read through a private view until `assessmentRequested(turn:game:)` and
+/// `surveyFearTermHalved(game:)` are on the same branch.
+private let instrumentLeverLedgerKey = "society_levers"
+
+private struct InstrumentLeverLedgerView: Decodable {
+    var year99ReassessedTurn: Int?
+    var assessmentRequestTurns: [Int]?
+}
+
+/// The Cascade lane's Concede carrier (§2.7 "Four costs"): the crowd's new
+/// leaders are unknown, so Data Administration organization bands are wider
+/// while `game.turnNumber` is below this int variable.
+private let instrumentOrgBandUntilKey = "society_assessment_org_band_until"
+
 extension SocietyService {
 
+    // MARK: - Information quality (§2.8)
+
     /// IQ += (IQ* − IQ)/4 + this turn's one-off IQ effects; clamp 5–95.
+    /// The one-off effects (`informationShock`, consultation, the Square)
+    /// are added to the stock by the Dynamics lane when it lands the
+    /// impulses at the start of the step, so here the stock only drifts.
     func updateInformationQuality(_ state: inout SocietyState, inputs: SocietyInputs, game: Game) {
+        let turn = game.turnNumber
+        let gapNat = nationalGap(state)
+        let fearNat = weighted(state) { $0.fear }
+
+        // Mean statistical distortion (the growth tournament's
+        // stat_distortion_<regionId>) over the regions the game has.
+        let zones = SocietyGeography.zones(in: game)
+        var distortionTotal = 0.0
+        for regionId in zones {
+            distortionTotal += Double(game.statDistortion(for: regionId))
+        }
+        let distortion = distortionTotal / Double(max(1, zones.count))
+
+        // A survey in the last 4 turns, this one included; the inherited
+        // Year 103 survey is not in `surveyTurns`.
+        let surveyRecent = state.surveyTurns.contains {
+            $0 <= turn && turn - $0 < BalanceConfig.societyIQSurveyBonusTurns
+        }
+
+        let preemptions = Double(latestRecordedPreemptions(state, turn: turn))
+
+        var timedIQ = 0.0
+        for source in state.timedTerms.keys.sorted() {
+            guard let term = state.timedTerms[source], term.untilTurn >= turn else { continue }
+            timedIQ += term.iq
+        }
+
+        var target = BalanceConfig.societyIQBase
+        target += BalanceConfig.societyIQSurveillanceWeight * inputs.surveillanceInformation
+        target += inputs.infoQualityTerm
+        // §5's informal-share term is 0 until the credit phase lands.
+        target -= BalanceConfig.societyIQGapWeight * gapNat
+        target -= BalanceConfig.societyIQFearWeight * fearNat
+        target -= BalanceConfig.societyIQDistortionWeight * distortion
+        target -= BalanceConfig.societyIQAssessmentBiasWeight * abs(inputs.assessmentBias)
+        if surveyRecent { target += BalanceConfig.societyIQSurveyBonus }
+        target -= BalanceConfig.societyIQPreemptionCost * preemptions
+        target += BalanceConfig.societyIQPortalWeight * Double(state.portalResponsiveness - 1)
+        target += timedIQ
+
+        let iq = state.informationQuality
+        state.informationQuality = clampInformationQuality(iq + (target - iq) / BalanceConfig.societyIQDriftDivisor)
     }
+
+    /// IQ lives in 5–95.
+    func clampInformationQuality(_ value: Double) -> Double {
+        min(BalanceConfig.societyIQMax, max(BalanceConfig.societyIQMin, value))
+    }
+
+    /// The band factor every instrument's σ is multiplied by:
+    /// 0.4 + 1.2·(1 − IQ/100), 1.0 at IQ 50.
+    func readingBandFactor(_ state: SocietyState) -> Double {
+        BalanceConfig.societyBandFactorBase + BalanceConfig.societyBandFactorSlope * (1 - state.informationQuality / 100)
+    }
+
+    /// A survey reports for the turn after the step that drew it, so it is
+    /// current while `turn − reading.turn ≤ 1` (the briefing that shows it,
+    /// and the next step's estimates). The inherited Year 103 survey (turn 0)
+    /// is never valid.
+    func isSurveyValid(_ reading: SocietyReading, turn: Int) -> Bool {
+        reading.instrument == .survey && reading.turn >= 1 && reading.turn >= turn - 1
+    }
+
+    // MARK: - Readings (§2.8)
 
     /// Draw this turn's readings for every instrument due (regional
     /// reports, the Engine and the Portal every turn; the assessment every
     /// four turns or on request; the survey when commissioned). Threads
-    /// `var rng = game.rng … game.rng = rng`.
+    /// `var rng = game.rng … game.rng = rng`. Instruments in a fixed order,
+    /// then regions in sorted order or segments in `SegmentId.allCases`.
     func drawReadings(_ state: inout SocietyState, inputs: SocietyInputs, game: Game) {
+        let turn = game.turnNumber
+        let band = readingBandFactor(state)
+        let ledger = leverLedgerView(game: game)
+        var rng = game.rng
+
+        drawRegionalReports(&state, band: band, turn: turn, game: game, rng: &rng)
+        drawSentimentEngine(&state, inputs: inputs, band: band, turn: turn, game: game, rng: &rng)
+        drawPortal(&state, inputs: inputs, band: band, turn: turn, game: game, rng: &rng)
+        if assessmentDue(turn: turn, ledger: ledger) {
+            drawAssessment(&state, inputs: inputs, band: band, turn: turn, game: game, rng: &rng)
+        }
+        if state.surveyTurns.contains(turn) {
+            drawSurvey(&state, band: band, turn: turn, ledger: ledger, game: game, rng: &rng)
+        }
+
+        game.rng = rng
     }
 
-    /// The best current reading of a field: a survey valid this turn, else
-    /// the latest assessment, else the cheap instruments; coverage and
-    /// restricted are the regime's own figures and show exactly. nil when no
-    /// instrument has reported it.
+    /// Regional reports: regional expressed support, padded by half the
+    /// region's statistical distortion and by 2 for an entrenched baron;
+    /// σ = 4 + (100 − governor competence)/15. One reading per region.
+    private func drawRegionalReports(_ state: inout SocietyState, band: Double, turn: Int, game: Game, rng: inout SeededRNG) {
+        let board = NomenklaturaService.shared.board(in: game)
+        for regionId in SocietyGeography.zones(in: game) {
+            let truth = instrumentRegionalExpressed(state, regionId: regionId, game: game)
+            let distortion = Double(game.statDistortion(for: regionId))
+            let baron = isRegionalBaron(regionId: regionId, board: board, game: game)
+            var bias = BalanceConfig.societyRegionalReportDistortionShare * distortion
+            if baron { bias += BalanceConfig.societyRegionalReportBaronPad }
+            let governor = game.regions.first(where: { $0.regionId == regionId })?.governor
+            let competence = governor.map { Double($0.competence) } ?? BalanceConfig.societyVacantGovernorCompetence
+            let sigma = (BalanceConfig.societyRegionalReportNoise
+                         + (100 - competence) / BalanceConfig.societyRegionalReportCompetenceDivisor) * band
+            let value = truth + bias + sigma * gaussian(using: &rng)
+
+            let padding = signed(bias) == "0" ? "not padded yet" : "padded \(signed(bias))"
+            var note: String
+            if governor == nil {
+                note = "No first secretary is seated; acting officials file the report (\(padding))."
+            } else {
+                note = "Filed by the first secretary (\(padding))"
+                if baron { note += ", an entrenched baron" }
+                let hidden = Int((reportedHideShare(distortion: distortion, baron: baron) * 100).rounded())
+                note += "; about \(hidden)% of suppressed incidents never reach the center."
+            }
+            state.readings.append(SocietyReading(
+                turn: turn, instrument: .regionalReport, field: .regionalMood, segment: nil, regionId: regionId,
+                value: clampReading(value), halfWidth: BalanceConfig.societyReadingBandZ * sigma, biasNote: note))
+        }
+    }
+
+    /// The Sentiment Engine: expressed support plus §4's bias; blind to
+    /// pretending. σ = 2.5/exposure × (1 + 0.25·(2 − platforms level)).
+    /// Needs the platforms layer at level ≥ 1.
+    private func drawSentimentEngine(_ state: inout SocietyState, inputs: SocietyInputs, band: Double, turn: Int, game: Game, rng: inout SeededRNG) {
+        let platforms = platformsLevel(game: game)
+        guard platforms >= 1 else { return }
+        let platformsTerm = 1 + BalanceConfig.societyEnginePlatformsNoiseStep
+            * (BalanceConfig.societyEnginePlatformsReference - Double(platforms))
+        for segment in SegmentId.allCases {
+            let exposure = max(0.1, instrumentPlatformExposure[segment] ?? 1)
+            let bias = inputs.sentimentBias[segment] ?? 0
+            let sigma = BalanceConfig.societyEngineNoise / exposure * platformsTerm * band
+            let value = state[segment].expressedSupport + bias + sigma * gaussian(using: &rng)
+            let note = "Reads public speech, not private belief (\(signed(bias)) from censorship and propaganda); blind to pretending."
+            state.readings.append(SocietyReading(
+                turn: turn, instrument: .sentimentEngine, field: .expressedSupport, segment: segment.rawValue, regionId: nil,
+                value: clampReading(value), halfWidth: BalanceConfig.societyReadingBandZ * sigma, biasNote: note))
+        }
+    }
+
+    /// The Petition & Complaint Portal: grievance + 6 (complainants are the
+    /// angriest), −4 when a corrupt General Department filters complaints
+    /// about allies. σ = (3 + 0.15·fear) × (1 + interception/100), ×1.5 for
+    /// the periphery unless the equal-hearing order stands (and again under
+    /// a strengthened religious law); retirees and rural complain less above
+    /// welfare level 2.
+    private func drawPortal(_ state: inout SocietyState, inputs: SocietyInputs, band: Double, turn: Int, game: Game, rng: inout SeededRNG) {
+        var bias = BalanceConfig.societyPortalBias
+        var filtered = false
+        if let office = NomenklaturaService.shared.holder(of: "general_department", in: game),
+           office.personalityCorrupt > BalanceConfig.societyPortalFilterCorruption {
+            bias += BalanceConfig.societyPortalFilterBias
+            filtered = true
+        }
+        let religiousStrengthened = lawStrengthened("religious_tolerance", game: game)
+
+        for segment in SegmentId.allCases {
+            let fields = state[segment]
+            var sigma = BalanceConfig.societyPortalNoise + BalanceConfig.societyPortalFearNoise * fields.fear
+            sigma *= 1 + segmentInterception(segment, inputs: inputs) / 100
+            var note = "Complainants are the angriest (\(signed(bias))); the fearful stay silent"
+            if segment == .periphery {
+                if !state.equalHearing {
+                    sigma *= BalanceConfig.societyPeripheryPortalNoise
+                    note += "; the March is under-read without equal hearing"
+                }
+                if religiousStrengthened {
+                    sigma *= BalanceConfig.societyReligiousLawPortalNoise
+                    note += "; faith-house complaints go unfiled under the religious law"
+                }
+            }
+            if (segment == .retirees || segment == .rural) && state.welfareLevel > 2 {
+                sigma += BalanceConfig.societyWelfarePortalNoisePerLevel * Double(state.welfareLevel - 2)
+                note += "; welfare quiets the complaint queue"
+            }
+            if filtered { note += "; the General Department filters complaints about allies" }
+            note += "."
+            sigma *= band
+            let value = fields.grievance + bias + sigma * gaussian(using: &rng)
+            state.readings.append(SocietyReading(
+                turn: turn, instrument: .portal, field: .grievance, segment: segment.rawValue, regionId: nil,
+                value: clampReading(value), halfWidth: BalanceConfig.societyReadingBandZ * sigma, biasNote: note))
+        }
+    }
+
+    /// The Data Administration assessment: real support, fear, organization
+    /// and grievance per segment (fields in that order), shaded by the
+    /// Director's ambition (threat up, support down, ambition/20), +5 on real
+    /// support when the Director stands against you (the gap understated),
+    /// organization seen only as org·(1 − u/100·(1 − grid/8)); half-width
+    /// §3's × the band factor, organization ×1.5 after a Concede.
+    private func drawAssessment(_ state: inout SocietyState, inputs: SocietyInputs, band: Double, turn: Int, game: Game, rng: inout SeededRNG) {
+        let service = NomenklaturaService.shared
+        let director = service.holder(of: "first_deputy_protection", in: game)
+        let ambitionShade: Double
+        var against = false
+        if let director {
+            ambitionShade = Double(director.personalityAmbitious) / BalanceConfig.societyAssessmentAmbitionDivisor
+            if let board = service.board(in: game) {
+                against = service.stance(forScore: service.stanceScore(of: director, board: board, game: game)) == .against
+            }
+        } else {
+            // No Director seated: §3's own figure for the shading.
+            ambitionShade = inputs.assessmentBias
+        }
+        let religiousStrengthened = lawStrengthened("religious_tolerance", game: game)
+        let gridFactor = 1 - Double(gridLevel(game: game)) / 8
+        let halfWidth = inputs.assessmentHalfWidth * band
+        let unknownLeaders = turn < game.intVariable(instrumentOrgBandUntilKey)
+        let orgHalfWidth = halfWidth * (unknownLeaders ? BalanceConfig.societyAssessmentConcedeOrgBandFactor : 1)
+        let realBias = -ambitionShade + (against ? BalanceConfig.societyAssessmentAgainstGapBias : 0)
+
+        var realNote = "The Director shades support down (\(signed(-ambitionShade)))"
+        if against { realNote += " and, standing against you, understates the gap (\(signed(BalanceConfig.societyAssessmentAgainstGapBias)))" }
+        realNote += "; wide until the archives are fused."
+        let fearNote = "The Director's estimate; wide until the archives are fused."
+
+        for segment in SegmentId.allCases {
+            let fields = state[segment]
+            let underground = inputs.undergroundShare[segment] ?? 0
+            let extremism = (segment == .periphery && religiousStrengthened) ? BalanceConfig.societyReligiousLawAssessmentBias : 0
+            let threatBias = ambitionShade + extremism
+            let threatNote = "Inflating the threat wins budget (\(signed(threatBias)))"
+                + (extremism > 0 ? "; local chiefs inflate extremism counts" : "")
+            var orgNote = threatNote + (underground > 0 ? "; the underground is unseen" : "")
+            if unknownLeaders { orgNote += "; the crowd's new leaders are unknown" }
+
+            let rows: [(field: SocietyField, truth: Double, bias: Double, halfWidth: Double, note: String)] = [
+                (.realSupport, fields.realSupport, realBias, halfWidth, realNote),
+                (.fear, fields.fear, 0, halfWidth, fearNote),
+                (.organization, fields.organization * (1 - underground / 100 * gridFactor), threatBias, orgHalfWidth, orgNote + "."),
+                (.grievance, fields.grievance, threatBias, halfWidth, threatNote + "."),
+            ]
+            for row in rows {
+                let sigma = row.halfWidth / BalanceConfig.societyReadingBandZ
+                let value = row.truth + row.bias + sigma * gaussian(using: &rng)
+                state.readings.append(SocietyReading(
+                    turn: turn, instrument: .dataAdministration, field: row.field, segment: segment.rawValue, regionId: nil,
+                    value: clampReading(value), halfWidth: row.halfWidth, biasNote: row.note))
+            }
+        }
+    }
+
+    /// The anonymous survey: real support − 2, σ = (2 + fear/25) × 1.3
+    /// (design effect) + 1.5 per other survey in the last 8 turns, − 0.5
+    /// under a competent Higher Party School rector; the fear term halves
+    /// for 8 turns after Year 99 is reassessed (people talk). Drawn only in
+    /// the step of the turn it was commissioned.
+    private func drawSurvey(_ state: inout SocietyState, band: Double, turn: Int, ledger: InstrumentLeverLedgerView,
+                            game: Game, rng: inout SeededRNG) {
+        let others = state.surveyTurns.filter { $0 < turn && turn - $0 <= BalanceConfig.societySurveyRepeatWindow }.count
+        let rector = NomenklaturaService.shared.holder(of: "party_school", in: game)
+        let schoolCut = (rector?.personalityCompetent ?? 0) >= BalanceConfig.societySurveySchoolCompetence
+            ? BalanceConfig.societySurveySchoolNoiseCut : 0
+        var fearFactor = 1.0
+        if let reassessed = ledger.year99ReassessedTurn, turn - reassessed < BalanceConfig.societySurveyReassessedFearTurns {
+            fearFactor = BalanceConfig.societySurveyReassessedFearFactor
+        }
+
+        var note = "Anonymous; overstates hidden dissent a little (\(signed(BalanceConfig.societySurveyBias)))"
+        if others > 0 { note += "; \(others) other survey\(others == 1 ? "" : "s") in two years dulls the design" }
+        if fearFactor < 1 { note += "; since the reassessment people answer more freely" }
+        note += "."
+        for segment in SegmentId.allCases {
+            let fields = state[segment]
+            var sigma = (BalanceConfig.societySurveyNoise + fearFactor * fields.fear / BalanceConfig.societySurveyFearDivisor)
+                * BalanceConfig.societySurveyDesignEffect
+            sigma += BalanceConfig.societySurveyRepeatNoise * Double(others)
+            sigma -= schoolCut
+            sigma = max(BalanceConfig.societySurveyMinNoise, sigma) * band
+            let value = fields.realSupport + BalanceConfig.societySurveyBias + sigma * gaussian(using: &rng)
+            state.readings.append(SocietyReading(
+                turn: turn, instrument: .survey, field: .realSupport, segment: segment.rawValue, regionId: nil,
+                value: clampReading(value), halfWidth: BalanceConfig.societyReadingBandZ * sigma, biasNote: note))
+        }
+    }
+
+    // MARK: - Estimates (§2.8, §2.10)
+
+    /// The best current reading of a field: a survey valid this turn for
+    /// real support, else the latest Data Administration assessment (real
+    /// support, fear, organization, grievance), else the cheap instruments
+    /// (the Engine for expressed support, the Portal for grievance, regional
+    /// reports for regional mood); coverage and restricted are the regime's
+    /// own figures and show exactly. nil when no instrument has reported it.
+    /// `regionId` selects a regional report for `regionalMood` and is ignored
+    /// for every other field, since no instrument reads a single cell. With
+    /// no segment the national figure is the share-weighted mean of the
+    /// segments that have one.
     func estimate(_ field: SocietyField, segment: SegmentId?, regionId: String?, game: Game) -> SocietyEstimate? {
-        nil
+        let state = self.state(in: game)
+        let turn = game.turnNumber
+
+        switch field {
+        case .cascadeRisk:
+            return SocietyEstimate(
+                value: state.cascadeRiskEstimate, halfWidth: state.cascadeRiskBand,
+                source: .dataAdministration, turn: turn,
+                biasNote: "From the Data Administration's fear and organization estimates and the best reading of private support; never the truth.")
+        case .tippingPoint:
+            // risk = 100·(1 − X*/20), so X* = 20·(1 − risk/100); a risk
+            // estimate of 0 reads as "20% or more".
+            let value = max(0, 20 * (1 - state.cascadeRiskEstimate / 100))
+            return SocietyEstimate(
+                value: value, halfWidth: 20 * state.cascadeRiskBand / 100,
+                source: .dataAdministration, turn: turn,
+                biasNote: "The share of the street at which the crowd feeds itself, from the regime's estimates; never the truth.")
+        case .regionalMood:
+            guard let regionId,
+                  let reading = latestReading(.regionalReport, field: .regionalMood, segment: nil, regionId: regionId, in: state)
+            else { return nil }
+            return estimate(from: reading)
+        default:
+            if let segment {
+                return segmentEstimate(field, segment: segment, state: state, turn: turn)
+            }
+            return nationalEstimate(field, state: state, turn: turn)
+        }
     }
 
     /// Record a KNOWN DRIVERS line for this turn, at most three per field
-    /// and segment a turn (§7.1.6).
+    /// and segment a turn (§7.1.6); the same line twice in a turn is kept once.
     func recordDriver(_ state: inout SocietyState, field: SocietyField, segment: SegmentId?, text: String, game: Game) {
         let turn = game.turnNumber
         let key = segment?.rawValue
-        let already = state.drivers.filter { $0.turn == turn && $0.field == field && $0.segment == key }.count
-        guard already < 3 else { return }
+        let same = state.drivers.filter { $0.turn == turn && $0.field == field && $0.segment == key }
+        guard same.count < 3, !same.contains(where: { $0.text == text }) else { return }
         state.drivers.append(SocietyDriver(turn: turn, field: field, segment: key, text: text))
+    }
+
+    // MARK: - Estimate helpers
+
+    private func segmentEstimate(_ field: SocietyField, segment: SegmentId, state: SocietyState, turn: Int) -> SocietyEstimate? {
+        let key = segment.rawValue
+        func latest(_ instrument: SocietyInstrument) -> SocietyReading? {
+            latestReading(instrument, field: field, segment: key, regionId: nil, in: state)
+        }
+        switch field {
+        case .coverage:
+            return SocietyEstimate(value: state[segment].coverage, halfWidth: 0, source: .dataAdministration, turn: turn,
+                                   biasNote: "The regime's own figure; exact.")
+        case .restricted:
+            return SocietyEstimate(value: state[segment].restricted, halfWidth: 0, source: .dataAdministration, turn: turn,
+                                   biasNote: "The regime's own lists; exact.")
+        case .realSupport:
+            if let survey = latest(.survey), isSurveyValid(survey, turn: turn) { return estimate(from: survey) }
+            if let assessment = latest(.dataAdministration) { return estimate(from: assessment) }
+            // Nothing newer: the stale survey, the inherited Year 103 one included.
+            return latest(.survey).map(estimate(from:))
+        case .grievance:
+            return (latest(.dataAdministration) ?? latest(.portal)).map(estimate(from:))
+        case .fear, .organization:
+            return latest(.dataAdministration).map(estimate(from:))
+        case .expressedSupport:
+            return latest(.sentimentEngine).map(estimate(from:))
+        case .regionalMood, .cascadeRisk, .tippingPoint:
+            return nil
+        }
+    }
+
+    /// Share-weighted over the segments that have an estimate; the band
+    /// combines the segment bands as independent errors. The source and note
+    /// are the first estimated segment's, the turn the oldest one's.
+    private func nationalEstimate(_ field: SocietyField, state: SocietyState, turn: Int) -> SocietyEstimate? {
+        var total = 0.0
+        var weight = 0.0
+        var variance = 0.0
+        var first: SocietyEstimate?
+        var oldest = Int.max
+        for segment in SegmentId.allCases {
+            guard let part = segmentEstimate(field, segment: segment, state: state, turn: turn) else { continue }
+            let share = Double(segment.openingShare)
+            total += share * part.value
+            variance += (share * part.halfWidth) * (share * part.halfWidth)
+            weight += share
+            if first == nil { first = part }
+            oldest = min(oldest, part.turn)
+        }
+        guard weight > 0, let first else { return nil }
+        return SocietyEstimate(value: total / weight, halfWidth: variance.squareRoot() / weight,
+                               source: first.source, turn: oldest, biasNote: first.biasNote)
+    }
+
+    private func estimate(from reading: SocietyReading) -> SocietyEstimate {
+        SocietyEstimate(value: reading.value, halfWidth: reading.halfWidth, source: reading.instrument,
+                        turn: reading.turn, biasNote: reading.biasNote)
+    }
+
+    /// The most recent reading of an instrument for a field, segment and
+    /// region; among readings of the same turn, the one drawn last.
+    private func latestReading(_ instrument: SocietyInstrument, field: SocietyField, segment: String?, regionId: String?,
+                               in state: SocietyState) -> SocietyReading? {
+        var best: SocietyReading?
+        for reading in state.readings
+        where reading.instrument == instrument && reading.field == field
+            && reading.segment == segment && reading.regionId == regionId {
+            if let current = best, current.turn > reading.turn { continue }
+            best = reading
+        }
+        return best
+    }
+
+    // MARK: - Cadence and requests
+
+    /// Free every `societyAssessmentCadence` turns (4, 8, 12, …), or when the
+    /// Levers lane recorded a request this turn.
+    private func assessmentDue(turn: Int, ledger: InstrumentLeverLedgerView) -> Bool {
+        if turn > 0 && turn % BalanceConfig.societyAssessmentCadence == 0 { return true }
+        return ledger.assessmentRequestTurns?.contains(turn) ?? false
+    }
+
+    private func leverLedgerView(game: Game) -> InstrumentLeverLedgerView {
+        guard let raw = game.variables[instrumentLeverLedgerKey], let data = raw.data(using: .utf8),
+              let view = try? JSONDecoder().decode(InstrumentLeverLedgerView.self, from: data) else {
+            return InstrumentLeverLedgerView()
+        }
+        return view
+    }
+
+    /// Preempted incidents in the latest recorded turn, if that turn is this
+    /// one or the last. The core appends a turn's incidents after the IQ
+    /// step, so in play this is last turn's count.
+    private func latestRecordedPreemptions(_ state: SocietyState, turn: Int) -> Int {
+        guard let latest = state.incidents.map(\.turn).max(), latest >= turn - 1 else { return 0 }
+        return state.incidents.filter { $0.turn == latest && $0.outcome == .preempted }.count
+    }
+
+    // MARK: - Truth, board and layer helpers
+
+    /// A region's expressed support as the instruments read it: the zone's
+    /// mix over the segments' expressed support (§2.3's regionalExpressed
+    /// with dev = 0 until the cells' deviations are exposed); the national
+    /// figure for a bare game's pseudo-zone, which carries the national shares.
+    private func instrumentRegionalExpressed(_ state: SocietyState, regionId: String, game: Game) -> Double {
+        guard !game.regions.isEmpty, let mix = SocietyGeography.mix[regionId] else { return nationalExpressed(state) }
+        var total = 0.0
+        var weight = 0.0
+        for segment in SegmentId.allCases {
+            let share = mix[segment] ?? 0
+            total += share * state[segment].expressedSupport
+            weight += share
+        }
+        return weight > 0 ? total / weight : nationalExpressed(state)
+    }
+
+    /// The share of suppressed incidents a seated first secretary keeps from
+    /// the center: 0.15 + 0.02·distortion, +0.1 for a baron, at most 0.9.
+    /// The same formula as the Incidents lane's `regimeKnows` roll; here it
+    /// only words the report's note.
+    private func reportedHideShare(distortion: Double, baron: Bool) -> Double {
+        var share = BalanceConfig.societyRegionalHideBase + BalanceConfig.societyRegionalHidePerDistortion * distortion
+        if baron { share += BalanceConfig.societyRegionalHideBaron }
+        return min(0.9, max(0, share))
+    }
+
+    /// The interception a segment's petitions meet: §5's I_r weighted by
+    /// where the segment lives (d[s][r]), in sorted region order.
+    private func segmentInterception(_ segment: SegmentId, inputs: SocietyInputs) -> Double {
+        let distribution = SocietyGeography.distribution(segment)
+        var total = 0.0
+        for regionId in distribution.keys.sorted() {
+            total += (distribution[regionId] ?? 0) / 100 * (inputs.interception[regionId] ?? 0)
+        }
+        return total
+    }
+
+    private func isRegionalBaron(regionId: String, board: NomenklaturaBoard?, game: Game) -> Bool {
+        guard let board, let post = NomenklaturaCatalog.posts.first(where: { $0.regionId == regionId }) else { return false }
+        return NomenklaturaService.shared.isBaron(postId: post.id, board: board, game: game)
+    }
+
+    private func lawStrengthened(_ lawId: String, game: Game) -> Bool {
+        game.laws.first(where: { $0.lawId == lawId })?.lawCurrentState == .strengthened
+    }
+
+    /// The platforms and grid layer levels. P1 has no surveillance state, so
+    /// these are the predecessor's opening levels; P2 wires the live levels
+    /// through `SocietyInputs`.
+    private func platformsLevel(game: Game) -> Int { LayerId.platforms.openingLevel }
+    private func gridLevel(game: Game) -> Int { LayerId.grid.openingLevel }
+
+    // MARK: - Arithmetic
+
+    /// A standard normal draw by Box–Muller, two uniforms per draw.
+    private func gaussian(using rng: inout SeededRNG) -> Double {
+        let u1 = 1 - Double.random(in: 0..<1, using: &rng)   // (0, 1]: log never sees 0
+        let u2 = Double.random(in: 0..<1, using: &rng)
+        return (-2 * log(u1)).squareRoot() * cos(2 * Double.pi * u2)
+    }
+
+    private func clampReading(_ value: Double) -> Double {
+        min(100, max(0, value))
+    }
+
+    /// "+3", "−2", "0" for a bias shown in words.
+    private func signed(_ value: Double) -> String {
+        let rounded = Int(value.rounded())
+        if rounded > 0 { return "+\(rounded)" }
+        if rounded < 0 { return "−\(-rounded)" }
+        return "0"
     }
 }
