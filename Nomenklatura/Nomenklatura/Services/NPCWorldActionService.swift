@@ -247,8 +247,10 @@ class NPCWorldActionService {
 
                     if existingRelation?.isAllied != true && (existingRelation?.disposition ?? 0) > 0 {
                         // Form alliance
-                        if let commonEnemyId = commonEnemies.first,
-                           let commonEnemy = game.characters.first(where: { $0.templateId == commonEnemyId }) {
+                        // The first common enemy in the cast's order, not the
+                        // Set's: Set order varies between launches, and nothing
+                        // may tie-break on templateId (design §8.2.7).
+                        if let commonEnemy = game.characters.first(where: { commonEnemies.contains($0.templateId) }) {
                             return NPCWorldActionResult(
                                 eventType: .allianceFormed,
                                 headline: "\(npc1.name) and \(npc2.name) Growing Closer",
