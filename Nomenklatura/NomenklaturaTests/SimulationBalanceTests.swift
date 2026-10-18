@@ -91,12 +91,42 @@ final class SimulationBalanceTests: XCTestCase {
     /// treasury holds can last into the 30s — and dies at the next plan
     /// review. Measured on the merged code: 27, 21, 16, 16, 16, 32
     /// (ten seeds: 15–32, median 21, none reached turn 40).
+    ///
+    /// Design §8.4 target 4 (the society model, P1): passive play still
+    /// collapses with every system on, and two more things hold — at turn
+    /// 12 the median cascadeOutlook − cascadeRisk is ≥ 10 (fear that is not
+    /// renewed is a debt), and no passive game ends through Founders'
+    /// Square before turn 10. Those asserts are guarded by `societyLive`
+    /// (a society_state with cells) so the bounds above stay unchanged
+    /// until P1 lands. Measured at 860ee3e (P0 merged, society stubbed):
+    /// 30, 31, 15, 16, 12, 19 (median 17.5); turn-12 outlook − risk 14 on
+    /// every seed, the skeleton's stored opening figures.
     func testPassiveCollapseBaseline() async throws {
         let seeds: [UInt64] = [42, 99, 1, 2, 3, 4]
         var collapseTurns: [Int] = []
         var turns: [String] = []
+        var societyLive = false
+        var outlookGapsAtTwelve: [Double] = []
+        var squareEndsBeforeTen: [String] = []
         for seed in seeds {
-            let result = try await SimulationRunner().run(seed: seed, strategy: DoNothingStrategy(), maxTurns: 60)
+            // The runner keeps the store alive, so the game can be read after
+            // the run: a Square answered at the start of a turn ends the game
+            // before `observe` sees that turn.
+            let runner = try SimulationRunner()
+            var played: Game?
+            let result = await runner.run(seed: seed, strategy: DoNothingStrategy(), maxTurns: 60, setup: { game in
+                played = game
+            }, observe: { game in
+                let truth = SocietyTruth.state(game)
+                if !truth.cells.isEmpty { societyLive = true }
+                if game.turnNumber == 12 {
+                    outlookGapsAtTwelve.append(truth.cascadeOutlook - truth.cascadeRisk)
+                }
+            })
+            if let played, result.turnsPlayed < 10, SocietyTruth.endedAtTheSquare(played) {
+                squareEndsBeforeTen.append("\(seed):\(result.turnsPlayed):\(played.variables["end_kind"] ?? "")")
+            }
+            withExtendedLifetime(runner) {}
             turns.append("\(seed):\(result.turnsPlayed)")
             collapseTurns.append(result.turnsPlayed)
             XCTAssertFalse(
@@ -110,6 +140,25 @@ final class SimulationBalanceTests: XCTestCase {
         let median = Double(sorted[sorted.count / 2 - 1] + sorted[sorted.count / 2]) / 2
         print("=== passive collapse: median \(median) [\(turns.joined(separator: " "))] ===")
         XCTAssertLessThanOrEqual(median, 22, "do-nothing collapses too slowly: median turn \(median) [\(turns.joined(separator: " "))]")
+
+        // §8.4 target 4, the society model's two passive asserts.
+        if societyLive {
+            let gaps = outlookGapsAtTwelve.sorted()
+            print("=== passive society: turn-12 outlook − risk \(gaps) ===")
+            if !gaps.isEmpty {
+                let medianGap = gaps.count % 2 == 0
+                    ? (gaps[gaps.count / 2 - 1] + gaps[gaps.count / 2]) / 2
+                    : gaps[gaps.count / 2]
+                XCTAssertGreaterThanOrEqual(
+                    medianGap, 10,
+                    "§8.4 target 4: at turn 12 the median cascadeOutlook − cascadeRisk under passive play is \(medianGap) [\(gaps)] — fear that is not renewed must read as a debt of at least 10 points"
+                )
+            }
+            XCTAssertTrue(
+                squareEndsBeforeTen.isEmpty,
+                "§8.4 target 4: passive games ended through Founders' Square before turn 10 [\(squareEndsBeforeTen.joined(separator: " "))] — the street must not take the regime that fast"
+            )
+        }
     }
 
     /// A competent player proxy must reach the Survival-victory horizon

@@ -20,6 +20,9 @@
 		B50151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift */; };
 		B50151A7C4D2E3F5A6B7C8DB /* NomenklaturaBoardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60151A7C4D2E3F5A6B7C8DB /* NomenklaturaBoardTests.swift */; };
 		B50151A7C4D2E3F5A6B7C8DF /* HeirHandoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60151A7C4D2E3F5A6B7C8DF /* HeirHandoverTests.swift */; };
+		B50151A7C4D2E3F5A6B7C8E0 /* SocietyServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60151A7C4D2E3F5A6B7C8E0 /* SocietyServiceTests.swift */; };
+		B50151A7C4D2E3F5A6B7C8E1 /* PipelineIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60151A7C4D2E3F5A6B7C8E1 /* PipelineIntegrationTests.swift */; };
+		B50151A7C4D2E3F5A6B7C8E2 /* BootstrapCalibrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60151A7C4D2E3F5A6B7C8E2 /* BootstrapCalibrationTests.swift */; };
 		B50151A7C4D2E3F5A6B7C8DC /* PlenumGambitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60151A7C4D2E3F5A6B7C8DC /* PlenumGambitTests.swift */; };
 		E5C0A11E7A4D9B3F2C6E8A01 /* WorldEngineSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C0A11E7A4D9B3F2C6E8A02 /* WorldEngineSyncTests.swift */; };
 /* End PBXBuildFile section */
@@ -50,6 +53,9 @@
 		B60151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TierDHookTests.swift; sourceTree = "<group>"; };
 		B60151A7C4D2E3F5A6B7C8DB /* NomenklaturaBoardTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NomenklaturaBoardTests.swift; sourceTree = "<group>"; };
 		B60151A7C4D2E3F5A6B7C8DF /* HeirHandoverTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HeirHandoverTests.swift; sourceTree = "<group>"; };
+		B60151A7C4D2E3F5A6B7C8E0 /* SocietyServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SocietyServiceTests.swift; sourceTree = "<group>"; };
+		B60151A7C4D2E3F5A6B7C8E1 /* PipelineIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PipelineIntegrationTests.swift; sourceTree = "<group>"; };
+		B60151A7C4D2E3F5A6B7C8E2 /* BootstrapCalibrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BootstrapCalibrationTests.swift; sourceTree = "<group>"; };
 		B60151A7C4D2E3F5A6B7C8DC /* PlenumGambitTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlenumGambitTests.swift; sourceTree = "<group>"; };
 		E5C0A11E7A4D9B3F2C6E8A02 /* WorldEngineSyncTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorldEngineSyncTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -131,6 +137,9 @@
 				B60151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift */,
 				B60151A7C4D2E3F5A6B7C8DB /* NomenklaturaBoardTests.swift */,
 				B60151A7C4D2E3F5A6B7C8DF /* HeirHandoverTests.swift */,
+				B60151A7C4D2E3F5A6B7C8E0 /* SocietyServiceTests.swift */,
+				B60151A7C4D2E3F5A6B7C8E1 /* PipelineIntegrationTests.swift */,
+				B60151A7C4D2E3F5A6B7C8E2 /* BootstrapCalibrationTests.swift */,
 				B60151A7C4D2E3F5A6B7C8DC /* PlenumGambitTests.swift */,
 				E5C0A11E7A4D9B3F2C6E8A02 /* WorldEngineSyncTests.swift */,
 			);
@@ -254,6 +263,9 @@
 				B50151A7C4D2E3F5A6B7C8DA /* TierDHookTests.swift in Sources */,
 				B50151A7C4D2E3F5A6B7C8DB /* NomenklaturaBoardTests.swift in Sources */,
 				B50151A7C4D2E3F5A6B7C8DF /* HeirHandoverTests.swift in Sources */,
+				B50151A7C4D2E3F5A6B7C8E0 /* SocietyServiceTests.swift in Sources */,
+				B50151A7C4D2E3F5A6B7C8E1 /* PipelineIntegrationTests.swift in Sources */,
+				B50151A7C4D2E3F5A6B7C8E2 /* BootstrapCalibrationTests.swift in Sources */,
 				B50151A7C4D2E3F5A6B7C8DC /* PlenumGambitTests.swift in Sources */,
 				E5C0A11E7A4D9B3F2C6E8A01 /* WorldEngineSyncTests.swift in Sources */,
 			);
