@@ -118,15 +118,21 @@ class ConsequenceEngine {
     ) -> [ScheduledConsequence] {
         var consequences: [ScheduledConsequence] = []
 
-        // Political changes may trigger popular unrest
+        // Political changes may trigger popular unrest. For assembly_rights
+        // the public reaction is society's own (design §2.9's law terms), so
+        // only the stability cost stays here (§2.5, §8.2.5 rule 2); every
+        // other law keeps its popularSupport term as a fading public shock.
         if newState == .strengthened || newState == .abolished {
+            let effects: [String: Int] = Self.societyModelsPublicReaction(to: law)
+                ? ["stability": -3]
+                : ["popularSupport": -8, "stability": -3]
             consequences.append(ScheduledConsequence(
                 triggerTurn: currentTurn + baseDelay + 1,
                 type: .popularUnrest,
                 magnitude: Int(Double(25) * severity),
                 description: "Discontent simmers among the population regarding changes to \(law.name).",
                 relatedLawId: law.lawId,
-                statEffects: ["popularSupport": -8, "stability": -3]
+                statEffects: effects
             ))
         }
 
@@ -200,19 +206,33 @@ class ConsequenceEngine {
             statEffects: ["stability": -5]
         ))
 
-        // May trigger popular reaction
+        // May trigger popular reaction. religious_tolerance's public reaction
+        // is society's own (design §2.9), so only its stability cost stays
+        // (§2.5); internal_passport (§3's law) keeps both terms, its
+        // popularSupport write fading through the public ledger.
         if law.lawId == "religious_tolerance" || law.lawId == "internal_passport" {
+            let effects: [String: Int] = Self.societyModelsPublicReaction(to: law)
+                ? ["stability": -5]
+                : ["popularSupport": -10, "stability": -5]
             consequences.append(ScheduledConsequence(
                 triggerTurn: currentTurn + baseDelay,
                 type: .popularUnrest,
                 magnitude: Int(Double(30) * severity),
                 description: "The people react to changes in their daily lives. Not everyone welcomes the new order.",
                 relatedLawId: law.lawId,
-                statEffects: ["popularSupport": -10, "stability": -5]
+                statEffects: effects
             ))
         }
 
         return consequences
+    }
+
+    /// The laws whose public reaction the society model carries (design
+    /// §2.9: `assembly_rights`, `religious_tolerance`). Their scheduled
+    /// consequences keep every stability and standing term and drop the
+    /// popularSupport one (§2.5).
+    static func societyModelsPublicReaction(to law: Law) -> Bool {
+        law.lawId == "assembly_rights" || law.lawId == "religious_tolerance"
     }
 
     private func generateFactionConsequences(

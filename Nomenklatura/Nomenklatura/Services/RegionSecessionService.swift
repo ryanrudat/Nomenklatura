@@ -22,13 +22,25 @@ class RegionSecessionService {
     func processTurn(game: Game) {
         let nationalStability = game.stability
 
-        for region in game.regions {
+        // Sorted region ids, so the impulses queued here apply in the same
+        // order on every launch (design §8.2.7).
+        for region in game.regions.sorted(by: { $0.regionId < $1.regionId }) {
             // Update secession progress based on conditions
             region.updateSecessionProgress(nationalStability: nationalStability, currentTurn: game.turnNumber)
 
             // Apply governor effects (a seceded region has no secretary of ours)
             if region.status != .seceded {
                 region.applyGovernorEffects()
+            }
+
+            // Martial law is felt every turn it lasts (design §2.4): the
+            // occupation sends `visibleRepression` on the region's segments.
+            // The turn it was imposed, imposeMartialLaw already sent it.
+            if region.status == .martial,
+               !game.flags.contains("martial_law_\(region.regionId)_\(game.turnNumber)") {
+                enqueueRegionImpulse(.visibleRepression, region: region, segment: nil,
+                                     intensity: BalanceConfig.societyMartialLawIntensity,
+                                     visible: true, source: "martial_law", game: game)
             }
 
             // Check for status transitions
@@ -115,8 +127,12 @@ class RegionSecessionService {
         // Party control (inverted - low control = high instability)
         score += (100 - region.partyControl) / BalanceConfig.controlLoyaltyInstabilityDivisor
 
-        // Popular loyalty (inverted)
-        score += (100 - region.popularLoyalty) / 3
+        // Society (design §2.5, §8.2.5 rule 3): regions read society through
+        // one term, which the Ledgers lane builds from the region's grievance,
+        // organization and mobilization against its bootstrap anchors. It
+        // equals (100 − popularLoyalty)/3 at bootstrap, so no region changes
+        // status at the opening.
+        score += Int(SocietyService.shared.instabilityTerm(regionId: region.regionId, game: game))
 
         // Military presence stabilizes
         score -= region.militaryPresence / BalanceConfig.militaryPresenceInstabilityDivisor
@@ -228,6 +244,13 @@ class RegionSecessionService {
             game.applyStat("reputation", change: -10)
         }
 
+        // Troops in the streets are visible repression on every segment in
+        // the region (design §2.4: 6 / 8 / 12). The loyalty shifts above stay
+        // and reach the region through the loyalty ledger (§2.5).
+        enqueueRegionImpulse(.visibleRepression, region: region, segment: nil,
+                             intensity: BalanceConfig.societyTroopIntensities[level.rawValue] ?? 8,
+                             visible: true, source: "deploy_troops_\(level.rawValue)", game: game)
+
         game.flags.append("deployed_troops_\(region.regionId)_\(game.turnNumber)")
     }
 
@@ -235,7 +258,95 @@ class RegionSecessionService {
     func imposeMartialLaw(on region: Region, game: Game) {
         region.imposeMartialLaw()
         game.applyStatEffects(martialLawNationalCosts(for: region))
+        // §2.4: visibleRepression 12 on the region's segments on imposition;
+        // processTurn repeats it each turn the occupation lasts.
+        enqueueRegionImpulse(.visibleRepression, region: region, segment: nil,
+                             intensity: BalanceConfig.societyMartialLawIntensity,
+                             visible: true, source: "martial_law", game: game)
         game.flags.append("martial_law_\(region.regionId)_\(game.turnNumber)")
+    }
+
+    // MARK: - Impulses into society (design §2.4)
+
+    /// Every segment of a region at weight 1: the impulse's reach already
+    /// scales by the share of each segment living there (d[s][r]).
+    private func regionSegmentWeights() -> [String: Double] {
+        Dictionary(uniqueKeysWithValues: SegmentId.allCases.map { ($0.rawValue, 1.0) })
+    }
+
+    /// Queue an impulse on a region's incident segment (when known) or on
+    /// every segment in the region.
+    private func enqueueRegionImpulse(_ kind: SocietyImpulseKind, region: Region, segment: String?,
+                                      intensity: Double, visible: Bool, source: String, game: Game) {
+        let weights: [String: Double]
+        if let segment, SegmentId(rawValue: segment) != nil {
+            weights = [segment: 1.0]
+        } else {
+            weights = regionSegmentWeights()
+        }
+        ControlHooks.enqueueSocietyImpulse(SocietyImpulse(
+            kind: kind,
+            segmentWeights: weights,
+            regionId: region.regionId,
+            intensity: intensity,
+            visible: visible,
+            source: source
+        ), game: game)
+    }
+
+    /// Where a society-raised card's segment is kept for the answer that
+    /// follows it: "<segment>:<turn>" per region. A card expires within two
+    /// turns, so an older entry is ignored (and removed when read).
+    private func societyCardSegmentKey(_ regionId: String) -> String {
+        "society_card_segment_\(regionId)"
+    }
+
+    private func rememberSocietyCardSegment(_ segment: String, regionId: String, game: Game) {
+        game.variables[societyCardSegmentKey(regionId)] = "\(segment):\(game.turnNumber)"
+    }
+
+    /// The incident segment of the society card this answer is for, if the
+    /// card was society's and is recent; nil for the service's own cards.
+    private func takeSocietyCardSegment(regionId: String, game: Game) -> String? {
+        let key = societyCardSegmentKey(regionId)
+        guard let raw = game.variables[key] else { return nil }
+        game.variables[key] = nil
+        let parts = raw.split(separator: ":")
+        guard parts.count == 2, let turn = Int(parts[1]),
+              game.turnNumber - turn <= BalanceConfig.societyCardSegmentMemoryTurns else { return nil }
+        return String(parts[0])
+    }
+
+    /// The impulse a crisis answer sends into society (design §2.4's table),
+    /// on top of its RegionShift and card effects.
+    private func enqueueCrisisResponseImpulse(_ response: RegionalCrisisResponse, region: Region, game: Game) {
+        let segment = takeSocietyCardSegment(regionId: region.regionId, game: game)
+        switch response {
+        case .strikeSuppress, .disperse, .crackdown:
+            // On the incident's segment, or the strikers when the card was the
+            // service's own labor strike, else everyone in the region.
+            let target = segment ?? (response == .strikeSuppress ? SegmentId.workers.rawValue : nil)
+            enqueueRegionImpulse(.visibleRepression, region: region, segment: target,
+                                 intensity: BalanceConfig.societyCrisisRepressionIntensity,
+                                 visible: true, source: "crisis_\(response.rawValue)", game: game)
+        case .infiltrate:
+            enqueueRegionImpulse(.quietPreemption, region: region, segment: nil,
+                                 intensity: BalanceConfig.societyCrisisPreemptionIntensity,
+                                 visible: false, source: "crisis_infiltrate", game: game)
+        case .strikeTalks, .dialogue, .investigate, .autonomyTalks:
+            let target = segment ?? (response == .strikeTalks ? SegmentId.workers.rawValue : nil)
+            enqueueRegionImpulse(.consultation, region: region, segment: target,
+                                 intensity: BalanceConfig.societyCrisisConsultationIntensity,
+                                 visible: false, source: "crisis_\(response.rawValue)", game: game)
+        case .strikeConcede:
+            enqueueRegionImpulse(.concession, region: region, segment: segment ?? SegmentId.workers.rawValue,
+                                 intensity: BalanceConfig.societyCrisisConcessionIntensity,
+                                 visible: true, source: "crisis_strikeConcede", game: game)
+        case .martialLaw, .wait, .contain:
+            // Martial law's impulse is imposeMartialLaw's; waiting and
+            // containing send none.
+            break
+        }
     }
 
     /// What martial law costs the nation — also what a crisis card offering
@@ -332,6 +443,9 @@ class RegionSecessionService {
 
         BalanceConfig.regionalResponseShifts[shiftKey]?.apply(to: region)
         game.applyStatEffects(remainder.filter { $0.value != 0 })
+        // How the answer lands on the people (design §2.4); the shifts above
+        // keep working through the loyalty ledger (§2.5).
+        enqueueCrisisResponseImpulse(response, region: region, game: game)
         game.flags.append("regional_response_\(shiftKey)_\(region.regionId)_\(game.turnNumber)")
     }
 
@@ -444,7 +558,43 @@ class RegionSecessionService {
         defer { game.rng = rng }
         var events: [RegionalCrisisEvent] = []
 
-        for region in game.regions {
+        // Society's cards first (design §2.6): the society step, which ran
+        // before this one, left the turn's visible strikes, protests, riots
+        // and minority unrest of magnitude ≥ 5 as candidates. They become the
+        // existing cards, share the per-region cooldown and the one-card cap
+        // below, and draw no RNG. Sorted by region, then magnitude.
+        let candidates = SocietyService.shared.pendingCardCandidates(game: game).sorted {
+            if $0.regionId != $1.regionId { return $0.regionId < $1.regionId }
+            return $0.magnitude > $1.magnitude
+        }
+        var regionsWithSocietyCard: Set<String> = []
+        for candidate in candidates {
+            guard !regionsWithSocietyCard.contains(candidate.regionId),
+                  let region = game.regions.first(where: { $0.regionId == candidate.regionId }),
+                  region.status != .seceded,
+                  let cardType = Self.cardType(for: candidate.type) else { continue }
+            let cooldownKey = "regional_event_cooldown_\(region.regionId)"
+            let lastEventTurn = game.intVariable(cooldownKey)
+            if lastEventTurn > 0 && (game.turnNumber - lastEventTurn) < BalanceConfig.regionalEventCooldownTurns {
+                continue
+            }
+            events.append(RegionalCrisisEvent(
+                id: UUID().uuidString,
+                regionId: region.regionId,
+                eventType: cardType,
+                severity: cardType.severity,
+                turn: game.turnNumber,
+                magnitude: candidate.magnitude,
+                segment: candidate.segment
+            ))
+            game.setIntVariable(cooldownKey, game.turnNumber)
+            regionsWithSocietyCard.insert(region.regionId)
+        }
+        SocietyService.shared.clearCardCandidates(game: game)
+
+        // Sorted region ids: the draws below fall in the same order on every
+        // launch (design §8.2.7).
+        for region in game.regions.sorted(by: { $0.regionId < $1.regionId }) {
             // Skip stable regions usually
             if region.status == .stable && Int.random(in: 1...10, using: &rng) > 2 {
                 continue
@@ -468,14 +618,39 @@ class RegionSecessionService {
             }
         }
 
-        // Cap at 1 regional event per turn to prevent overwhelming the player
+        // Cap at 1 regional event per turn across both sources, keeping the
+        // most severe: (severity desc, magnitude desc, regionId).
         if events.count > 1 {
-            // Keep the most severe event
-            events.sort { severity($0) > severity($1) }
-            return Array(events.prefix(1))
+            events.sort { lhs, rhs in
+                let (ls, rs) = (severity(lhs), severity(rhs))
+                if ls != rs { return ls > rs }
+                let (lm, rm) = (lhs.magnitude ?? 0, rhs.magnitude ?? 0)
+                if lm != rm { return lm > rm }
+                return lhs.regionId < rhs.regionId
+            }
+            events = Array(events.prefix(1))
+        }
+
+        // The surviving society card's segment, for the answer that follows.
+        for event in events {
+            if let segment = event.segment {
+                rememberSocietyCardSegment(segment, regionId: event.regionId, game: game)
+            }
         }
 
         return events
+    }
+
+    /// The existing card a society incident becomes (design §2.6's table):
+    /// strike → laborStrike, protest and riot → demonstration, minority
+    /// unrest → ethnicTension. The other incident types raise no card.
+    static func cardType(for type: IncidentType) -> RegionEventType? {
+        switch type {
+        case .strike: return .laborStrike
+        case .protest, .riot: return .demonstration
+        case .minorityUnrest: return .ethnicTension
+        case .petitionWave, .onlineStorm, .withdrawal, .capitalFlight, .emigration: return nil
+        }
     }
 
     private func severity(_ event: RegionalCrisisEvent) -> Int {
@@ -514,20 +689,20 @@ class RegionSecessionService {
     }
 
     private func generateEvent(for region: Region, game: Game, using rng: inout SeededRNG) -> RegionalCrisisEvent? {
-        // Weight event types based on region characteristics
+        // Weight event types based on region characteristics. The people's
+        // own cards — laborStrike, demonstration, ethnicTension and
+        // religiousRevival — are society's now (design §2.6): the society
+        // step raises them from its incidents, so they carry no weight here.
         var weights: [RegionEventType: Int] = [:]
 
-        // Industrial regions more prone to strikes
+        // Industrial regions: sabotage and accidents
         if region.type == .industrial {
-            weights[.laborStrike] = 30
             weights[.sabotage] = 20
             weights[.infrastructureFailure] = 15
         }
 
-        // Autonomous/distinct culture regions prone to ethnic tension
+        // Autonomous/distinct culture regions: open separatism
         if region.hasDistinctCulture {
-            weights[.ethnicTension] = 25
-            weights[.religiousRevival] = 20
             weights[.secessionMovement] = region.autonomyDesire / 3
         }
 
@@ -539,7 +714,6 @@ class RegionSecessionService {
 
         // Universal possibilities
         weights[.partyCorruption] = 15
-        weights[.demonstration] = region.status.severity >= 2 ? 25 : 10
         weights[.militaryMutiny] = region.militaryPresence > 60 && region.popularLoyalty < 40 ? 10 : 2
 
         // Select event type based on weights
@@ -690,6 +864,11 @@ struct RegionalCrisisEvent: Identifiable, Codable {
     var turn: Int
     var resolved: Bool = false
     var resolutionMethod: String?
+    /// Set on a society-raised card (design §2.6): the incident's magnitude,
+    /// the second key of the one-card sort, and its segment, which the
+    /// answer's impulse targets.
+    var magnitude: Int? = nil
+    var segment: String? = nil
 
     var headline: String {
         "\(eventType.displayName) in Region"

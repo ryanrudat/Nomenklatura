@@ -101,7 +101,13 @@ final class SuccessionHandoverService {
     }
 
     private func chapter(for record: DynastyRecord, game: Game, ending: String) -> DynastyChapter {
-        DynastyChapter(
+        // What the people privately thought, beside what they said (design
+        // §8.1.2): national real support, the falsification gap, and the
+        // regime's own restricted and coverage figures, share-weighted and
+        // rounded. The Archive's judgment reads the gap.
+        let society = SocietyService.shared
+        let state = society.state(in: game)
+        return DynastyChapter(
             name: record.currentRulerName,
             startTurn: record.currentRulerStartTurn,
             endTurn: game.turnNumber,
@@ -113,6 +119,10 @@ final class SuccessionHandoverService {
                 "militaryLoyalty": game.militaryLoyalty,
                 "treasury": game.treasury,
                 "internationalStanding": game.internationalStanding,
+                "realSupport": Int(society.nationalReal(state).rounded()),
+                "gap": Int(society.nationalGap(state).rounded()),
+                "restricted": Int(society.weighted(state) { $0.restricted }.rounded()),
+                "coverage": Int(society.weighted(state) { $0.coverage }.rounded()),
             ],
             ccWithYou: NomenklaturaService.shared.projection(game: game)?.withYou,
             judgmentEntries: record.pendingJudgmentEntries

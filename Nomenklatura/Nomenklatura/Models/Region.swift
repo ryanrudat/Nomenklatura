@@ -389,15 +389,11 @@ final class Region {
             partyControl = max(0, partyControl - 1)
         }
 
-        // Corrupt governors hurt loyalty
-        if gov.corruption > 70 {
-            popularLoyalty = max(0, popularLoyalty - 2)
-        }
-
-        // Popular governors help stability
-        if gov.localPopularity > 70 {
-            popularLoyalty = min(100, popularLoyalty + 1)
-        }
+        // A corrupt or a popular first secretary used to move popularLoyalty
+        // here. The governor's corruption is already a term of society's
+        // grievance (design §2.3, the corruption index) and popularLoyalty
+        // follows the region's expressed support through the loyalty ledger
+        // (§2.5), so those writes are gone.
     }
 
     func imposeMartialLaw() {
