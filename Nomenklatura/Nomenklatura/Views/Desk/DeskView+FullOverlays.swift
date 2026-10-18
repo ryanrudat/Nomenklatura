@@ -188,7 +188,7 @@ extension DeskView {
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
-                    .background(ColdWarTheme.shared.stampRed)
+                    .background(RepublicTheme.shared.stampRed)
                     .cornerRadius(4)
             }
             .buttonStyle(.plain)

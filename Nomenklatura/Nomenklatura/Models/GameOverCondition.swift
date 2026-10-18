@@ -72,7 +72,7 @@ enum GameOverType: String, Codable, CaseIterable {
 
     // State Dissolution
     case territorialDisintegration // Multiple regions secede, union collapses
-    case capitalFalls              // The Capital falls to rebels or foreign power
+    case capitalFalls              // Kestrane falls to rebels or foreign power
     case foreignInvasion           // Military defeat by foreign power
 
     // Nuclear Catastrophe
@@ -120,11 +120,11 @@ enum GameOverType: String, Codable, CaseIterable {
         case .corruptionExposed:
             return "The evidence was undeniable. Your corruption was laid bare for all to see. The Party makes examples of such betrayals."
         case .militaryCoup:
-            return "The generals decided they could rule better than the Party. Tanks rolled through the Capital, and the old guard was swept away in a night."
+            return "The generals decided they could rule better than the Party. Tanks rolled through Kestrane, and the old guard was swept away in a night."
         case .territorialDisintegration:
             return "The union has fallen apart. Region after region declared independence until nothing remained but a rump state. The socialist experiment has ended."
         case .capitalFalls:
-            return "The Capital has fallen. Whether to rebels or invaders, the heart of the state has stopped beating. There is nothing left to rule."
+            return "Kestrane has fallen. Whether to rebels or invaders, the heart of the state has stopped beating. There is nothing left to rule."
         case .foreignInvasion:
             return "The armies of the enemy have prevailed. The People's Socialist Republic exists no more, its leaders fled or captured."
         case .nuclearWar:
@@ -339,7 +339,7 @@ class GameOverChecker {
                 return createGameOver(
                     type: .capitalFalls,
                     game: game,
-                    cause: "The Capital has fallen to rebel forces"
+                    cause: "Kestrane has fallen to rebel forces"
                 )
             }
         }
@@ -609,7 +609,7 @@ class GameOverChecker {
         cause: String
     ) -> GameOverCondition {
         // Get current position title
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
         let currentPosition = config.ladder.first(where: { $0.index == game.currentPositionIndex })
         let positionTitle = currentPosition?.title ?? "Unknown Position"
 

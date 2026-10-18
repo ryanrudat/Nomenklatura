@@ -27,7 +27,7 @@ protocol CampaignTheme {
     var schemeText: Color { get }
     var accentGold: Color { get }
 
-    // Soviet accent colors
+    // Zimograd accent colors
     var sovietRed: Color { get }
     var heroRed: Color { get }
     var bronzeGold: Color { get }
@@ -40,7 +40,7 @@ protocol CampaignTheme {
     var warningAmber: Color { get }
     var dangerRed: Color { get }
 
-    // Document / 1950s aesthetic palette (was FiftiesColors)
+    // Document aesthetic palette (was RepublicColors)
     var agedPaper: Color { get }
     var freshPaper: Color { get }
     var cardstock: Color { get }
@@ -74,7 +74,7 @@ protocol CampaignTheme {
     var spacingXL: CGFloat { get }
     var spacing2XL: CGFloat { get }
 
-    // Corner radius — kept small for brutalist Soviet aesthetic
+    // Corner radius — kept small for brutalist Zimograd aesthetic
     var cornerRadiusSmall: CGFloat { get }
     var cornerRadiusBase: CGFloat { get }
     var cornerRadiusLarge: CGFloat { get }
@@ -96,10 +96,10 @@ struct ShadowToken {
     let y: CGFloat
 }
 
-// MARK: - Cold War Theme (Soviet Brutalist)
+// MARK: - Republic Theme (Brutalist Bureaucratic)
 
-struct ColdWarTheme: CampaignTheme {
-    let id = "coldwar"
+struct RepublicTheme: CampaignTheme {
+    let id = RepublicContent.campaignId
 
     // Colors - Document/Light Mode (Stitch-refined)
     let parchment = Color(hex: "F5F0E1")       // Newsprint paper (Stitch)
@@ -110,7 +110,7 @@ struct ColdWarTheme: CampaignTheme {
     let borderTan = Color(hex: "E0E0E0")       // Card borders (Stitch)
     let stampRed = Color(hex: "B91C1C")        // Stamp red (Stitch)
 
-    // Soviet Reds - Bold Communist aesthetic (Stitch-refined)
+    // Zimograd Reds - Bold Communist aesthetic (Stitch-refined)
     let sovietRed = Color(hex: "B82E2E")       // Primary accent red (Stitch)
     let heroRed = Color(hex: "B91C1C")         // Bright propaganda red (Stitch)
 
@@ -119,7 +119,7 @@ struct ColdWarTheme: CampaignTheme {
     let schemeCard = Color(hex: "2A2725")      // Dark card (Stitch)
     let schemeBorder = Color(hex: "333333")    // Dark border (Stitch)
     let schemeText = Color(hex: "E5E5E5")      // Light text on dark (Stitch)
-    let accentGold = Color(hex: "C4A962")      // Soviet gold
+    let accentGold = Color(hex: "C4A962")      // Zimograd gold
     let bronzeGold = Color(hex: "B8860B")      // Secondary gold accent
 
     // Brutalist Tones
@@ -137,7 +137,7 @@ struct ColdWarTheme: CampaignTheme {
     let warningAmber = Color(hex: "D97706")    // Amber-600, warning state
     let dangerRed = Color(hex: "DC2626")       // Red-600, danger/error state
 
-    // Document / 1950s aesthetic (matches former FiftiesColors values)
+    // Document aesthetic (matches former RepublicColors values)
     let agedPaper = Color(hex: "F5ECD7")       // Yellowed paper
     let freshPaper = Color(hex: "F8F5EC")      // Clean paper
     let cardstock = Color(hex: "EDE8D9")       // Heavier card stock
@@ -149,9 +149,9 @@ struct ColdWarTheme: CampaignTheme {
     let steelGray = Color(hex: "708090")       // Steel/metal
     let leatherBrown = Color(hex: "5C4033")    // Leather binding
 
-    // Typography - Soviet Brutalist
+    // Typography - Zimograd Brutalist
     // System fonts with appropriate weights for headers
-    // American Typewriter for body (bureaucratic documents)
+    // Concord Typewriter for body (bureaucratic documents)
 
     var headerFont: Font {
         .system(size: 20, weight: .bold, design: .default)
@@ -228,25 +228,29 @@ struct ColdWarTheme: CampaignTheme {
     }
 }
 
+/// The first edition's name for the theme, kept for files the engine lane
+/// still owns; new code says `RepublicTheme`.
+typealias ColdWarTheme = RepublicTheme
+
 // MARK: - Static Theme Accessor
 //
-// `ColdWarTheme.shared` is the single static instance used by code that
+// `RepublicTheme.shared` is the single static instance used by code that
 // can't access the @Environment(\.theme) injection (e.g., enum cases,
 // model-layer code, deprecated wrappers like StitchColors). View code
 // should still prefer @Environment(\.theme).
 
-extension ColdWarTheme {
-    static let shared = ColdWarTheme()
+extension RepublicTheme {
+    static let shared = RepublicTheme()
 }
 
 // MARK: - Bureau Helpers (replaces deprecated BureauColors struct)
 //
 // Per-bureau color + identity helpers. Previously lived in
-// `struct BureauColors` in FiftiesStyleComponents.swift; migrated here so
-// the call sites use `ColdWarTheme.shared.bureauX(for:)` consistently
+// `struct BureauColors` in RepublicStyleComponents.swift; migrated here so
+// the call sites use `RepublicTheme.shared.bureauX(for:)` consistently
 // with the rest of the theme system. Logic preserved exactly.
 
-extension ColdWarTheme {
+extension RepublicTheme {
     /// Primary color for a bureau (main accent/header).
     func bureauPrimary(for bureau: ExpandedCareerTrack) -> Color {
         switch bureau {
@@ -282,7 +286,7 @@ extension ColdWarTheme {
         bureau.iconName
     }
 
-    /// Short code for a bureau (BPS, GOSPLAN, CC).
+    /// Short code for a bureau (State Security, GOSPLAN, CC).
     func bureauCode(for bureau: ExpandedCareerTrack) -> String {
         bureau.shortName
     }
@@ -321,12 +325,12 @@ extension ColdWarTheme {
 class ThemeManager: ObservableObject {
     static let shared = ThemeManager()
 
-    @Published var currentTheme: CampaignTheme = ColdWarTheme()
+    @Published var currentTheme: CampaignTheme = RepublicTheme()
 
     func setTheme(for campaignId: String) {
         switch campaignId {
-        case "coldwar":
-            currentTheme = ColdWarTheme()
+        case RepublicContent.campaignId, "coldwar":
+            currentTheme = RepublicTheme()
         // Future campaigns:
         // case "crown":
         //     currentTheme = MedievalTheme()
@@ -335,7 +339,7 @@ class ThemeManager: ObservableObject {
         // case "party":
         //     currentTheme = InterwarTheme()
         default:
-            currentTheme = ColdWarTheme()
+            currentTheme = RepublicTheme()
         }
     }
 }
@@ -346,11 +350,11 @@ extension Color {
     // Map - Political Alignments
     static let mapPSR = Color(hex: "8B0000")               // Deep red homeland
     static let mapPSRGold = Color(hex: "FFD700")           // Gold accents/border
-    static let mapSocialistAlly = Color(hex: "CD5C5C")     // Indian red for USSR, Germany
-    static let mapCapitalist = Color(hex: "4169E1")        // Royal blue for UK, Canada, France, Cuba
+    static let mapSocialistAlly = Color(hex: "CD5C5C")     // Indian red for Northern Union, Germany
+    static let mapCapitalist = Color(hex: "4169E1")        // Royal blue for UK, the Meridian Republic, Vestmark, Velmora
     static let mapFascist = Color(hex: "5D3A1A")           // Brown for Italy, Spain
-    static let mapPacificHostile = Color(hex: "8B4513")    // Saddle brown for Japan
-    static let mapNeutral = Color(hex: "696969")           // Dim gray for Mexico, China
+    static let mapPacificHostile = Color(hex: "8B4513")    // Saddle brown for Vestmark
+    static let mapNeutral = Color(hex: "696969")           // Dim gray for the Tamaran Federation, Zimograd
     static let mapOccupied = Color(hex: "800000")          // Maroon for occupied territories
 
     // Map - Geography
@@ -424,7 +428,7 @@ extension Color {
 // MARK: - Environment Key for Theme
 
 struct ThemeKey: EnvironmentKey {
-    static let defaultValue: CampaignTheme = ColdWarTheme()
+    static let defaultValue: CampaignTheme = RepublicTheme()
 }
 
 extension EnvironmentValues {

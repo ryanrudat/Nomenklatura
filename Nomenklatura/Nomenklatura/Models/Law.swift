@@ -374,8 +374,8 @@ extension Law {
 
         let privatePlots = Law(
             lawId: "private_plots",
-            name: "Collective Farm Private Plots",
-            description: "Collective farm members may cultivate small personal plots for household consumption. Surplus may be sold at local markets.",
+            name: "Agri-Conglomerate Private Plots",
+            description: "Agri-conglomerate members may cultivate small personal plots for household consumption. Surplus may be sold at local markets.",
             category: .economic
         )
         privatePlots.losers = ["old_guard"]  // Ideological purists oppose private enterprise

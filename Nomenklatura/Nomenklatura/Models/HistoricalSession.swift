@@ -3,7 +3,7 @@
 //  Nomenklatura
 //
 //  Historical sessions of Party Congress, People's Congress, and Standing Committee
-//  Dating from Year 1 of the Revolution to the present
+//  Dating from the Revolution of Year 0 to the present
 //
 
 import Foundation
@@ -90,7 +90,7 @@ final class HistoricalSession {
     }
 
     var historicalEra: RevolutionaryCalendar.HistoricalEra {
-        RevolutionaryCalendar.HistoricalEra(rawValue: era) ?? .thawPeriod
+        RevolutionaryCalendar.HistoricalEra(rawValue: era) ?? .greatStability
     }
 
     var keyDecisions: [String] {

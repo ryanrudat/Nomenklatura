@@ -286,16 +286,16 @@ struct DocumentStackView: View {
         VStack(spacing: 12) {
             Image(systemName: "tray")
                 .font(.system(size: 32))
-                .foregroundColor(ColdWarTheme.shared.inkGray.opacity(0.4))
+                .foregroundColor(RepublicTheme.shared.inkGray.opacity(0.4))
 
             Text("DESK CLEAR")
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .tracking(2)
-                .foregroundColor(ColdWarTheme.shared.inkGray.opacity(0.5))
+                .foregroundColor(RepublicTheme.shared.inkGray.opacity(0.5))
 
             Text("No pending documents")
                 .font(.system(size: 10, design: .serif))
-                .foregroundColor(ColdWarTheme.shared.inkGray.opacity(0.4))
+                .foregroundColor(RepublicTheme.shared.inkGray.opacity(0.4))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
@@ -310,7 +310,7 @@ private struct DocumentCardPreview: View {
             templateId: "test_001",
             documentType: .memo,
             title: "Production Quota Review",
-            sender: "Director Wallace",
+            sender: "Chairman Valesk",
             senderTitle: "Head of State Security",
             turnReceived: 5,
             urgency: .urgent,
@@ -335,7 +335,7 @@ private struct DocumentCardPreview: View {
             }
             .padding()
         }
-        .background(ColdWarTheme.shared.leatherBrown.opacity(0.3))
+        .background(RepublicTheme.shared.leatherBrown.opacity(0.3))
     }
 }
 

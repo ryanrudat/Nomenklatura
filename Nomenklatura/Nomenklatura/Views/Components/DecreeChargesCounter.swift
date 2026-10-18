@@ -95,11 +95,11 @@ func decreeLastChargeWarning(for game: Game) -> String? {
     }
     .padding()
     .background(Color(hex: "F5EFDF"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }
 
 private func previewGame(charges: Int) -> Game {
-    let g = Game(campaignId: "coldwar")
+    let g = Game(campaignId: RepublicContent.campaignId)
     g.decreeChargesRemaining = charges
     return g
 }

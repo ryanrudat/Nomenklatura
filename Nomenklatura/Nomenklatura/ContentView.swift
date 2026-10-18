@@ -25,8 +25,10 @@ struct ContentView: View {
     @State private var setupState: GameSetupState = .campaignSelect
     @State private var selectedTab: NavTab = .desk
 
+    /// The game to resume: active, and of the current content edition. An
+    /// archived dossier from an earlier edition is never resumed.
     private var activeGame: Game? {
-        games.first { $0.currentStatus == .active }
+        games.first { $0.currentStatus == .active && RepublicContent.isCurrent($0) }
     }
 
     var body: some View {
@@ -43,7 +45,7 @@ struct ContentView: View {
                 }
 
             case .factionSelect(let campaignId):
-                let config = CampaignLoader.shared.getColdWarCampaign()
+                let config = CampaignLoader.shared.currentCampaign()
                 let factions = config.playerFactions ?? PlayerFactionConfig.allFactions
                 FactionSelectView(
                     factions: factions,
@@ -123,7 +125,7 @@ struct ContentView: View {
             // Check if there's an active game with proper faction
             if let game = activeGame {
                 // Repair any save state inconsistencies from older versions
-                let config = CampaignLoader.shared.getColdWarCampaign()
+                let config = CampaignLoader.shared.currentCampaign()
                 game.repairExpandedTrackIfNeeded(ladder: config.ladder)
 
                 // Set theme for the campaign
@@ -229,7 +231,7 @@ struct GameView: View {
     @State private var showRetirementOffer = false
 
     private var campaignConfig: CampaignConfig {
-        CampaignLoader.shared.getColdWarCampaign()
+        CampaignLoader.shared.currentCampaign()
     }
 
     var body: some View {
@@ -1021,7 +1023,7 @@ struct GamePreparationView: View {
     @ObservedObject private var loadingState = ScenarioManager.shared.loadingState
 
     private var activeGame: Game? {
-        games.first { $0.currentStatus == .active }
+        games.first { $0.currentStatus == .active && RepublicContent.isCurrent($0) }
     }
 
     enum PreparationPhase: Int {
@@ -1158,7 +1160,7 @@ struct GamePreparationView: View {
 
         await MainActor.run {
             if let game = activeGame {
-                let config = CampaignLoader.shared.getColdWarCampaign()
+                let config = CampaignLoader.shared.currentCampaign()
                 ScenarioManager.shared.startBackgroundLoading(
                     for: game,
                     config: config,

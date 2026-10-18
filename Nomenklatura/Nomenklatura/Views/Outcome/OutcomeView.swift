@@ -669,7 +669,7 @@ struct StatChange: Identifiable {
 #Preview {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Game.self, configurations: config)
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
     container.mainContext.insert(game)
 
     let changes = [
@@ -681,11 +681,11 @@ struct StatChange: Identifiable {
 
     return OutcomeView(
         game: game,
-        outcomeText: "The military moves in swiftly. Order is restored within hours, but the images of soldiers dragging workers from the factory gates spread through whispered conversations. Minister Wallace nods approvingly at your decisiveness. \"You understand what must be done, Comrade.\"",
+        outcomeText: "The military moves in swiftly. Order is restored within hours, but the images of soldiers dragging workers from the factory gates spread through whispered conversations. Minister Valesk nods approvingly at your decisiveness. \"You understand what must be done, Comrade.\"",
         statChanges: changes
     ) {
         print("Continue tapped")
     }
     .modelContainer(container)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

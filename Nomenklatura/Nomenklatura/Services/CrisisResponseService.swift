@@ -291,7 +291,7 @@ final class CrisisResponseService {
             // `requiresDecreeCharge: true` already caused `executeOption`
             // to deduct one charge before reaching applyOptionSideEffects.
             // Without this flag, the charge would be double-counted.
-            EmergencyDecreeService.shared.apply(.requisitionGrain, to: game, force: true, viaChargeAlreadyPaid: true)
+            EmergencyDecreeService.shared.apply(.compulsoryProcurement, to: game, force: true, viaChargeAlreadyPaid: true)
 
         case "secession_deploy_troops":
             // Send troops into the most-at-risk region — raises military presence
@@ -552,7 +552,7 @@ final class CrisisResponseService {
             id: "western_imf_loan",
             crisisType: .treasuryCrisis,
             label: "[WESTERN LOAN]",
-            shortDescription: "Accept Western credit. The patron will hear about it.",
+            shortDescription: "Accept Concord credit. The patron will hear about it.",
             costAP: 2,
             costTreasury: 0,
             requiresDecreeCharge: false,
@@ -561,7 +561,7 @@ final class CrisisResponseService {
             onSuccess: ["treasury": 80, "patronFavor": -15, "internationalStanding": 5],
             onFailure: ["treasury": 20, "patronFavor": -10],
             setsFlags: ["western_loan_taken"],
-            narrativeSuccess: "Western lenders offered access. Your patron disapproves, but the wire clears.",
+            narrativeSuccess: "Concord lenders offered access. Your patron disapproves, but the wire clears.",
             narrativeFailure: "Terms collapse over conditions. A token disbursement lands; the patron noticed anyway."
         )
     ]
@@ -595,7 +595,7 @@ final class CrisisResponseService {
             requiresDecreeCharge: true,
             minStatRequirements: [:],
             baseSuccessChance: 1.0,
-            // Stat top-ups only. The underlying EmergencyDecree.requisitionGrain
+            // Stat top-ups only. The underlying EmergencyDecree.compulsoryProcurement
             // applies treasury -5, popularSupport -8, stability -3 via
             // applyOptionSideEffects below — these deltas reflect the additional
             // crisis-mitigation framing (stability bump for plugging the

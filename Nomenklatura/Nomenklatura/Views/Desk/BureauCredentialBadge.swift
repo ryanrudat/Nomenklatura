@@ -3,7 +3,7 @@
 //  Nomenklatura
 //
 //  Official-looking credential/ID card showing the player's bureau identity.
-//  Soviet-inspired government aesthetic with seals, stamps, and visual hierarchy.
+//  Zimograd-inspired government aesthetic with seals, stamps, and visual hierarchy.
 //
 
 import SwiftUI
@@ -30,28 +30,28 @@ struct BureauCredentialBadge: View {
     }
 
     private var primaryColor: Color {
-        guard let bureau = committedBureau else { return ColdWarTheme.shared.leatherBrown }
-        return ColdWarTheme.shared.bureauPrimary(for: bureau)
+        guard let bureau = committedBureau else { return RepublicTheme.shared.leatherBrown }
+        return RepublicTheme.shared.bureauPrimary(for: bureau)
     }
 
     private var accentColor: Color {
-        guard let bureau = committedBureau else { return ColdWarTheme.shared.bronzeGold }
-        return ColdWarTheme.shared.bureauAccent(for: bureau)
+        guard let bureau = committedBureau else { return RepublicTheme.shared.bronzeGold }
+        return RepublicTheme.shared.bureauAccent(for: bureau)
     }
 
     private var bureauTitle: String {
         guard let bureau = committedBureau else { return "GOVERNMENT BUREAU" }
-        return ColdWarTheme.shared.bureauHeaderTitle(for: bureau)
+        return RepublicTheme.shared.bureauHeaderTitle(for: bureau)
     }
 
     private var bureauSubtitle: String {
         guard let bureau = committedBureau else { return "Official" }
-        return ColdWarTheme.shared.bureauSubtitle(for: bureau)
+        return RepublicTheme.shared.bureauSubtitle(for: bureau)
     }
 
     private var bureauCode: String {
         guard let bureau = committedBureau else { return "GOV" }
-        return ColdWarTheme.shared.bureauCode(for: bureau)
+        return RepublicTheme.shared.bureauCode(for: bureau)
     }
 
     private var playerRankTitle: String {
@@ -164,7 +164,7 @@ struct BureauCredentialBadge: View {
                     // Subtitle
                     Text(bureauSubtitle)
                         .font(.system(size: 10, design: .serif))
-                        .foregroundColor(ColdWarTheme.shared.inkGray)
+                        .foregroundColor(RepublicTheme.shared.inkGray)
 
                     Spacer()
 
@@ -172,17 +172,17 @@ struct BureauCredentialBadge: View {
                     HStack {
                         Text("RANK:")
                             .font(.system(size: 8, weight: .medium, design: .monospaced))
-                            .foregroundColor(ColdWarTheme.shared.carbonCopy)
+                            .foregroundColor(RepublicTheme.shared.carbonCopy)
                         Text(playerRankTitle.uppercased())
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundColor(ColdWarTheme.shared.inkBlack)
+                            .foregroundColor(RepublicTheme.shared.inkBlack)
                     }
 
                     // Clearance level visual
                     HStack {
                         Text("CLEARANCE:")
                             .font(.system(size: 8, weight: .medium, design: .monospaced))
-                            .foregroundColor(ColdWarTheme.shared.carbonCopy)
+                            .foregroundColor(RepublicTheme.shared.carbonCopy)
 
                         ClearanceBadge(level: clearanceLevel, color: primaryColor)
                     }
@@ -210,7 +210,7 @@ struct BureauCredentialBadge: View {
             }
             .background(
                 LinearGradient(
-                    colors: [ColdWarTheme.shared.manillaFolder, ColdWarTheme.shared.agedPaper],
+                    colors: [RepublicTheme.shared.manillaFolder, RepublicTheme.shared.agedPaper],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
@@ -264,7 +264,7 @@ struct BureauCredentialBadge: View {
 #Preview {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Game.self, configurations: config)
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
     game.currentPositionIndex = 4
     game.committedTrack = ExpandedCareerTrack.securityServices.rawValue
     container.mainContext.insert(game)

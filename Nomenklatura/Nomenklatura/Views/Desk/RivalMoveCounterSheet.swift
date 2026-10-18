@@ -389,14 +389,14 @@ struct RivalMoveCounterSheet: View {
 #Preview {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Game.self, configurations: config)
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
     container.mainContext.insert(game)
 
     let move = RivalMove(
         rivalCharacterId: UUID(),
-        rivalName: "Volkov",
+        rivalName: "Volkar",
         kind: .factionWhisperCampaign,
-        headline: "Minister Volkov is scheduling private meetings.",
+        headline: "Minister Volkar is scheduling private meetings.",
         body: "Three senior Politburo members are listed on his calendar tonight.",
         createdTurn: game.turnNumber,
         deadlineTurn: game.turnNumber + 2,
@@ -423,5 +423,5 @@ struct RivalMoveCounterSheet: View {
         onDismiss: { print("dismissed") }
     )
     .modelContainer(container)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

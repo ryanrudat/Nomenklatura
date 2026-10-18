@@ -143,7 +143,7 @@ final class ClaudeClient: Sendable {
         request.addValue("application/json", forHTTPHeaderField: "Content-Type")
         if Secrets.useDirectAPI {
             request.addValue(Secrets.anthropicAPIKey, forHTTPHeaderField: "x-api-key")
-            request.addValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+            request.addValue("2023-06-01", forHTTPHeaderField: "anthropic-version")  // setting-lint:allow (API protocol version, not game text)
         } else {
             request.addValue(Secrets.proxyAuthToken, forHTTPHeaderField: "x-proxy-token")
         }

@@ -33,7 +33,7 @@ enum StateMinistryActionCategory: String, Codable, CaseIterable {
         case .officer: return "Section Officer"
         case .director: return "Division Director"
         case .minister: return "Vice Minister"
-        case .stateCouncilor: return "State Councilor"
+        case .stateCouncilor: return "Council of Ministersor"
         case .premier: return "Premier Level"
         }
     }
@@ -55,7 +55,7 @@ enum StateMinistryActionCategory: String, Codable, CaseIterable {
         case .officer: return "Division Staff"
         case .director: return "Bureau Director"
         case .minister: return "Vice Minister/Director-General"
-        case .stateCouncilor: return "Minister/State Councilor"
+        case .stateCouncilor: return "Minister/Council of Ministersor"
         case .premier: return "Vice Premier/Premier"
         }
     }
@@ -414,9 +414,9 @@ struct StateMinistryAction: Identifiable, Codable {
         // Dashboard Session slot (RE-SKIN, retuned in P1, §10.7.8); id kept.
         StateMinistryAction(
             id: "chair_executive_meeting",
-            name: "Chair State Council Executive Meeting",
-            description: "Lead State Council executive session",
-            detailedDescription: "Chair the State Council Executive Meeting that guides government work between plenary sessions. This is the heart of executive power in the state apparatus.",
+            name: "Chair Council of Ministers Executive Meeting",
+            description: "Lead Council of Ministers executive session",
+            detailedDescription: "Chair the Council of Ministers Executive Meeting that guides government work between plenary sessions. This is the heart of executive power in the state apparatus.",
             iconName: "person.3.sequence.fill",
             actionVerb: "Chair",
             category: .premier,

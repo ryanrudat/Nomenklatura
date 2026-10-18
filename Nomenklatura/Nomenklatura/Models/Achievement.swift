@@ -154,11 +154,11 @@ final class AchievementRegistry {
             AchievementDefinition(
                 id: "industrial_vanguard",
                 name: "Industrial Vanguard",
-                description: "Hit a major Five-Year Plan industrial target",
+                description: "Hit a major Five-Year Plan manufacturing target",
                 iconName: "gearshape.2.fill",
                 category: .excellence,
                 isSecret: false,
-                requirement: "Achieve a heavy industry plan target"
+                requirement: "Achieve an advanced manufacturing plan target"
             ),
             AchievementDefinition(
                 id: "banner_of_victory",
@@ -180,12 +180,12 @@ final class AchievementRegistry {
             ),
             AchievementDefinition(
                 id: "stakhanovite_standard",
-                name: "Stakhanovite Standard",
-                description: "Achieve a Stakhanovite (6/6) Five-Year Plan completion",
+                name: "Pacesetter Standard",
+                description: "Achieve a Pacesetter (4/4) Five-Year Plan completion",
                 iconName: "hammer.fill",
                 category: .excellence,
                 isSecret: false,
-                requirement: "Complete Five-Year Plan with Stakhanovite rating"
+                requirement: "Complete a Five-Year Plan with a Pacesetter rating"
             ),
             AchievementDefinition(
                 id: "supreme_commander",
@@ -201,7 +201,7 @@ final class AchievementRegistry {
             AchievementDefinition(
                 id: "cult_of_personality",
                 name: "Cult of Personality",
-                description: "Reach maximum propaganda intensity",
+                description: "Reach maximum intensity of thought work",
                 iconName: "megaphone.fill",
                 category: .consolidation,
                 isSecret: false,

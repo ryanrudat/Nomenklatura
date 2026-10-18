@@ -165,7 +165,7 @@ struct ActionCardView: View {
         PersonalAction(
             id: "plant_ally",
             category: .buildNetwork,
-            title: "Plant ally in Wallace's department",
+            title: "Plant ally in Valesk's department",
             description: "Cultivate an informant.",
             costAP: 1,
             riskLevel: .low,
@@ -194,5 +194,5 @@ struct ActionCardView: View {
     }
     .padding()
     .background(Color(hex: "1A1A1A"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

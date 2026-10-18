@@ -457,7 +457,7 @@ class PositionOfferService {
 
         // Maybe generate new offers
         if shouldGenerateOffers(game: game) {
-            let config = CampaignLoader.shared.getColdWarCampaign()
+            let config = CampaignLoader.shared.currentCampaign()
             let newOffers = generateOffers(for: game, config: config)
 
             for offer in newOffers {

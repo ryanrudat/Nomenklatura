@@ -2,38 +2,25 @@
 //  ReserveCadreNames.swift
 //  Nomenklatura
 //
-//  Name pools for generated cadres of the nomenklatura reserve, in the
-//  cast's mixed naming convention (the PlayerFamily pools). Invented
-//  names only — no real leader's surname.
+//  Names for generated cadres of the nomenklatura reserve. A thin wrapper
+//  over NameCulture's Republic pools, kept for its callers' API.
 //
 
 import Foundation
 
 enum ReserveCadreNames {
-    static let givenNames = [
-        "Pavel", "Anya", "Viktor", "Mira", "Stefan", "Lena", "Tomas", "Vera",
-        "Karel", "Dana", "Margaret", "Konstantin", "Irene", "Helena", "Gregor",
-        "Camilla", "Anna", "Elena", "Marta", "Sonia", "Edmund", "Walter", "Ruth", "Oskar",
-    ]
+    /// Republic given names, for callers that compose their own.
+    static let givenNames: [String] = NameCulture.republic.masculineGiven + NameCulture.republic.feminineGiven
 
-    static let surnames = [
-        "Halloran", "Dvorak", "Lindqvist", "Maddox", "Petrak", "Ostrowski", "Calder",
-        "Hollis", "Marek", "Szabo", "Thorne", "Weller", "Janssen", "Pryor", "Harwood",
-        "Varga", "Holub", "Sedlak", "Brennan", "Kowal", "Draper", "Fennick", "Grabowski",
-        "Pell", "Tomasek", "Wexler", "Aldous", "Rydell",
-    ]
+    /// Republic surnames: a stem and a home suffix.
+    static let surnames: [String] = NameCulture.republicStems.enumerated().map { index, stem in
+        stem + NameCulture.allRepublicSuffixes[index % NameCulture.allRepublicSuffixes.count]
+    }
 
-    /// A seeded name not already in use; falls back to a numbered name once
-    /// the pools are exhausted.
+    /// A seeded Republic name not already in use; NameCulture falls back to
+    /// a numbered name once the pools are exhausted.
     static func draw(avoiding used: Set<String>, using rng: inout SeededRNG) -> String {
-        for _ in 0..<24 {
-            let given = givenNames.randomElement(using: &rng) ?? "Pavel"
-            let surname = surnames.randomElement(using: &rng) ?? "Marek"
-            let name = "\(given) \(surname)"
-            if !used.contains(name) { return name }
-        }
-        var serial = 2
-        while used.contains("Pavel Marek \(serial)") { serial += 1 }
-        return "Pavel Marek \(serial)"
+        let gender: NameGender = Bool.random(using: &rng) ? .masculine : .feminine
+        return NameCulture.draw(.republic, gender: gender, avoiding: used, using: &rng)
     }
 }

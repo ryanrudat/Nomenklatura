@@ -918,7 +918,7 @@ class PoliticalAIService {
             }
 
         case "princelings":
-            // Princelings want strong military stance
+            // the Red Families want strong military stance
             if slot.slotId.contains("military") || slot.slotId.contains("defense") {
                 return slot.options.first { $0.id.contains("active") || $0.id.contains("leadership") }?.id
             }

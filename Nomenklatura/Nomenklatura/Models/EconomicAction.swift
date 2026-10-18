@@ -2,7 +2,7 @@
 //  EconomicAction.swift
 //  Nomenklatura
 //
-//  Position-gated economic planning actions following Soviet Gosplan structure.
+//  Position-gated economic planning actions following Zimograd Gosplan structure.
 //  Modeled on centralized economic planning with quota systems and resource allocation.
 //
 
@@ -71,38 +71,38 @@ enum EconomicTargetType: String, Codable {
 enum EconomicSector: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
 
-    case heavyIndustry      // Steel, machinery, military production
-    case lightIndustry      // Consumer goods, textiles
-    case agriculture        // Farming, collective farms
-    case energy             // Coal, oil, nuclear
-    case mining             // Resource extraction
-    case construction       // Housing, infrastructure
-    case transport          // Railways, roads, shipping
-    case defense            // Military-industrial complex
+    case heavyIndustry      // Advanced Manufacturing: chip fabs, robotics, drones
+    case lightIndustry      // Consumer Industry: phones, assembly, security kit
+    case agriculture        // Agriculture & Food: conglomerates, farm contracts
+    case energy             // Energy & Power: coal, gas, hydro, reactors
+    case mining             // Mining & Rare Earths
+    case construction       // Construction & Networks: estates, data centers
+    case transport          // Logistics & Transport: rail, couriers, ports
+    case defense            // Defense & Security Industry
 
     var displayName: String {
         switch self {
-        case .heavyIndustry: return "Heavy Industry"
-        case .lightIndustry: return "Light Industry"
-        case .agriculture: return "Agriculture"
-        case .energy: return "Energy"
-        case .mining: return "Mining"
-        case .construction: return "Construction"
-        case .transport: return "Transport"
-        case .defense: return "Defense Industry"
+        case .heavyIndustry: return "Advanced Manufacturing"
+        case .lightIndustry: return "Consumer Industry"
+        case .agriculture: return "Agriculture & Food"
+        case .energy: return "Energy & Power"
+        case .mining: return "Mining & Rare Earths"
+        case .construction: return "Construction & Networks"
+        case .transport: return "Logistics & Transport"
+        case .defense: return "Defense & Security Industry"
         }
     }
 
     var iconName: String {
         switch self {
-        case .heavyIndustry: return "gearshape.2.fill"
-        case .lightIndustry: return "tshirt.fill"
+        case .heavyIndustry: return "memorychip"
+        case .lightIndustry: return "iphone"
         case .agriculture: return "leaf.fill"
         case .energy: return "bolt.fill"
-        case .mining: return "cube.fill"
-        case .construction: return "building.2.fill"
-        case .transport: return "train.side.front.car"
-        case .defense: return "shield.fill"
+        case .mining: return "mountain.2.fill"
+        case .construction: return "antenna.radiowaves.left.and.right"
+        case .transport: return "shippingbox.fill"
+        case .defense: return "shield.lefthalf.filled"
         }
     }
 
@@ -321,7 +321,7 @@ extension EconomicAction {
 /// cooldown, AP cost, and approval requirements.
 struct EconomicActionVariant: Identifiable, Codable {
     let id: String
-    let name: String                    // Short toggle label, e.g. "Stakhanovite Push"
+    let name: String                    // Short toggle label, e.g. "Pacesetter Push"
     let detail: String                  // One-line description of the trade-off
     let baseSuccessChance: Int          // 0-100
     let riskLevel: EconomicRiskLevel
@@ -433,7 +433,7 @@ extension EconomicAction {
             id: "meet_quota",
             name: "Set Production Quotas",
             description: "Set and enforce production targets",
-            detailedDescription: "Push workers and resources to meet production targets. Safe quotas bring steady recognition; a Stakhanovite push risks burnout and quality issues for far greater rewards.",
+            detailedDescription: "Push workers and resources to meet production targets. Safe quotas bring steady recognition; a Pacesetter push risks burnout and quality issues for far greater rewards.",
             iconName: "checkmark.circle.fill",
             actionVerb: "Set",
             category: .production,
@@ -451,8 +451,8 @@ extension EconomicAction {
             variants: [
                 EconomicActionVariant(
                     id: "stakhanovite",
-                    name: "Stakhanovite Push",
-                    detail: "Emulate Stakhanovite heroes by dramatically exceeding quotas. High risk of burnout and quality issues, but great rewards if successful.",
+                    name: "Pacesetter Push",
+                    detail: "Emulate the Pacesetter brigades by dramatically exceeding quotas. High risk of burnout and quality issues, but great rewards if successful.",
                     baseSuccessChance: 55,
                     riskLevel: .significant,
                     successEffects: EconomicEffects(industrialOutputChange: 5, popularSupportChange: 2, standingChange: 10),
@@ -550,7 +550,7 @@ extension EconomicAction {
             id: "agricultural_reform",
             name: "Agricultural Reform Initiative",
             description: "Restructure collective farming",
-            detailedDescription: "Propose changes to collective farm organization and the procurement system — adjusting quotas, incentives, and payment structures. Can increase output but risks political backlash from ideological purists.",
+            detailedDescription: "Propose changes to agri-conglomerate organization and the procurement system — adjusting quotas, incentives, and payment structures. Can increase output but risks political backlash from ideological purists.",
             iconName: "leaf.arrow.triangle.circlepath",
             actionVerb: "Reform",
             category: .reform,
@@ -764,7 +764,7 @@ extension EconomicAction {
             description: "Major infrastructure program for rural power",
             detailedDescription: """
                 Initiate a nationwide campaign to bring electrical power to rural \
-                areas and expand industrial capacity. 'Communism is Soviet power plus \
+                areas and expand industrial capacity. 'Communism is Zimograd power plus \
                 electrification of the whole country.' A massive undertaking requiring \
                 sustained investment and organization.
                 """,

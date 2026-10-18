@@ -110,10 +110,10 @@ extension PlayerFactionConfig {
     static var youthLeague: PlayerFactionConfig {
         PlayerFactionConfig(
             id: "youth_league",
-            name: "Youth League",
-            subtitle: "The Meritocrats",
-            description: "You rose through the Communist Youth League, proving yourself through competence and dedication. The Party machinery respects your abilities, but you lack the elite connections that open doors in the upper echelons.",
-            historicalBasis: "Based on the Communist Youth League faction - a path to power through merit rather than birth.",
+            name: "The League",
+            subtitle: "The Technocrats",
+            description: "You rose through the Youth League and the elite universities into the cadres who run the dashboards. The Party machinery respects your numbers, but you lack the bloodlines that open the oldest doors, and the Old Guard thinks you would sell the Republic for a cleaner spreadsheet.",
+            historicalBasis: "Youth League alumni and elite-university cadres who run the dashboards: for integration and measurable targets.",
             statBonuses: [
                 "standing": 15,
                 "reputationCompetent": 10
@@ -148,15 +148,15 @@ extension PlayerFactionConfig {
         )
     }
 
-    // MARK: Princelings
+    // MARK: the Red Families
 
     static var princelings: PlayerFactionConfig {
         PlayerFactionConfig(
             id: "princelings",
-            name: "Princelings",
-            subtitle: "Red Aristocracy",
-            description: "Your family fought in the revolution. Their sacrifice earned your birthright - connections that span the highest levels of power. But privilege breeds envy, and anti-corruption campaigns often target families like yours.",
-            historicalBasis: "Based on the 'Red Aristocracy' - descendants of revolutionary heroes who inherited political capital.",
+            name: "The Red Families",
+            subtitle: "Revolutionary Bloodlines",
+            description: "Your family fought the Rising and the Frontier War, and sits today on the boards of the state firms, the integrators and the arms makers. Their sacrifice earned your birthright. But privilege breeds envy, and every Discipline Commission campaign starts with a family like yours.",
+            historicalBasis: "Heirs of the Revolution and the Frontier War. For them the Grid is a business: contracts and immunity.",
             statBonuses: [
                 "network": 25,
                 "patronFavor": 15
@@ -198,10 +198,10 @@ extension PlayerFactionConfig {
     static var reformists: PlayerFactionConfig {
         PlayerFactionConfig(
             id: "reformists",
-            name: "Reformists",
-            subtitle: "The Pragmatists",
-            description: "You believe in practical results over ideological purity. Economic development, modernization, opening to the world - these are the paths to strength. But reformers walk a dangerous line when winds shift toward orthodoxy.",
-            historicalBasis: "Based on reform-minded leaders who prioritized economic development over ideological rigidity.",
+            name: "The Reform Circle",
+            subtitle: "The Coastal Pragmatists",
+            description: "You believe in results over purity: growth, the Selveth model, Concord components, the platforms' friends in the finance ministry. The Grid is a cost. But reformers walk a dangerous line when the winds shift toward the Old Guard.",
+            historicalBasis: "Selveth, the finance ministry and the platform founders' friends. Growth and Concord components first; the Grid is a cost.",
             statBonuses: [
                 "industrialOutput": 10,
                 "internationalStanding": 10
@@ -218,7 +218,7 @@ extension PlayerFactionConfig {
             ),
             vulnerability: FactionVulnerability(
                 id: "capitalist_roader",
-                name: "Capitalist Roader",
+                name: "Coastal Deviationist",
                 description: "When ideological winds shift, you're vulnerable to accusations of abandoning socialist principles.",
                 triggerType: .ideologicalCampaign,
                 penaltyMagnitude: 35
@@ -234,15 +234,15 @@ extension PlayerFactionConfig {
         )
     }
 
-    // MARK: Proletariat Union
+    // MARK: The Old Guard
 
     static var oldGuard: PlayerFactionConfig {
         PlayerFactionConfig(
             id: "old_guard",
-            name: "Proletariat Union",
-            subtitle: "Ideological Guardians",
-            description: "You rose through the labor unions that sparked the Revolution. While others chase economic miracles, you remember why we marched on the Capital. The workers trust you, but progress may pass you by.",
-            historicalBasis: "Based on the industrial unions that organized the Second Revolution and maintain ideological purity.",
+            name: "The Old Guard",
+            subtitle: "Guardians of the Line",
+            description: "You rose through the security organs and the propaganda veterans who remember why the Republic survived Year 70. While others chase growth, you keep the Three Lines. The organs trust you; the coast does not, and growth may pass you by.",
+            historicalBasis: "Security organs, propaganda veterans and nationalists. Maximum control; distrust of the coast.",
             statBonuses: [
                 "reputationLoyal": 10
             ],
@@ -279,15 +279,15 @@ extension PlayerFactionConfig {
         )
     }
 
-    // MARK: People's Provincial Administration
+    // MARK: The Provincials
 
     static var regional: PlayerFactionConfig {
         PlayerFactionConfig(
             id: "regional",
-            name: "People's Provincial Administration",
-            subtitle: "State Governors' Network",
-            description: "You built your career far from the Capital, cultivating a loyal network through the Zone administrations. When you arrived in the corridors of power, you brought an army of supporters. But Capital elites view you as an outsider with 'provincial thinking.'",
-            historicalBasis: "Based on the Labour Councils that governed sympathetic states during the Revolution and now control the Zones.",
+            name: "The Provincials",
+            subtitle: "The Regional Machines",
+            description: "You built your career far from Kestrane, as a first secretary with your own data bosses and your own returns. When you arrived in the capital you brought an army of supporters. But the center sees an outsider, and a national fusion platform would expose everything your regions pad.",
+            historicalBasis: "First secretaries and their local data bosses. Local grids yes; national fusion no, because it exposes their padding.",
             statBonuses: [
                 "network": 30,
                 "popularSupport": 15

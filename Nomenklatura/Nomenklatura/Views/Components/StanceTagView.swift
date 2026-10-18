@@ -101,5 +101,5 @@ struct CharacterTagsRow: View {
     }
     .padding()
     .background(Color(hex: "FFFEF7"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

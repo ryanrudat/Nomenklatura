@@ -1007,7 +1007,7 @@ struct PlayerStatsCard: View {
     @Environment(\.theme) var theme
 
     private var campaignConfig: CampaignConfig {
-        CampaignLoader.shared.getColdWarCampaign()
+        CampaignLoader.shared.currentCampaign()
     }
 
     private var currentPosition: String {
@@ -1914,22 +1914,22 @@ struct MenuOptionRow: View {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Game.self, GameCharacter.self, GameFaction.self, configurations: config)
 
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
 
     // Add sample characters
-    let wallace = GameCharacter(templateId: "wallace", name: "Director Wallace", title: "Head of State Security", role: .patron)
+    let wallace = GameCharacter(templateId: "wallace", name: "Chairman Valesk", title: "Head of State Security", role: .patron)
     wallace.isPatron = true
     wallace.isRival = false
     wallace.game = game
 
-    let peterson = GameCharacter(templateId: "peterson", name: "Comrade Peterson", title: "Secretary of Ideology", role: .ally)
+    let peterson = GameCharacter(templateId: "peterson", name: "Comrade Petresk", title: "Secretary of Ideology", role: .ally)
     peterson.disposition = 65
     peterson.game = game
 
     game.characters = [wallace, peterson]
 
     // Add sample factions (using player faction IDs)
-    let princelings = GameFaction(factionId: "princelings", name: "Princelings", description: "Red aristocracy - descendants of revolutionary heroes with military ties.")
+    let princelings = GameFaction(factionId: "princelings", name: "the Red Families", description: "Red aristocracy - descendants of revolutionary heroes with military ties.")
     princelings.power = 70
     princelings.playerStanding = 40
     princelings.game = game
@@ -1940,5 +1940,5 @@ struct MenuOptionRow: View {
 
     return DossierView(game: game)
         .modelContainer(container)
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
 }

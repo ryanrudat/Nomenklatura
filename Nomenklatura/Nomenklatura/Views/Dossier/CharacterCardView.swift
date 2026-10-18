@@ -202,7 +202,7 @@ struct CharacterDetailView: View {
     @State private var lastDenounceResult: DenounceResult?
     @State private var availableDenounceOptions: [CharacterInteraction] = []
 
-    // Classified Operation Card state (for BPS operations)
+    // Classified Operation Card state (for State Security operations)
     @State private var showingClassifiedOperation = false
     @State private var pendingDenounceOperation: CharacterInteraction?
     @State private var pendingInvestigateOperation: CharacterInteraction?
@@ -284,7 +284,7 @@ struct CharacterDetailView: View {
                             .padding(.bottom, 100)
                     }
                 }
-                .classifiedWatermark(text: "BPS FILE", opacity: 0.03)
+                .classifiedWatermark(text: "State Security FILE", opacity: 0.03)
 
                 // Fixed bottom action buttons
                 if let game = game, character.isActive {
@@ -933,9 +933,9 @@ struct CharacterDetailView: View {
             case "reformists":
                 factionBackground = "Subject rose through academic channels before joining the Party apparatus. Previous work in theoretical economics at the People's Institute."
             case "old_guard":
-                factionBackground = "Subject is a veteran of the Revolution, having served in the original Committees of Public Safety during the Civil War period."
+                factionBackground = "Subject is a veteran of the Revolution, having served in the original Committees of Public Safety during the Rising period."
             case "youth_league":
-                factionBackground = "Subject emerged from the Young Pioneers program, noted for ideological fervor and organizational skills during campus activities."
+                factionBackground = "Subject emerged from the Youth League cadets program, noted for ideological fervor and organizational skills during campus activities."
             case "princelings":
                 factionBackground = "Subject comes from a family with established Party connections. Parents held positions during the founding of the PSR."
             case "regional":
@@ -1058,7 +1058,7 @@ struct CharacterDetailView: View {
                 currentRole = "Overseeing directorate functions with expanded operational authority."
             }
             else if title.contains("Chairman") && title.contains("Planning") {
-                currentRole = "Chairs the State Planning Commission operations."
+                currentRole = "Chairs the Central Plan Office operations."
             }
             else if title.contains("Secretary") && title.contains("Central Committee") {
                 currentRole = "Serves on the Central Committee Secretariat."
@@ -3643,7 +3643,7 @@ struct CharacterDetailView: View {
         )
     }
 
-    // MARK: - Classified Operation Overlay (BPS Operations)
+    // MARK: - Classified Operation Overlay (State Security Operations)
 
     private func classifiedOperationOverlay(operation: CharacterInteraction, game: Game, opType: ClassifiedOpType) -> some View {
         ZStack {
@@ -4945,7 +4945,7 @@ struct FamilyMemberRow: View {
 }
 
 #Preview {
-    let character = GameCharacter(templateId: "wallace", name: "Director Wallace", title: "Head of State Security", role: .patron)
+    let character = GameCharacter(templateId: "wallace", name: "Chairman Valesk", title: "Head of State Security", role: .patron)
     character.isPatron = true
     character.isRival = false
     character.personalityParanoid = 80
@@ -4956,5 +4956,5 @@ struct FamilyMemberRow: View {
     }
     .padding()
     .background(Color(hex: "F4F1E8"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

@@ -78,12 +78,12 @@ enum RedactionReveal {
 #Preview("Redaction Primitives") {
     VStack(spacing: 24) {
         Text("Overlay unrevealed").font(.headline)
-        Text("The Minister of Defense reports unusual troop concentrations near the Polish border.")
+        Text("The Minister of Defense reports unusual troop concentrations near the Korvath border.")
             .redactionOverlay(revealed: false)
             .frame(maxWidth: 320)
 
         Text("Overlay revealed").font(.headline)
-        Text("The Minister of Defense reports unusual troop concentrations near the Polish border.")
+        Text("The Minister of Defense reports unusual troop concentrations near the Korvath border.")
             .redactionOverlay(revealed: true)
             .frame(maxWidth: 320)
 
@@ -94,5 +94,5 @@ enum RedactionReveal {
     }
     .padding()
     .background(Color(hex: "F5F0E1"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

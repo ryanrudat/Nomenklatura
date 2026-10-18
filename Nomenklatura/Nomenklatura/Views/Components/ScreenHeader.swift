@@ -41,7 +41,7 @@ struct ScreenHeader: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Soviet red accent stripe at top
+            // Zimograd red accent stripe at top
             Rectangle()
                 .fill(theme.sovietRed)
                 .frame(height: 3)
@@ -265,7 +265,7 @@ struct SectionDivider: View {
         Spacer()
     }
     .background(Color(hex: "F4F1E8"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }
 
 #Preview("Stamps and Dividers") {
@@ -284,7 +284,7 @@ struct SectionDivider: View {
         HStack {
             StampBadge(text: "URGENT")
             Spacer()
-            DateBadge(date: "March 12, 1962")
+            DateBadge(date: "Y104·Q2")
         }
         .padding()
         .background(Color(hex: "FFFEF7"))
@@ -297,5 +297,5 @@ struct SectionDivider: View {
             .padding(.horizontal)
             .background(Color(hex: "1A1A1A"))
     }
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

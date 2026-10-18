@@ -220,7 +220,7 @@ struct ReactionsSection: View {
                 ("old_guard", .disapprove)
             ]
 
-        // Military action - Princelings approve, Reformists concerned
+        // Military action - the Red Families approve, Reformists concerned
         case .military, .mobilize, .attack:
             return [
                 ("princelings", .approve),
@@ -448,7 +448,7 @@ struct ReactionsSection: View {
         switch stance {
         case .approve:
             let approvals = [
-                "The zones will benefit from this. The Capital finally understands our needs.",
+                "The zones will benefit from this. Kestrane finally understands our needs.",
                 "This acknowledges the reality on the ground. The regions are grateful.",
                 "Local conditions matter. This decision reflects that wisdom.",
                 "The center cannot manage everything. This is appropriate delegation."
@@ -457,7 +457,7 @@ struct ReactionsSection: View {
 
         case .disapprove:
             let disapprovals = [
-                "The Capital does not understand conditions here. This will fail in the zones.",
+                "Kestrane does not understand conditions here. This will fail in the zones.",
                 "Another decree from the capital that ignores local realities.",
                 "The regions bear the burden while the center makes decisions.",
                 "We who implement these policies see what the Standing Committee cannot."
@@ -773,16 +773,16 @@ private struct ReactionsPreviewContainer: View {
     var body: some View {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
         let container = try! ModelContainer(for: Game.self, configurations: config)
-        let game = Game(campaignId: "coldwar")
+        let game = Game(campaignId: RepublicContent.campaignId)
 
         // Add test characters to game
-        let patron = GameCharacter(templateId: "sutton", name: "Gen. Sutton", role: .patron)
+        let patron = GameCharacter(templateId: "sutton", name: "Gen. Suttar", role: .patron)
         patron.title = "Chief of General Staff"
         patron.disposition = 70
         patron.isPatron = true
         game.characters.append(patron)
 
-        let rival = GameCharacter(templateId: "kowalski", name: "Deputy Kowalski", role: .rival)
+        let rival = GameCharacter(templateId: "kowalski", name: "Deputy Kovarn", role: .rival)
         rival.title = "Deputy Minister"
         rival.disposition = 30
         rival.isRival = true
@@ -805,6 +805,6 @@ private struct ReactionsPreviewContainer: View {
         }
         .background(Color(hex: "F4F1E8"))
         .modelContainer(container)
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
     }
 }

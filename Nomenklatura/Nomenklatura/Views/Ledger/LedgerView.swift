@@ -1216,7 +1216,7 @@ struct MinistryQuickAccessCard: View {
 #Preview {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Game.self, configurations: config)
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
     game.stability = 55
     game.popularSupport = 35
     game.militaryLoyalty = 70

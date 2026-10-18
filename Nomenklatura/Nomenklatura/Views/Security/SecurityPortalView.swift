@@ -2,7 +2,7 @@
 //  SecurityPortalView.swift
 //  Nomenklatura
 //
-//  State Protection Bureau (BPS) Portal - hub for security operations
+//  State Security Commission Bureau (State Security) Portal - hub for security operations
 //  Modeled on CCP's Central Commission for Discipline Inspection (CCDI)
 //
 //  Four sections:
@@ -1094,7 +1094,7 @@ struct SecurityActionsSection: View {
             // Check track authority before showing actions
             if !hasTrackAuthority {
                 NoTrackAuthorityView(
-                    bureauName: "State Protection Bureau",
+                    bureauName: "State Security Commission Bureau",
                     requiredTrack: "Security Services",
                     accentColor: theme.sovietRed
                 )
@@ -1921,7 +1921,7 @@ struct SecurityPositionBanner: View {
 
     private var positionTitle: String {
         guard hasAuthority else { return "Observer Only" }
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
         return config.ladder.first { $0.index == game.currentPositionIndex }?.title ?? "Unknown"
     }
 

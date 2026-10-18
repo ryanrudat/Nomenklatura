@@ -3,7 +3,7 @@
 //  Nomenklatura
 //
 //  Manages show trial mechanics - from accusation to sentencing
-//  Handles the theatrical nature of Soviet political justice
+//  Handles the theatrical nature of Zimograd political justice
 //
 
 import Foundation
@@ -599,7 +599,7 @@ final class ShowTrialService {
             """
         case .exile:
             conclusionText = """
-            \(name) has been exiled to a remote collective farm in Kazakhstan. Stripped of all \
+            \(name) has been exiled to a remote cooperative in Ulmark. Stripped of all \
             honors and privileges, the former official will live out their days far from the centers of power.
             """
         case .demotion:

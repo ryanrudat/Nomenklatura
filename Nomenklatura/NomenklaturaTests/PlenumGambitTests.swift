@@ -128,7 +128,7 @@ final class PlenumGambitTests: XCTestCase {
         throw XCTSkip("no seed found")
     }
 
-    private var ladder: [LadderPosition] { CampaignLoader.shared.getColdWarCampaign().ladder }
+    private var ladder: [LadderPosition] { CampaignLoader.shared.currentCampaign().ladder }
 
     // MARK: - The gambit: calling
 

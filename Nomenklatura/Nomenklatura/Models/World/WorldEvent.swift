@@ -288,7 +288,7 @@ struct IntelligenceReport: Codable, Identifiable {
     var id: String = UUID().uuidString
     var turn: Int
     var classification: ClassificationLevel
-    var source: String              // e.g., "BPS Station Chief, London"
+    var source: String              // e.g., "State Security Station Chief, Port Aubric"
     var subject: String
     var analysis: String
     var recommendedActions: [String]

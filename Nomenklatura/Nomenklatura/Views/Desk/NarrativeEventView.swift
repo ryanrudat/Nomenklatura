@@ -389,7 +389,7 @@ struct NarrativeContinueButton: View {
         category: .routineDay,
         format: .narrative,
         briefing: "The morning passes without incident. You review agricultural reports, approve routine personnel transfers, and initial a stack of requisition forms. The rhythms of bureaucracy continue unabated.",
-        presenterName: "Secretary Peterson",
+        presenterName: "Secretary Petresk",
         presenterTitle: "Administrative Assistant",
         narrativeConclusion: "Another day in the machinery of the state."
     )
@@ -399,7 +399,7 @@ struct NarrativeContinueButton: View {
     }
     .padding()
     .background(Color(hex: "F4F1E8"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }
 
 #Preview("Tension Builder") {
@@ -407,7 +407,7 @@ struct NarrativeContinueButton: View {
         templateId: "tension_1",
         category: .tensionBuilder,
         format: .narrative,
-        briefing: "\"Have you heard about Comrade Wallace?\" The whisper comes from nowhere and everywhere. \"They say the investigators visited his apartment last night. His wife hasn't been seen since...\"",
+        briefing: "\"Have you heard about Comrade Valesk?\" The whisper comes from nowhere and everywhere. \"They say the investigators visited his apartment last night. His wife hasn't been seen since...\"",
         presenterName: "A colleague",
         presenterTitle: nil,
         narrativeConclusion: "You file this information away, wondering what it portends."
@@ -418,7 +418,7 @@ struct NarrativeContinueButton: View {
     }
     .padding()
     .background(Color(hex: "F4F1E8"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }
 
 #Preview("Character Moment") {
@@ -426,8 +426,8 @@ struct NarrativeContinueButton: View {
         templateId: "character_1",
         category: .characterMoment,
         format: .narrative,
-        briefing: "General Anderson stops by your office, ostensibly to discuss next week's parade logistics. But his eyes linger on the portrait of the General Secretary on your wall. \"Interesting times,\" he murmurs, then leaves without further explanation.",
-        presenterName: "General Anderson",
+        briefing: "General Andresk stops by your office, ostensibly to discuss next week's parade logistics. But his eyes linger on the portrait of the General Secretary on your wall. \"Interesting times,\" he murmurs, then leaves without further explanation.",
+        presenterName: "General Andresk",
         presenterTitle: "Defense Ministry"
     )
 
@@ -436,5 +436,5 @@ struct NarrativeContinueButton: View {
     }
     .padding()
     .background(Color(hex: "F4F1E8"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

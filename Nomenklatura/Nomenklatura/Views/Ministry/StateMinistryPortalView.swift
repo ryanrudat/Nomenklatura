@@ -62,7 +62,7 @@ struct MinistryPortalHeader: View {
                 .tracking(2)
                 .foregroundColor(theme.accentGold)
 
-            Text("State Council General Office")
+            Text("Council of Ministers General Office")
                 .font(.system(size: 10, weight: .medium))
                 .tracking(0.5)
                 .foregroundColor(theme.inkGray)
@@ -933,7 +933,7 @@ struct MinistryActionRow: View {
                         .foregroundColor(theme.accentGold)
 
                     if action.requiresCommitteeApproval {
-                        Text("State Council Approval")
+                        Text("Council of Ministers Approval")
                             .font(.system(size: 8, weight: .bold))
                             .foregroundColor(.orange)
                     }

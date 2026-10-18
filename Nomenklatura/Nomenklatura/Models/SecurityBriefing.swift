@@ -19,7 +19,7 @@ enum SecurityClassification: String, Codable, CaseIterable, Comparable {
     case confidential = "CONFIDENTIAL"          // Position 4+ (directorate)
     case secret = "SECRET"                      // Position 5+ (command level)
     case topSecret = "TOP SECRET"               // Position 6+ (senior command)
-    case directorsEyes = "DIRECTOR'S EYES"      // Position 7+ (BPS Director only)
+    case directorsEyes = "DIRECTOR'S EYES"      // Position 7+ (State Security Director only)
 
     var minimumPositionIndex: Int {
         switch self {
@@ -246,7 +246,7 @@ struct SecurityBriefingContent {
 struct DailySecurityBriefing: Codable, Identifiable {
     let id: String
     let turnNumber: Int
-    let dateString: String              // "March 15, 1953"
+    let dateString: String              // "Second Quarter, Year 104"
     let items: [SecurityBriefingItem]
 
     /// Priority items that should be highlighted

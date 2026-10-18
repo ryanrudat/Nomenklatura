@@ -44,6 +44,9 @@ final class GameBootstrapService {
         // Create new game
         let newGame = Game(campaignId: campaignId)
         newGame.playerFactionId = factionId
+        // Every path that creates a game, the harness included, records the
+        // content edition; ContentView resumes only games of this edition.
+        newGame.variables[RepublicContent.versionKey] = RepublicContent.version
 
         // Pin the RNG stream before any seeding draws so a caller-supplied
         // seed makes the entire bootstrap (and the run after it) reproducible.
@@ -52,7 +55,7 @@ final class GameBootstrapService {
         }
 
         // Load campaign config and initialize game state
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
 
         // Set starting stats (base values)
         newGame.stability = config.startingStats.stability
@@ -281,7 +284,7 @@ final class GameBootstrapService {
         // supply chain isn't self-starved on turn 1 while default sector focuses ramp
         // up production. Without this, default steel-consuming focuses ran at 0% and
         // bled loyalty before the player made a single choice. (Economy audit 2026-06.)
-        newGame.strategicReserves = [.steel: 14, .grain: 16, .energy: 16]
+        newGame.strategicReserves = [.components: 14, .grain: 16, .energy: 16]
 
         // The inherited economy has been running for years: start every sector
         // at the steady state its focus, investment and ministry produce.

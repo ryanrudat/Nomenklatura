@@ -37,8 +37,8 @@ class SecurityBriefingService {
             return item1.classification > item2.classification
         }
 
-        // Generate date string based on turn number (game starts March 1953, each turn = ~2 weeks)
-        let dateString = "Turn \(game.turnNumber)"
+        // The briefing carries the Revolutionary date of the turn
+        let dateString = RevolutionaryCalendar.formatTurnWithQuarter(game.turnNumber)
 
         return DailySecurityBriefing(
             turnNumber: game.turnNumber,

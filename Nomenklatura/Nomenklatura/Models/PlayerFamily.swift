@@ -5,7 +5,7 @@
 //  Player family system integrated with gameplay mechanics.
 //  In a Communist state, family is both asset and liability:
 //  - Political marriages for career advancement
-//  - BPS pressure on family to inform
+//  - State Security pressure on family to inform
 //  - Children's futures tied to your status
 //  - Collective responsibility for ideological crimes
 //
@@ -104,7 +104,7 @@ nonisolated enum FamilyTemperament: String, Codable, CaseIterable, Sendable {
         case .devoted: return 5     // Would never betray
         case .questioning: return 15 // Might be persuaded
         case .ambitious: return 30   // Could trade information for favor
-        case .fearful: return 40     // BPS pressure works
+        case .fearful: return 40     // State Security pressure works
         case .idealistic: return 25  // Might inform "for the revolution"
         case .cynical: return 35     // Self-preservation instinct
         case .resentful: return 50   // Grudges can turn informant
@@ -154,8 +154,8 @@ nonisolated struct PlayerFamilyMember: Codable, Identifiable, Sendable {
 
     // Status flags
     var isTargeted: Bool = false      // Being targeted by rivals
-    var isInformant: Bool = false     // Secretly reporting to BPS
-    var isUnderPressure: Bool = false // BPS pressuring them
+    var isInformant: Bool = false     // Secretly reporting to State Security
+    var isUnderPressure: Bool = false // State Security pressuring them
 
     // Can this family member become player's heir?
     var canBecomeHeir: Bool {
@@ -176,7 +176,7 @@ nonisolated struct PlayerFamilyMember: Codable, Identifiable, Sendable {
     /// Description of family member's current state
     var statusDescription: String {
         if isInformant && isUnderPressure {
-            return "Under BPS pressure, privately reporting"
+            return "Under State Security pressure, privately reporting"
         } else if isInformant {
             return "Secretly reporting to security services"
         } else if isUnderPressure {
@@ -210,7 +210,7 @@ final class PlayerFamily {
     // Children data (encoded)
     var childrenData: Data?
 
-    // BPS pressure on spouse
+    // State Security pressure on spouse
     var spouseUnderPressure: Bool = false
 
     // Turn tracking
@@ -385,7 +385,7 @@ final class PlayerFamily {
         recalculateVulnerability()
     }
 
-    /// Apply BPS pressure to family member (seeded — runs in the turn pipeline)
+    /// Apply State Security pressure to family member (seeded — runs in the turn pipeline)
     func applyPressure(memberId: UUID, using rng: inout SeededRNG) {
         if var spouse = spouse, spouse.id == memberId {
             spouse.isUnderPressure = true
@@ -454,16 +454,18 @@ final class PlayerFamily {
             familyHarmony = max(0, familyHarmony - 2)
         }
 
-        // Children age
-        var updatedChildren = children
-        for i in updatedChildren.indices {
-            updatedChildren[i].age += 1
-            // Young adults develop more party loyalty (youth organizations)
-            if updatedChildren[i].age >= 14 && updatedChildren[i].age <= 25 {
-                updatedChildren[i].loyaltyToParty = min(100, updatedChildren[i].loyaltyToParty + 2)
+        // Children age once a year (a turn is a quarter)
+        if game.turnNumber % RevolutionaryCalendar.turnsPerYear == 0 {
+            var updatedChildren = children
+            for i in updatedChildren.indices {
+                updatedChildren[i].age += 1
+                // Young adults develop more party loyalty (youth organizations)
+                if updatedChildren[i].age >= 14 && updatedChildren[i].age <= 25 {
+                    updatedChildren[i].loyaltyToParty = min(100, updatedChildren[i].loyaltyToParty + 2)
+                }
             }
+            children = updatedChildren
         }
-        children = updatedChildren
 
         recalculateVulnerability()
     }
@@ -480,7 +482,7 @@ final class PlayerFamily {
         recalculateVulnerability()
     }
 
-    /// Presence relieves pressure: members under BPS attention confide in the
+    /// Presence relieves pressure: members under State Security attention confide in the
     /// player and the pressure campaign loses its grip.
     func relievePressure() {
         if var spouse = spouse {
@@ -536,13 +538,12 @@ extension PlayerFamily {
         let spouseTemperament = FamilyTemperament.allCases.randomElement(using: &rng) ?? .devoted
         let spouseAge = Int.random(in: 30...50, using: &rng)
 
-        // PSR-flavored names matching the cast's naming conventions
-        let spouseNames = marriageType == .political ?
-            ["Margaret", "Vera", "Konstantin", "Irene", "Helena", "Gregor", "Camilla", "Viktor"] :
-            ["Anna", "Elena", "Marta", "Pavel", "Sonia", "Tomas", "Lena", "Karel"]
+        // Republic names in the cast's naming convention (NameCulture)
+        let spouseGender: NameGender = Bool.random(using: &rng) ? .feminine : .masculine
+        let spouseName = NameCulture.draw(.republic, gender: spouseGender, region: RegionCatalog.capitalZoneId, using: &rng)
 
         family.setSpouse(
-            name: spouseNames.randomElement(using: &rng) ?? "Chen Wei",
+            name: spouseName,
             marriageType: marriageType,
             temperament: spouseTemperament,
             age: spouseAge,
@@ -552,7 +553,7 @@ extension PlayerFamily {
         // 80% chance of having children
         if Int.random(in: 1...100, using: &rng) <= 80 {
             let numChildren = Int.random(in: 1...3, using: &rng)
-            let childNames = ["Pavel", "Anya", "Viktor", "Mira", "Stefan", "Lena", "Tomas", "Vera", "Karel", "Dana"]
+            let childNames = NameCulture.republic.masculineGiven + NameCulture.republic.feminineGiven
 
             for i in 0..<numChildren {
                 let age = Int.random(in: 8...25, using: &rng)

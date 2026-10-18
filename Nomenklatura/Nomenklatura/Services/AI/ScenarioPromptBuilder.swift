@@ -231,9 +231,7 @@ struct ScenarioPromptBuilder {
         let positionScope = getPositionScopeGuidance(forIndex: game.currentPositionIndex)
         let currentDate = RevolutionaryCalendar.formatTurnFull(game.turnNumber)
 
-        // Get current career track for bureau-specific guidance
         let currentTrack = ExpandedCareerTrack(rawValue: game.currentExpandedTrack) ?? .shared
-        let bureauScope = getBureauScopeGuidance(forTrack: currentTrack, atLevel: game.currentPositionIndex)
 
         // Calculate power consolidation for the prompt
         let powerConsolidation = game.powerConsolidationScore
@@ -241,7 +239,7 @@ struct ScenarioPromptBuilder {
         return """
         ## CURRENT GAME STATE
 
-        **Turn:** \(game.turnNumber) — Each turn represents 2 weeks (a fortnight)
+        **Turn:** \(game.turnNumber) — Each turn is one quarter (three months)
         **Current Date:** \(currentDate)
         **Player Position:** General Secretary of the PSR (supreme leader — in narration and dialogue always address the player as "the Chairman" or "Comrade Chairman", never "General Secretary")
         **Career Track:** \(currentTrack.displayName)
@@ -262,8 +260,6 @@ struct ScenarioPromptBuilder {
         - Never ask the player to "submit a report" or "seek approval" — they ARE the approval
 
         \(positionScope)
-
-        \(bureauScope)
 
         **National Statistics:**
         - Stability: \(game.stability)/100 \(statWarning(game.stability))
@@ -303,419 +299,6 @@ struct ScenarioPromptBuilder {
 
         return positionsAtIndex.first(where: { $0.expandedTrack == .shared })?.title
             ?? positionsAtIndex[0].title
-    }
-
-    /// Get bureau-specific scope guidance based on the player's career track
-    private static func getBureauScopeGuidance(forTrack track: ExpandedCareerTrack, atLevel level: Int) -> String {
-        // Only provide bureau-specific guidance for specialized tracks (levels 2-6)
-        guard level >= 2 else { return "" }
-
-        switch track {
-        case .partyApparatus:
-            return getBureauGuidance_PartyApparatus(level: level)
-        case .stateMinistry:
-            return getBureauGuidance_StateMinistry(level: level)
-        case .securityServices:
-            return getBureauGuidance_SecurityServices(level: level)
-        case .foreignAffairs:
-            return getBureauGuidance_ForeignAffairs(level: level)
-        case .economicPlanning:
-            return getBureauGuidance_EconomicPlanning(level: level)
-        case .militaryPolitical:
-            return getBureauGuidance_MilitaryPolitical(level: level)
-        case .shared, .regional:
-            return ""
-        }
-    }
-
-    // MARK: - Bureau-Specific Guidance (Party Apparatus)
-
-    private static func getBureauGuidance_PartyApparatus(level: Int) -> String {
-        let baseGuidance = """
-        **Bureau Focus:** PARTY APPARATUS (Central Committee)
-        You work within the ideological and personnel heart of the Party. Your concerns are:
-        - Cadre selection and vetting - who rises, who falls
-        - Ideological purity and doctrinal interpretation
-        - Party discipline and internal investigations
-        - Propaganda messaging and cultural orthodoxy
-        - Managing relationships between Party organs
-
-        """
-
-        switch level {
-        case 2: // Instructor of the Central Committee
-            return baseGuidance + """
-            **Level-Specific Scope:** As CC Instructor, you handle:
-            - Investigating complaints against lower cadres
-            - Verifying ideological credentials of nominees
-            - Attending endless meetings on doctrinal interpretation
-            - Writing reports on local Party organizations
-            DO NOT involve this player in top-level personnel decisions or Politburo politics.
-            """
-        case 3: // Deputy Head of CC Department
-            return baseGuidance + """
-            **Level-Specific Scope:** As Deputy Department Head, you handle:
-            - Managing a team of instructors and investigators
-            - Preparing personnel files for leadership review
-            - Mediating disputes between regional Party organs
-            - Implementing policy directives from above
-            You have real influence but remain subordinate to Department leadership.
-            """
-        case 4: // Head of CC Department
-            return baseGuidance + """
-            **Level-Specific Scope:** As Department Head, you control:
-            - All personnel decisions within your department's portfolio
-            - Direct access to CC Secretaries for major issues
-            - Authority to launch investigations into cadre behavior
-            - Significant influence over regional appointments
-            You are a person of consequence whose favor is sought.
-            """
-        case 5: // Secretary of the Central Committee
-            return baseGuidance + """
-            **Level-Specific Scope:** As CC Secretary, you are:
-            - One of the Party's senior leaders
-            - Responsible for entire policy domains (ideology, personnel, propaganda)
-            - A regular participant in high-level strategy sessions
-            - Capable of making or breaking careers with a word
-            Your decisions shape Party doctrine and personnel across the nation.
-            """
-        case 6: // Second Secretary
-            return baseGuidance + """
-            **Level-Specific Scope:** As Second Secretary, you are:
-            - The second-most powerful person in the Party apparatus
-            - The General Secretary's right hand on Party matters
-            - The gatekeeper for CC personnel and ideology
-            - A kingmaker who controls who rises in the Party
-            Only the General Secretary outranks you in Party affairs.
-            """
-        default:
-            return baseGuidance
-        }
-    }
-
-    // MARK: - Bureau-Specific Guidance (State Ministry)
-
-    private static func getBureauGuidance_StateMinistry(level: Int) -> String {
-        let baseGuidance = """
-        **Bureau Focus:** STATE MINISTRY (Council of Ministers)
-        You work within the governmental machinery that runs the state. Your concerns are:
-        - Policy implementation and ministerial coordination
-        - Budget allocations and resource distribution
-        - Managing the vast state bureaucracy
-        - Balancing Party directives with practical governance
-        - Dealing with the gap between plans and reality
-
-        """
-
-        switch level {
-        case 2: // Deputy Minister
-            return baseGuidance + """
-            **Level-Specific Scope:** As Deputy Minister, you handle:
-            - Day-to-day operations within your ministry
-            - Coordinating between departments and regional offices
-            - Preparing reports and briefings for the Minister
-            - Firefighting when plans fail to meet reality
-            You have real authority but answer to your Minister.
-            """
-        case 3: // First Deputy Minister
-            return baseGuidance + """
-            **Level-Specific Scope:** As First Deputy Minister, you handle:
-            - Standing in for the Minister in their absence
-            - Managing inter-ministerial coordination
-            - Overseeing major projects and initiatives
-            - Building relationships with other ministries
-            You are the Minister's trusted second-in-command.
-            """
-        case 4: // Minister
-            return baseGuidance + """
-            **Level-Specific Scope:** As Minister, you control:
-            - Your entire ministry and its vast apparatus
-            - Budget requests and resource allocation within your domain
-            - Direct relationships with other Ministers and Council leadership
-            - Implementation of national policy in your sector
-            You are a member of the Council of Ministers with significant power.
-            """
-        case 5: // Deputy Chairman of Council of Ministers
-            return baseGuidance + """
-            **Level-Specific Scope:** As Deputy Chairman, you oversee:
-            - Multiple ministries within your portfolio
-            - Cross-sector coordination and major national projects
-            - Direct participation in Council of Ministers decisions
-            - Resolution of inter-ministerial disputes
-            You are among the most powerful administrators in the state.
-            """
-        case 6: // First Deputy Chairman
-            return baseGuidance + """
-            **Level-Specific Scope:** As First Deputy Chairman, you are:
-            - The second-most powerful figure in state administration
-            - The Chairman's right hand on governmental matters
-            - Coordinator of the entire ministerial apparatus
-            - A key voice in all major state decisions
-            Only the Chairman of the Council of Ministers outranks you in state affairs.
-            """
-        default:
-            return baseGuidance
-        }
-    }
-
-    // MARK: - Bureau-Specific Guidance (Security Services)
-
-    private static func getBureauGuidance_SecurityServices(level: Int) -> String {
-        let baseGuidance = """
-        **Bureau Focus:** SECURITY SERVICES (Bureau of People's Security - BPS)
-        You work within the state's security and intelligence apparatus. Your concerns are:
-        - Counter-intelligence and catching foreign spies
-        - Internal surveillance and monitoring dissent
-        - Special measures detention and political investigations
-        - Protecting state secrets and key personnel
-        - The paranoid world of loyalty verification
-
-        """
-
-        switch level {
-        case 2: // Senior Investigator
-            return baseGuidance + """
-            **Level-Specific Scope:** As Senior Investigator, you handle:
-            - Running investigations into suspected counter-revolutionaries
-            - Interrogating suspects and building cases
-            - Managing informant networks in your assigned area
-            - Writing reports that could destroy careers or lives
-            Your work is hands-on and often grim. You see the worst.
-            """
-        case 3: // Deputy Directorate Chief
-            return baseGuidance + """
-            **Level-Specific Scope:** As Deputy Directorate Chief, you handle:
-            - Managing teams of investigators and surveillance operatives
-            - Coordinating with other security directorates
-            - Briefing superiors on ongoing operations
-            - Deciding which leads to pursue, which to shelve
-            You have real power over investigations but answer to your Chief.
-            """
-        case 4: // Directorate Chief
-            return baseGuidance + """
-            **Level-Specific Scope:** As Directorate Chief, you control:
-            - An entire directorate (counter-intelligence, surveillance, etc.)
-            - Operations affecting hundreds or thousands of targets
-            - Direct access to BPS leadership for major operations
-            - Authority to authorize arrests and detentions
-            You are a feared figure whose attention terrifies.
-            """
-        case 5: // First Deputy Director of BPS
-            return baseGuidance + """
-            **Level-Specific Scope:** As First Deputy Director, you oversee:
-            - Multiple directorates across the security apparatus
-            - Coordination with foreign intelligence services
-            - Protection of top Party leadership
-            - Major operations with national implications
-            You are among the most feared individuals in the state.
-            """
-        case 6: // Director of State Protection (BPS)
-            return baseGuidance + """
-            **Level-Specific Scope:** As Director of BPS, you are:
-            - The supreme authority over state security
-            - Privy to every secret, every file, every sin
-            - The General Secretary's shield against all threats
-            - Capable of destroying anyone with a word
-            You hold the sword and shield of the revolution.
-            """
-        default:
-            return baseGuidance
-        }
-    }
-
-    // MARK: - Bureau-Specific Guidance (Foreign Affairs)
-
-    private static func getBureauGuidance_ForeignAffairs(level: Int) -> String {
-        let baseGuidance = """
-        **Bureau Focus:** FOREIGN AFFAIRS (Ministry of Foreign Affairs - MFA)
-        You work within the diplomatic apparatus. Your concerns are:
-        - Managing relations with foreign powers
-        - Navigating Cold War tensions between East and West
-        - Trade negotiations and international agreements
-        - Protecting PSR citizens abroad
-        - Balancing Soviet expectations with national interests
-
-        """
-
-        switch level {
-        case 2: // Embassy Counselor
-            return baseGuidance + """
-            **Level-Specific Scope:** As Embassy Counselor, you handle:
-            - Day-to-day diplomatic functions at a foreign posting
-            - Cultivating contacts in the host country
-            - Preparing cables and reports for the Ministry
-            - Managing visa and consular matters
-            You see the world beyond our borders firsthand.
-            """
-        case 3: // Ambassador
-            return baseGuidance + """
-            **Level-Specific Scope:** As Ambassador, you are:
-            - The PSR's representative to a foreign nation
-            - Responsible for all diplomatic relations in your country
-            - A key source of intelligence on foreign intentions
-            - Empowered to negotiate within your mandate
-            You speak for the Republic abroad.
-            """
-        case 4: // Deputy Minister of Foreign Affairs
-            return baseGuidance + """
-            **Level-Specific Scope:** As Deputy Minister, you oversee:
-            - Multiple regional desks or functional departments
-            - Coordination with ambassadors across your portfolio
-            - Preparation of positions for major negotiations
-            - Direct participation in significant diplomatic encounters
-            You shape foreign policy within your domain.
-            """
-        case 5: // First Deputy Minister
-            return baseGuidance + """
-            **Level-Specific Scope:** As First Deputy Minister, you handle:
-            - The full spectrum of foreign relations
-            - Standing in for the Minister at major events
-            - Coordination with intelligence on foreign matters
-            - Direct relations with key foreign governments
-            You are one of the architects of our foreign policy.
-            """
-        case 6: // Minister of Foreign Affairs
-            return baseGuidance + """
-            **Level-Specific Scope:** As Foreign Minister, you are:
-            - The voice of the PSR to the world
-            - A key player in superpower negotiations
-            - The manager of all diplomatic relationships
-            - A member of the highest leadership councils
-            You represent the Republic on the world stage.
-            """
-        default:
-            return baseGuidance
-        }
-    }
-
-    // MARK: - Bureau-Specific Guidance (Economic Planning)
-
-    private static func getBureauGuidance_EconomicPlanning(level: Int) -> String {
-        let baseGuidance = """
-        **Bureau Focus:** ECONOMIC PLANNING (State Planning Commission)
-        You work within the command economy apparatus. Your concerns are:
-        - Setting and enforcing production quotas
-        - Allocating resources across the economy
-        - Industrial development and modernization
-        - Managing the gap between plans and reality
-        - Balancing ideological goals with practical constraints
-
-        """
-
-        switch level {
-        case 2: // Senior Economist
-            return baseGuidance + """
-            **Level-Specific Scope:** As Senior Economist, you handle:
-            - Analyzing production data from factories and farms
-            - Calculating quotas and resource requirements
-            - Writing reports on plan fulfillment
-            - Investigating discrepancies in production figures
-            You deal with the numbers behind the propaganda.
-            """
-        case 3: // Department Head of Planning Commission
-            return baseGuidance + """
-            **Level-Specific Scope:** As Department Head, you handle:
-            - Coordinating planning for an entire economic sector
-            - Managing teams of economists and inspectors
-            - Negotiating with ministries over resource allocation
-            - Defending your department's quotas to leadership
-            You have real influence over the shape of the economy.
-            """
-        case 4: // Deputy Chairman of Planning Commission
-            return baseGuidance + """
-            **Level-Specific Scope:** As Deputy Chairman, you oversee:
-            - Multiple departments within the Planning Commission
-            - Major industrial projects and initiatives
-            - Coordination with the Council of Ministers on economic matters
-            - Resolution of inter-sectoral disputes over resources
-            You are a key architect of the five-year plans.
-            """
-        case 5: // First Deputy Chairman
-            return baseGuidance + """
-            **Level-Specific Scope:** As First Deputy Chairman, you handle:
-            - Oversight of the entire planning apparatus
-            - Direct participation in high-level economic decisions
-            - Coordination with Party leadership on economic policy
-            - Managing crises when plans fail to materialize
-            You are one of the most powerful economic figures in the state.
-            """
-        case 6: // Chairman of State Planning
-            return baseGuidance + """
-            **Level-Specific Scope:** As Chairman of the State Planning Commission, you are:
-            - The supreme authority over economic planning
-            - Architect of five-year plans affecting millions
-            - A key voice in all resource allocation decisions
-            - Responsible for making the command economy function
-            You hold the economic fate of the nation in your hands.
-            """
-        default:
-            return baseGuidance
-        }
-    }
-
-    // MARK: - Bureau-Specific Guidance (Military-Political)
-
-    private static func getBureauGuidance_MilitaryPolitical(level: Int) -> String {
-        let baseGuidance = """
-        **Bureau Focus:** MILITARY-POLITICAL (Main Political Directorate - MPA)
-        You work within the military's political control apparatus. Your concerns are:
-        - Ensuring military loyalty to the Party
-        - Political education of soldiers and officers
-        - Monitoring the reliability of military commanders
-        - Coordinating between military and Party leadership
-        - Managing the balance between military effectiveness and political control
-
-        """
-
-        switch level {
-        case 2: // Regimental Political Officer
-            return baseGuidance + """
-            **Level-Specific Scope:** As Regimental Political Officer, you handle:
-            - Political education of soldiers in your regiment
-            - Monitoring morale and ideological reliability
-            - Reporting on the political mood of the troops
-            - Mediating between military commanders and Party requirements
-            You are the Party's eyes and ears at the ground level.
-            """
-        case 3: // Divisional Political Commissar
-            return baseGuidance + """
-            **Level-Specific Scope:** As Divisional Commissar, you handle:
-            - Political oversight of an entire division
-            - Managing a team of political officers
-            - Direct relationships with division commanders
-            - Investigating loyalty concerns at higher levels
-            You have significant influence over military affairs in your area.
-            """
-        case 4: // Deputy Head of Main Political Directorate
-            return baseGuidance + """
-            **Level-Specific Scope:** As Deputy Head of MPA, you oversee:
-            - Political work across multiple military districts
-            - Coordination with BPS on military security matters
-            - Personnel recommendations for senior military positions
-            - Major initiatives in military political education
-            You are a key figure in military-political relations.
-            """
-        case 5: // First Deputy Head
-            return baseGuidance + """
-            **Level-Specific Scope:** As First Deputy Head of MPA, you handle:
-            - Oversight of the entire military political apparatus
-            - Direct participation in high-level military decisions
-            - Relationships with senior military commanders
-            - Coordination with Party leadership on defense matters
-            You are among the most powerful figures in military affairs.
-            """
-        case 6: // Director of Main Political Directorate
-            return baseGuidance + """
-            **Level-Specific Scope:** As Director of the MPA, you are:
-            - The supreme political authority over the armed forces
-            - Equal in rank to the Defense Minister on political matters
-            - Responsible for the political reliability of the military
-            - A member of the highest leadership councils
-            You ensure the army remains the Party's sword, not its master.
-            """
-        default:
-            return baseGuidance
-        }
     }
 
     /// Get position-appropriate scope guidance for AI
@@ -771,7 +354,7 @@ struct ScenarioPromptBuilder {
             **Position Scope:** GENERAL SECRETARY - You ARE the state. Your decisions involve:
             - National policy with consequences for millions
             - Managing the loyalty of ministers, generals, and governors
-            - Foreign relations and superpower politics — the USSR expects deference, the West probes for weakness
+            - Foreign relations and superpower politics — the Northern Union expects deference, the Concord probes for weakness
             - Factional struggles within the Standing Committee — rivals plot, allies demand favors
             - Your own survival — the previous leader died suddenly, and you were a compromise candidate
             Events should reflect supreme but FRAGILE power. The player can be overthrown, undermined, or outmaneuvered.
@@ -1052,27 +635,9 @@ struct ScenarioPromptBuilder {
         var section = """
         ## INTERNATIONAL SITUATION
 
-        **THE PSR IN THE REAL 1950s WORLD:**
+        \(WorldCast.promptBlock)
 
-        SOCIALIST ALLIES:
-        - Soviet Union: Revolutionary ally who provided aid during our war for independence
-        - People's Republic of China: Fellow revolutionary state under its Chairman
-        - Eastern Bloc: Poland, Czechoslovakia, Hungary, Romania, Bulgaria, East Germany
-
-        CAPITALIST ADVERSARIES:
-        - United States: Global superpower, refuses to recognize the PSR
-        - United Kingdom: Former colonial power, leads Western opposition
-        - France: Unstable republic, swings between left and right
-        - West Germany: Firmly in the Western camp
-
-        NON-ALIGNED NATIONS:
-        - Yugoslavia: an independent socialist path - a model we study
-        - India: a neutral stance, potential trade partner
-        - Egypt: Revolutionary potential brewing
-        - Mexico: Southern neighbor, pragmatic relations
-
-        The PSR occupies a unique position: tentative Soviet ally but NOT an Eastern Bloc satellite.
-        We maintain more independence than Poland or Hungary, and are willing to trade with the West.
+        The PSR leads the Fraternal Compact, sells Grid systems to the Unaligned, depends on the Concord for advanced components, and shares the March border with Korvath.
 
         """
 
@@ -1084,7 +649,7 @@ struct ScenarioPromptBuilder {
         } else if worldTension > 50 {
             section += "International tensions are elevated. Careful diplomacy is required to prevent escalation.\n"
         } else {
-            section += "The international situation is relatively stable, though Cold War rivalries simmer beneath the surface.\n"
+            section += "The international situation is relatively stable, though the blocs' rivalries simmer beneath the surface.\n"
         }
         section += "\n"
 
@@ -1123,9 +688,9 @@ struct ScenarioPromptBuilder {
         let nonAligned = game.foreignCountries.filter { $0.politicalBloc == .nonAligned }
         let rivals = game.foreignCountries.filter { $0.politicalBloc == .rival }
 
-        // Socialist Bloc
+        // The Fraternal Compact
         if !socialistAllies.isEmpty {
-            section += "**SOCIALIST BLOC (Our Allies):**\n"
+            section += "**THE FRATERNAL COMPACT (Our Allies):**\n"
             for country in socialistAllies.sorted(by: { $0.relationshipScore > $1.relationshipScore }) {
                 section += "- \(country.name): Relations \(country.relationshipScore)/100"
                 if country.relationshipScore < 40 {
@@ -1139,41 +704,40 @@ struct ScenarioPromptBuilder {
             section += "\n"
         }
 
-        // Main Adversary - USA and UK
-        if let usa = capitalistEnemies.first(where: { $0.countryId == "united_states" }) {
+        // The Concord's leading power and the havens
+        if let superpower = capitalistEnemies.first(where: { $0.countryId == WorldCast.superpowerId }) {
             section += """
-            **PRIMARY ADVERSARY:**
-            - United States: Relations \(usa.relationshipScore)/100, Tension \(usa.diplomaticTension)/100
-              Global capitalist superpower. Refuses to recognize the PSR.
+            **THE CONCORD'S LEADING POWER:**
+            - \(superpower.name): Relations \(superpower.relationshipScore)/100, Tension \(superpower.diplomaticTension)/100
+              Keeps the Denial Roll of component export controls. Sanctions, shelters exiles, keeps trading.
 
             """
         }
 
-        // United Kingdom as major power
-        if let uk = capitalistEnemies.first(where: { $0.countryId == "united_kingdom" }) {
+        if let haven = capitalistEnemies.first(where: { $0.countryId == "commonwealth_islands" }) {
             section += """
-            **FORMER COLONIAL POWER:**
-            - United Kingdom: Relations \(uk.relationshipScore)/100, Tension \(uk.diplomaticTension)/100
-              Follows Washington's lead. British intelligence services remain active.
+            **THE EXILES' HAVEN:**
+            - \(haven.name): Relations \(haven.relationshipScore)/100, Tension \(haven.diplomaticTension)/100
+              Freezes officials' assets, hosts the exile media, recruits defectors.
 
             """
         }
 
-        // Other Capitalist powers (abbreviated)
-        let otherCapitalist = capitalistEnemies.filter { $0.countryId != "united_states" && $0.countryId != "united_kingdom" }
+        // Other Concord states (abbreviated)
+        let otherCapitalist = capitalistEnemies.filter { $0.countryId != WorldCast.superpowerId && $0.countryId != "commonwealth_islands" }
         if !otherCapitalist.isEmpty {
-            section += "**OTHER WESTERN POWERS:** "
+            section += "**OTHER CONCORD STATES:** "
             section += otherCapitalist.map { "\($0.name) (\($0.relationshipScore))" }.joined(separator: ", ")
             section += "\n\n"
         }
 
-        // Rival Socialist Powers - important for border tensions
+        // The Rival Power - important for border tensions
         if !rivals.isEmpty {
-            section += "**RIVAL SOCIALIST POWERS:**\n"
+            section += "**THE RIVAL POWER:**\n"
             for country in rivals {
                 section += "- \(country.name): Relations \(country.relationshipScore)/100, Tension \(country.diplomaticTension)/100"
                 if let borderingRegion = country.borderingRegionId {
-                    section += " (borders our \(borderingRegion) region)"
+                    section += " (borders \(RegionCatalog.name(for: borderingRegion)))"
                 }
                 section += "\n"
             }
@@ -1184,7 +748,7 @@ struct ScenarioPromptBuilder {
         if !nonAligned.isEmpty {
             let keyNonAligned = nonAligned.filter { $0.relationshipScore > 20 || $0.relationshipScore < -20 }
             if !keyNonAligned.isEmpty {
-                section += "**KEY NON-ALIGNED NATIONS:** "
+                section += "**KEY UNALIGNED STATES:** "
                 section += keyNonAligned.map { "\($0.name) (\($0.relationshipScore))" }.joined(separator: ", ")
                 section += "\n\n"
             }
@@ -1441,7 +1005,7 @@ struct ScenarioPromptBuilder {
         case .foreignAffairs:
             return """
            **FOREIGN AFFAIRS THEMES (Your Primary Domain):**
-           - Diplomatic relations with Soviet Union
+           - Diplomatic relations with Zimograd
            - Managing US/UK hostility and non-recognition
            - Trade negotiations with neutral nations
            - Embassy operations and consular matters
@@ -1451,7 +1015,7 @@ struct ScenarioPromptBuilder {
            - Non-Aligned Movement opportunities
            - Visa and immigration disputes
            - Foreign journalists and cultural exchanges
-           - Balancing Soviet expectations with independence
+           - Balancing Zimograd expectations with independence
            - Intelligence gathered through diplomatic channels
            - Repatriating citizens abroad
         """
@@ -1690,43 +1254,52 @@ struct ScenarioPromptBuilder {
 
     /// Build a complete prompt, split into static (cacheable) system portion and dynamic user portion.
     /// Anthropic prompt caching marks systemPrompt as ephemeral so repeated calls pay only for userPrompt tokens.
+    /// The setting block of the system prompt (§1.6). Static, so prompt
+    /// caching keeps it; every term it names is fictional.
+    static let settingBlock = """
+    You are a narrative designer for a political simulation set in the People's Socialist Republic (PSR), a \
+    continental one-party state in an entirely fictional world. It is Year 104 of the Revolution. No real country, \
+    person, city, company, party, agency or program exists: never name or borrow one, and never use Gregorian years.
+    HISTORY: The Vanguard Workers' Party has ruled since Year 0. The PSR survived the Old Bloc's collapse (Years \
+    70-72) by opening its economy under Party control, wired itself in the Digital Turn, and under General Secretary \
+    Teodar Brennane built the Grid and broke the Red Pass Spring of Year 99 with blocked travel codes, silenced \
+    networks and home visits, not gunfire.
+    PLAYER: the new General Secretary, elected by a plenum as a compromise after Brennane's stroke. Brennane is \
+    alive and chairs the Central Advisory Council.
+    INSTITUTIONS: State Security Commission (secret police); Central Data Administration (the files); Ministry of \
+    Public Security (police, grid wardens); Network & Broadcasting Administration (censorship); Propaganda \
+    Department; Central Discipline Commission; the People's Congress is the legislature and approves what it is \
+    given. Never abbreviate an agency's name.
+    HOW CONTROL WORKS: fragmented, short of staff and selective. Agencies hoard data; wardens pad reports; most flags \
+    are noise. There is no single national citizen score. Emotion-reading kits are a sales pitch, not a science. \
+    Every report comes from a source with its own bias: say who reports and what they want.
+    THE MARCH: the Varesh are people, not a security problem. Show the flagged person's side as well as the \
+    official's. Never present their repression as efficient, clever or rewarding.
+    NAMES you invent follow these cultures: Republic (surnames end -ane, -esk, -ar, -eth or -ul by province); Varesh \
+    (given name + mother's house, -orra/-ell/-ine); Concord (Calder Thornmere); Lakeland (-maar, -hollt); Zimograd \
+    (-at, -ok); the South (-endi, -elo); Marzovia (-ovar); Korvath (-khal, -ovan).
+    TONE: grounded near future (cameras, real-name accounts, super-apps, travel codes, frozen accounts, grid wardens, \
+    ranked feeds, data centers) and still paper files. Currency: the vel. A model worker is a "Pacesetter".
+    """
+
     static func buildPromptParts(for game: Game, config: CampaignConfig, category: ScenarioCategory? = nil) -> PromptParts {
         let selectedCategory = category ?? selectCategoryForPrompt(game: game)
         let track = ExpandedCareerTrack(rawValue: game.currentExpandedTrack) ?? .shared
 
         let systemPrompt = """
-        You are a narrative designer for a political simulation game set in the People's Socialist Republic (PSR), a fictional socialist nation on a fictional continent navigating Cold War tensions in the early 1950s. The capital is simply called "The Capital." Generate a scenario briefing that the player must respond to.
+        \(settingBlock)
 
-        SETTING: Revolutionary Year 43 (circa 1950-1951). The PSR emerged from a revolutionary war against colonial powers, with Soviet aid. The PSR is a tentative USSR ally but not an Eastern Bloc satellite - willing to trade with the West.
+        \(RegionCatalog.promptBlock)
 
-        PLAYER ROLE: The player is the GENERAL SECRETARY of the PSR — the supreme leader.
-        - The previous General Secretary died suddenly. The player was elected as a compromise candidate by a fractured Standing Committee.
+        \(WorldCast.promptBlock)
+
+        PLAYER ROLE: The player is the GENERAL SECRETARY of the PSR — the supreme leader. Generate a scenario briefing that the player must respond to.
         - The player's power is real but FRAGILE. Rival factions, ambitious subordinates, and uncertain allies all threaten their hold on power.
-        - Address the player as "Comrade General Secretary" or "Comrade Chairman." Documents come FROM subordinates (ministers, generals, ambassadors, governors) — never from superiors.
-        - Decisions should concern statecraft: national policy, military deployments, diplomatic crises, factional struggles, economic planning. NOT office politics or clerical work.
+        - Address the player as "Comrade General Secretary" or "Comrade Chairman." Documents come FROM subordinates (ministers, generals, ambassadors, governors, directors of the agencies) — never from superiors.
+        - Decisions should concern statecraft: national policy, the Grid and its agencies, military deployments, diplomatic crises, factional struggles, economic planning. NOT office politics or clerical work.
         - Reference the player's powerConsolidationScore when relevant: low consolidation means the Standing Committee can block or override the player.
 
-        TERMINOLOGY: Use "the Party" for supreme authority, "the Republic" or "the PSR" for the state, "the People's Congress" for the executive council, "the Bureau of People's Security (BPS)" for state security.
-
-        KEY HISTORICAL CONTEXT:
-        - Revolution: Workers rose against colonial rule with Soviet aid
-        - Consolidation Purges: Post-revolution terror that shaped current politics
-        - International: PSR is tentative Soviet ally, USA/UK do not recognize us
-        - The real world (USA, USSR, UK, etc.) exists as it did in 1950-1951
-        - Succession: The previous General Secretary's sudden death created a power vacuum. The player was chosen as a compromise — not everyone's first choice.
-
-        DOMESTIC REGIONS (7 Zones):
-        - Zone 1: Capital District (The Capital) - seat of government
-        - Zone 2: Industrial Zone (Fitzgerald City) - manufacturing heartland, revolution's birthplace
-        - Zone 3: Agricultural Zone (The People's Proletarian Town) - farming collectives, collectivization scars
-        - Zone 4: Northern Zone (Upton on Tye) - arctic resources, labor camps
-        - Zone 5: Coastal Zone (Red Harbor) - ports, foreign trade
-        - Zone 6: Mountain Zone (Highland) - mining, internal exile
-        - Zone 7: Border Zone (The Frontier) - frontier territories
-
         \(getPositionScopeGuidance(forIndex: game.currentPositionIndex))
-
-        \(getBureauScopeGuidance(forTrack: track, atLevel: game.currentPositionIndex))
 
         \(buildInstructions(excludingVariety: true, forTrack: track))
         """

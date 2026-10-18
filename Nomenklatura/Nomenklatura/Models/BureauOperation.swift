@@ -11,7 +11,7 @@ import Foundation
 
 /// Types of operations available across the three core bureaus
 enum BureauOperationType: String, Codable, CaseIterable, Sendable {
-    // Security Services (BPS)
+    // Security Services (State Security)
     case investigation          // Active case investigation
     case surveillance           // Ongoing surveillance operation
     case detention              // Person currently detained

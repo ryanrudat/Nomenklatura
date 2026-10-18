@@ -19,7 +19,7 @@ struct DynamicEventView: View {
     @State private var selectedResponse: EventResponse?
     @State private var showEventTypeHelp = false
 
-    private let theme = ColdWarTheme()
+    private let theme = RepublicTheme()
 
     var body: some View {
         ZStack {
@@ -317,7 +317,7 @@ struct DynamicEventView: View {
 struct EventResponseButton: View {
     let option: EventResponse
     let isSelected: Bool
-    let theme: ColdWarTheme
+    let theme: RepublicTheme
     let action: () -> Void
 
     var body: some View {
@@ -441,7 +441,7 @@ struct AmbientTensionView: View {
     @State private var expanded = false
     @State private var showContent = false
 
-    private let theme = ColdWarTheme()
+    private let theme = RepublicTheme()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -551,7 +551,7 @@ struct SummonsOverlayView: View {
     @State private var showContent = false
     @State private var pulseAnimation = false
 
-    private let theme = ColdWarTheme()
+    private let theme = RepublicTheme()
 
     var body: some View {
         ZStack {
@@ -635,7 +635,7 @@ struct EventTypeHelpView: View {
     let eventType: DynamicEventType
     @Environment(\.dismiss) var dismiss
 
-    private let theme = ColdWarTheme()
+    private let theme = RepublicTheme()
 
     var body: some View {
         NavigationStack {
@@ -790,9 +790,9 @@ struct EventTypeHelpView: View {
         eventType: .patronDirective,
         priority: .elevated,
         title: "A Word of Caution",
-        briefText: "Director Wallace catches your eye across the corridor and gestures toward a private office.\n\n\"Be careful, Comrade General Secretary,\" they say quietly. \"Opposition is building. Our coalition needs to show strength.\"",
+        briefText: "Chairman Valesk catches your eye across the corridor and gestures toward a private office.\n\n\"Be careful, Comrade General Secretary,\" they say quietly. \"Opposition is building. Our coalition needs to show strength.\"",
         initiatingCharacterId: UUID(),
-        initiatingCharacterName: "Director Wallace",
+        initiatingCharacterName: "Chairman Valesk",
         turnGenerated: 5,
         isUrgent: false,
         responseOptions: [
@@ -806,7 +806,7 @@ struct EventTypeHelpView: View {
 
     return DynamicEventView(
         event: mockEvent,
-        game: Game(campaignId: "coldwar"),
+        game: Game(campaignId: RepublicContent.campaignId),
         onDismiss: { _ in }
     )
 }

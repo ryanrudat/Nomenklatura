@@ -51,10 +51,10 @@ struct RedactableText: View {
 #Preview("RedactableText — states") {
     VStack(alignment: .leading, spacing: 24) {
         Text("Short text (unrevealed)").font(.caption).foregroundColor(.secondary)
-        RedactableText("Marshal Volkov is disloyal.")
+        RedactableText("Marshal Volkar is disloyal.")
 
         Text("Long text (unrevealed)").font(.caption).foregroundColor(.secondary)
-        RedactableText("The Minister of Defense reports unusual troop concentrations near the Polish border, with three divisions moving eastward under cover of a scheduled exercise.")
+        RedactableText("The Minister of Defense reports unusual troop concentrations near the Korvath border, with three divisions moving westward under cover of a scheduled exercise.")
             .frame(maxWidth: 360, alignment: .leading)
 
         Text("Custom font + color").font(.caption).foregroundColor(.secondary)
@@ -70,7 +70,7 @@ struct RedactableText: View {
                 .font(.system(size: 10, weight: .bold))
                 .tracking(2)
                 .foregroundColor(Color(hex: "B82E2E"))
-            RedactableText("Subject: General Petrov has been meeting with foreign attaches at the Metropol since March 3rd.")
+            RedactableText("Subject: General Petrane has been meeting with foreign attaches at the Vell Hotel since March 3rd.")
         }
         .padding(14)
         .background(Color(hex: "FDFBF7"))
@@ -81,17 +81,17 @@ struct RedactableText: View {
     }
     .padding()
     .background(Color(hex: "F5F0E1"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }
 
 #Preview("RedactableText — multiple lines") {
     VStack(alignment: .leading, spacing: 16) {
         Text("Tap to reveal each line").font(.caption).foregroundColor(.secondary)
         RedactableText("Line one: routine border sighting.")
-        RedactableText("Line two: intercepted cipher from Warsaw.")
+        RedactableText("Line two: intercepted cipher from Varhal.")
         RedactableText("Line three: troop concentration confirmed.")
     }
     .padding()
     .background(Color(hex: "F5F0E1"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

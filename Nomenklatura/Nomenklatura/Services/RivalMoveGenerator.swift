@@ -455,7 +455,7 @@ final class RivalMoveGenerator {
             return [
                 (
                     "\(rivalName) was seen at the foreign embassy reception.",
-                    "Longer conversations than protocol required. The Western ambassador is a careful reader of internal politics. He left with an impression, and that impression will travel."
+                    "Longer conversations than protocol required. The Concord ambassador is a careful reader of internal politics. He left with an impression, and that impression will travel."
                 ),
                 (
                     "A back-channel has opened to a neighbouring capital.",
@@ -534,7 +534,7 @@ final class RivalMoveGenerator {
                 ),
                 RivalCounterOption(
                     label: "[CONFRONT]",
-                    description: "Summon him publicly. Make the campaign explicit and let the Politburo see it.",
+                    description: "Summon him publicly. Name the campaign out loud and let the Politburo see it.",
                     cost: CounterCost(actionPoints: 1, network: 5, treasury: 0),
                     outcome: CounterOutcome(
                         successChance: 0.45,
@@ -732,7 +732,7 @@ final class RivalMoveGenerator {
 extension RivalMoveKind {
 
     /// Short, lowercased label used in Journal summaries — e.g.
-    /// "Volkov's whisper campaign cost you 6 eliteLoyalty". Kept tight
+    /// "Volkar's whisper campaign cost you 6 eliteLoyalty". Kept tight
     /// so the summary fits the existing GameEvent.summary phrasing.
     var shortLabel: String {
         switch self {

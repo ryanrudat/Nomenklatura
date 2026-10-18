@@ -1,0 +1,190 @@
+# Twentieth-century heads of state, heads of government and party leaders, one per line.
+Lenin
+Stalin
+Trotsky
+Khrushchev
+Brezhnev
+Andropov
+Chernenko
+Gorbachev
+Yeltsin
+Malenkov
+Molotov
+Beria
+Bukharin
+Zinoviev
+Kamenev
+Kirov
+Zhdanov
+Mikoyan
+Kosygin
+Suslov
+Dzerzhinsky
+Yezhov
+Yagoda
+Mao
+Mao Zedong
+Zhou Enlai
+Deng Xiaoping
+Liu Shaoqi
+Lin Biao
+Jiang Qing
+Hua Guofeng
+Hu Yaobang
+Zhao Ziyang
+Jiang Zemin
+Hu Jintao
+Xi Jinping
+Chiang Kai-shek
+Sun Yat-sen
+Ho Chi Minh
+Pol Pot
+Kim Il-sung
+Kim Jong-il
+Castro
+Fidel Castro
+Che Guevara
+Tito
+Ceaușescu
+Ceausescu
+Honecker
+Ulbricht
+Gomułka
+Gomulka
+Gierek
+Jaruzelski
+Kádár
+Kadar
+Rákosi
+Rakosi
+Nagy
+Dubček
+Dubcek
+Husák
+Husak
+Novotný
+Gottwald
+Zhivkov
+Hoxha
+Dimitrov
+Hitler
+Himmler
+Goebbels
+Göring
+Goering
+Mussolini
+Franco
+Salazar
+Pétain
+Petain
+De Gaulle
+Churchill
+Attlee
+Eden
+Macmillan
+Thatcher
+Chamberlain
+Baldwin
+Lloyd George
+Roosevelt
+Truman
+Eisenhower
+Kennedy
+Johnson
+Nixon
+Ford
+Carter
+Reagan
+Bush
+Clinton
+Wilson
+Hoover
+Coolidge
+Harding
+Taft
+McCarthy
+Hoover
+Kissinger
+MacArthur
+Patton
+Adenauer
+Brandt
+Schmidt
+Kohl
+Bismarck
+Kaiser Wilhelm
+Nehru
+Gandhi
+Indira Gandhi
+Jinnah
+Bhutto
+Sukarno
+Suharto
+Nasser
+Sadat
+Mubarak
+Gaddafi
+Qaddafi
+Saddam
+Saddam Hussein
+Khomeini
+Pahlavi
+Mossadegh
+Ben-Gurion
+Golda Meir
+Begin
+Atatürk
+Ataturk
+Perón
+Peron
+Pinochet
+Allende
+Somoza
+Batista
+Trujillo
+Duvalier
+Lumumba
+Mobutu
+Nkrumah
+Kenyatta
+Nyerere
+Mandela
+Botha
+Verwoerd
+Smuts
+Haile Selassie
+Mengistu
+Amin
+Idi Amin
+Nkomo
+Mugabe
+Ian Smith
+Menzies
+Trudeau
+Diefenbaker
+Pearson
+Hirohito
+Tojo
+Yamamoto
+Park Chung-hee
+Syngman Rhee
+Lee Kuan Yew
+Marcos
+Diem
+Ngo Dinh Diem
+Giap
+Sihanouk
+Lon Nol
+Bandaranaike
+Bhumibol
+Ne Win
+Aung San
+Tudeh
+Dollfuss
+Horthy
+Piłsudski
+Pilsudski
+Walesa
+Wałęsa
+Havel
+Solidarity

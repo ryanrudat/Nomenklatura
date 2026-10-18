@@ -693,9 +693,9 @@ struct PlayerSilhouette: View {
 #Preview("Character Portraits") {
     VStack(spacing: 20) {
         HStack(spacing: 20) {
-            CharacterPortrait(name: "Director Wallace", imageName: nil, size: 60)
-            CharacterPortrait(name: "Secretary Kennedy", imageName: nil, size: 60)
-            CharacterPortrait(name: "General Anderson", imageName: nil, size: 60)
+            CharacterPortrait(name: "Chairman Valesk", imageName: nil, size: 60)
+            CharacterPortrait(name: "Secretary Nedane", imageName: nil, size: 60)
+            CharacterPortrait(name: "General Andresk", imageName: nil, size: 60)
         }
 
         CharacterPortrait(name: "General Secretary", imageName: nil, size: 100)

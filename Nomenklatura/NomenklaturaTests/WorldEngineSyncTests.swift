@@ -139,10 +139,10 @@ final class WorldEngineSyncTests: XCTestCase {
     func testResponseRouteRoundTripsAndReadsLegacyTradeIds() {
         let regional = EventResponseRoute.regional(action: "martialLaw", regionId: "zone_4")
         XCTAssertEqual(EventResponseRoute(responseId: regional.responseId(suffix: "5F3A-91")), regional)
-        let intl = EventResponseRoute.international(action: "negotiate", countryId: "united_states")
+        let intl = EventResponseRoute.international(action: "negotiate", countryId: "atlantic_union")
         XCTAssertEqual(EventResponseRoute(responseId: intl.responseId()), intl)
-        XCTAssertEqual(EventResponseRoute(responseId: "accept_trade_india"), .trade(action: "accept", countryId: "india"))
-        XCTAssertEqual(EventResponseRoute(responseId: "reject_trade_india"), .trade(action: "decline", countryId: "india"))
+        XCTAssertEqual(EventResponseRoute(responseId: "accept_trade_meridia"), .trade(action: "accept", countryId: "meridia"))
+        XCTAssertEqual(EventResponseRoute(responseId: "reject_trade_meridia"), .trade(action: "decline", countryId: "meridia"))
         // Unrouted ids (old queued crisis cards, position offers, acknowledgements).
         XCTAssertNil(EventResponseRoute(responseId: "martial_5F3A-91"))
         XCTAssertNil(EventResponseRoute(responseId: "accept_OFFER1"))
@@ -247,7 +247,7 @@ final class WorldEngineSyncTests: XCTestCase {
 
     func testNegotiatingCoolsTheCountryThatRaisedTheCrisis() {
         let game = makeGame()
-        let country = game.country(withId: "united_states")!
+        let country = game.country(withId: "atlantic_union")!
         country.diplomaticTension = 78
         let relationshipBefore = country.relationshipScore
         let worldBefore = game.worldTension
@@ -266,7 +266,7 @@ final class WorldEngineSyncTests: XCTestCase {
 
     func testEveryInternationalCardSplitsTensionTowardTheCountry() {
         let game = makeGame()
-        let country = game.country(withId: "united_states")!
+        let country = game.country(withId: "atlantic_union")!
         for type in InternationalCrisisType.allCases {
             for response in internationalCrisis(type, with: country, in: game).responseOptions ?? [] {
                 guard case .international(_, let countryId)? = EventResponseRoute(responseId: response.id) else {
@@ -285,7 +285,7 @@ final class WorldEngineSyncTests: XCTestCase {
 
     func testEscalationHeatsTheCountryNotJustTheWorld() {
         let game = makeGame()
-        let country = game.country(withId: "united_states")!
+        let country = game.country(withId: "atlantic_union")!
         country.diplomaticTension = 60
         let relationshipBefore = country.relationshipScore
         DynamicEventResponseService.shared.apply(option(internationalCrisis(.borderIncident, with: country, in: game), "escalate"), game: game)
@@ -319,18 +319,18 @@ final class WorldEngineSyncTests: XCTestCase {
     func testTheOneDriftPassSettlesInsteadOfSliding() {
         let game = makeGame()
         game.stability = 60
-        let us = game.country(withId: "united_states")!
+        let us = game.country(withId: "atlantic_union")!
         us.relationshipScore = -25; us.tradeVolume = 15; us.diplomaticTension = 70
-        let japan = game.country(withId: "japan")!
+        let japan = game.country(withId: "vestmark")!
         japan.relationshipScore = -30; japan.tradeVolume = 5
-        let soviet = game.country(withId: "soviet_union")!
+        let soviet = game.country(withId: "zimograd")!
         soviet.relationshipScore = 55; soviet.tradeVolume = 65
 
         for _ in 0..<60 {
             InternationalEventService.shared.processRelationshipChanges(game: game)
         }
 
-        XCTAssertEqual(us.relationshipScore, -40, "a capitalist power rests at strained, not hostile")
+        XCTAssertEqual(us.relationshipScore, -40, "a Concord power rests at strained, not hostile")
         XCTAssertEqual(japan.relationshipScore, -60, "barely any trade lets it cool further, to a floor")
         XCTAssertEqual(soviet.relationshipScore, 80, "heavy trade warms an ally to the ceiling")
         XCTAssertEqual(us.diplomaticTension, BalanceConfig.diplomaticTensionRestingLevel, "tension still eases to its resting level")
@@ -340,7 +340,7 @@ final class WorldEngineSyncTests: XCTestCase {
 
     func testRippleWorldTensionFollowsTheTensionChange() {
         let game = makeGame()
-        let france = game.country(withId: "france")!
+        let france = game.country(withId: "brechtland")!
         // A protest: no relationship change, +tension. It used to lower world tension.
         DiplomaticRippleService.shared.processRipples(relationshipChange: 0, tensionChange: 6, targetCountry: france, wasHostile: false, game: game)
         XCTAssertGreaterThan(game.worldTension, 40)
@@ -356,7 +356,7 @@ final class WorldEngineSyncTests: XCTestCase {
 
     func testRippleClampsTradeVolumeAndAppliesTheBlocReactionOnce() {
         let game = makeGame()
-        let soviet = game.country(withId: "soviet_union")!
+        let soviet = game.country(withId: "zimograd")!
         soviet.tradeVolume = 95
         DiplomaticRippleService.shared.processRipples(relationshipChange: 5, tensionChange: 0, targetCountry: soviet, wasHostile: false, game: game)
         DiplomaticRippleService.shared.processRipples(relationshipChange: 5, tensionChange: 0, targetCountry: soviet, wasHostile: false, game: game)
@@ -364,8 +364,8 @@ final class WorldEngineSyncTests: XCTestCase {
 
         // Sanctions on a capitalist power: its bloc partners close ranks by
         // the authored -10, once (not -10 from the action plus 30% of -40).
-        let us = game.country(withId: "united_states")!
-        let uk = game.country(withId: "united_kingdom")!
+        let us = game.country(withId: "atlantic_union")!
+        let uk = game.country(withId: "commonwealth_islands")!
         let ukBefore = uk.relationshipScore
         DiplomaticRippleService.shared.processRipples(relationshipChange: -40, blocRelationshipChange: -10, tensionChange: 35, targetCountry: us, wasHostile: true, game: game)
         XCTAssertEqual(uk.relationshipScore, max(-100, ukBefore - 10))
@@ -375,20 +375,20 @@ final class WorldEngineSyncTests: XCTestCase {
 
     func testHostilityGateSuspendsTradeAndItsCommodityFlows() {
         let game = makeGame()
-        let soviet = game.country(withId: "soviet_union")!
-        let pact = game.tradeAgreements.first { $0.partnerCountryId == "soviet_union" }!
+        let soviet = game.country(withId: "brechtland")!
+        let pact = game.tradeAgreements.first { $0.partnerCountryId == "brechtland" }!
 
         TradeService.shared.processTurn(game: game)
         EconomySupplyChainEngine.shared.processSupplyChain(game: game)
         XCTAssertTrue(pact.isActive)
-        XCTAssertEqual(game.lastSupplyChainResult?.tradeImportsByPartner["soviet_union"]?["steel"], 3)
+        XCTAssertEqual(game.lastSupplyChainResult?.tradeImportsByPartner["brechtland"]?["components"], 3)
 
         soviet.relationshipScore = -60
         TradeService.shared.processTurn(game: game)
         EconomySupplyChainEngine.shared.processSupplyChain(game: game)
         XCTAssertEqual(pact.status, .suspended)
-        XCTAssertNil(game.lastSupplyChainResult?.tradeImportsByPartner["soviet_union"], "no imports from a hostile partner")
-        XCTAssertNil(game.lastSupplyChainResult?.tradeExportsByPartner["soviet_union"], "no exports to a hostile partner")
+        XCTAssertNil(game.lastSupplyChainResult?.tradeImportsByPartner["brechtland"], "no imports from a hostile partner")
+        XCTAssertNil(game.lastSupplyChainResult?.tradeExportsByPartner["brechtland"], "no exports to a hostile partner")
 
         soviet.relationshipScore = -45
         TradeService.shared.processTurn(game: game)
@@ -400,21 +400,21 @@ final class WorldEngineSyncTests: XCTestCase {
 
     func testWarStopsTradeWithAFriendlyPartner() {
         let game = makeGame()
-        let accord = game.tradeAgreements.first { $0.partnerCountryId == "poland" }!
-        game.flags.append("war_with_poland")
+        let accord = game.tradeAgreements.first { $0.partnerCountryId == "korvath" }!
+        game.flags.append("war_with_korvath")
         TradeService.shared.processTurn(game: game)
         XCTAssertEqual(accord.status, .suspended)
     }
 
     func testAcceptingATradeProposalOpensAGatedLedgerAgreement() {
         let game = makeGame()
-        let india = game.country(withId: "india")!
+        let india = game.country(withId: "federated_states")!
         let volumeBefore = india.tradeVolume
         let relationshipBefore = india.relationshipScore
         // An accept card as WorldSimulationService builds it (legacy id form,
         // as an old save would have queued it).
         let accept = EventResponse(
-            id: "accept_trade_india",
+            id: "accept_trade_federated_states",
             text: "Accept",
             effects: ["internationalStanding": 3, "treasury": 2, EventResponseRoute.relationshipKey: BalanceConfig.tradeAcceptRelationshipGain]
         )
@@ -425,7 +425,7 @@ final class WorldEngineSyncTests: XCTestCase {
         XCTAssertEqual(india.tradeVolume, min(100, volumeBefore + BalanceConfig.tradeAgreementVolumeGain))
         XCTAssertEqual(india.relationshipScore, relationshipBefore + BalanceConfig.tradeAcceptRelationshipGain)
         XCTAssertEqual(game.treasury, 52)
-        let ledger = game.tradeAgreements.filter { $0.partnerCountryId == "india" }
+        let ledger = game.tradeAgreements.filter { $0.partnerCountryId == "federated_states" }
         XCTAssertEqual(ledger.count, 1, "exactly one ledger agreement for the treaty")
         let agreement = ledger[0]
         XCTAssertTrue(agreement.agreementId.hasPrefix(TradeService.treatyAgreementPrefix))
@@ -451,16 +451,16 @@ final class WorldEngineSyncTests: XCTestCase {
 
     func testOldSaveTradeTreatyGetsItsLedgerAgreement() {
         let game = makeGame()
-        let mexico = game.country(withId: "mexico")!
+        let mexico = game.country(withId: "meridia")!
         mexico.addTreaty(ActiveTreaty(type: .tradeAgreement, signedTurn: 0, expirationTurn: nil, terms: "Trade", isSecret: false))
         TradeService.shared.processTurn(game: game)
         TradeService.shared.processTurn(game: game)
-        XCTAssertEqual(game.tradeAgreements.filter { $0.partnerCountryId == "mexico" && $0.isActive }.count, 1)
+        XCTAssertEqual(game.tradeAgreements.filter { $0.partnerCountryId == "meridia" && $0.isActive }.count, 1)
     }
 
     func testTradeDisruptionHitsTheTreasury() {
         let game = makeGame()
-        let us = game.country(withId: "united_states")!
+        let us = game.country(withId: "atlantic_union")!
         let volumeBefore = us.tradeVolume
         let loss = TradeService.shared.applyTradeDisruption(from: us, game: game)
         XCTAssertEqual(loss, max(1, us.economicPower / BalanceConfig.tradeDisruptionTreasuryDivisor))

@@ -1,25 +1,25 @@
 //
-//  FiftiesStyleComponents.swift
+//  RepublicStyleComponents.swift
 //  Nomenklatura
 //
-//  1950s Cold War era styling components - typewriter documents, rubber stamps,
+//  Republic styling components: brutalist bureaucratic theater - typewriter documents, rubber stamps,
 //  aged paper textures, and government dossier aesthetics
 //
 
 import SwiftUI
 
-// MARK: - 1950s Color Palette
+// MARK: - Republic Color Palette
 //
-// The former `struct FiftiesColors` deprecated wrapper has been deleted
+// The former `struct RepublicColors` deprecated wrapper has been deleted
 // (all call sites migrated to the canonical theme). Use
-// `@Environment(\.theme)` in view bodies, or `ColdWarTheme.shared.X`
+// `@Environment(\.theme)` in view bodies, or `RepublicTheme.shared.X`
 // elsewhere.
 
 // MARK: - Bureau Colors
 //
 // The former `struct BureauColors` deprecated wrapper has been deleted.
-// Bureau helpers live on `ColdWarTheme` directly — call
-// `ColdWarTheme.shared.bureauPrimary(for:)`, `.bureauAccent(for:)`, etc.
+// Bureau helpers live on `RepublicTheme` directly — call
+// `RepublicTheme.shared.bureauPrimary(for:)`, `.bureauAccent(for:)`, etc.
 // from non-view code, and `theme.bureauX(for:)` from view code that has
 // `@Environment(\.theme)`.
 
@@ -46,15 +46,15 @@ struct RubberStamp: View {
 
         var color: Color {
             switch self {
-            case .urgent: return ColdWarTheme.shared.urgentRed
-            case .classified: return ColdWarTheme.shared.sovietRed
-            case .confidential: return ColdWarTheme.shared.stampRedDark
-            case .topSecret: return ColdWarTheme.shared.stampRedDark
-            case .approved: return ColdWarTheme.shared.approvedGreen
-            case .denied: return ColdWarTheme.shared.stampRedDark
-            case .executed: return ColdWarTheme.shared.stampRedDark
-            case .restricted: return ColdWarTheme.shared.sovietRed
-            case .priority: return ColdWarTheme.shared.urgentRed
+            case .urgent: return RepublicTheme.shared.urgentRed
+            case .classified: return RepublicTheme.shared.sovietRed
+            case .confidential: return RepublicTheme.shared.stampRedDark
+            case .topSecret: return RepublicTheme.shared.stampRedDark
+            case .approved: return RepublicTheme.shared.approvedGreen
+            case .denied: return RepublicTheme.shared.stampRedDark
+            case .executed: return RepublicTheme.shared.stampRedDark
+            case .restricted: return RepublicTheme.shared.sovietRed
+            case .priority: return RepublicTheme.shared.urgentRed
             case .custom(let color): return color
             }
         }
@@ -122,7 +122,7 @@ struct StampDistressOverlay: View {
                 ForEach(0..<Int(geo.size.height / 4), id: \.self) { j in
                     if Bool.random() && Bool.random() {
                         Circle()
-                            .fill(ColdWarTheme.shared.agedPaper)
+                            .fill(RepublicTheme.shared.agedPaper)
                             .frame(width: CGFloat.random(in: 1...3), height: CGFloat.random(in: 1...3))
                             .position(
                                 x: CGFloat(i) * 8 + CGFloat.random(in: -2...2),
@@ -143,7 +143,7 @@ struct CircularSeal: View {
     let text: String
     var innerText: String? = nil
     var date: String? = nil
-    var color: Color = ColdWarTheme.shared.sovietRed
+    var color: Color = RepublicTheme.shared.sovietRed
     var size: CGFloat = 60
     var rotation: Double = -8
 
@@ -179,7 +179,7 @@ struct CircularSeal: View {
 
             // Distress overlay
             Circle()
-                .fill(ColdWarTheme.shared.agedPaper)
+                .fill(RepublicTheme.shared.agedPaper)
                 .frame(width: size, height: size)
                 .mask(
                     StampDistressOverlay(color: color)
@@ -298,7 +298,7 @@ struct TypewriterPaper: View {
     var body: some View {
         ZStack {
             // Base paper color
-            ColdWarTheme.shared.agedPaper
+            RepublicTheme.shared.agedPaper
 
             // Horizontal typing guide lines (faint)
             GeometryReader { geo in
@@ -361,12 +361,12 @@ struct TypewriterPaper: View {
 
 // MARK: - Stat Display Box
 
-/// 1950s style stat display matching the mockups
+/// Republic style stat display matching the mockups
 struct StatDisplayBox: View {
     let label: String
     let value: String
     var icon: String? = nil
-    var valueColor: Color = ColdWarTheme.shared.inkBlack
+    var valueColor: Color = RepublicTheme.shared.inkBlack
     var status: StatStatus = .neutral
 
     enum StatStatus {
@@ -377,16 +377,16 @@ struct StatDisplayBox: View {
             case .positive: return Color(hex: "D4EDDA").opacity(0.3)
             case .negative: return Color(hex: "F8D7DA").opacity(0.3)
             case .critical: return Color(hex: "F8D7DA").opacity(0.5)
-            case .neutral: return ColdWarTheme.shared.cardstock
+            case .neutral: return RepublicTheme.shared.cardstock
             }
         }
 
         var accentColor: Color {
             switch self {
             case .positive: return Color(hex: "28A745")
-            case .negative: return ColdWarTheme.shared.sovietRed
-            case .critical: return ColdWarTheme.shared.urgentRed
-            case .neutral: return ColdWarTheme.shared.inkBlack
+            case .negative: return RepublicTheme.shared.sovietRed
+            case .critical: return RepublicTheme.shared.urgentRed
+            case .neutral: return RepublicTheme.shared.inkBlack
             }
         }
     }
@@ -398,13 +398,13 @@ struct StatDisplayBox: View {
                 if let icon = icon {
                     Image(systemName: icon)
                         .font(.system(size: 10))
-                        .foregroundColor(ColdWarTheme.shared.inkGray)
+                        .foregroundColor(RepublicTheme.shared.inkGray)
                 }
                 Text(label.uppercased())
                     .font(.system(size: 9, weight: .semibold, design: .default))
                     .fontWeight(.semibold)
                     .tracking(1)
-                    .foregroundColor(ColdWarTheme.shared.inkGray)
+                    .foregroundColor(RepublicTheme.shared.inkGray)
             }
 
             // Value
@@ -445,16 +445,16 @@ struct StatChangeBadge: View {
                 .font(.system(size: 8, weight: .semibold, design: .default))
                 .fontWeight(.semibold)
                 .tracking(0.5)
-                .foregroundColor(ColdWarTheme.shared.inkGray)
+                .foregroundColor(RepublicTheme.shared.inkGray)
 
             Text(change >= 0 ? "+\(change)" : "\(change)")
                 .font(.custom("AmericanTypewriter", size: 16))
                 .fontWeight(.bold)
-                .foregroundColor(change >= 0 ? Color(hex: "28A745") : ColdWarTheme.shared.sovietRed)
+                .foregroundColor(change >= 0 ? Color(hex: "28A745") : RepublicTheme.shared.sovietRed)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(ColdWarTheme.shared.cardstock)
+        .background(RepublicTheme.shared.cardstock)
         .overlay(
             Rectangle()
                 .stroke(Color(hex: "D4C9B0"), lineWidth: 1)
@@ -464,8 +464,8 @@ struct StatChangeBadge: View {
 
 // MARK: - Dossier Photo Frame
 
-/// Official dossier-style photo frame (1950s variant)
-struct FiftiesDossierPhoto: View {
+/// Official dossier-style photo frame (Republic variant)
+struct RepublicDossierPhoto: View {
     let name: String
     var imageName: String? = nil
     var title: String? = nil
@@ -518,7 +518,7 @@ struct FiftiesDossierPhoto: View {
                 VStack {
                     HStack {
                         Triangle()
-                            .fill(ColdWarTheme.shared.agedPaper.opacity(0.3))
+                            .fill(RepublicTheme.shared.agedPaper.opacity(0.3))
                             .frame(width: 8, height: 8)
                         Spacer()
                     }
@@ -532,7 +532,7 @@ struct FiftiesDossierPhoto: View {
             if let title = title {
                 Text(title)
                     .font(.custom("AmericanTypewriter", size: 8))
-                    .foregroundColor(ColdWarTheme.shared.inkGray)
+                    .foregroundColor(RepublicTheme.shared.inkGray)
                     .lineLimit(1)
                     .frame(width: size)
                     .padding(.top, 4)
@@ -582,7 +582,7 @@ struct Staple: View {
         ZStack {
             // Staple body
             RoundedRectangle(cornerRadius: 1)
-                .fill(ColdWarTheme.shared.steelGray)
+                .fill(RepublicTheme.shared.steelGray)
                 .frame(width: 12, height: 4)
 
             // Highlight
@@ -601,7 +601,7 @@ struct Staple: View {
 struct FileTab: View {
     let text: String
     var isActive: Bool = true
-    var color: Color = ColdWarTheme.shared.manillaFolder
+    var color: Color = RepublicTheme.shared.manillaFolder
 
     var body: some View {
         ZStack {
@@ -620,7 +620,7 @@ struct FileTab: View {
                 .font(.system(size: 10, weight: .semibold, design: .default))
                 .fontWeight(.semibold)
                 .tracking(1)
-                .foregroundColor(isActive ? ColdWarTheme.shared.leatherBrown : ColdWarTheme.shared.inkGray)
+                .foregroundColor(isActive ? RepublicTheme.shared.leatherBrown : RepublicTheme.shared.inkGray)
                 .padding(.horizontal, 12)
         }
         .overlay(
@@ -658,8 +658,8 @@ struct CharacterQuoteCard: View {
         var color: Color {
             switch self {
             case .positive: return Color(hex: "28A745")
-            case .negative: return ColdWarTheme.shared.sovietRed
-            case .neutral: return ColdWarTheme.shared.inkGray
+            case .negative: return RepublicTheme.shared.sovietRed
+            case .neutral: return RepublicTheme.shared.inkGray
             }
         }
     }
@@ -698,7 +698,7 @@ struct CharacterQuoteCard: View {
                         .font(.system(size: 11, weight: .bold, design: .default))
                         .fontWeight(.bold)
                         .tracking(0.5)
-                        .foregroundColor(ColdWarTheme.shared.inkBlack)
+                        .foregroundColor(RepublicTheme.shared.inkBlack)
 
                     Spacer()
 
@@ -711,12 +711,12 @@ struct CharacterQuoteCard: View {
                 Text("\"\(quote)\"")
                     .font(.custom("AmericanTypewriter", size: 12))
                     .italic()
-                    .foregroundColor(ColdWarTheme.shared.inkGray)
+                    .foregroundColor(RepublicTheme.shared.inkGray)
                     .lineLimit(3)
             }
         }
         .padding(12)
-        .background(ColdWarTheme.shared.cardstock)
+        .background(RepublicTheme.shared.cardstock)
         .overlay(
             Rectangle()
                 .stroke(Color(hex: "D4C9B0"), lineWidth: 1)
@@ -755,7 +755,7 @@ struct BriefingPaperHeader: View {
                 if let docId = documentId {
                     Text(docId)
                         .font(.custom("AmericanTypewriter", size: 9))
-                        .foregroundColor(ColdWarTheme.shared.inkGray)
+                        .foregroundColor(RepublicTheme.shared.inkGray)
                 }
             }
             .padding(.bottom, 12)
@@ -773,33 +773,33 @@ struct BriefingPaperHeader: View {
 
             // Divider
             Rectangle()
-                .fill(ColdWarTheme.shared.inkBlack)
+                .fill(RepublicTheme.shared.inkBlack)
                 .frame(height: 2)
                 .padding(.top, 12)
         }
         .padding(16)
-        .background(ColdWarTheme.shared.agedPaper)
+        .background(RepublicTheme.shared.agedPaper)
     }
 
     private func headerField(label: String, value: String, bold: Bool = false) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Text(label)
                 .font(.custom("AmericanTypewriter", size: 11))
-                .foregroundColor(ColdWarTheme.shared.inkGray)
+                .foregroundColor(RepublicTheme.shared.inkGray)
                 .frame(width: 60, alignment: .leading)
 
             Text(value)
                 .font(.custom("AmericanTypewriter", size: 11))
                 .fontWeight(bold ? .bold : .regular)
-                .foregroundColor(ColdWarTheme.shared.inkBlack)
+                .foregroundColor(RepublicTheme.shared.inkBlack)
         }
     }
 }
 
-// MARK: - Action Button (1950s Style)
+// MARK: - Action Button (Republic Style)
 
 /// Industrial-style action button
-struct FiftiesButton: View {
+struct RepublicButton: View {
     let text: String
     var style: ButtonStyle = .primary
     var icon: String? = nil
@@ -812,9 +812,9 @@ struct FiftiesButton: View {
 
         var backgroundColor: Color {
             switch self {
-            case .primary: return ColdWarTheme.shared.sovietRed
-            case .secondary: return ColdWarTheme.shared.steelGray
-            case .danger: return ColdWarTheme.shared.stampRedDark
+            case .primary: return RepublicTheme.shared.sovietRed
+            case .secondary: return RepublicTheme.shared.steelGray
+            case .danger: return RepublicTheme.shared.stampRedDark
             }
         }
     }
@@ -856,7 +856,7 @@ struct FiftiesButton: View {
         RubberStamp(text: "APPROVED", stampType: .approved, rotation: -5)
     }
     .padding(40)
-    .background(ColdWarTheme.shared.agedPaper)
+    .background(RepublicTheme.shared.agedPaper)
 }
 
 #Preview("Stat Displays") {
@@ -866,22 +866,22 @@ struct FiftiesButton: View {
         StatDisplayBox(label: "Budget", value: "0", icon: "dollarsign.circle.fill", status: .neutral)
     }
     .padding()
-    .background(ColdWarTheme.shared.agedPaper)
+    .background(RepublicTheme.shared.agedPaper)
 }
 
 #Preview("Character Quote") {
     CharacterQuoteCard(
-        name: "Gen. Carter",
+        name: "Gen. Ozvane",
         quote: "Efficient work, comrade. The state appreciates your decisiveness.",
         sentiment: .positive
     )
     .padding()
-    .background(ColdWarTheme.shared.agedPaper)
+    .background(RepublicTheme.shared.agedPaper)
 }
 
 #Preview("Briefing Paper") {
     BriefingPaperHeader(
-        date: "12 OCT 1952",
+        date: "Q4 Y103",
         subject: "Sector 7 Unrest",
         from: "STRATEGIC COMMAND",
         classification: "URGENT",
@@ -891,9 +891,9 @@ struct FiftiesButton: View {
 
 #Preview("Dossier Photo") {
     HStack(spacing: 20) {
-        FiftiesDossierPhoto(name: "Gen. Wallace", title: "DIRECTOR")
-        FiftiesDossierPhoto(name: "Col. Edwards", title: "SECURITY", showStaple: false)
+        RepublicDossierPhoto(name: "Gen. Valesk", title: "DIRECTOR")
+        RepublicDossierPhoto(name: "Col. Edrane", title: "SECURITY", showStaple: false)
     }
     .padding()
-    .background(ColdWarTheme.shared.agedPaper)
+    .background(RepublicTheme.shared.agedPaper)
 }

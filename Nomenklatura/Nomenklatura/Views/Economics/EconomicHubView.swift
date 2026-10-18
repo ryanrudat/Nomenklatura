@@ -1000,5 +1000,5 @@ private struct SectorShareRow: View {
 
 #Preview {
     EconomicHubView(game: Game(campaignId: "cold_war"))
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
 }

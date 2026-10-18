@@ -1,0 +1,6 @@
+# Real-world or first-edition terms in files the content pass does not own.
+# Each line is "<path>:<line>: <term>" as the lint prints it. The lint and
+# ContentScrubTests report these as pending instead of failing. Remove a line
+# when the engine lane fixes it.
+Nomenklatura/Nomenklatura/Services/NomenklaturaService+Plenum.swift:484: Party Control Commission
+Nomenklatura/Nomenklatura/Services/StateMinistryActionService.swift:65: State Council

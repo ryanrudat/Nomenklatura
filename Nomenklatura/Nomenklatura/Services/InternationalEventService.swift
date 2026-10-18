@@ -49,7 +49,7 @@ class InternationalEventService {
     /// trade ties; each country's diplomatic tension eases while we look
     /// steady. Deterministic: world events supply the variety.
     func processRelationshipChanges(game: Game) {
-        for country in game.foreignCountries {
+        for country in game.foreignCountries.sorted(by: { $0.countryId < $1.countryId }) {
             var change = 0
 
             // Bloc alignment naturally affects relations
@@ -116,7 +116,7 @@ class InternationalEventService {
 
     /// Process active treaty effects
     private func processTreatyEffects(game: Game) {
-        for country in game.foreignCountries {
+        for country in game.foreignCountries.sorted(by: { $0.countryId < $1.countryId }) {
             for treaty in country.treaties {
                 switch treaty.type {
                 case .tradeAgreement:
@@ -133,7 +133,7 @@ class InternationalEventService {
                 case .mutualDefense:
                     // Keeps tension with enemies higher
                     if country.politicalBloc == .socialist {
-                        for enemy in game.foreignCountries where enemy.politicalBloc == .capitalist {
+                        for enemy in game.foreignCountries.sorted(by: { $0.countryId < $1.countryId }) where enemy.politicalBloc == .capitalist {
                             enemy.diplomaticTension = min(100, enemy.diplomaticTension + 1)
                         }
                     }
@@ -194,7 +194,7 @@ class InternationalEventService {
         }
 
         // Natural de-escalation when nothing dramatic happening — down to the
-        // Cold War floor; below it only deliberate diplomacy lowers tension.
+        // Resting floor; below it only deliberate diplomacy lowers tension.
         if hostileCountries.count < BalanceConfig.deescalationHostileMax
             && game.stability > BalanceConfig.deescalationStabilityFloor
             && game.worldTension > BalanceConfig.worldTensionNaturalFloor {
@@ -208,7 +208,7 @@ class InternationalEventService {
     private func processEspionage(game: Game) {
         var rng = game.rng
         defer { game.rng = rng }
-        for country in game.foreignCountries {
+        for country in game.foreignCountries.sorted(by: { $0.countryId < $1.countryId }) {
             // Their spying on us
             if country.espionageActivity > 50 {
                 let discoveryRoll = Int.random(in: 1...100, using: &rng)
@@ -265,14 +265,14 @@ class InternationalEventService {
 
     /// Minimum turns between diplomatic crises for the same country. At
     /// tension=100 the crisis roll is 25% per turn — without a cooldown
-    /// you can chain "diplomatic crisis with China" three turns in a row,
+    /// you can chain "diplomatic crisis with Zimograd" three turns in a row,
     /// which feels like broken AI rather than escalating tension.
     private static let diplomaticCrisisCooldownTurns: Int = 4
 
     private func checkProxyWarOpportunities(game: Game) {
         var rng = game.rng
         defer { game.rng = rng }
-        for country in game.foreignCountries {
+        for country in game.foreignCountries.sorted(by: { $0.countryId < $1.countryId }) {
             guard country.politicalBloc == .nonAligned, country.diplomaticTension > 50 else { continue }
             let flagKey = "proxy_opportunity_\(country.countryId)"
             if let lastFlag = game.variables[flagKey],
@@ -289,7 +289,7 @@ class InternationalEventService {
     private func checkDiplomaticCrises(game: Game) {
         var rng = game.rng
         defer { game.rng = rng }
-        for country in game.foreignCountries {
+        for country in game.foreignCountries.sorted(by: { $0.countryId < $1.countryId }) {
             if country.diplomaticTension > 80 {
                 let flagKey = "diplomatic_crisis_\(country.countryId)"
                 let onCooldown: Bool = {
@@ -373,7 +373,7 @@ class InternationalEventService {
                 target.modifyRelationship(by: action.relationshipEffect)
                 target.militaryStrength = min(100, target.militaryStrength + 5)
                 // Enemies react
-                for enemy in game.foreignCountries where enemy.politicalBloc == .capitalist {
+                for enemy in game.foreignCountries.sorted(by: { $0.countryId < $1.countryId }) where enemy.politicalBloc == .capitalist {
                     enemy.diplomaticTension = min(100, enemy.diplomaticTension + 3)
                 }
                 result.narrativeOutcome = "Military cooperation agreement with \(target.name) concluded."
@@ -610,7 +610,7 @@ class InternationalEventService {
         defer { game.rng = rng }
         var events: [InternationalCrisisEvent] = []
 
-        for country in game.foreignCountries {
+        for country in game.foreignCountries.sorted(by: { $0.countryId < $1.countryId }) {
             // Check if crisis conditions exist
             if country.diplomaticTension > 70 {
                 var crisisChance = country.diplomaticTension / BalanceConfig.crisisEventChanceDivisor
@@ -638,25 +638,31 @@ class InternationalEventService {
                         severity: 3,
                         turn: game.turnNumber,
                         headline: "Alliance Strain: \(country.name)",
-                        description: "\(country.name)'s loyalty to the bloc is wavering. Western diplomats are making overtures."
+                        description: "\(country.name)'s loyalty to the Compact is wavering. Concord diplomats are making overtures."
                     ))
                 }
             }
         }
 
-        // Check for superpower confrontation
-        if let atlanticUnion = game.foreignCountries.first(where: { $0.countryId == "atlantic_union" }) {
-            if atlanticUnion.diplomaticTension > 80 && game.worldTension > 60 {
+        // Check for superpower confrontation with the Concord's leading power
+        if let superpower = game.foreignCountries.first(where: { $0.countryId == WorldCast.superpowerId }) {
+            if superpower.diplomaticTension > 80 && game.worldTension > 60 {
                 let confrontationRisk = Int.random(in: 1...100, using: &rng)
                 if confrontationRisk <= BalanceConfig.superpowerConfrontationChance {
+                    let incidents = [
+                        "An undersea cable off Port Selveth has been cut, and each side's navy blames the other's.",
+                        "A carrier group of \(superpower.name) is holding station off Port Selveth, and the Ostral Sea is full of warnings.",
+                        "\(superpower.name) threatens a full Denial Roll listing: every component license revoked at once."
+                    ]
+                    let incident = incidents.randomElement(using: &rng)!
                     events.append(InternationalCrisisEvent(
                         id: UUID().uuidString,
-                        countryId: "atlantic_union",
+                        countryId: superpower.countryId,
                         crisisType: .superpowerConfrontation,
                         severity: 5,
                         turn: game.turnNumber,
-                        headline: "SUPERPOWER CRISIS",
-                        description: "A serious incident threatens to escalate into direct confrontation with the Atlantic Union. The world holds its breath."
+                        headline: "CRISIS IN THE OSTRAL SEA",
+                        description: "\(incident) A serious incident threatens to escalate into direct confrontation. The world holds its breath."
                     ))
                 }
             }
@@ -824,7 +830,7 @@ enum InternationalCrisisType: String, Codable, CaseIterable {
             return "Military forces from \(countryName) have engaged in provocative maneuvers near our territory. The General Staff requests guidance on response."
 
         case .allianceStrain:
-            return "Reports indicate that \(countryName)'s commitment to our alliance is weakening. Western diplomats have increased their presence in their capital."
+            return "Reports indicate that \(countryName)'s commitment to our alliance is weakening. Concord diplomats have increased their presence in their capital."
 
         case .proxyWarOpportunity:
             return "Internal conflict in \(countryName) presents an opportunity for intervention. Revolutionary forces seek our support against the current regime."
@@ -876,7 +882,7 @@ struct InternationalAssessment {
         } else if averageRelationship > 20 && threatCount == 0 {
             return "Favorable - Strong diplomatic position"
         } else {
-            return "Stable - Normal Cold War tensions"
+            return "Stable - the usual frictions between the blocs"
         }
     }
 }

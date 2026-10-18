@@ -3,7 +3,7 @@
 //  Nomenklatura
 //
 //  Visual emblems and seals for the three core bureaus.
-//  Soviet-inspired official government aesthetics.
+//  Zimograd-inspired official government aesthetics.
 //
 
 import SwiftUI
@@ -54,11 +54,11 @@ struct BureauEmblem: View {
     }
 
     private var primaryColor: Color {
-        ColdWarTheme.shared.bureauPrimary(for: bureau)
+        RepublicTheme.shared.bureauPrimary(for: bureau)
     }
 
     private var accentColor: Color {
-        ColdWarTheme.shared.bureauAccent(for: bureau)
+        RepublicTheme.shared.bureauAccent(for: bureau)
     }
 
     var body: some View {
@@ -336,7 +336,7 @@ struct CircularGauge: View {
             // Label
             Text(label.uppercased())
                 .font(.system(size: 8, weight: .medium, design: .monospaced))
-                .foregroundColor(ColdWarTheme.shared.carbonCopy)
+                .foregroundColor(RepublicTheme.shared.carbonCopy)
         }
     }
 }
@@ -354,12 +354,12 @@ struct CircularGauge: View {
 
         // Stamps
         HStack(spacing: 20) {
-            BureauStamp("AUTHORIZED", color: ColdWarTheme.shared.bureauPrimary(for: .securityServices))
-            BureauStamp("APPROVED", color: ColdWarTheme.shared.bureauPrimary(for: .economicPlanning))
+            BureauStamp("AUTHORIZED", color: RepublicTheme.shared.bureauPrimary(for: .securityServices))
+            BureauStamp("APPROVED", color: RepublicTheme.shared.bureauPrimary(for: .economicPlanning))
         }
 
         // Clearance
-        ClearanceBadge(level: 5, color: ColdWarTheme.shared.bureauPrimary(for: .securityServices))
+        ClearanceBadge(level: 5, color: RepublicTheme.shared.bureauPrimary(for: .securityServices))
 
         // Status lights
         HStack(spacing: 20) {
@@ -371,10 +371,10 @@ struct CircularGauge: View {
 
         // Gauges
         HStack(spacing: 20) {
-            CircularGauge(value: 75, label: "Progress", color: ColdWarTheme.shared.bureauPrimary(for: .securityServices))
-            CircularGauge(value: 45, label: "Success", color: ColdWarTheme.shared.bureauPrimary(for: .economicPlanning))
+            CircularGauge(value: 75, label: "Progress", color: RepublicTheme.shared.bureauPrimary(for: .securityServices))
+            CircularGauge(value: 45, label: "Success", color: RepublicTheme.shared.bureauPrimary(for: .economicPlanning))
         }
     }
     .padding()
-    .background(ColdWarTheme.shared.agedPaper)
+    .background(RepublicTheme.shared.agedPaper)
 }

@@ -24,7 +24,7 @@ struct RivalMove: Codable, Identifiable, Equatable {
     let rivalCharacterId: UUID
     let rivalName: String              // Cached for display + safety if the character disappears
     let kind: RivalMoveKind
-    let headline: String               // "Minister Volkov is scheduling private meetings"
+    let headline: String               // "Minister Volkar is scheduling private meetings"
     let body: String                   // 2-3 sentence narrative
     let createdTurn: Int
     var deadlineTurn: Int              // Player has until this turn (inclusive) to counter. Mutable so the Crisis Response Panel's "REQUEST EXTENSION" decree can bump it +2 turns.

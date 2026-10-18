@@ -146,8 +146,8 @@ enum PartyOrgan: String, Codable, CaseIterable {
         switch self {
         case .organizationDept: return "Organization Department"
         case .propagandaDept: return "Propaganda Department"
-        case .unitedFrontDept: return "United Front Work Dept"
-        case .centralPartySchool: return "Central Party School"
+        case .unitedFrontDept: return "Common Cause Department"
+        case .centralPartySchool: return "Vanguard Institute"
         case .secretariat: return "Secretariat"
         case .generalOffice: return "General Office"
         case .disciplineInspection: return "Discipline Inspection"

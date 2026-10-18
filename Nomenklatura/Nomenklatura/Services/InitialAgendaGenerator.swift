@@ -133,12 +133,12 @@ final class InitialAgendaGenerator {
         let economicItems: [(title: String, description: String, priority: CommitteeAgendaItem.AgendaPriority)] = [
             (
                 "Five-Year Plan Targets",
-                "The State Planning Commission requests approval for revised industrial output targets. Current projections suggest shortfalls in heavy industry.",
+                "The Central Plan Office requests approval for revised industrial output targets. Current projections suggest shortfalls in heavy industry.",
                 .urgent
             ),
             (
                 "Agricultural Procurement Quotas",
-                "Collective farm procurement quotas must be set for the coming harvest. Regional committees submit conflicting assessments of capacity.",
+                "Agri-conglomerate procurement quotas must be set for the coming harvest. Regional committees submit conflicting assessments of capacity.",
                 .important
             ),
             (
@@ -153,7 +153,7 @@ final class InitialAgendaGenerator {
             ),
             (
                 "Foreign Technology Import",
-                "The Scientific-Technical Committee requests hard currency allocation for importing Western industrial equipment.",
+                "The Scientific-Technical Committee requests hard currency allocation for importing Concord industrial equipment.",
                 .routine
             )
         ]
@@ -177,7 +177,7 @@ final class InitialAgendaGenerator {
     private func generateForeignItem(game: Game, using rng: inout SeededRNG) -> CommitteeAgendaItem {
         let foreignItems: [(title: String, description: String, priority: CommitteeAgendaItem.AgendaPriority)] = [
             (
-                "Western Trade Relations",
+                "Concord Trade Relations",
                 "The Foreign Ministry proposes expanded trade negotiations with capitalist nations. Ideological purists express concern about bourgeois influence.",
                 .important
             ),

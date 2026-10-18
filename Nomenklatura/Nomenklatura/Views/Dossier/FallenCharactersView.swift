@@ -323,33 +323,33 @@ private struct CharacterStatusBadge: View {
 // MARK: - Preview
 
 #Preview("Fallen Characters") {
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
     let characters: [GameCharacter] = [
         {
-            let c = GameCharacter(templateId: "wallace", name: "Director Wallace", title: "Former Head of State Security", role: .patron)
+            let c = GameCharacter(templateId: "wallace", name: "Chairman Valesk", title: "Former Head of State Security", role: .patron)
             c.status = CharacterStatus.disappeared.rawValue
             c.statusChangedTurn = 12
             c.statusDetails = "Last seen entering Central Committee building"
-            c.fateNarrative = "Director Wallace failed to appear at the morning briefing. His office was found empty, personal effects removed. No official statement has been issued."
+            c.fateNarrative = "Chairman Valesk failed to appear at the morning briefing. His office was found empty, personal effects removed. No official statement has been issued."
             c.canReturnFlag = true
             c.returnProbability = 30
             c.remainingInfluence = 40
             return c
         }(),
         {
-            let c = GameCharacter(templateId: "sullivan", name: "Deputy Sullivan", title: "Former Economic Planning", role: .rival)
+            let c = GameCharacter(templateId: "sullivan", name: "Deputy Sulvar", title: "Former Economic Planning", role: .rival)
             c.status = CharacterStatus.executed.rawValue
             c.statusChangedTurn = 8
             c.statusDetails = "Convicted of economic sabotage and espionage"
-            c.fateNarrative = "After a brief trial, Deputy Sullivan was found guilty of deliberately sabotaging industrial quotas and passing state secrets to foreign powers. Sentence carried out immediately."
+            c.fateNarrative = "After a brief trial, Deputy Sulvar was found guilty of deliberately sabotaging industrial quotas and passing state secrets to foreign powers. Sentence carried out immediately."
             return c
         }(),
         {
-            let c = GameCharacter(templateId: "peterson", name: "Comrade Peterson", title: "Former Secretary", role: .ally)
+            let c = GameCharacter(templateId: "peterson", name: "Comrade Petresk", title: "Former Secretary", role: .ally)
             c.status = CharacterStatus.imprisoned.rawValue
             c.statusChangedTurn = 15
             c.statusDetails = "Sentenced to 15 years reform through labor"
-            c.fateNarrative = "Comrade Peterson was found to have maintained improper contacts with revisionist elements. He has been sent to contribute to the development of the eastern regions."
+            c.fateNarrative = "Comrade Petresk was found to have maintained improper contacts with revisionist elements. He has been sent to contribute to the development of the eastern regions."
             c.canReturnFlag = true
             c.returnProbability = 20
             c.remainingInfluence = 15
@@ -362,5 +362,5 @@ private struct CharacterStatusBadge: View {
             .padding()
     }
     .background(Color(hex: "F4F1E8"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

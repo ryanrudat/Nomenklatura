@@ -568,11 +568,11 @@ struct ProposalTemplateCard: View {
 #Preview {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Game.self, Policy.self, configurations: config)
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
     game.currentPositionIndex = 3  // Department Head - can propose
     container.mainContext.insert(game)
 
     return PolicyView(game: game)
         .modelContainer(container)
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
 }

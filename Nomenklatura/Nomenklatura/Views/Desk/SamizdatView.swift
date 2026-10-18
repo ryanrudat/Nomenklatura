@@ -258,16 +258,16 @@ private enum SamizdatColors {
 
 // MARK: - Preview
 
-#Preview("Samizdat") {
+#Preview("Underground feed") {
     let edition = NewspaperEdition(
         turnNumber: 14,
-        publicationDate: "III.1960",
+        publicationDate: "II.104",
         publicationName: "The Chronicle",
         publicationType: .samizdat,
         headline: HeadlineStory(
             headline: "BREAD LINES GROW AS FOOD CRISIS WORSENS",
             subheadline: "State newspapers claim record harvests while children go hungry",
-            body: "Despite official reports of agricultural success, sources across the capital report severe shortages. Ration cards now cover less than half of basic needs. Current food supply assessment: 32% of minimum requirements met.",
+            body: "Despite official reports of agricultural success, sources across the capital report severe shortages. Ration codes now cover less than half of basic needs. Current food supply assessment: 32% of minimum requirements met.",
             category: .economic
         ),
         secondaryStories: [
@@ -278,11 +278,11 @@ private enum SamizdatColors {
             )
         ],
         characterFateReport: CharacterFateReport(
-            characterName: "Deputy Minister Kowalski",
+            characterName: "Deputy Minister Kovarn",
             characterTitle: "Ministry of Heavy Industry",
             fateType: .disappeared,
             euphemism: "The truth behind the official story",
-            fullReport: "Kowalski did not simply 'retire for health reasons' as state media claims. Sources report he was taken from his home by Bureau of People's Security agents. His current whereabouts remain unknown.",
+            fullReport: "Kovarn did not simply 'retire for health reasons' as state media claims. Sources report he was taken from his home by State Security Commission agents. His current whereabouts remain unknown.",
             isRehabilitating: false
         ),
         propagandaPiece: "DESTROY AFTER READING. Possession of this document is a crime against the state."

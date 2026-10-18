@@ -3,7 +3,7 @@
 //  Nomenklatura
 //
 //  Strategic Situation Room - Position-gated world map with military intelligence
-//  "The Situation Room" - view the Cold War through classified briefings
+//  "The Situation Room" - view the world through classified briefings
 //
 
 import SwiftUI
@@ -159,7 +159,7 @@ struct SituationMapView: View {
 
     private func calculateWorldTension() -> Int {
         // Calculate based on hostile relationships and active conflicts
-        var tension = 30  // Base tension (Cold War)
+        var tension = 30  // Base tension between the blocs
 
         // Add tension from hostile countries
         let hostileCount = game.foreignCountries.filter {
@@ -259,10 +259,10 @@ struct SituationMapView: View {
 
     private var strategicBoard: some View {
         let blocs: [(label: String, filter: (ForeignCountry) -> Bool, color: Color)] = [
-            ("SOCIALIST BLOC", { $0.politicalBloc == .socialist }, Color(hex: "CD5C5C")),
-            ("RIVAL SOCIALIST", { $0.politicalBloc == .rival }, Color(hex: "FF8C00")),
-            ("NON-ALIGNED", { $0.politicalBloc == .nonAligned }, Color(hex: "808080")),
-            ("CAPITALIST POWERS", { $0.politicalBloc == .capitalist }, Color(hex: "4169E1")),
+            ("THE FRATERNAL COMPACT", { $0.politicalBloc == .socialist }, Color(hex: "CD5C5C")),
+            ("THE RIVAL POWER", { $0.politicalBloc == .rival }, Color(hex: "FF8C00")),
+            ("THE UNALIGNED", { $0.politicalBloc == .nonAligned }, Color(hex: "808080")),
+            ("THE CONCORD", { $0.politicalBloc == .capitalist }, Color(hex: "4169E1")),
         ]
 
         return VStack(spacing: 14) {
@@ -472,7 +472,7 @@ enum IntelligenceLevel: Int {
 
     var reportTitle: String {
         switch self {
-        case .publicBroadcast: return "Radio Broadcast Summary"
+        case .publicBroadcast: return "Broadcast Summary"
         case .ministryAssessment: return "Ministry Assessment"
         case .strategicCommand: return "Strategic Command Briefing"
         case .supremeAuthority: return "Supreme Command Authority"
@@ -898,5 +898,5 @@ struct EnhancedCountryDetailSheet: View {
 
     SituationMapView(game: game)
         .modelContainer(container)
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
 }

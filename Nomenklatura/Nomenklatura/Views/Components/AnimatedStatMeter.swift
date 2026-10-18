@@ -93,5 +93,5 @@ struct AnimatedStatMeter: View {
     }
     .padding(20)
     .background(Color(hex: "FDFBF7"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

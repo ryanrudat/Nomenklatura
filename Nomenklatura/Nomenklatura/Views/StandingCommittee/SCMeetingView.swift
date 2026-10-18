@@ -141,7 +141,7 @@ struct SCMeetingView: View {
                         .tracking(2)
                         .foregroundColor(theme.accentGold)
 
-                    Text(RevolutionaryCalendar.formatTurnWithMonth(game.turnNumber))
+                    Text(RevolutionaryCalendar.formatTurnWithQuarter(game.turnNumber))
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundColor(theme.schemeText.opacity(0.6))
                 }
@@ -1232,12 +1232,12 @@ struct SCMeetingView: View {
 #Preview {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Game.self, configurations: config)
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
     container.mainContext.insert(game)
 
     return SCMeetingView(game: game) {
         print("Meeting complete")
     }
     .modelContainer(container)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

@@ -82,8 +82,8 @@ enum MilitaryActionCategory: String, Codable, CaseIterable {
     var officeLabel: String {
         switch self {
         case .unitCommissar: return "Battalion Commissar"
-        case .regimentCommand: return "Regiment Political Commissar"
-        case .divisionCommand: return "Division Political Commissar"
+        case .regimentCommand: return "Regiment Political Officer"
+        case .divisionCommand: return "Division Political Officer"
         case .theaterCommand: return "Theater Political Work Dept"
         case .cmcAuthority: return "CMC Political Work Department"
         }
@@ -192,7 +192,7 @@ enum TheaterCommand: String, Codable, CaseIterable {
         switch self {
         case .eastern: return "Eastern Theater"
         case .southern: return "Southern Theater"
-        case .western: return "Western Theater"
+        case .western: return "Concord Theater"
         case .northern: return "Northern Theater"
         case .central: return "Central Theater"
         }
@@ -202,7 +202,7 @@ enum TheaterCommand: String, Codable, CaseIterable {
         switch self {
         case .eastern: return "Maritime frontier operations"
         case .southern: return "Southern sea lanes defense"
-        case .western: return "Western border security"
+        case .western: return "Concord border security"
         case .northern: return "Northern frontier defense"
         case .central: return "Capital defense/Strategic reserve"
         }

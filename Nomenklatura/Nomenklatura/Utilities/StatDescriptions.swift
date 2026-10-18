@@ -61,7 +61,7 @@ enum StatDescriptions {
             key: "militaryLoyalty",
             name: "Military Loyalty",
             icon: "shield.fill",
-            description: "The Red Army's loyalty to the Party leadership. An disloyal military is the greatest threat to any regime.",
+            description: "The army's loyalty to the Party leadership. An disloyal military is the greatest threat to any regime.",
             lowWarning: "Below 40: Generals may refuse orders, or worse, may be approached by rivals plotting a coup.",
             highBenefit: "Above 70: The military will enforce any order without question. Coup attempts are reported immediately.",
             tips: [
@@ -128,7 +128,7 @@ enum StatDescriptions {
                 "Avoid aggressive collectivization",
                 "Maintain distribution networks",
                 "Import grain if necessary",
-                "Blame shortages on kulaks"
+                "Blame shortages on hoarders"
             ],
             isPersonal: false
         ),

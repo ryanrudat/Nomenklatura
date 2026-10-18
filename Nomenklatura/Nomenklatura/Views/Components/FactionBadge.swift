@@ -113,17 +113,17 @@ struct FactionDot: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("With Names").font(.headline)
             HStack(spacing: 6) {
-                Text("Wallace")
+                Text("Valesk")
                     .font(.system(size: 12))
                 FactionBadge(factionId: "old_guard")
             }
             HStack(spacing: 6) {
-                Text("Morrison")
+                Text("Marrane")
                     .font(.system(size: 12))
                 FactionBadge(factionId: "youth_league")
             }
             HStack(spacing: 6) {
-                Text("Anderson")
+                Text("Andresk")
                     .font(.system(size: 12))
                 FactionBadge(factionId: "princelings")
             }
@@ -142,5 +142,5 @@ struct FactionDot: View {
         }
     }
     .padding()
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

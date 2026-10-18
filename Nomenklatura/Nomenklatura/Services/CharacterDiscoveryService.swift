@@ -107,7 +107,7 @@ class CharacterDiscoveryService {
             if normalizedName == normalizedCharName {
                 return character
             }
-            // Check if one contains the other (e.g., "Wallace" matches "Minister Wallace")
+            // Check if one contains the other (e.g., "Valesk" matches "Minister Valesk")
             if normalizedName.contains(normalizedCharName) || normalizedCharName.contains(normalizedName) {
                 // Only match if the contained part is substantial (> 4 chars)
                 let shorter = min(normalizedName.count, normalizedCharName.count)
@@ -212,7 +212,7 @@ class CharacterDiscoveryService {
         let text = briefingText.lowercased()
         let nameLower = name.lowercased()
 
-        // Common patterns: "Minister Wallace", "Wallace, the Director", "Deputy Director Wallace"
+        // Common patterns: "Minister Valesk", "Valesk, the Director", "Deputy Chairman Valesk"
         let patterns = [
             "minister", "deputy", "director", "chairman", "secretary",
             "general", "marshal", "colonel", "major", "captain",

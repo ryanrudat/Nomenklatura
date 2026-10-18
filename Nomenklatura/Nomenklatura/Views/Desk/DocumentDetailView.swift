@@ -461,12 +461,12 @@ struct DocumentOptionCardView: View {
                 // Selection indicator
                 ZStack {
                     Circle()
-                        .stroke(isSelected ? ColdWarTheme.shared.sovietRed : ColdWarTheme.shared.inkGray, lineWidth: 1.5)
+                        .stroke(isSelected ? RepublicTheme.shared.sovietRed : RepublicTheme.shared.inkGray, lineWidth: 1.5)
                         .frame(width: 20, height: 20)
 
                     if isSelected {
                         Circle()
-                            .fill(ColdWarTheme.shared.sovietRed)
+                            .fill(RepublicTheme.shared.sovietRed)
                             .frame(width: 12, height: 12)
                     }
                 }
@@ -475,7 +475,7 @@ struct DocumentOptionCardView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(option.text)
                         .font(.system(size: 12, design: .serif))
-                        .foregroundColor(ColdWarTheme.shared.inkBlack)
+                        .foregroundColor(RepublicTheme.shared.inkBlack)
                         .multilineTextAlignment(.leading)
 
                     // Effects preview and archetype indicator
@@ -509,11 +509,11 @@ struct DocumentOptionCardView: View {
             .padding(12)
             .background(
                 RoundedRectangle(cornerRadius: 4)
-                    .fill(isSelected ? ColdWarTheme.shared.sovietRed.opacity(0.08) : ColdWarTheme.shared.agedPaper)
+                    .fill(isSelected ? RepublicTheme.shared.sovietRed.opacity(0.08) : RepublicTheme.shared.agedPaper)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 4)
-                    .stroke(isSelected ? ColdWarTheme.shared.sovietRed : ColdWarTheme.shared.leatherBrown.opacity(0.2), lineWidth: isSelected ? 2 : 1)
+                    .stroke(isSelected ? RepublicTheme.shared.sovietRed : RepublicTheme.shared.leatherBrown.opacity(0.2), lineWidth: isSelected ? 2 : 1)
             )
         }
         .buttonStyle(.plain)
@@ -570,14 +570,14 @@ private struct DocumentDetailPreview: View {
     var body: some View {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
         let container = try! ModelContainer(for: Game.self, configurations: config)
-        let game = Game(campaignId: "coldwar")
+        let game = Game(campaignId: RepublicContent.campaignId)
         container.mainContext.insert(game)
 
         let doc = DeskDocument(
             templateId: "test_001",
             documentType: .memo,
             title: "Production Quota Review",
-            sender: "Director Wallace",
+            sender: "Chairman Valesk",
             senderTitle: "Head of State Security",
             turnReceived: 5,
             urgency: .urgent,
@@ -598,7 +598,7 @@ private struct DocumentDetailPreview: View {
             onOptionSelected: { _ in }
         )
         .modelContainer(container)
-        .environment(\.theme, ColdWarTheme())
+        .environment(\.theme, RepublicTheme())
     }
 }
 

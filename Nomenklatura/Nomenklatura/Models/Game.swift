@@ -47,7 +47,7 @@ final class Game {
     var industrialOutput: Int
     var foodSupply: Int
     var internationalStanding: Int
-    var worldTension: Int = 30             // 0-100, Cold War baseline tension (HIGH is bad)
+    var worldTension: Int = 30             // 0-100, the long frost between the blocs baseline tension (HIGH is bad)
     var militaryReadiness: Int = 50        // 0-100, armed forces preparedness
 
     // Personal Stats (0-100)
@@ -217,7 +217,7 @@ final class Game {
     var planTargetsData: Data?                 // Encoded FiveYearPlanTargets
     var planPerformanceScore: Int = 50         // 0-100, overall plan performance
     var completedPlanCount: Int = 0            // Plans fully completed (regardless of rating)
-    var stakhanovitePlanCount: Int = 0         // Plans completed at 6/6 Stakhanovite rating
+    var stakhanovitePlanCount: Int = 0         // Plans completed at the 4/4 Pacesetter rating (stored name kept: schema)
 
     // Strategic resources (Phase 3.1 + 3.2)
     var currentTechEraRaw: Int = 0             // TechEra.rawValue — advances when plans complete
@@ -369,9 +369,10 @@ final class Game {
         // Economic system
         self.economicSystemType = EconomicSystemType.marketSocialism.rawValue
 
-        // Five-Year Plan (game starts early in first plan)
-        self.currentFiveYearPlan = 1
-        self.fiveYearPlanYear = 3     // Year 3 of first plan
+        // Five-Year Plan: the game opens in the third year of the 20th plan
+        // (Years 102–106), which completes at turn 12.
+        self.currentFiveYearPlan = RevolutionaryCalendar.openingFiveYearPlan
+        self.fiveYearPlanYear = 3     // Year 3 of the opening plan
         self.planTargetsMet = 0
 
         self.flags = []
@@ -559,13 +560,13 @@ enum GameStatus: String, Codable, CaseIterable {
 
 enum CareerTrack: String, Codable, CaseIterable, Sendable {
     case shared     // Positions before branching (Party Official, Junior Politburo) and after merging (Deputy Gen Sec, Gen Sec)
-    case capital    // Central apparatus in the Capital - ministries, Politburo politics
+    case capital    // Central apparatus in Kestrane - ministries, Politburo politics
     case regional   // Provincial/Republic governance - regional first secretaries
 
     var displayName: String {
         switch self {
         case .shared: return "Party"
-        case .capital: return "The Capital"
+        case .capital: return "Kestrane"
         case .regional: return "Provincial"
         }
     }
@@ -575,7 +576,7 @@ enum CareerTrack: String, Codable, CaseIterable, Sendable {
         case .shared:
             return "The common path all Party members travel"
         case .capital:
-            return "The halls of power in the Capital - ministries, committees, and Politburo intrigue"
+            return "The halls of power in Kestrane - ministries, committees, and Politburo intrigue"
         case .regional:
             return "The distant zones and territories - where you build your own power base"
         }
@@ -600,9 +601,16 @@ extension Game {
 
     /// Phase 3.1: Current technology era. Advances when Five-Year Plans
     /// complete with sufficient ratings (logic in FiveYearPlanService).
-    /// At game start: Industrial era. Caps at .modern.
+    /// Plans completed at the Pacesetter rating, by the setting's name. The
+    /// stored property keeps its old name so the SwiftData schema is untouched.
+    var pacesetterPlanCount: Int {
+        get { stakhanovitePlanCount }
+        set { stakhanovitePlanCount = newValue }
+    }
+
+    /// At game start: the Networked era. Caps at .autonomous.
     var currentTechEra: TechEra {
-        TechEra(rawValue: currentTechEraRaw) ?? .industrial
+        TechEra(rawValue: currentTechEraRaw) ?? .networked
     }
 
     /// Whether a strategic resource is unlocked for the player's current era.
@@ -647,7 +655,7 @@ extension Game {
     /// The resolved ladder position for the player's current office and rank.
     var resolvedCurrentPosition: LadderPosition? {
         let config = CampaignLoader.shared.loadCampaign(id: campaignId)
-            ?? CampaignLoader.shared.getColdWarCampaign()
+            ?? CampaignLoader.shared.currentCampaign()
         let positionsAtIndex = config.ladder.filter { $0.index == currentPositionIndex }
 
         guard !positionsAtIndex.isEmpty else { return nil }
@@ -1766,7 +1774,7 @@ extension Game {
         // Check if already earned
         guard !earnedBadges.contains(where: { $0.badgeId == badgeId }) else { return }
 
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
         let currentPosition = config.ladder.first(where: { $0.index == currentPositionIndex })
 
         let badge = EarnedBadge(
@@ -3188,18 +3196,7 @@ extension Game {
     var fiveYearPlanStatus: String {
         let year = fiveYearPlanYear
         let plan = currentFiveYearPlan
-        return "Year \(year) of the \(ordinal(plan)) Five-Year Plan"
-    }
-
-    private func ordinal(_ n: Int) -> String {
-        switch n {
-        case 1: return "First"
-        case 2: return "Second"
-        case 3: return "Third"
-        case 4: return "Fourth"
-        case 5: return "Fifth"
-        default: return "\(n)th"
-        }
+        return "Year \(year) of the \(RevolutionaryCalendar.ordinal(plan)) Five-Year Plan"
     }
 
     /// Advance Five-Year Plan year (call every 4 turns = 1 year)
@@ -3359,7 +3356,7 @@ extension Game {
         let previousEra = currentTechEra
         let newEra = TechEra.era(
             forCompletedPlans: completedPlanCount,
-            stakhanovitePlans: stakhanovitePlanCount
+            pacesetterPlans: stakhanovitePlanCount
         )
         if newEra > previousEra {
             currentTechEraRaw = newEra.rawValue

@@ -1694,7 +1694,7 @@ final class GoalDrivenAgencyService {
             eventType: .characterMessage,
             priority: .normal,
             title: "Proposal: Enhanced Surveillance",
-            briefText: "\(character.name) is proposing expanded surveillance capabilities for the security apparatus. They argue that current monitoring is insufficient to detect enemy activities and corruption. The proposal would increase resources for the State Protection Bureau.",
+            briefText: "\(character.name) is proposing expanded surveillance capabilities for the security apparatus. They argue that current monitoring is insufficient to detect enemy activities and corruption. The proposal would increase resources for the State Security Commission Bureau.",
             initiatingCharacterId: character.id,
             initiatingCharacterName: character.name,
             turnGenerated: game.turnNumber,
@@ -2026,7 +2026,7 @@ final class GoalDrivenAgencyService {
     }
 
     private func generateExceedQuotaEvent(character: GameCharacter, goal: NPCGoal, game: Game, using rng: inout SeededRNG) -> DynamicEvent? {
-        // Stakhanovite-style overachievement
+        // Pacesetter-style overachievement
         let success = Int.random(in: 0...100, using: &rng) < BalanceConfig.stakhanoviteSuccessChancePercent
 
         guard success else { return nil }
@@ -2034,7 +2034,7 @@ final class GoalDrivenAgencyService {
         return DynamicEvent(
             eventType: .characterMessage,
             priority: .elevated,
-            title: "Stakhanovite Achievement!",
+            title: "Pacesetter Achievement!",
             briefText: "\(character.name) has dramatically exceeded their production quota, achieving heroic worker status. They seek public recognition and rewards, hoping this success will advance their career in economic planning.",
             initiatingCharacterId: character.id,
             initiatingCharacterName: character.name,
@@ -2485,8 +2485,8 @@ final class GoalDrivenAgencyService {
         return DynamicEvent(
             eventType: .characterMessage,
             priority: .normal,
-            title: "United Front Outreach",
-            briefText: "\(character.name) from the United Front Work Department is expanding Party influence among non-party groups. They're organizing outreach to intellectuals, business leaders, and religious figures.",
+            title: "Common Cause Outreach",
+            briefText: "\(character.name) from the Common Cause Department is expanding Party influence among non-party groups. They're organizing outreach to intellectuals, platform founders, and the lineage elders.",
             initiatingCharacterId: character.id,
             initiatingCharacterName: character.name,
             turnGenerated: game.turnNumber,
@@ -2506,7 +2506,7 @@ final class GoalDrivenAgencyService {
             eventType: .characterMessage,
             priority: .normal,
             title: "Party School Program",
-            briefText: "\(character.name) from the Central Party School is expanding cadre training programs. They want to ensure all officials receive proper ideological education and are seeking your endorsement.",
+            briefText: "\(character.name) from the Vanguard Institute is expanding cadre training programs. They want to ensure all officials receive proper ideological education and are seeking your endorsement.",
             initiatingCharacterId: character.id,
             initiatingCharacterName: character.name,
             turnGenerated: game.turnNumber,
@@ -2658,7 +2658,7 @@ final class GoalDrivenAgencyService {
             eventType: .characterMessage,
             priority: .elevated,
             title: "Major State Project Proposal",
-            briefText: "\(character.name) is championing a major infrastructure project that would significantly impact their ministry's portfolio. They need political support to move the project forward through State Council approval.",
+            briefText: "\(character.name) is championing a major infrastructure project that would significantly impact their ministry's portfolio. They need political support to move the project forward through Council of Ministers approval.",
             initiatingCharacterId: character.id,
             initiatingCharacterName: character.name,
             turnGenerated: game.turnNumber,
@@ -2697,8 +2697,8 @@ final class GoalDrivenAgencyService {
         return DynamicEvent(
             eventType: .characterMessage,
             priority: .elevated,
-            title: "State Council Policy Implementation",
-            briefText: "\(character.name) has been tasked with implementing a major State Council policy directive. They're facing resistance from local officials and need support to ensure compliance.",
+            title: "Council of Ministers Policy Implementation",
+            briefText: "\(character.name) has been tasked with implementing a major Council of Ministers directive. They're facing resistance from local officials and need support to ensure compliance.",
             initiatingCharacterId: character.id,
             initiatingCharacterName: character.name,
             turnGenerated: game.turnNumber,

@@ -56,19 +56,21 @@ final class SamizdatGenerator {
 
     // MARK: - Publication Names
 
+    /// The underground feeds (§1.6): channels that change app weekly and
+    /// name themselves after Year 99.
     private let samizdatNames = [
-        "The Chronicle",
-        "Voice of Truth",
-        "The Witness",
-        "Free America",
-        "The Underground Bulletin",
-        "Typed Pages",
-        "Carbon Copy",
-        "Whispered News"
+        "Dark Screen",
+        "Ninety-Nine",
+        "Night Shift",
+        "Second Script",
+        "The Undeleted",
+        "The Depositor",
+        "Amber Code",
+        "The Ledger"
     ]
 
     private func selectPublicationName(using rng: inout SeededRNG) -> String {
-        samizdatNames.randomElement(using: &rng) ?? "The Chronicle"
+        samizdatNames.randomElement(using: &rng) ?? "Dark Screen"
     }
 
     // MARK: - Truth Headlines (Real Stats)
@@ -78,8 +80,8 @@ final class SamizdatGenerator {
         if game.foodSupply < 35 {
             return HeadlineStory(
                 headline: "BREAD LINES GROW AS FOOD CRISIS WORSENS",
-                subheadline: "State newspapers claim record harvests while children go hungry",
-                body: "Despite official reports of agricultural success, sources across the capital report severe shortages. Ration cards now cover less than half of basic needs. Current food supply assessment: \(game.foodSupply)% of minimum requirements met.",
+                subheadline: "The feeds claim record harvests while children go hungry",
+                body: "Despite official reports of agricultural success, sources across the capital report severe shortages. Ration codes now cover less than half of basic needs. Current food supply assessment: \(game.foodSupply)% of minimum requirements met.",
                 category: .economic
             )
         } else if game.stability < 35 {
@@ -119,7 +121,7 @@ final class SamizdatGenerator {
     private func generateGeneralCritique(for game: Game, using rng: inout SeededRNG) -> HeadlineStory {
         let critiques = [
             HeadlineStory(
-                headline: "THE SYSTEM CONTINUES ITS SLOW DECAY",
+                headline: "THE GRID CONTINUES ITS SLOW DECAY",
                 subheadline: "Neither reform nor repression can save what is broken",
                 body: "Another month passes under the grey weight of the regime. Neither the true believers nor the cynics can remember what they once hoped for. The machine grinds on, serving no one.",
                 category: .political
@@ -127,7 +129,7 @@ final class SamizdatGenerator {
             HeadlineStory(
                 headline: "TRUTH REMAINS THE FIRST CASUALTY",
                 subheadline: "In a land of lies, even silence is suspect",
-                body: "State newspapers report another glorious triumph. Reality tells a different story. We continue to document what the regime wishes forgotten. Pass this on. Destroy after reading.",
+                body: "The feeds report another glorious triumph. Reality tells a different story. We continue to document what the regime wishes deleted. Pass this on. Wipe after reading.",
                 category: .ideological
             ),
             HeadlineStory(
@@ -179,7 +181,7 @@ final class SamizdatGenerator {
         // If no critical stories, add generic samizdat content
         if stories.isEmpty {
             stories.append(NewspaperStory(
-                headline: "ANOTHER WEEK OF SILENCE",
+                headline: "ANOTHER QUARTER OF SILENCE",
                 brief: "The regime reveals nothing. We reveal what we can.",
                 importance: 2
             ))
@@ -205,7 +207,7 @@ final class SamizdatGenerator {
                 characterTitle: character.title,
                 fateType: .disappeared,
                 euphemism: "The truth behind the official story",
-                fullReport: "\(character.name) did not simply 'retire for health reasons' as state media claims. Sources report they were taken from their home by Bureau of People's Security agents. Their current whereabouts remain unknown. We remember them.",
+                fullReport: "\(character.name) did not simply 'retire for health reasons' as state media claims. Sources report they were taken from their home by State Security Commission agents. Their current whereabouts remain unknown. We remember them.",
                 isRehabilitating: false
             )
         }
@@ -217,11 +219,11 @@ final class SamizdatGenerator {
 
     private func generateWarning(using rng: inout SeededRNG) -> String {
         let warnings = [
-            "⚠️ DESTROY AFTER READING. Possession of this document is a crime against the state.",
-            "⚠️ PASS TO TRUSTED HANDS ONLY. The Bureau has informants everywhere.",
-            "⚠️ READ. MEMORIZE. BURN. Knowledge is dangerous. Share it wisely.",
+            "⚠️ DELETE AFTER READING. Possession of this file is a crime against the state.",
+            "⚠️ FORWARD TO TRUSTED HANDS ONLY. State Security has a warden on every block.",
+            "⚠️ READ. MEMORIZE. WIPE. Knowledge is dangerous. Share it off the apps.",
             "⚠️ THIS DOCUMENT DOES NOT EXIST. Neither do those who wrote it.",
-            "⚠️ COPY AND DISTRIBUTE. Truth spreads one carbon copy at a time."
+            "⚠️ MIRROR AND DISTRIBUTE. Truth spreads one dark screen at a time."
         ]
         return warnings.randomElement(using: &rng) ?? warnings[0]
     }
@@ -229,11 +231,8 @@ final class SamizdatGenerator {
     // MARK: - Date Formatting
 
     private func formatSamizdatDate(for turn: Int) -> String {
-        // Underground publications use simpler dating
-        let baseYear = 1953
-        let year = baseYear + (turn / 12)
-        let month = ((turn - 1) % 12) + 1
-        let months = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"]
-        return "\(months[month - 1]).\(year)"
+        // Underground feeds date themselves by quarter and Revolutionary year
+        let quarters = ["I", "II", "III", "IV"]
+        return "\(quarters[RevolutionaryCalendar.quarterFromTurn(turn) - 1]).\(RevolutionaryCalendar.yearFromTurn(turn))"
     }
 }

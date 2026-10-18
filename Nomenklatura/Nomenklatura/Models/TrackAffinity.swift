@@ -13,7 +13,7 @@ enum ExpandedCareerTrack: String, Codable, CaseIterable, Sendable {
     case shared             // Positions before branching (entry) and after merging (top)
     case partyApparatus     // Ideology, personnel, doctrine - Central Committee path
     case stateMinistry      // Council of Ministers, governance - state administration
-    case securityServices   // BPS, intelligence, surveillance - security apparatus
+    case securityServices   // State Security, intelligence, surveillance - security apparatus
     case foreignAffairs     // Diplomacy, international relations - MFA path
     case economicPlanning   // Gosplan, industry, production - economic management
     case militaryPolitical  // Army political officers, defense - MPA path
@@ -37,7 +37,7 @@ enum ExpandedCareerTrack: String, Codable, CaseIterable, Sendable {
         case .shared: return "Party"
         case .partyApparatus: return "CC"
         case .stateMinistry: return "CoM"
-        case .securityServices: return "BPS"
+        case .securityServices: return "State Security"
         case .foreignAffairs: return "MFA"
         case .economicPlanning: return "State Plan"
         case .militaryPolitical: return "MPA"

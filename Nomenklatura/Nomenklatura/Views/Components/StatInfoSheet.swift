@@ -175,5 +175,5 @@ struct StatInfoSheet: View {
         stat: StatDescriptions.nationalStats[0],
         currentValue: 45
     )
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

@@ -305,7 +305,7 @@ struct BureauAccessCard: View {
 #Preview {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Game.self, configurations: config)
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
     game.currentPositionIndex = 3
     container.mainContext.insert(game)
 

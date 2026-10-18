@@ -152,21 +152,13 @@ class DocumentQueueService: ObservableObject {
 
     // MARK: - Name Generation for Document Lists
 
-    /// Eastern European/Soviet-style first names
-    private let firstNames = [
-        "Viktor", "Ivan", "Nikolai", "Dmitri", "Sergei", "Aleksei", "Boris", "Yuri", "Andrei", "Pavel",
-        "Maria", "Natasha", "Olga", "Katerina", "Anna", "Elena", "Tatiana", "Irina", "Svetlana", "Ludmila",
-        "Mikhail", "Vasili", "Grigori", "Fyodor", "Oleg", "Konstantin", "Vladimir", "Pyotr", "Arkady", "Roman",
-        "Vera", "Nina", "Galina", "Zoya", "Larisa", "Tamara", "Valentina", "Raisa", "Nadia", "Sonya"
-    ]
+    /// Republic given names (NameCulture)
+    private let firstNames = NameCulture.republic.masculineGiven + NameCulture.republic.feminineGiven
 
-    /// Eastern European/Soviet-style last names
-    private let lastNames = [
-        "Petrov", "Kozlov", "Volkov", "Morozov", "Sokolov", "Fedorov", "Ivanov", "Kuznetsov", "Popov", "Smirnov",
-        "Novikov", "Lebedev", "Orlov", "Zaitsev", "Pavlov", "Kovalev", "Belov", "Medvedev", "Andreev", "Makarov",
-        "Gromov", "Borisov", "Kiselev", "Zhukov", "Voronov", "Korolev", "Baranov", "Stepanov", "Golubev", "Vinogradov",
-        "Bogdanov", "Voronin", "Sorokin", "Danilov", "Grigoriev", "Romanov", "Vasiliev", "Tarasov", "Belousov", "Nikitin"
-    ]
+    /// Republic surnames: a stem and a home suffix (NameCulture)
+    private let lastNames: [String] = NameCulture.republicStems.enumerated().map { index, stem in
+        stem + NameCulture.allRepublicSuffixes[index % NameCulture.allRepublicSuffixes.count]
+    }
 
     /// Work unit/department assignments for context
     private let workUnits = [
@@ -217,8 +209,8 @@ class DocumentQueueService: ObservableObject {
 
     /// Location data derived from actual game regions for use in documents
     struct DocumentLocation {
-        let zoneName: String       // e.g., "Zone 2: Industrial Zone"
-        let cityName: String       // e.g., "Fitzgerald City"
+        let zoneName: String       // e.g., "The Torvesk Belt"
+        let cityName: String       // e.g., "Torvesk"
         let regionType: String     // e.g., "industrial", "agricultural"
         let shortName: String      // e.g., "Industrial Zone"
     }
@@ -238,40 +230,20 @@ class DocumentQueueService: ObservableObject {
 
         // If no game regions exist, use fallback data
         guard let region = regions.randomElement(using: &rng) else {
+            let fallback = RegionCatalog.torvesk
             return DocumentLocation(
-                zoneName: "Zone 2: Industrial Zone",
-                cityName: "Fitzgerald City",
-                regionType: "industrial",
-                shortName: "Industrial Zone"
+                zoneName: fallback.name,
+                cityName: fallback.city,
+                regionType: fallback.type.rawValue,
+                shortName: fallback.shortName
             )
         }
 
-        // Extract city name from region name (pattern is "Zone N: Name" or just get the main city)
-        let cityNames: [String: String] = [
-            "zone_1": "The Capital",
-            "zone_2": "Fitzgerald City",
-            "zone_3": "The People's Proletarian Town",
-            "zone_4": "Upton on Tye",
-            "zone_5": "Red Harbor",
-            "zone_6": "Highland",
-            "zone_7": "The Frontier"
-        ]
-
-        let shortNames: [String: String] = [
-            "zone_1": "Capital District",
-            "zone_2": "Industrial Zone",
-            "zone_3": "Agricultural Zone",
-            "zone_4": "Northern Zone",
-            "zone_5": "Coastal Zone",
-            "zone_6": "Mountain Zone",
-            "zone_7": "Border Zone"
-        ]
-
         return DocumentLocation(
             zoneName: region.name,
-            cityName: cityNames[region.regionId] ?? "District Center",
+            cityName: RegionCatalog.city(for: region.regionId),
             regionType: region.type.rawValue,
-            shortName: shortNames[region.regionId] ?? "Central Zone"
+            shortName: RegionCatalog.shortName(for: region.regionId)
         )
     }
 
@@ -288,31 +260,11 @@ class DocumentQueueService: ObservableObject {
 
             usedRegionIds.insert(region.regionId)
 
-            let cityNames: [String: String] = [
-                "zone_1": "The Capital",
-                "zone_2": "Fitzgerald City",
-                "zone_3": "The People's Proletarian Town",
-                "zone_4": "Upton on Tye",
-                "zone_5": "Red Harbor",
-                "zone_6": "Highland",
-                "zone_7": "The Frontier"
-            ]
-
-            let shortNames: [String: String] = [
-                "zone_1": "Capital District",
-                "zone_2": "Industrial Zone",
-                "zone_3": "Agricultural Zone",
-                "zone_4": "Northern Zone",
-                "zone_5": "Coastal Zone",
-                "zone_6": "Mountain Zone",
-                "zone_7": "Border Zone"
-            ]
-
             locations.append(DocumentLocation(
                 zoneName: region.name,
-                cityName: cityNames[region.regionId] ?? "District Center",
+                cityName: RegionCatalog.city(for: region.regionId),
                 regionType: region.type.rawValue,
-                shortName: shortNames[region.regionId] ?? "Central Zone"
+                shortName: RegionCatalog.shortName(for: region.regionId)
             ))
         }
 
@@ -686,7 +638,7 @@ class DocumentQueueService: ObservableObject {
     /// Calculate current world tension from diplomatic state.
     /// NOTE: Mirrors SituationMapView.calculateWorldTension() -- keep in sync.
     private func calculateWorldTension(for game: Game) -> Int {
-        var tension = BalanceConfig.worldTensionBase // Base Cold War tension
+        var tension = BalanceConfig.worldTensionBase // Base the long frost between the blocs tension
 
         let hostileCount = game.foreignCountries.filter {
             $0.status == .hostile || $0.status == .atWar
@@ -798,7 +750,7 @@ class DocumentQueueService: ObservableObject {
         }
 
         let countryReference: String
-        let hostileName = hostileCountry?.name ?? "Western powers"
+        let hostileName = hostileCountry?.name ?? "Concord powers"
         let hostileLeader = hostileCountry?.leaderName ?? "hostile leadership"
 
         if let country = hostileCountry, country.hasNuclearWeapons {
@@ -952,7 +904,7 @@ class DocumentQueueService: ObservableObject {
             - Tension level: \(hostileCountry.diplomaticTension)/100
             - Trade volume: \(hostileCountry.tradeVolume) (trade has been severely impacted)
 
-            \(hostileCountry.politicalBloc == .socialist ? "NOTE: As a fellow socialist state, this rift risks fracturing bloc unity and may draw attention from Moscow." : "NOTE: This escalation may embolden other \(hostileCountry.politicalBloc.displayName) nations.")
+            \(hostileCountry.politicalBloc == .socialist ? "NOTE: As a fellow socialist state, this rift risks fracturing bloc unity and may draw attention from Zimograd." : "NOTE: This escalation may embolden other \(hostileCountry.politicalBloc.displayName) nations.")
 
             RESPONSE REQUIRED WITHIN 48 HOURS.
             """
@@ -1035,7 +987,7 @@ class DocumentQueueService: ObservableObject {
         - Food supply chains partially dependent on allied trade networks
         - Failure to maintain socialist bloc trade commitments risks ideological credibility
 
-        The Planning Commission requires immediate guidance on emergency resource allocation.
+        The Central Plan Office requires immediate guidance on emergency resource allocation.
 
         RESPONSE REQUIRED.
         """
@@ -1046,7 +998,7 @@ class DocumentQueueService: ObservableObject {
             .withTemplateId("trade_collapse_\(UUID().uuidString.prefix(6))")
             .ofType(.report)
             .titled("ECONOMIC ALERT: Socialist Bloc Trade Disrupted")
-            .from("Ministry of Trade", title: "Planning Commission")
+            .from("Ministry of Trade", title: "Central Plan Office")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(urgency)
             .inCategory(.economic)
@@ -1116,11 +1068,11 @@ class DocumentQueueService: ObservableObject {
         let location = getRandomLocation(for: game, using: &rng)
 
         let subjects = [
-            ("Marcus Henderson", "Factory Worker", "Textile Mill #7, \(location.cityName)"),
-            ("Dr. Anna Kowalski", "Physician", "\(location.cityName) City Hospital"),
-            ("John Peterson", "Teacher", "Secondary School #12, \(location.shortName)"),
-            ("Ellen Morrison", "Secretary", "Trade Ministry, \(location.shortName) Office"),
-            ("Samuel Wallace", "Engineer", "Power Station #3, \(location.cityName)")
+            ("Mattis Kadesk", "Factory Worker", "Textile Mill #7, \(location.cityName)"),
+            ("Dr. Anna Kovarn", "Physician", "\(location.cityName) City Hospital"),
+            ("John Petresk", "Teacher", "Secondary School #12, \(location.shortName)"),
+            ("Ellen Marrane", "Secretary", "Trade Ministry, \(location.shortName) Office"),
+            ("Samel Valesk", "Engineer", "Power Station #3, \(location.cityName)")
         ]
 
         let (name, job, workplace) = subjects.randomElement(using: &rng)!
@@ -1145,20 +1097,20 @@ class DocumentQueueService: ObservableObject {
         Subject: \(name.uppercased())
         Position: \(job), \(workplace)
 
-        BPS Assessment: A citizen denunciation has been received alleging that \(name) \(accusation). Multiple corroborating reports from workplace informants suggest the behavior has continued for several weeks.
+        State Security Assessment: A citizen denunciation has been received alleging that \(name) \(accusation). Multiple corroborating reports from workplace informants suggest the behavior has continued for several weeks.
 
         This matter has been forwarded to your office as the subject has connections to \(["a Standing Committee member's family", "the Foreign Ministry", "a regional Party organization", "the Defense Ministry"].randomElement(using: &rng)!), making disposition politically sensitive.
 
         Comrade General Secretary, we require your guidance on how to proceed.
 
-        - Bureau of People's Security, Directorate of Internal Affairs
+        - State Security Commission, Directorate of Internal Affairs
         """
 
         return DeskDocument.builder()
             .withTemplateId("denunciation_\(UUID().uuidString.prefix(6))")
             .ofType(.denunciation)
-            .titled("BPS Report: \(name)")
-            .from("Director Wallace", title: "Bureau of People's Security")
+            .titled("State Security Report: \(name)")
+            .from("Chairman Valesk", title: "State Security Commission")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(.routine)
             .inCategory(.security)
@@ -1189,13 +1141,13 @@ class DocumentQueueService: ObservableObject {
             )
             .addOption(
                 id: "forward",
-                text: "DELEGATE TO BPS - Let Security handle disposition",
+                text: "DELEGATE TO State Security - Let Security handle disposition",
                 shortDescription: "Delegated to security services",
                 effects: ["patronFavor": 3],
                 archetype: .deflect
             )
             .withConsequenceIfIgnored(
-                "The BPS report sat on the General Secretary's desk, unanswered. If \(name) later causes trouble, the Standing Committee will note your inaction.",
+                "State Security report sat on the General Secretary's desk, unanswered. If \(name) later causes trouble, the Standing Committee will note your inaction.",
                 effects: ["security": -5]
             )
             .build()
@@ -1206,10 +1158,10 @@ class DocumentQueueService: ObservableObject {
         defer { game.rng = rng }
 
         let targets = [
-            ("Deputy Minister Kowalski", "meeting privately with foreign diplomats"),
-            ("Colonel Andrew Peterson", "making unauthorized phone calls"),
-            ("Factory Director Morrison", "falsifying production reports"),
-            ("Professor Whitmore", "contacting local academics")
+            ("Deputy Minister Kovarn", "meeting privately with foreign diplomats"),
+            ("Colonel Andrew Petresk", "making unauthorized phone calls"),
+            ("Factory Director Marrane", "falsifying production reports"),
+            ("Professor Vitmar", "contacting local academics")
         ]
 
         let (target, activity) = targets.randomElement(using: &rng)!
@@ -1227,14 +1179,14 @@ class DocumentQueueService: ObservableObject {
 
         Awaiting authorization for enhanced surveillance measures.
 
-        - Bureau of People's Security
+        - State Security Commission
         """
 
         return DeskDocument.builder()
             .withTemplateId("surveillance_\(UUID().uuidString.prefix(6))")
             .ofType(.intelligence)
             .titled("Surveillance Report: \(target)")
-            .from("Agent Starling", title: "Field Operations")
+            .from("Agent Starlund", title: "Field Operations")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(.priority)
             .inCategory(.security)
@@ -1279,8 +1231,8 @@ class DocumentQueueService: ObservableObject {
 
         let suspects = [
             ("Ellen Vance", "Secretary", "Suspicion of espionage"),
-            ("Dr. Paul Orlando", "Researcher", "Unauthorized foreign contacts"),
-            ("Mary Anderson", "Journalist", "Anti-state propaganda")
+            ("Dr. Pavo Orvar", "Researcher", "Unauthorized foreign contacts"),
+            ("Mary Andresk", "Journalist", "Anti-state propaganda")
         ]
 
         let (name, position, charge) = suspects.randomElement(using: &rng)!
@@ -1320,7 +1272,7 @@ class DocumentQueueService: ObservableObject {
             .withTemplateId("arrest_\(UUID().uuidString.prefix(6))")
             .ofType(.directive)
             .titled("\(arrestLang.header): \(name)")
-            .from("Director Wallace", title: "Bureau of People's Security")
+            .from("Chairman Valesk", title: "State Security Commission")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(.urgent)
             .inCategory(.security)
@@ -1375,7 +1327,7 @@ class DocumentQueueService: ObservableObject {
             ("Unauthorized Photographs", "A visitor was observed photographing building exteriors near the loading dock.", "maintenance worker"),
             ("After-Hours Access", "An employee badge was used to access the building at 3:47 AM last Tuesday.", "junior clerk"),
             ("Missing Documents", "Three copies of the quarterly production report cannot be located.", "filing department"),
-            ("Suspicious Inquiry", "A telephone caller asked detailed questions about shift schedules.", "unknown")
+            ("Suspicious Inquiry", "A secure line caller asked detailed questions about shift schedules.", "unknown")
         ]
 
         let concern = concerns.randomElement(using: &rng)!
@@ -1555,7 +1507,7 @@ class DocumentQueueService: ObservableObject {
         - Northern District: 72% (border tensions increasing)
         - Eastern District: 65% (equipment shortages)
         - Southern District: 81% (stable)
-        - Western District: 58% (significant concerns)
+        - Concord District: 58% (significant concerns)
 
         RECOMMENDATION: Immediate resource reallocation to address critical shortages. Without action, readiness could fall below 50% within two quarters.
 
@@ -1605,9 +1557,9 @@ class DocumentQueueService: ObservableObject {
         defer { game.rng = rng }
 
         let units = [
-            ("4th Armored Division", "Col. Andrew Peterson"),
-            ("12th Infantry Battalion", "Maj. Victor Reynolds"),
-            ("7th Artillery Regiment", "Col. Maria Sullivan")
+            ("4th Armored Division", "Col. Andrew Petresk"),
+            ("12th Infantry Battalion", "Maj. Victor Renesk"),
+            ("7th Artillery Regiment", "Col. Maria Sulvar")
         ]
 
         let (unit, commander) = units.randomElement(using: &rng)!
@@ -1681,13 +1633,13 @@ class DocumentQueueService: ObservableObject {
         CLASSIFIED - IMMEDIATE ACTION REQUIRED
         BORDER INCIDENT REPORT - SECTOR 7
 
-        0342 HOURS: Patrol unit engaged unidentified personnel crossing from Western sector.
+        0342 HOURS: Patrol unit engaged unidentified personnel crossing from Concord sector.
 
         Exchange of fire. Duration: approximately 8 minutes.
 
         CASUALTIES:
         - Pvt. Daniel O'Brien, deceased (gunshot wound)
-        - Pvt. Anna Sullivan, wounded (stable)
+        - Pvt. Anna Sulvar, wounded (stable)
         - 2 unidentified foreign nationals, deceased
         - 1 foreign national, captured (wounded)
 
@@ -1755,11 +1707,11 @@ class DocumentQueueService: ObservableObject {
         MILITARY TRIBUNAL RECOMMENDATION
         Case #1247
 
-        ACCUSED: Lieutenant Victor Reynolds
+        ACCUSED: Lieutenant Victor Renesk
         UNIT: 12th Infantry Battalion
         CHARGE: Dereliction of duty; conduct unbecoming
 
-        SUMMARY: Lt. Reynolds was found intoxicated while on duty during nighttime watch. When confronted, he allegedly stated: "What's the point? We're all just waiting to die in a war nobody wants."
+        SUMMARY: Lt. Renesk was found intoxicated while on duty during nighttime watch. When confronted, he allegedly stated: "What's the point? We're all just waiting to die in a war nobody wants."
 
         ACCUSED'S STATEMENT: "I take full responsibility. I ask only that my family not suffer for my weakness. My father served 30 years. My brother died at Antietam. I have shamed them."
 
@@ -1772,7 +1724,7 @@ class DocumentQueueService: ObservableObject {
         return DeskDocument.builder()
             .withTemplateId("discipline_\(UUID().uuidString.prefix(6))")
             .ofType(.assessment)
-            .titled("Courts-Martial: Lt. Viktor Reynolds")
+            .titled("Courts-Martial: Lt. Viktor Renesk")
             .from("Military Tribunal", title: "Judge Advocate")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(.priority)
@@ -1901,7 +1853,7 @@ class DocumentQueueService: ObservableObject {
         var rng = game.rng
         defer { game.rng = rng }
 
-        let items = ["paper", "typewriter ribbons", "filing folders", "ink", "carbon paper"]
+        let items = ["paper", "terminal ribbons", "filing folders", "ink", "carbon paper"]
         let item = items.randomElement(using: &rng)!
 
         let body = """
@@ -2058,7 +2010,7 @@ class DocumentQueueService: ObservableObject {
             .withTemplateId("allocation_\(UUID().uuidString.prefix(6))")
             .ofType(.memo)
             .titled(resourceLang.header)
-            .from("Planning Commission", title: "Resource Division")
+            .from("Central Plan Office", title: "Resource Division")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(.urgent)
             .inCategory(.economic)
@@ -2188,13 +2140,13 @@ class DocumentQueueService: ObservableObject {
 
         Comrade,
 
-        I am writing to you directly because I am desperate. I am the director of Tractor Factory #12 in \(industrialLoc.cityName), \(industrialLoc.shortName).
+        I am writing to you directly because I am desperate. I am the director of Fab Line #12 in \(industrialLoc.cityName), \(industrialLoc.shortName).
 
-        My factory has been assigned a quota of 500 tractors per quarter. Last quarter we produced 340. The quarter before, 380.
+        My factory has been assigned a quota of 500 harvesters per quarter. Last quarter we produced 340. The quarter before, 380.
 
         The problem is not laziness. Our machinery is 40 years old. We have requested modernization funds for three years. Denied each time.
 
-        I have 2,000 workers. They are trying. But you cannot build new tractors with broken machines.
+        I have 2,000 workers. They are trying. But you cannot build new harvesters with broken machines.
 
         If we miss quota again, I will be arrested as a wrecker. My family will suffer.
 
@@ -2203,14 +2155,14 @@ class DocumentQueueService: ObservableObject {
         I have a wife and two daughters. They are 10 and 14. The older one wants to be an engineer like her father.
 
         With desperate hope,
-        Director Eugene Morrison
+        Director Eugene Marrane
         """
 
         return DeskDocument.builder()
             .withTemplateId("appeal_\(UUID().uuidString.prefix(6))")
             .ofType(.letter)
-            .titled("Personal Appeal: Dir. Morrison")
-            .from("Eugene Morrison", title: "Director, Tractor Factory #12, \(industrialLoc.cityName)")
+            .titled("Personal Appeal: Dir. Marrane")
+            .from("Eugene Marrane", title: "Director, Fab Line #12, \(industrialLoc.cityName)")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(.routine)
             .inCategory(.economic)
@@ -2256,7 +2208,7 @@ class DocumentQueueService: ObservableObject {
                 archetype: .governance
             )
             .withConsequenceIfIgnored(
-                "Director Morrison was arrested three months later. His daughters are now in a state orphanage.",
+                "Director Marrane was arrested three months later. His daughters are now in a state orphanage.",
                 effects: ["stability": -5]
             )
             .build()
@@ -2426,7 +2378,7 @@ class DocumentQueueService: ObservableObject {
 
         Effective immediately, all educational materials must reflect the following corrections:
 
-        1. References to General Henderson are to be REMOVED. His contributions are to be attributed to the collective leadership.
+        1. References to General Kadesk are to be REMOVED. His contributions are to be attributed to the collective leadership.
 
         2. Production figures for Year 42 are to be REVISED UPWARD per attached guidelines.
 
@@ -2504,10 +2456,10 @@ class DocumentQueueService: ObservableObject {
         defer { game.rng = rng }
 
         let documents = [
-            ("Trade Circular #127", "French", "Commercial Division"),
-            ("Technical Manual Excerpt", "German", "Industrial Bureau"),
-            ("Agricultural Report Summary", "English", "Ministry of Agriculture"),
-            ("Cultural Bulletin", "Italian", "Propaganda Office")
+            ("Trade Circular #127", "Lakeland", "Commercial Division"),
+            ("Technical Manual Excerpt", "Lakeland", "Industrial Bureau"),
+            ("Agricultural Report Summary", "Concord", "Ministry of Agriculture"),
+            ("Cultural Bulletin", "Southern", "Propaganda Office")
         ]
 
         let (docName, language, requestor) = documents.randomElement(using: &rng)!
@@ -2559,9 +2511,9 @@ class DocumentQueueService: ObservableObject {
         defer { game.rng = rng }
 
         let applicants = [
-            ("Prof. Erik Lindqvist", "Sweden", "Academic exchange program"),
-            ("Mr. Antonio Silva", "Portugal", "Trade delegation member"),
-            ("Ms. Maria Kowalczyk", "Poland (emigre)", "Family reunification claim")
+            ("Prof. Joost Venhollt", "Vestmark", "Academic exchange program"),
+            ("Mr. Ilo Ardelo", "Karsk", "Trade delegation member"),
+            ("Ms. Tovai Varell", "Korvath (Varesh kin)", "Family reunification claim")
         ]
 
         let (name, nationality, purpose) = applicants.randomElement(using: &rng)!
@@ -2623,9 +2575,9 @@ class DocumentQueueService: ObservableObject {
         defer { game.rng = rng }
 
         let programs = [
-            ("Youth Orchestra Exchange", "Vienna", "Austrian Cultural Ministry"),
-            ("Technical Student Program", "Dresden", "Technical University"),
-            ("Athletic Delegation Visit", "Prague", "Sports Committee")
+            ("Youth Orchestra Exchange", "Marzen", "Marzovan Cultural Ministry"),
+            ("Technical Student Program", "Oberhal", "Technical University"),
+            ("Athletic Delegation Visit", "Zimograd", "Sports Committee")
         ]
 
         let (program, city, partner) = programs.randomElement(using: &rng)!
@@ -2707,18 +2659,18 @@ class DocumentQueueService: ObservableObject {
         defer { game.rng = rng }
 
         let embassies = [
-            ("London", "Ambassador Mitchell", "British academics propose cultural symposium"),
-            ("Paris", "Ambassador Rousseau", "French trade delegation requests expanded access"),
-            ("Vienna", "Ambassador Hartmann", "Austrian officials suggest bilateral talks")
+            ("Thaleport", "Chargé d'affaires, Thaleport", "Maritime Union academics propose a symposium"),
+            ("Oberhal", "Chargé d'affaires, Oberhal", "Brechtland machine-tool makers request a technical exchange"),
+            ("Arcenna", "Chargé d'affaires, Arcenna", "Tamaran officials suggest bilateral talks")
         ]
 
         let (city, ambassador, topic) = embassies.randomElement(using: &rng)!
 
         let body = """
-        DECODED CABLE - CONFIDENTIAL
+        DECRYPTED CABLE - CONFIDENTIAL
         FROM: Embassy, \(city)
 
-        \(topic) on "shared European heritage."
+        \(topic) on "shared Mainland heritage."
 
         Initial assessment: Key foreign participants may have intelligence connections.
 
@@ -2784,7 +2736,7 @@ class DocumentQueueService: ObservableObject {
         let authority = AuthorityLanguage(game: game)
 
         let incidents = [
-            ("Embassy staff detained briefly at border", "Western authorities", "claimed 'document irregularities'"),
+            ("Embassy staff detained briefly at border", "Concord authorities", "claimed 'document irregularities'"),
             ("Diplomatic pouch delayed", "Foreign customs", "unprecedented 'inspection request'"),
             ("Trade attaché expelled", "Host government", "alleged 'activities incompatible with status'")
         ]
@@ -2949,7 +2901,7 @@ class DocumentQueueService: ObservableObject {
     /// Generate realistic participant names for training programs
     private func generateParticipantList(count: Int, targetGroup: String, using rng: inout SeededRNG) -> [String] {
         let surnames = [
-            "Petrov", "Ivanov", "Sokolov", "Volkov", "Kozlov", "Novikov", "Morozov",
+            "Petrane", "Ivanov", "Sokolov", "Volkar", "Kozlov", "Novikov", "Morozov",
             "Pavlov", "Semenov", "Golubev", "Vinogradov", "Bogdanov", "Voronov",
             "Fedorov", "Mikhailov", "Belyaev", "Tarasov", "Belov", "Komarov", "Orlov",
             "Kiselev", "Makarov", "Andreev", "Kovalev", "Ilyin", "Gusev", "Titov",
@@ -2997,9 +2949,9 @@ class DocumentQueueService: ObservableObject {
         }
 
         let transfers = [
-            ("Sgt. Viktor Orlov", "Guard Post 7", "Administrative Pool", "personal request"),
-            ("Clerk Maria Volkov", "Records Office", "Personnel Division", "efficiency improvement"),
-            ("Tech. Dmitri Kozlov", "Maintenance Unit", "Motor Pool", "skill utilization")
+            ("Sgt. Joren Marrane", "Checkpoint 7", "Administrative Pool", "personal request"),
+            ("Clerk Mira Tolvesk", "Records Office", "Personnel Division", "efficiency improvement"),
+            ("Tech. Oskel Pellar", "Maintenance Unit", "Motor Pool", "skill utilization")
         ]
 
         let (name, from, to, reason) = transfers.randomElement(using: &rng)!
@@ -3068,9 +3020,9 @@ class DocumentQueueService: ObservableObject {
         }
 
         let transfers = [
-            ("Lt. Col. Nikolai Petrov", "Regional Command", "General Staff", "merit-based advancement"),
-            ("Director Elena Mikhailova", "Industrial Bureau", "Planning Commission", "restructuring"),
-            ("Commissar Alexei Volkov", "District Party Office", "Central Committee Staff", "career development")
+            ("Lt. Col. Nikolai Petrane", "Regional Command", "General Staff", "merit-based advancement"),
+            ("Director Elsi Mikhailova", "Industrial Bureau", "Central Plan Office", "restructuring"),
+            ("Commissar Alexei Volkar", "District Party Office", "Central Committee Staff", "career development")
         ]
 
         let (name, from, to, reason) = transfers.randomElement(using: &rng)!
@@ -3151,13 +3103,13 @@ class DocumentQueueService: ObservableObject {
         PERSONNEL TRANSFER REQUEST
         CLASSIFICATION: CONFIDENTIAL
 
-        Subject: Captain Anna Wallace
+        Subject: Captain Anna Valesk
         Current Assignment: 3rd Artillery Battalion
         Requested Assignment: Defense Ministry, Strategic Planning
 
         Qualifications: Top of class, excellent performance reviews, speaks three languages.
 
-        Notes: Captain Wallace is the niece of General Wallace. The General has made no formal request but has "mentioned" her talents in conversation.
+        Notes: Captain Valesk is the niece of General Valesk. The General has made no formal request but has "mentioned" her talents in conversation.
 
         Your recommendation will be given significant weight.
 
@@ -3167,7 +3119,7 @@ class DocumentQueueService: ObservableObject {
         return DeskDocument.builder()
             .withTemplateId("transfer_nepotism_\(UUID().uuidString.prefix(6))")
             .ofType(.assessment)
-            .titled("Transfer Request: Capt. Wallace")
+            .titled("Transfer Request: Capt. Valesk")
             .from("Personnel Division", title: "Defense Ministry")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(.routine)
@@ -3445,7 +3397,7 @@ class DocumentQueueService: ObservableObject {
         let body = """
         CRISIS ALERT - IMMEDIATE
 
-        Workers at Steel Mill #7 have stopped production. They are demanding:
+        Workers at Fab #7 have stopped production. They are demanding:
         1. Increased rations
         2. Reduced quotas
         3. Investigation of safety conditions
@@ -3470,7 +3422,7 @@ class DocumentQueueService: ObservableObject {
         return DeskDocument.builder()
             .withTemplateId("crisis_strike_\(UUID().uuidString.prefix(6))")
             .ofType(.report)
-            .titled("CRISIS: Worker Unrest - Steel Mill #7")
+            .titled("CRISIS: Worker Unrest - Fab #7")
             .from("Regional Command", title: "Crisis Center")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(.critical)
@@ -4138,14 +4090,14 @@ class DocumentQueueService: ObservableObject {
 
         Awaiting your direction.
 
-        - Bureau of People's Security
+        - State Security Commission
         """
 
         var builder = DeskDocument.builder()
             .withTemplateId("followup_investigation_\(UUID().uuidString.prefix(6))")
             .ofType(.report)
             .titled("Investigation Report: \(triggerId.replacingOccurrences(of: "investigation_", with: "").capitalized)")
-            .from("Investigation Division", title: "Bureau of People's Security")
+            .from("Investigation Division", title: "State Security Commission")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(requiresAction ? .priority : .routine)
             .inCategory(.security)
@@ -4819,7 +4771,7 @@ class DocumentQueueService: ObservableObject {
             .withTemplateId("followup_evidence_\(UUID().uuidString.prefix(6))")
             .ofType(.report)
             .titled(title)
-            .from("Senior Investigator", title: "Bureau of People's Security")
+            .from("Senior Investigator", title: "State Security Commission")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(urgent ? .priority : .routine)
             .inCategory(.security)
@@ -5067,7 +5019,7 @@ class DocumentQueueService: ObservableObject {
             .withTemplateId("followup_surveillance_\(UUID().uuidString.prefix(6))")
             .ofType(.report)
             .titled(title)
-            .from("Surveillance Commander", title: "Bureau of People's Security")
+            .from("Surveillance Commander", title: "State Security Commission")
             .receivedOnTurn(game.turnNumber)
             .withUrgency(requiresAction ? .priority : .routine)
             .inCategory(.security)

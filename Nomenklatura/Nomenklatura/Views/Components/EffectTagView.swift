@@ -148,5 +148,5 @@ struct FlowLayout: Layout {
     }
     .padding()
     .background(Color(hex: "FFFEF7"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

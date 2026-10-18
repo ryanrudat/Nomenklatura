@@ -17,8 +17,8 @@ class NetworkContactSystem {
     private let contactTemplates: [String: [ContactTemplate]] = [
         "cultivate_informants": [
             ContactTemplate(
-                namePool: ["Walter Hughes", "Cyril Barnes", "Edmund Foster", "Leonard Mercer"],
-                titlePool: ["Records Clerk, Central Committee Secretariat", "Telephone Exchange Supervisor", "Motor-Pool Dispatcher, Government Quarter"],
+                namePool: ["Walter Hughes", "Cyril Barnes", "Edmund Fostane", "Leonard Mersane"],
+                titlePool: ["Records Clerk, Central Committee Secretariat", "Secure line Exchange Supervisor", "Motor-Pool Dispatcher, Government Quarter"],
                 role: .informant,
                 personalityPreset: .nervous,
                 flavorText: "He hears everything and is believed by no one — the perfect source."
@@ -33,7 +33,7 @@ class NetworkContactSystem {
         ],
         "plant_ally_security": [
             ContactTemplate(
-                namePool: ["Daniel O'Brien", "Andrew Morrison", "Eugene Kelly", "Paul Simpson", "Nathan Pierce"],
+                namePool: ["Daniel O'Brien", "Andrew Marrane", "Eugene Kelly", "Pavo Simpson", "Nathan Pierce"],
                 titlePool: ["Junior Clerk, State Security", "Filing Clerk, Second Directorate", "Records Assistant, Bureau of Internal Affairs"],
                 role: .informant,
                 personalityPreset: .nervous,
@@ -49,14 +49,14 @@ class NetworkContactSystem {
         ],
         "cultivate_military": [
             ContactTemplate(
-                namePool: ["Colonel Zimmerman", "Major Kirkpatrick", "Captain Bennett", "Lieutenant Colonel Osborne"],
+                namePool: ["Colonel Zimmesk", "Major Kirkane", "Captain Bennett", "Lieutenant Colonel Osbarn"],
                 titlePool: ["Deputy Commander, Armored Division", "Staff Officer, Eastern Military District", "Logistics Officer, General Staff"],
                 role: .ally,
                 personalityPreset: .pragmatic,
                 flavorText: "A professional soldier who values competence over ideology."
             ),
             ContactTemplate(
-                namePool: ["General Thornton", "General Vasquez", "Commissar Rockwell"],
+                namePool: ["General Torrane", "General Vaskar", "Commissar Rokveth"],
                 titlePool: ["Inspector General", "Chief of Artillery", "Political Officer, Tank Corps"],
                 role: .ally,
                 personalityPreset: .ambitious,
@@ -428,7 +428,7 @@ class CharacterDeathSystem {
     }
 
     private func generateExileText(character: GameCharacter, tone: DeathTone, using rng: inout SeededRNG) -> (String, String) {
-        let destinations = ["Highland", "a remote collective farm in the Plains", "Upton on Tye", "the Northern Reaches"]
+        let destinations = ["the Cascade towns", "a village cooperative in the Dalmar Interior", "Sorrask", "the Ulmark colonies"]
         let destination = destinations.randomElement(using: &rng)!
 
         switch tone {
@@ -572,7 +572,7 @@ enum DeathTone {
     case darklyComic    // Black humor
     case ironic         // Karma/poetic justice
     case bureaucratic   // Coldly administrative
-    case absurd         // Soviet absurdism
+    case absurd         // Zimograd absurdism
 }
 
 struct DeathNotification {

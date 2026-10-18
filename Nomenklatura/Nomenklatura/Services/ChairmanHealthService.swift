@@ -104,7 +104,7 @@ final class ChairmanHealthService {
                 game.applyStat("standing", change: BalanceConfig.concealLeakStandingPenalty)
                 game.applyStat("rivalThreat", change: BalanceConfig.concealLeakRivalThreatGain)
                 logEvent(game, importance: 8,
-                         "The sealed medical file was not sealed well enough. By evening, every corridor in the Capital knows the Chairman's heart faltered — and that the Chairman lied about it.")
+                         "The sealed medical file was not sealed well enough. By evening, every corridor in Kestrane knows the Chairman's heart faltered — and that the Chairman lied about it.")
             } else {
                 logEvent(game, importance: 4,
                          "The medical file is sealed, the physicians reminded of their obligations. The fiction of the tireless Chairman holds — for now.")

@@ -283,13 +283,13 @@ struct MemoNoteRow: View {
 
         MemoTrayButton(
             game: {
-                let g = Game(campaignId: "coldwar")
+                let g = Game(campaignId: RepublicContent.campaignId)
                 // Add sample entries
                 g.addJournalEntry(JournalEntry(
                     turnDiscovered: 3,
                     category: .personalityReveal,
-                    title: "Minister Wallace's Ambitions",
-                    content: "You've discovered that Wallace harbors ambitions beyond his station..."
+                    title: "Minister Valesk's Ambitions",
+                    content: "You've discovered that Valesk harbors ambitions beyond his station..."
                 ))
                 g.addJournalEntry(JournalEntry(
                     turnDiscovered: 2,
@@ -302,5 +302,5 @@ struct MemoNoteRow: View {
             onTap: {}
         )
     }
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

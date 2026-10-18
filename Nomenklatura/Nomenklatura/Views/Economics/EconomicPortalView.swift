@@ -3,7 +3,7 @@
 //  Nomenklatura
 //
 //  Gosplan Economic Planning Bureau Portal - hub for economic planning operations
-//  Modeled on Soviet Gosplan structure with position-gated actions and projects
+//  Modeled on Zimograd Gosplan structure with position-gated actions and projects
 //
 //  Three sections:
 //  - Overview: Economic situation summary and key metrics
@@ -74,7 +74,7 @@ struct EconomicPortalHeader: View {
                 .tracking(2)
                 .foregroundColor(theme.accentGold)
 
-            Text("State Planning Committee")
+            Text("Central Plan Office")
                 .font(.system(size: 10, weight: .medium))
                 .tracking(0.5)
                 .foregroundColor(theme.inkGray)
@@ -1364,7 +1364,7 @@ struct EconomicActionCard: View {
     @State private var showingLawSheet = false
     @State private var lastResult: EconomicActionService.ExecutionResult?
     // Selected execution profile (Tier B merge) — nil means the default profile.
-    // e.g. meet_quota: Stakhanovite Push; reallocate_budget: Foreign Imports / Labor Transfer.
+    // e.g. meet_quota: Pacesetter Push; reallocate_budget: Foreign Imports / Labor Transfer.
     @State private var selectedVariantId: String?
     // Which path the confirmation sheet signs (ruling R21): Act now pays the
     // Committee's toll; Put to the Committee queues the vote.

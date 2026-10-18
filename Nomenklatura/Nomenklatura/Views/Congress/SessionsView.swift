@@ -424,12 +424,11 @@ struct CurrentTurnCard: View {
     @Environment(\.theme) var theme
 
     private var year: Int {
-        1960 + (game.turnNumber / 4)  // Each turn is a quarter
+        RevolutionaryCalendar.yearFromTurn(game.turnNumber)  // Each turn is a quarter
     }
 
     private var quarter: String {
-        let q = (game.turnNumber % 4) + 1
-        return "Q\(q)"
+        "Q\(RevolutionaryCalendar.quarterFromTurn(game.turnNumber))"
     }
 
     var body: some View {

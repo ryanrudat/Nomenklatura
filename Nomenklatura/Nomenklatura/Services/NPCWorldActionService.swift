@@ -421,7 +421,7 @@ class NPCWorldActionService {
 
         guard let npc2 = potentialPartners.randomElement(using: &rng) else { return nil }
 
-        let locations = ["the government dacha", "a private dining room at the Metropol", "an unmarked office in the old quarter", "the Party archives reading room"]
+        let locations = ["the government country house", "a private dining room at the Vell Hotel", "an unmarked office in the old quarter", "the Party archives reading room"]
         let location = locations.randomElement(using: &rng)!
 
         let subjects = [

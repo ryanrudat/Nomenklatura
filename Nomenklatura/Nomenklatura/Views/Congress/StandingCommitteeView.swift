@@ -396,7 +396,7 @@ struct FactionBalanceCard: View {
     private func factionDisplayName(_ factionId: String) -> String {
         switch factionId {
         case "youth_league": return "Youth League"
-        case "princelings": return "Princelings"
+        case "princelings": return "the Red Families"
         case "reformists": return "Reformists"
         case "old_guard": return "Proletariat Union"
         case "regional": return "Provincial Admin"
@@ -547,7 +547,7 @@ struct NextMeetingCard: View {
     private var turnsUntilNextMeeting: Int {
         // Cadence comes from the campaign's leadership config — must match
         // StandingCommitteeMeetingService.shouldHaveMeeting's schedule.
-        let meetingInterval = CampaignLoader.shared.getColdWarCampaign().leadershipConfig?.meetingFrequency ?? 4
+        let meetingInterval = CampaignLoader.shared.currentCampaign().leadershipConfig?.meetingFrequency ?? 4
         let turnsSinceLast = game.turnNumber - lastMeetingTurn
         return max(0, meetingInterval - turnsSinceLast)
     }

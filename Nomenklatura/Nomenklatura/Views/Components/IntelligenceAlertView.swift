@@ -350,9 +350,9 @@ extension View {
             alert: IntelligenceAlert(
                 turnDiscovered: 5,
                 category: .personalityReveal,
-                title: "Character Insight: Director Wallace",
-                content: "You have come to understand Director Wallace's true nature. They appear to be primarily ambitious in character. This knowledge may prove useful in future dealings.",
-                relatedCharacterName: "Director Harold Wallace"
+                title: "Character Insight: Chairman Valesk",
+                content: "You have come to understand Chairman Valesk's true nature. They appear to be primarily ambitious in character. This knowledge may prove useful in future dealings.",
+                relatedCharacterName: "Director Haldor Valesk"
             ),
             pendingCount: 3,
             onSave: { print("Saved!") },
@@ -361,7 +361,7 @@ extension View {
             onDismissAll: { print("Dismiss all!") }
         )
     }
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }
 
 #Preview("Single Alert") {
@@ -373,14 +373,14 @@ extension View {
             alert: IntelligenceAlert(
                 turnDiscovered: 12,
                 category: .fateChange,
-                title: "Execution: Comrade Petrov",
-                content: "Comrade Petrov has been executed for crimes against the state. The Party's justice is final.",
-                relatedCharacterName: "Alexei Petrov"
+                title: "Execution: Comrade Petrane",
+                content: "Comrade Petrane has been executed for crimes against the state. The Party's justice is final.",
+                relatedCharacterName: "Alexei Petrane"
             ),
             pendingCount: 1,
             onSave: { },
             onDismiss: { }
         )
     }
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

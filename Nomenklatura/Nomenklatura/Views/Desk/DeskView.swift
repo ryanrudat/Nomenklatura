@@ -80,7 +80,7 @@ struct DeskView: View {
     @ObservedObject var loadingState = ScenarioManager.shared.loadingState
 
     var campaignConfig: CampaignConfig {
-        CampaignLoader.shared.getColdWarCampaign()
+        CampaignLoader.shared.currentCampaign()
     }
 
     let dynamicEventOnboardingStartTurn = 4
@@ -440,7 +440,7 @@ struct DeskView: View {
     // MARK: - Computed Properties
 
     var formattedDate: String {
-        RevolutionaryCalendar.formatTurnWithMonth(game.turnNumber)
+        RevolutionaryCalendar.formatTurnWithQuarter(game.turnNumber)
     }
 
     var playerTitle: String {
@@ -448,7 +448,7 @@ struct DeskView: View {
     }
 
     var positionTitle: String {
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
         return config.ladder.first(where: { $0.index == game.currentPositionIndex })?.title ?? "General Secretary"
     }
 
@@ -491,14 +491,14 @@ struct ConfirmDecisionButton: View {
 #Preview {
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Game.self, configurations: config)
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
     container.mainContext.insert(game)
 
     return DeskView(game: game) { outcome in
         print("Decision made: \(outcome.outcomeText)")
     }
     .modelContainer(container)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }
 
 // MARK: - Rival Counter Presentation

@@ -26,7 +26,7 @@ final class StandingCommitteeMeetingService {
     func shouldHaveMeeting(game: Game) -> Bool {
         guard let committee = game.standingCommittee else { return false }
 
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
         let frequency = config.leadershipConfig?.meetingFrequency ?? 4
         let turnsSinceLastMeeting = game.turnNumber - committee.lastMeetingTurn
 
@@ -184,7 +184,7 @@ final class StandingCommitteeMeetingService {
             )
         }
 
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
         let leadershipConfig = config.leadershipConfig ?? LeadershipConfig()
 
         // Get all SC members as characters

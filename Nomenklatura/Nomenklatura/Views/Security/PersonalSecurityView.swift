@@ -56,7 +56,7 @@ struct PersonalSecurityView: View {
                         .tracking(2)
                         .foregroundColor(theme.inkBlack)
 
-                    Text("State Protection Bureau File")
+                    Text("State Security Commission Bureau File")
                         .font(.system(size: 10))
                         .foregroundColor(theme.inkGray)
                 }
@@ -390,7 +390,7 @@ struct PersonalSecurityView: View {
     // MARK: - Computed Properties
 
     private var subjectName: String {
-        let config = CampaignLoader.shared.getColdWarCampaign()
+        let config = CampaignLoader.shared.currentCampaign()
         let positionTitle = config.ladder.first(where: { $0.index == game.currentPositionIndex })?.title ?? "Official"
         return "Comrade \(positionTitle)"
     }
@@ -604,7 +604,7 @@ struct PersonalClassificationStamp: View {
                 .tracking(1)
                 .foregroundColor(stampColor)
 
-            Text("BPS FILE")
+            Text("State Security FILE")
                 .font(.system(size: 7, weight: .medium))
                 .tracking(0.5)
                 .foregroundColor(theme.inkGray)
@@ -848,7 +848,7 @@ struct NetworkContactCard: View {
     return ScrollView {
         PersonalSecurityView(game: game)
     }
-    .background(ColdWarTheme().parchment)
+    .background(RepublicTheme().parchment)
     .modelContainer(container)
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }

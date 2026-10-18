@@ -3,7 +3,7 @@
 //  Nomenklatura
 //
 //  Dark, cinematic card for high-stakes classified operations
-//  Used for BPS operations, military actions, purges, and crisis decisions
+//  Used for State Security operations, military actions, purges, and crisis decisions
 //
 
 import SwiftUI
@@ -100,7 +100,7 @@ enum OperationRiskLevel: String {
 }
 
 enum OperationType: String {
-    case bpsOperation = "BPS OPERATION"
+    case bpsOperation = "State Security OPERATION"
     case militaryAction = "MILITARY ACTION"
     case purge = "INTERNAL PURGE"
     case foreignOperation = "FOREIGN OPERATION"
@@ -208,7 +208,7 @@ struct ClassifiedOperationCard: View {
     }
 
     private var formattedDate: String {
-        RevolutionaryCalendar.formatTurnWithMonth(game.turnNumber)
+        RevolutionaryCalendar.formatTurnWithQuarter(game.turnNumber)
     }
 
     // MARK: - Decision Header
@@ -579,7 +579,7 @@ struct OperationFlowLayout: Layout {
 // MARK: - Preview
 
 #Preview("Classified Operation Card") {
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
 
     ZStack {
         Color.black.ignoresSafeArea()
@@ -611,7 +611,7 @@ struct OperationFlowLayout: Layout {
 }
 
 #Preview("Military Action") {
-    let game = Game(campaignId: "coldwar")
+    let game = Game(campaignId: RepublicContent.campaignId)
 
     ZStack {
         Color.black.ignoresSafeArea()
@@ -622,7 +622,7 @@ struct OperationFlowLayout: Layout {
                 ministry: "MINISTRY OF DEFENSE",
                 operationName: "IRON CURTAIN",
                 imageRef: "MIL_OPS_047.12",
-                briefingText: "Border tensions with Canada have reached critical levels. Deploying additional troops to the northern frontier will demonstrate resolve but may escalate the conflict.",
+                briefingText: "Border tensions with the Meridian Republic have reached critical levels. Deploying additional troops to the northern frontier will demonstrate resolve but may escalate the conflict.",
                 projectedOutcomes: [
                     OperationOutcome(stat: "MILITARY", change: 15, isPositive: true),
                     OperationOutcome(stat: "TREASURY", change: -30, isPositive: false),

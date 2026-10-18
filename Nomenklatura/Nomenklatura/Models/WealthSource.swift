@@ -151,7 +151,7 @@ enum CorruptionRiskLevel: String, Codable, CaseIterable, Sendable {
         switch self {
         case .safe: return nil
         case .cautious: return "Your activities may be attracting notice."
-        case .exposed: return "The Bureau of People's Security has opened a file on you."
+        case .exposed: return "The State Security Commission has opened a file on you."
         case .dangerous: return "Evidence against you is accumulating. Consider laundering."
         case .imminent: return "An investigation is likely. Your position may not protect you."
         }

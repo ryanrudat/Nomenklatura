@@ -3,7 +3,7 @@
 //  Nomenklatura
 //
 //  Economic system types for PSR and foreign countries
-//  Era: 1950s Cold War
+//  Era: 1950s the long frost between the blocs
 //
 
 import Foundation
@@ -11,10 +11,10 @@ import Foundation
 // MARK: - Economic System Type
 
 enum EconomicSystemType: String, Codable, CaseIterable {
-    case commandEconomy       // Full central planning (classic Soviet model)
+    case commandEconomy       // Full central planning (classic Zimograd model)
     case marketSocialism      // State ownership with market mechanisms (CCP-style)
     case mixedEconomy         // State intervention with private sector (European model)
-    case freeMarket           // Minimal state intervention (Anglo-American capitalism)
+    case freeMarket           // Minimal state intervention (Anglo-Concord capitalism)
     case cronyCapitalism      // State-favored oligarchs (authoritarian capitalism)
 
     var displayName: String {
@@ -153,15 +153,15 @@ enum EconomicSystemType: String, Codable, CaseIterable {
         switch self {
         case .commandEconomy:
             return [
-                "State Planning Commission",
+                "Central Plan Office",
                 "People's Commissariats of Industry",
                 "Central Procurement Boards",
                 "State Price Committee",
-                "Collective Farm Administration"
+                "Agri-Conglomerate Administration"
             ]
         case .marketSocialism:
             return [
-                "People's Bank of America",
+                "People's Bank of the Republic",
                 "State Reconstruction Bank",
                 "Regional Industrial Bureaus",
                 "Foreign Trade Ministry",

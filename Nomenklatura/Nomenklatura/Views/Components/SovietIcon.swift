@@ -117,7 +117,7 @@ struct RedStarBadge: View {
     }
 }
 
-#Preview("Soviet Icons") {
+#Preview("Zimograd Icons") {
     ScrollView {
         VStack(alignment: .leading, spacing: 24) {
             Text("TAB BAR ICONS")
@@ -169,7 +169,7 @@ struct RedStarBadge: View {
         .padding(20)
     }
     .background(Color(hex: "F5F0E1"))
-    .environment(\.theme, ColdWarTheme())
+    .environment(\.theme, RepublicTheme())
 }
 
 extension SovietIcon.Kind: Hashable {}

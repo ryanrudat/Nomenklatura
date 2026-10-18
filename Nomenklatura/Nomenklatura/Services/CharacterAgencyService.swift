@@ -1798,7 +1798,7 @@ class CharacterAgencyService {
         case .organizeGathering:
             return (
                 "Informal Meeting Observed",
-                "Several officials have been meeting informally at \(actor.name)'s dacha. \(target.name) was among those present.\n\nThe conversation was described as 'political in nature.' No formal agenda. No official record. But something is being organized."
+                "Several officials have been meeting informally at \(actor.name)'s country house. \(target.name) was among those present.\n\nThe conversation was described as 'political in nature.' No formal agenda. No official record. But something is being organized."
             )
 
         case .makeImplicitThreat:
@@ -2277,7 +2277,7 @@ class CharacterAgencyService {
             coalitionEvents.append(NPCWorldActionResult(
                 eventType: .allianceFormed,
                 headline: "\(source.name) and \(target.name) Form Coalition",
-                details: "Intelligence reports indicate that \(source.name) and \(target.name) have been coordinating their positions in recent weeks. They were seen dining together at the government dacha, and their votes in committee meetings have become suspiciously aligned. A formal political coalition appears to be taking shape.",
+                details: "Intelligence reports indicate that \(source.name) and \(target.name) have been coordinating their positions in recent weeks. They were seen dining together at the government country house, and their votes in committee meetings have become suspiciously aligned. A formal political coalition appears to be taking shape.",
                 visibilityLevel: .intel,
                 involvedCharacters: [source, target]
             ))
@@ -2784,7 +2784,7 @@ class CharacterAgencyService {
                 if action == .curryFavor { bonus += 10 }
 
             case .exceedException:
-                // Stakhanovite overachievement behavior
+                // Pacesetter overachievement behavior
                 if action == .setProductionQuota { bonus += 30 }
                 if action == .seekProtection { bonus += 15 }
                 if action == .curryFavor { bonus += 15 }
@@ -4303,7 +4303,7 @@ enum NPCActionCategory: String {
     case scheming           // Original 12 political scheming actions
     case foreignAffairs     // MFA track governance
     case economicPlanning   // Gosplan track governance
-    case security           // BPS track governance
+    case security           // State Security track governance
     case administration     // CoM track governance
     case partyWork          // CC track governance
     case militaryPolitical  // MPA track governance

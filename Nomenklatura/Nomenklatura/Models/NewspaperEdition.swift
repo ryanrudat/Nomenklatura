@@ -10,9 +10,9 @@ import Foundation
 // MARK: - Publication Type
 
 enum PublicationType: String, Codable, CaseIterable, Sendable {
-    case state          // "The People's Voice" - official Party organ
+    case state          // "The Party Daily" - official Party organ
     case samizdat       // Underground truth-tellers - typed/mimeographed
-    case foreign        // Western radio/newspapers (rare)
+    case foreign        // Concord radio/newspapers (rare)
 
     var displayName: String {
         switch self {
@@ -37,7 +37,7 @@ struct NewspaperEdition: Codable, Identifiable, Sendable {
     var id: UUID
     var turnNumber: Int
     var publicationDate: String
-    var publicationName: String  // "The People's Voice" / "The People's Truth"
+    var publicationName: String  // "The Party Daily" / "The People's Truth"
     var publicationType: PublicationType
 
     var headline: HeadlineStory
@@ -51,7 +51,7 @@ struct NewspaperEdition: Codable, Identifiable, Sendable {
     init(
         turnNumber: Int,
         publicationDate: String,
-        publicationName: String = "The People's Voice",
+        publicationName: String = "The Party Daily",
         publicationType: PublicationType = .state,
         headline: HeadlineStory,
         secondaryStories: [NewspaperStory] = [],
@@ -99,8 +99,8 @@ struct HeadlineStory: Codable, Identifiable, Sendable {
 enum HeadlineCategory: String, Codable, CaseIterable, Sendable {
     case political       // Party congress, leadership changes
     case economic        // Production quotas, industrial achievements
-    case military        // Defense matters, Warsaw Pact
-    case international   // Cold War, foreign relations
+    case military        // Defense matters, League of Labour States
+    case international   // the long frost between the blocs, foreign relations
     case domestic        // Internal affairs, social programs
     case ideological     // revolutionary doctrine, campaigns
 }
@@ -154,7 +154,7 @@ enum CharacterFateType: String, Codable, CaseIterable, Sendable {
     case promoted
     case reassigned           // Demotion disguised
     case retired              // Forced retirement
-    case underInvestigation   // State Protection/Discipline Inspectorate attention
+    case underInvestigation   // State Security Commission/Discipline Inspectorate attention
     case arrested
     case executed
     case disappeared
@@ -162,7 +162,7 @@ enum CharacterFateType: String, Codable, CaseIterable, Sendable {
     case rehabilitated        // Restored (can be posthumous)
     case died                 // Natural or "natural"
 
-    /// Euphemistic Soviet/CCP-style description
+    /// Euphemistic Zimograd/CCP-style description
     var displayEuphemism: String {
         switch self {
         case .promoted:
@@ -212,29 +212,17 @@ enum CharacterFateType: String, Codable, CaseIterable, Sendable {
 // MARK: - Newspaper Configuration (per-campaign)
 
 struct NewspaperConfig: Codable, Sendable {
-    var publicationName: String        // "The People's Voice", "People's Daily"
+    var publicationName: String        // "The Party Daily", "Party Daily"
     var masthead: String?              // Motto/slogan under name
-    var dateFormat: String             // How dates appear
     var currency: String               // For economic stories
     var leaderTitle: String            // "Comrade General Secretary"
 
     static var psra: NewspaperConfig {
         NewspaperConfig(
-            publicationName: "The People's Voice",
-            masthead: "Organ of the Central Committee of the Communist Party",
-            dateFormat: "MMMM d, yyyy",
-            currency: "dollars",
+            publicationName: "The Party Daily",
+            masthead: "Organ of the Central Committee",
+            currency: "vels",
             leaderTitle: "Comrade General Secretary"
-        )
-    }
-
-    static var ccp: NewspaperConfig {
-        NewspaperConfig(
-            publicationName: "People's Daily",
-            masthead: "Organ of the CPC Central Committee",
-            dateFormat: "yyyy年M月d日",
-            currency: "yuan",
-            leaderTitle: "General Secretary"
         )
     }
 }
