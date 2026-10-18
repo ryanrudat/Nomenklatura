@@ -14,40 +14,46 @@
 //  `state.incidents` and prunes the window (processTurn → recordHistory), so
 //  this file never appends there. Fractional stat writes go through
 //  `state.statCarry` and `Game.applyCarried`; the step writes no treasury
-//  (the capital-flight line is charged in processEconomy from last turn's
-//  incidents, §2.10; it is kept under game.variables["society_capital_flight"]).
+//  (the capital-flight amount is charged in processEconomy's step 2c″ a turn
+//  later, 8.2.6; it is kept under game.variables["society_capital_flight"]).
 //
 //  Determinism. Every fired cell draws the same five rolls (type, size,
 //  catch, visibility, regime-knows) in the same order whatever its outcome,
 //  and a blackout region still rolls, so the draw count depends only on
-//  which cells fired. Nothing here tie-breaks on an id string.
+//  which cells fired. The Year 99 anniversary roll (the Cascade lane's
+//  `rollAnniversaryProtest`) follows the cell draws, on the stream they
+//  hand back. Nothing here tie-breaks on an id string.
+//
+//  One writer each (§8.2.5). Owned elsewhere and not repeated here:
+//  - a visible incident's organization +0.3·m/5 (cap +2): the Dynamics
+//    lane's `updateOrganization`, from last turn's `state.incidents`;
+//  - a preempted incident's pent +0.25·m: the Dynamics lane's
+//    `quietPreemption` row (§2.4), landing when the impulse this file
+//    enqueues applies at the start of the next step;
+//  - the stability change: the Ledgers lane's `applyStabilityChange`, from
+//    the incidents and `societyIncidentTypes`' impact column;
+//  - the sparks and the suppressed local spark: the Cascade lane, from the
+//    incidents' outcomes (no spark from a `zoneBlackout` region);
+//  - the −0.3 IQ* term per preemption: the Instruments lane, counting
+//    `.preempted` incidents.
 //
 //  What this lane reads from the other lanes' state: `cells` (the Cascade
-//  lane's participation, for a region's mobilization M_r, and the
-//  Dynamics lane's grievance deviation under "<segment>.dev" when it is
-//  stored there, for g[r][s]), `pentSegment`,
-//  `portalResponsiveness` and `protestLearning` (the Levers lane's, ruling
-//  R2). What it leaves to them: the stability change (Ledgers, from the
-//  incidents and `BalanceConfig.societyIncidentTypes`), the sparks and the
-//  suppressed local spark (Cascade, from the incidents' outcomes), the
-//  −0.3 IQ* term per preemption (Instruments, counting `.preempted`).
+//  lane's participation, through its `regionMobilization`, and the Dynamics
+//  lane's grievance deviation, through its `storedCellDeviation`),
+//  `pentSegment`, `portalResponsiveness` and `protestLearning` (the Levers
+//  lane's, ruling R2).
 //
 
 import Foundation
 
-// Other groups' tunables are read from their owners since the P1 merge:
-// platform exposure `societyPlatformExposure` (Segments), the Portal answer
-// rate `SocietyService.portalAnswerRate(_:)` over `societyPortalAnswerRates`
-// (Portal), the Red Pass Spring's quarter `societyAnniversaryQuarter` (Year 99).
-
-/// One turn is one quarter, so the anniversary's Q2 is turns 2, 6, 10, …
-private let quartersPerYear = 4
-
 /// What every draw in a turn shares: the law, exit, Portal, learning,
 /// censor and §3 funnel terms, computed once from the inputs and the state.
 private struct IncidentContext {
-    /// 0.9 under a strengthened assembly law, 1.0 at its default, 1.1 loosened.
+    /// 0.9 under a strengthened assembly law, 1.0 at its default, 1.1 loosened (§2.6).
     let assemblyFactor: Double
+    /// §2.9's assembly-law preemptability term: +0.1 strengthened, −0.05
+    /// modifiedWeak, 0 otherwise.
+    let lawPreemptability: Double
     /// 1 − (mobility + finance levels)/8: how open the exits are.
     let exitOpen: Double
     /// 1 + diasporaPull/200 on the exit weights.
@@ -73,13 +79,14 @@ extension SocietyService {
     /// Roll each cell (chance p from grievance, organization, fear and the
     /// assembly factors), then type, magnitude, preemption and visibility,
     /// in §2.6's order. Threads `var rng = game.rng … game.rng = rng`.
-    /// On an anniversary turn past ruling R7's quiet turns the pent stocks
-    /// are released as visible sparks and appended after the cell draws.
+    /// Then the Year 99 anniversary protest roll (§2.7) and, on an
+    /// anniversary turn past ruling R7's quiet turns, the pent-stock
+    /// releases, appended after the cell draws.
     func drawIncidents(_ state: inout SocietyState, inputs: SocietyInputs, game: Game) -> [SocietyIncident] {
         var rng = game.rng
         let turn = game.turnNumber
         let zones = SocietyGeography.zones(in: game)
-        let distribution = incidentCellDistributions(zones: zones, game: game)
+        let distribution = incidentCellDistributions(zones: zones)
         let shares = shares()
         let context = makeIncidentContext(state: state, inputs: inputs, game: game)
         let cellGrievances = incidentCellGrievances(state, zones: zones)
@@ -88,14 +95,14 @@ extension SocietyService {
         for regionId in zones {
             let zoneFactor = inputs.zoneAssemblyFactor[regionId] ?? 1
             let blackout = inputs.zoneBlackout.contains(regionId)
-            let mobilization = incidentRegionMobilization(state, regionId: regionId, game: game)
-            let hideShare = incidentHideShare(regionId: regionId, game: game)
+            let mobilization = regionMobilization(state, regionId: regionId, game: game)
+            let hideShare = suppressedIncidentHideShare(regionId: regionId, game: game)
 
             for segment in SegmentId.allCases {
                 let fields = state[segment]
-                let d = distribution[segment]?[regionId] ?? 0
+                let d = distribution[segment]?[regionId] ?? 0          // a fraction of the segment
                 let share = shares[segment] ?? 0
-                let cellWeight = share / 100 * d / 100
+                let cellWeight = share / 100 * d
                 let grievance = cellGrievances[regionId]?[segment] ?? fields.grievance
                 let pressure = max(0, grievance - BalanceConfig.societyIncidentGrievanceFloor) / 65
 
@@ -160,17 +167,30 @@ extension SocietyService {
         // else that may draw this step.
         game.rng = rng
 
-        // MERGE (Cascade lane, LANE-NOTES.md): the Year 99 anniversary
-        // protest roll (§2.7) belongs here, after the cell draws, so the
-        // incident enters the feed and the card candidates:
-        //   if let protest = rollAnniversaryProtest(game: game) { incidents.append(protest) }
-        // It threads game.rng itself and draws once an anniversary turn.
+        // The Year 99 anniversary protest (§2.7, the Cascade lane's roll):
+        // one game.rng draw an anniversary turn, marked so the cascade does
+        // not draw it again. Returned among the turn's incidents, it enters
+        // the feed, the stability change and the card candidates. In a
+        // blacked-out capital it is not seen (§2.4): Suppressed, no spark.
+        if var protest = rollAnniversaryProtest(game: game) {
+            if inputs.zoneBlackout.contains(protest.regionId) {
+                protest.outcome = .suppressed
+            }
+            incidents.append(protest)
+        }
 
-        // The anniversary releases every pent stock (§2.6, §2.7), never in
-        // the quiet turns (ruling R7): the first release can fall on turn 6.
+        // An anniversary (the Red Pass Spring's, or the second one a forced
+        // clearing of the Square adds) releases every pent stock (§2.6,
+        // §2.7), never in the quiet turns (ruling R7; §4.9: before turn 5 a
+        // date does nothing). A region under a connectivity suspension keeps
+        // its stock: censorship has not failed there, and the suspension's
+        // end releases it (§2.4). A Hold's night is a connectivity blackout
+        // everywhere (§2.7, "no new sparks"), so on a Hold turn every stock
+        // is kept rather than released into a round that sparks nothing; the
+        // Hold's end is then a suspension ending (Cascade lane's ruling).
         // Draws no RNG.
-        if Self.isPentReleaseAnniversary(turn) {
-            for regionId in zones {
+        if isAnniversaryTurn(game: game) && !isSquareHoldActive(game: game) {
+            for regionId in zones where !inputs.zoneBlackout.contains(regionId) {
                 if let release = releasePentStock(&state, regionId: regionId, turn: turn, game: game) {
                     incidents.append(release)
                 }
@@ -179,24 +199,28 @@ extension SocietyService {
         // P2/P3: the other release triggers — a §4 suppressed-topic leak or
         // a true rumor surfacing about the region, a §3 breach (every
         // region), friction lowered, a connectivity suspension ending — call
-        // `releasePentStock` from their owners' steps.
+        // `releasePentStock` inside the society step, before this function
+        // returns, so the release reaches the cascade, the stability change
+        // and the cards. A trigger that fires outside the step needs a
+        // pending-release queue in `SocietyState` drained here (integrator).
 
         return incidents
     }
 
-    /// Apply the outcome table: visible incidents raise the segment's
-    /// organization and spark the cascade; suppressed ones raise the cell's
+    /// Apply the outcome table: suppressed incidents raise the cell's
     /// grievance, cost credibility (through §4) and feed the pent stock;
-    /// preempted ones send `quietPreemption` and feed the pent stock. Then
-    /// the per-type effects (strike output, withdrawal, flight, emigration,
-    /// minority unrest). The stability change's incident terms are the
-    /// Ledgers lane's (`applyStabilityChange`). Draws no RNG.
+    /// preempted ones send `quietPreemption` (whose §2.4 row adds the pent
+    /// +0.25·m). Then the per-type effects (strike output, withdrawal,
+    /// flight, emigration, minority unrest). A visible incident is a spark
+    /// (the Cascade lane) and raises organization next step (the Dynamics
+    /// lane); the stability change is the Ledgers lane's. Draws no RNG.
     func resolveIncidentEffects(_ state: inout SocietyState, incidents: [SocietyIncident], inputs: SocietyInputs, game: Game) {
         let zones = SocietyGeography.zones(in: game)
-        let distribution = incidentCellDistributions(zones: zones, game: game)
+        let distribution = incidentCellDistributions(zones: zones)
 
         // Stocks decay before this turn's additions: the pent stock 10% a
-        // turn (§2.6), withdrawal 20% (§2.6 "Effects by type").
+        // turn (§2.6), withdrawal 20% (§2.6 "Effects by type"; no other lane
+        // decays it).
         for regionId in state.pent.keys.sorted() {
             state.pent[regionId] = (state.pent[regionId] ?? 0) * (1 - BalanceConfig.societyPentDecay)
         }
@@ -206,9 +230,8 @@ extension SocietyService {
             state[segment] = fields
         }
 
-        var orgGain: [SegmentId: Double] = [:]
         var suppressedByRegion: [String: [SegmentId: Double]] = [:]
-        var flightRevenue = 0.0
+        var flightAmount = 0.0
 
         for incident in incidents {   // draw order
             guard let segment = SegmentId(rawValue: incident.segment) else { continue }
@@ -218,8 +241,9 @@ extension SocietyService {
             switch incident.outcome {
             case .visible:
                 // The spark (r, s, m) is the incident itself: runCascadeRound
-                // reads this array.
-                orgGain[segment, default: 0] += BalanceConfig.societyIncidentVisibleOrgGain * m / 5
+                // reads this array. The organization +0.3·m/5 is the Dynamics
+                // lane's (next step's updateOrganization), not repeated here.
+                break
 
             case .suppressed:
                 // The cell's grievance +0.2·m/5. A cell is d[s][r] of its
@@ -228,7 +252,7 @@ extension SocietyService {
                 let d = distribution[segment]?[regionId] ?? 0
                 var fields = state[segment]
                 fields.grievance = min(100, fields.grievance
-                                       + BalanceConfig.societyIncidentSuppressedGrievance * m / 5 * d / 100)
+                                       + BalanceConfig.societyIncidentSuppressedGrievance * m / 5 * d)
                 state[segment] = fields
                 ControlHooks.shockCredibility(-BalanceConfig.societyIncidentSuppressedCredibility,
                                               reason: "incident_suppressed", game: game)
@@ -237,11 +261,11 @@ extension SocietyService {
                 // The local spark 0.3·m with no spread is the Cascade lane's.
 
             case .preempted:
-                // Never happened: the organizers go quietly (§2.4's row).
+                // Never happened: the organizers go quietly (§2.4's row). The
+                // row's pent +0.25·I_loc (I_loc = m) lands with the impulse.
                 enqueue(SocietyImpulse.on(segment, kind: .quietPreemption, regionId: regionId,
                                           intensity: m, visible: false, source: "incident_preemption"),
                         game: game)
-                state.pent[regionId, default: 0] += BalanceConfig.societyPreemptPentGain * m
                 // P2: SurveillanceService.absorbPreemption(0.2·m thousand
                 // organizers, segment, regionId): they enter §3's queue and
                 // custody and next turn's disruption and detainedShare (R4).
@@ -261,15 +285,15 @@ extension SocietyService {
                 state[segment] = fields
 
             case .capitalFlight:
-                flightRevenue -= m / BalanceConfig.societyIncidentFlightRevenueDivisor
+                flightAmount += m / BalanceConfig.societyIncidentFlightRevenueDivisor
                 var fields = state[.entrepreneurs]
-                fields.realSupport = min(100, fields.realSupport + BalanceConfig.societyIncidentFlightRealGain * m)
+                incidentRaiseReal(&fields, by: BalanceConfig.societyIncidentFlightRealGain * m)
                 state[.entrepreneurs] = fields
                 // P5: §6's diasporaSize += m/8 (read a turn later, 8.2.3).
 
             case .emigration:
                 var fields = state[segment]
-                fields.realSupport = min(100, fields.realSupport + BalanceConfig.societyIncidentEmigrationRealGain * m)
+                incidentRaiseReal(&fields, by: BalanceConfig.societyIncidentEmigrationRealGain * m)
                 state[segment] = fields
                 game.applyCarried(-BalanceConfig.societyIncidentEmigrationOutput * m,
                                   to: "industrialOutput", carry: &state.statCarry)
@@ -285,15 +309,6 @@ extension SocietyService {
             case .petitionWave, .protest, .riot, .onlineStorm:
                 break
             }
-        }
-
-        // Visible incidents raise their segment's organization, at most +2 a
-        // turn (§2.3's organization line).
-        for segment in SegmentId.allCases {
-            guard let gain = orgGain[segment], gain > 0 else { continue }
-            var fields = state[segment]
-            fields.organization = min(100, fields.organization + min(BalanceConfig.societyIncidentVisibleOrgCap, gain))
-            state[segment] = fields
         }
 
         // The most-suppressed segment of each region (where a release
@@ -315,10 +330,10 @@ extension SocietyService {
             }
         }
 
-        // Capital flight: next turn's revenue line (8.2.6), kept outside
-        // society_state so processEconomy reads it without the society step.
-        if flightRevenue != 0 {
-            recordCapitalFlight(flightRevenue, turn: game.turnNumber, game: game)
+        // Capital flight: next turn's "Capital flight" line (8.2.6), kept
+        // outside society_state so processEconomy reads it without the step.
+        if flightAmount > 0 {
+            recordCapitalFlight(flightAmount, turn: game.turnNumber, game: game)
         }
     }
 
@@ -338,6 +353,10 @@ extension SocietyService {
             if let current = best[incident.regionId], current.magnitude >= incident.magnitude { continue }
             best[incident.regionId] = incident
         }
+        // §2.6's `religiousRevival` "at a faith house" for a minority
+        // incident needs a venue on the candidate (Models/Society.swift) and
+        // a rule for when one is at a faith house; until both exist every
+        // minorityUnrest raises `ethnicTension` (RegionSecessionService.cardType).
         state.cardCandidates = best.keys.sorted().compactMap { regionId in
             best[regionId].map {
                 SocietyCardCandidate(regionId: $0.regionId, segment: $0.segment, type: $0.type, magnitude: $0.magnitude)
@@ -362,9 +381,14 @@ extension SocietyService {
     }
 }
 
-// MARK: - The table, the calendar and the pent stock
+// MARK: - The table and the pent stock
 
 extension SocietyService {
+
+    /// A pent-stock release's incident id starts with this. §2.6: no
+    /// censorship damps such a spark, so the cascade skips spreadCut and the
+    /// breakthrough factor for it.
+    static let pentReleaseIdPrefix = "pent:"
 
     /// §2.6's row for a type, with a middling fallback for a row the config
     /// has lost.
@@ -374,20 +398,12 @@ extension SocietyService {
                                                     preemptability: 0.3, keyLayer: nil, stabilityImpact: 0.5, card: nil)
     }
 
-    /// Whether the Red Pass Spring's anniversary releases the pent stocks
-    /// this turn: its quarter (turns 2, 6, 10, …) after ruling R7's quiet
-    /// turns, so the first release falls on turn 6.
-    static func isPentReleaseAnniversary(_ turn: Int) -> Bool {
-        turn > BalanceConfig.societyAnniversaryQuietTurns
-            && turn % quartersPerYear == BalanceConfig.societyAnniversaryQuarter % quartersPerYear
-    }
-
     /// Release a region's pent stock (§2.6): a visible protest of magnitude
     /// pent/2 in the region's most-suppressed segment, which no censorship
-    /// damps (the Cascade lane reads the `pent:` id prefix). Returns nil
+    /// damps (the Cascade lane reads `pentReleaseIdPrefix`). Returns nil
     /// when there is nothing to release. Draws no RNG. The anniversary
     /// calls it from `drawIncidents`; §3's and §4's triggers (P2/P3) call it
-    /// from their own steps.
+    /// from inside the step and add the result to the turn's incidents.
     func releasePentStock(_ state: inout SocietyState, regionId: String, turn: Int, game: Game) -> SocietyIncident? {
         let pent = state.pent[regionId] ?? 0
         let magnitude = Int((pent / BalanceConfig.societyPentReleaseDivisor).rounded())
@@ -396,7 +412,7 @@ extension SocietyService {
         let segment = state.pentSegment[regionId].flatMap(SegmentId.init(rawValue:))
             ?? incidentDominantSegment(in: regionId, game: game)
         return SocietyIncident(
-            id: "pent:\(turn):\(regionId)",
+            id: "\(Self.pentReleaseIdPrefix)\(turn):\(regionId)",
             turn: turn,
             regionId: regionId,
             segment: segment.rawValue,
@@ -408,19 +424,15 @@ extension SocietyService {
     }
 
     /// g[r][s] = clamp(grievance_s + dev[r][s], 0, 100) for the incident
-    /// odds and the riot modifier, per zone and segment. dev[r][s] is §2.3's
-    /// (the Dynamics lane): it is read from `state.cells[r]["<segment>.dev"]`
-    /// when stored there (the key the Cascade lane reads too) and is 0
-    /// otherwise, so the cell falls back to its segment's grievance, which
-    /// the national rate was calibrated against. The one swap point if the
-    /// merge settles on the Dynamics lane's `derivedCells` instead.
+    /// odds and the riot modifier, per zone and segment. dev[r][s] is §2.3's,
+    /// read through the Dynamics lane's `storedCellDeviation` (written by
+    /// `recomputeCells` earlier in the step; 0 before the first one).
     func incidentCellGrievances(_ state: SocietyState, zones: [String]) -> [String: [SegmentId: Double]] {
         var result: [String: [SegmentId: Double]] = [:]
         for regionId in zones {
-            let cell = state.cells[regionId] ?? [:]
             var row: [SegmentId: Double] = [:]
             for segment in SegmentId.allCases {
-                let deviation = cell[segment.rawValue + Self.incidentCellDeviationSuffix] ?? 0
+                let deviation = storedCellDeviation(state, regionId: regionId, segment: segment)
                 row[segment] = min(100, max(0, state[segment].grievance + deviation))
             }
             result[regionId] = row
@@ -428,51 +440,58 @@ extension SocietyService {
         return result
     }
 
-    /// Where a cell's grievance deviation lives beside its participation in
-    /// `state.cells[r]` (the Cascade lane's `cellDeviationSuffix`).
-    static let incidentCellDeviationSuffix = ".dev"
+    /// The share of a region's suppressed incidents its first secretary
+    /// keeps from the center (§2.8's regional report): 0.15 +
+    /// 0.02·statDistortion, +0.1 for a baron, at most 0.9; 0 where the post
+    /// is vacant, since nobody is there to hide them. The `regimeKnows`
+    /// roll reads it; the Instruments lane's report note words the same share.
+    func suppressedIncidentHideShare(regionId: String, game: Game) -> Double {
+        guard let region = game.regions.first(where: { $0.regionId == regionId }),
+              region.governor != nil else { return 0 }
+        var hide = BalanceConfig.societyRegionalHideBase
+            + BalanceConfig.societyRegionalHidePerDistortion * Double(game.statDistortion(for: regionId))
+        if let board = NomenklaturaService.shared.board(in: game),
+           let post = NomenklaturaCatalog.posts.first(where: { $0.regionId == regionId }),
+           NomenklaturaService.shared.isBaron(postId: post.id, board: board, game: game) {
+            hide += BalanceConfig.societyRegionalHideBaron
+        }
+        return min(0.9, max(0, hide))
+    }
 }
 
 // MARK: - The capital-flight line (§2.6, 8.2.6)
 
-/// The "Capital flight" revenue lines by turn, signed (negative is money
-/// leaving), under `game.variables["society_capital_flight"]`. Kept off
-/// `society_state` so `EconomyService.processEconomy` can read last turn's
-/// line as a pure function of the saved game.
-struct SocietyCapitalFlightLedger: Codable, Equatable {
-    /// Keyed by the turn the incidents happened, as a string.
-    var lines: [String: Double] = [:]
-}
-
+/// The contract with `EconomyService` (step 2c″): under
+/// `game.variables["society_capital_flight"]`, a JSON `[String: Double]`
+/// (sorted keys) of the turn the incidents happened → that turn's amount,
+/// Σ m/3, positive. processEconomy charges and removes every entry older
+/// than the current turn; this lane only adds and never prunes, so nothing
+/// uncharged is lost.
 extension SocietyService {
-    static let capitalFlightKey = "society_capital_flight"
+    static var capitalFlightKey: String { EconomyService.societyCapitalFlightKey }
 
-    func capitalFlightLedger(game: Game) -> SocietyCapitalFlightLedger {
+    /// The uncharged capital-flight amounts by turn (empty when none).
+    func capitalFlightEntries(game: Game) -> [String: Double] {
         guard let raw = game.variables[Self.capitalFlightKey],
               let data = raw.data(using: .utf8),
-              let decoded = try? JSONDecoder().decode(SocietyCapitalFlightLedger.self, from: data) else {
-            return SocietyCapitalFlightLedger()
+              let decoded = try? JSONDecoder().decode([String: Double].self, from: data) else {
+            return [:]
         }
         return decoded
     }
 
-    /// The signed revenue line for the incidents of `turn` (0 when none).
-    /// processEconomy charges the previous turn's (§2.10, 8.2.6).
+    /// The signed "Capital flight" revenue line for the incidents of `turn`
+    /// (negative is money leaving; 0 when none or already charged).
     func capitalFlightLine(forTurn turn: Int, game: Game) -> Double {
-        capitalFlightLedger(game: game).lines[String(turn)] ?? 0
+        -(capitalFlightEntries(game: game)[String(turn)] ?? 0)
     }
 
     private func recordCapitalFlight(_ amount: Double, turn: Int, game: Game) {
-        var ledger = capitalFlightLedger(game: game)
-        ledger.lines[String(turn), default: 0] += amount
-        let oldestKept = turn - BalanceConfig.societyCapitalFlightKeptTurns
-        ledger.lines = ledger.lines.filter { entry in
-            guard let entryTurn = Int(entry.key) else { return false }
-            return entryTurn >= oldestKept
-        }
+        var entries = capitalFlightEntries(game: game)
+        entries[String(turn), default: 0] += amount
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        if let data = try? encoder.encode(ledger), let raw = String(data: data, encoding: .utf8) {
+        if let data = try? encoder.encode(entries), let raw = String(data: data, encoding: .utf8) {
             game.variables[Self.capitalFlightKey] = raw
         }
     }
@@ -491,12 +510,14 @@ extension SocietyService {
 
         let answerRate = Self.portalAnswerRate(state.portalResponsiveness)
 
+        // With no custody places nobody can be held: no slack (§2.1's clamp
+        // at its limit), so nothing is caught.
         let custodySlack: Double
         if inputs.custodyPlaces > 0 {
             custodySlack = min(1, max(0, (inputs.custodyPlaces - inputs.held)
                                           / (BalanceConfig.societyCustodySlackBand * inputs.custodyPlaces)))
         } else {
-            custodySlack = 1
+            custodySlack = 0
         }
         let processingLoad: Double
         if inputs.capacity > 0 {
@@ -505,8 +526,10 @@ extension SocietyService {
             processingLoad = inputs.backlog > 0 ? 1 : 0
         }
 
+        let lawState = incidentAssemblyLawState(game: game)
         return IncidentContext(
-            assemblyFactor: incidentAssemblyFactor(game: game),
+            assemblyFactor: incidentAssemblyFactor(lawState),
+            lawPreemptability: incidentAssemblyLawEffect("preemptability", state: lawState) ?? 0,
             exitOpen: exitOpen,
             diasporaFactor: 1 + inputs.diasporaPull / 200,
             petitionFactor: (4 * answerRate + 1) / 2,
@@ -518,17 +541,29 @@ extension SocietyService {
         )
     }
 
-    /// 0.9 under a strengthened assembly law, 1.0 at its default (and for a
-    /// game with no laws), 1.1 when loosened (§2.6; the Levers lane's
-    /// `societyAssemblyLawEffects` incident factors).
-    private func incidentAssemblyFactor(game: Game) -> Double {
+    /// The assembly law's state; the default for a game with no laws.
+    private func incidentAssemblyLawState(game: Game) -> LawState {
         guard let law = game.law(withId: "assembly_rights"),
-              let lawState = LawState(rawValue: law.currentState) else { return 1 }
-        let effects = BalanceConfig.societyAssemblyLawEffects
-        switch lawState {
-        case .strengthened: return effects["strengthened.incidentFactor"] ?? 0.9
+              let lawState = LawState(rawValue: law.currentState) else { return .defaultState }
+        return lawState
+    }
+
+    /// One of §2.9's assembly-law effects from the Levers lane's
+    /// `societyAssemblyLawEffects`, through the Levers lane's one resolver
+    /// (`SocietyService.lawEffect`: a state's own row; `loosened.*` for
+    /// modifiedStrong and abolished). nil with no row.
+    private func incidentAssemblyLawEffect(_ name: String, state: LawState) -> Double? {
+        Self.lawEffect(BalanceConfig.societyAssemblyLawEffects, name, state: state)
+    }
+
+    /// 0.9 under a strengthened assembly law, 1.0 at its default, 1.1 when
+    /// loosened (§2.6).
+    private func incidentAssemblyFactor(_ state: LawState) -> Double {
+        switch state {
         case .defaultState: return 1.0
-        case .modifiedWeak, .modifiedStrong, .abolished: return effects["loosened.incidentFactor"] ?? 1.1
+        case .strengthened: return incidentAssemblyLawEffect("incidentFactor", state: state) ?? 0.9
+        case .modifiedWeak, .modifiedStrong, .abolished:
+            return incidentAssemblyLawEffect("incidentFactor", state: state) ?? 1.1
         }
     }
 
@@ -549,6 +584,14 @@ extension SocietyService {
         weights[.protest, default: 0] *= context.learningFactor
         weights[.onlineStorm, default: 0] *= (BalanceConfig.societyPlatformExposure[segment.rawValue] ?? 1) * context.onlineCensorFactor
         weights[.petitionWave, default: 0] *= context.petitionFactor
+
+        // P2/P5 (§2.2's tool reactions): an account freeze doubles the
+        // entrepreneurs' capital-flight weight in its zone for 4 turns (§3
+        // `srv_account_freeze`), and family pressure abroad multiplies youth
+        // emigration by 0.8 for 4 turns (§6 `abroad_family_pressure`). They
+        // arrive as a per-zone, per-segment type multiplier in the inputs
+        // (not yet in `SocietyInputs`) and apply here, before the exit
+        // transfer below.
 
         // Exit: closing it moves the weight to protest; the diaspora's pull
         // draws more out without taking from voice.
@@ -577,43 +620,44 @@ extension SocietyService {
 
     /// pCatch = clamp(coverage/100 · (preemptability + bonus) · (0.75 +
     /// 0.125·keyLayerLevel) · custodySlack · (1 − min(0.7, load)) ·
-    /// structure, 0, 0.6).
+    /// structure, 0, 0.6), the preemptability shifted by §2.9's assembly
+    /// law. A type no layer can catch (preemptability 0: withdrawal) stays
+    /// uncatchable under any law.
     private func preemptionChance(profile: BalanceConfig.SocietyIncidentProfile, type: IncidentType, regionId: String,
                                   coverage: Double, inputs: SocietyInputs, context: IncidentContext) -> Double {
         let bonus = inputs.preemptBonus[regionId]?[type.rawValue] ?? 0
+        let preemptability = profile.preemptability > 0
+            ? max(0, profile.preemptability + context.lawPreemptability)
+            : profile.preemptability
         // P1 reads the key layer's opening level; P2: SurveillanceService's.
         let keyLevel = profile.keyLayer.map { Double($0.openingLevel) } ?? 0
-        var chance = coverage / 100 * (profile.preemptability + bonus) * (0.75 + 0.125 * keyLevel)
+        var chance = coverage / 100 * (preemptability + bonus) * (0.75 + 0.125 * keyLevel)
         chance *= context.custodySlack
         chance *= 1 - min(BalanceConfig.societyPreemptLoadCap, context.processingLoad)
         chance *= context.structureFactor
         return min(BalanceConfig.societyPreemptMax, max(0, chance))
     }
 
-    /// d[s][r] over the game's zones, in percent summing to 100 per segment.
-    /// A bare game's pseudo-region holds the whole segment; a game whose
-    /// regions the geography table does not know spreads it evenly.
-    private func incidentCellDistributions(zones: [String], game: Game) -> [SegmentId: [String: Double]] {
+    /// d[s][r] over the game's zones as fractions summing to 1 per segment:
+    /// the Dynamics lane's `zoneShares` (summed in sorted zone order; a bare
+    /// game's pseudo-region holds the whole segment; zones the geography
+    /// does not know share it evenly).
+    private func incidentCellDistributions(zones: [String]) -> [SegmentId: [String: Double]] {
         var result: [SegmentId: [String: Double]] = [:]
         for segment in SegmentId.allCases {
-            if game.regions.isEmpty, let pseudo = zones.first {
-                result[segment] = [pseudo: 100]
-                continue
-            }
-            let table = SocietyGeography.distribution(segment)
-            var present: [String: Double] = [:]
-            for zone in zones {
-                present[zone] = table[zone] ?? 0
-            }
-            let total = present.values.reduce(0, +)
-            if total > 0 {
-                result[segment] = present.mapValues { $0 / total * 100 }
-            } else {
-                let even = 100 / Double(max(1, zones.count))
-                result[segment] = Dictionary(uniqueKeysWithValues: zones.map { ($0, even) })
-            }
+            result[segment] = zoneShares(of: segment, zones: zones)
         }
         return result
+    }
+
+    /// Raise a segment's real support and keep its falsification (the
+    /// Dynamics lane's convention when real moves): expressed moves with it,
+    /// clamped as §2.3 clamps the stock.
+    private func incidentRaiseReal(_ fields: inout SegmentState, by delta: Double) {
+        let falsification = fields.falsification
+        fields.realSupport = min(100, max(0, fields.realSupport + delta))
+        let kept = min(BalanceConfig.societyFalsificationCap, max(0, 100 - fields.realSupport), max(0, falsification))
+        fields.expressedSupport = fields.realSupport + kept
     }
 
     /// mix[r][s] for a region, in percent; the national shares for a bare
@@ -621,18 +665,6 @@ extension SocietyService {
     private func incidentRegionMix(_ regionId: String, game: Game) -> [SegmentId: Double] {
         if game.regions.isEmpty { return shares() }
         return SocietyGeography.mix[regionId] ?? shares()
-    }
-
-    /// M_r = Σ_s mix[r][s]·P[r][s], in % of the region's people (§2.3).
-    /// MERGE: the Cascade lane's `regionMobilization(_:regionId:game:)` is
-    /// the same figure; collapse onto it (LANE-NOTES.md).
-    private func incidentRegionMobilization(_ state: SocietyState, regionId: String, game: Game) -> Double {
-        let mix = incidentRegionMix(regionId, game: game)
-        var total = 0.0
-        for segment in SegmentId.allCases {
-            total += (mix[segment] ?? 0) / 100 * (state.cells[regionId]?[segment.rawValue] ?? 0)
-        }
-        return total
     }
 
     /// The segment most of a region's people belong to (ties: table order).
@@ -648,24 +680,5 @@ extension SocietyService {
             }
         }
         return best
-    }
-
-    /// The first secretary's hide share for suppressed incidents (§2.8's
-    /// regional report): 0.15 + 0.02·statDistortion, +0.1 for a baron; 0
-    /// where the post is vacant, since nobody is there to hide them.
-    /// MERGE: §2.8's figure is the Instruments lane's
-    /// `governorHideShare(regionId:game:)`; collapse onto it and keep or drop
-    /// the vacancy rule there (LANE-NOTES.md).
-    private func incidentHideShare(regionId: String, game: Game) -> Double {
-        guard let region = game.regions.first(where: { $0.regionId == regionId }),
-              region.governor != nil else { return 0 }
-        var hide = BalanceConfig.societyRegionalHideBase
-            + BalanceConfig.societyRegionalHidePerDistortion * Double(game.statDistortion(for: regionId))
-        if let board = NomenklaturaService.shared.board(in: game),
-           let post = NomenklaturaCatalog.posts.first(where: { $0.regionId == regionId }),
-           NomenklaturaService.shared.isBaron(postId: post.id, board: board, game: game) {
-            hide += BalanceConfig.societyRegionalHideBaron
-        }
-        return min(0.9, max(0, hide))
     }
 }

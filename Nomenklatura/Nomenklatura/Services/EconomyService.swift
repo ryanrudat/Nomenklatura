@@ -44,21 +44,27 @@ class EconomyService {
         var tradeAgreementBonus: Int = 0
         var warCosts: Int = 0
 
-        // The control state (design §8.2.6). Stability Maintenance is the
-        // sum of every owner's pure upkeepBreakdown — P1 carries the Society
-        // share; §3–§6's shares join as their owners land. Capital flight is
-        // §2.6's revenue line, charged from last turn's incidents.
+        // The control state (design §8.2.6), mirroring step 2c″ in whole
+        // points. Stability Maintenance is the sum of every owner's pure
+        // upkeepBreakdown — P1 carries the Society share; §3–§6's shares
+        // join as their owners land. The Stability levy is the inherited
+        // funding S₀ that pays the opening bill (ruling R6), an income line.
+        // Capital flight is §2.6's revenue line of −m/3, charged from last
+        // turn's incidents: a revenue line that takes away (positive here,
+        // subtracted from income).
         var stabilityMaintenance: Int = 0
+        var stabilityLevy: Int = 0
         var capitalFlight: Int = 0
 
         var totalIncome: Int {
-            domesticProduction + foreignTrade + foreignAid + resourceExtraction + tradeAgreementBonus + governanceBonus
+            domesticProduction + foreignTrade + foreignAid + resourceExtraction + tradeAgreementBonus + governanceBonus +
+            stabilityLevy - capitalFlight
         }
 
         var totalExpenses: Int {
             militarySpending + socialPrograms + infrastructureCosts +
             debtPayments + crisisResponse + corruption + abs(embargoEffects) + warCosts +
-            stabilityMaintenance + capitalFlight
+            stabilityMaintenance
         }
 
         var netChange: Int {
@@ -76,6 +82,8 @@ class EconomyService {
             if resourceExtraction > 0 { items.append(("Resource Extraction", resourceExtraction, true)) }
             if tradeAgreementBonus > 0 { items.append(("Trade Agreements", tradeAgreementBonus, true)) }
             if governanceBonus > 0 { items.append(("Governance", governanceBonus, true)) }
+            if stabilityLevy > 0 { items.append(("Stability levy", stabilityLevy, true)) }
+            if capitalFlight > 0 { items.append(("Capital flight", -capitalFlight, true)) }
 
             // Expenses
             if militarySpending > 0 { items.append(("Military Spending", -militarySpending, false)) }
@@ -87,7 +95,6 @@ class EconomyService {
             if embargoEffects > 0 { items.append(("Trade Embargoes", -embargoEffects, false)) }
             if warCosts > 0 { items.append(("War Costs", -warCosts, false)) }
             if stabilityMaintenance > 0 { items.append(("Stability Maintenance", -stabilityMaintenance, false)) }
-            if capitalFlight > 0 { items.append(("Capital flight", -capitalFlight, false)) }
 
             return items
         }
@@ -149,11 +156,12 @@ class EconomyService {
         report.warCosts = calculateWarCosts(game: game)
 
         // 14. The control state's lines (§8.2.6), mirroring step 2c″ of
-        // processEconomy: the Society share of Stability Maintenance and the
-        // capital-flight charge (what this turn charged once it has run,
-        // else what the next run will charge).
-        report.stabilityMaintenance = Int(societyUpkeepTotal(game: game).rounded())
-        report.capitalFlight = Int(capitalFlightForReport(game: game).rounded())
+        // processEconomy in the whole points it lands: what this turn
+        // charged once it has run, else what the next run will charge.
+        let control = controlStateLinesForReport(game: game)
+        report.stabilityMaintenance = control.maintenance
+        report.stabilityLevy = control.levy
+        report.capitalFlight = control.capitalFlight
 
         return report
     }
@@ -325,8 +333,11 @@ class EconomyService {
         delta += calculateBaseStateRevenue(game: game)
         delta -= MinistryEconomy.treasuryLeakage(in: game)
 
-        // Step 2c″: the Society share of Stability Maintenance (§8.2.6).
-        delta -= Int(societyUpkeepTotal(game: game).rounded())
+        // Step 2c″ (§8.2.6): the bill less the levy plus pending capital
+        // flight, and the welfare level's cost, in the whole points the next
+        // run lands through its carries.
+        delta += pendingControlStateCharge(game: game).treasuryChange
+        delta += pendingWelfareCharge(game: game).treasuryChange
 
         // Active sector-focus upkeep.
         for sector in EconomicSector.allCases {
@@ -561,7 +572,15 @@ class EconomyService {
         return max(0, baseMilitary)
     }
 
+    /// The social programs line at the current welfare level (design §2.9:
+    /// ×0.6/0.8/1/1.4/1.9 at levels 0–4, about 6 at the opening level 2).
     private func calculateSocialPrograms(game: Game) -> Int {
+        let multiplier = SocietyService.shared.welfareCostMultiplier(game: game)
+        return Int((Double(baseSocialPrograms(game: game)) * multiplier).rounded())
+    }
+
+    /// Today's social programs line, at welfare level 2.
+    private func baseSocialPrograms(game: Game) -> Int {
         // Social spending affects popular support
         // Higher spending = more stability but less treasury
 
@@ -576,10 +595,6 @@ class EconomyService {
         if game.stability < 30 {
             baseSocial += BalanceConfig.crisisSocialSpendingSurcharge
         }
-
-        // P1-merge: the welfare level (design §2.9, ×0.6/0.8/1/1.4/1.9) scales
-        // this line through the Levers lane's multiplier once it lands:
-        // baseSocial = Int((Double(baseSocial) * SocietyService.shared.welfareCostMultiplier(game: game)).rounded())
 
         return baseSocial
     }
@@ -722,6 +737,7 @@ class EconomyService {
             "tradeAgreementBonus": report.tradeAgreementBonus,
             "warCosts": report.warCosts,
             "stabilityMaintenance": report.stabilityMaintenance,
+            "stabilityLevy": report.stabilityLevy,
             "capitalFlight": report.capitalFlight
         ]
         return try? JSONEncoder().encode(dict)
@@ -748,26 +764,55 @@ class EconomyService {
         report.tradeAgreementBonus = dict["tradeAgreementBonus"] ?? 0
         report.warCosts = dict["warCosts"] ?? 0
         report.stabilityMaintenance = dict["stabilityMaintenance"] ?? 0
+        report.stabilityLevy = dict["stabilityLevy"] ?? 0
         report.capitalFlight = dict["capitalFlight"] ?? 0
         return report
     }
 
     // MARK: - The control state's lines (design §8.2.6)
 
-    /// The carry for step 2c″: fractional Society lines accumulate here and
-    /// land as whole treasury points.
+    /// The carry for step 2c″: the bill less the levy plus capital flight
+    /// accumulates here and lands as whole treasury points.
     static let societyUpkeepCarryKey = "society_upkeep_carry"
-    /// The Incidents lane's key: a JSON `[String: Double]` of turn → the
-    /// turn's capital-flight amount (Σ m/3), charged a turn later.
+    /// The Incidents lane's key: a JSON `[String: Double]` (sorted keys) of
+    /// turn → the turn's capital-flight amount (Σ m/3, positive). 2c″
+    /// charges and removes every entry older than the current turn.
     static let societyCapitalFlightKey = "society_capital_flight"
-    /// "<turn>:<amount>" — what the last run of 2c″ charged for capital
-    /// flight, so the post-turn report mirrors the charge.
-    static let societyCapitalFlightChargedKey = "society_capital_flight_charged"
+    /// S₀, the inherited funding the Stability levy pays each turn (ruling
+    /// R6, §8.2.6): the opening bill, fixed once. P1 has one registered
+    /// share, §2's, so S₀ is §2's opening upkeep (0.8). P2:
+    /// `SurveillanceService.inheritedFunding` (S₀ over §2–§6) replaces this
+    /// key, and `stabilityMaintenance(game:)` replaces `societyUpkeepTotal`.
+    static let controlInheritedFundingKey = "control_inherited_funding"
+    /// "<turn>:<maintenance>:<levy>:<capitalFlight>" — the whole points the
+    /// last run of 2c″ landed per line, so the post-turn report mirrors them.
+    static let controlLinesChargedKey = "control_lines_charged"
+    /// The carry for the welfare level's cost (§2.9), its own line.
+    static let welfareCostCarryKey = "society_welfare_carry"
 
     /// The Society share of Stability Maintenance: the sum of
     /// `SocietyService.upkeepBreakdown`, a pure function of the saved state.
     func societyUpkeepTotal(game: Game) -> Double {
         SocietyService.shared.upkeepBreakdown(game: game).reduce(0) { $0 + $1.amount }
+    }
+
+    /// S₀ (ruling R6): the stored opening bill; before it is fixed, the
+    /// bill the next run would charge, which on turn 1 is the opening's
+    /// (the bill reads last turn's saved state, §8.2.3). Pure.
+    func inheritedFunding(game: Game) -> Double {
+        if let raw = game.variables[Self.controlInheritedFundingKey], let value = Double(raw) {
+            return value
+        }
+        return societyUpkeepTotal(game: game)
+    }
+
+    /// Fix S₀ from the opening bill, once (later calls change nothing). Call
+    /// it right after the opening society state is seeded
+    /// (GameBootstrapService.createNewGame / the opening seed); the first run
+    /// of 2c″ fixes it otherwise, from the same bill.
+    func seedInheritedFunding(game: Game) {
+        guard game.variables[Self.controlInheritedFundingKey] == nil else { return }
+        game.variables[Self.controlInheritedFundingKey] = String(societyUpkeepTotal(game: game))
     }
 
     /// Capital-flight amounts recorded for turns before the current one —
@@ -789,37 +834,92 @@ class EconomyService {
         return (max(0, amount), turns)
     }
 
-    /// The report's capital-flight line: this turn's charge once 2c″ has
-    /// run, otherwise what the next run will charge.
-    private func capitalFlightForReport(game: Game) -> Double {
-        if let raw = game.variables[Self.societyCapitalFlightChargedKey] {
-            let parts = raw.split(separator: ":")
-            if parts.count == 2, Int(parts[0]) == game.turnNumber, let charged = Double(parts[1]) {
-                return charged
-            }
-        }
-        return pendingCapitalFlight(game: game).amount
+    /// What one run of 2c″ lands from the saved state. The bill, the levy
+    /// and capital flight go through one carry; the levy and capital-flight
+    /// lines show their own whole parts and Stability Maintenance the rest,
+    /// so the three lines always sum to the treasury change.
+    struct ControlStateCharge {
+        var maintenance: Int
+        var levy: Int
+        var capitalFlight: Int
+        /// bill − levy + capital flight, before the carry.
+        var net: Double
+        var flightTurns: [String]
+
+        /// The whole points the treasury moves.
+        var treasuryChange: Int { levy - maintenance - capitalFlight }
     }
 
-    /// Step 2c″: charge the Society share of Stability Maintenance and last
-    /// turn's capital flight through one carry, and consume the flight
-    /// entries charged.
-    private func chargeControlStateLines(game: Game) {
-        let upkeep = societyUpkeepTotal(game: game)
-        let flight = pendingCapitalFlight(game: game)
+    private func storedCarry(_ key: String, game: Game) -> Double {
+        Double(game.variables[key] ?? "0") ?? 0
+    }
 
-        let total = upkeep + flight.amount
-        if total != 0 {
-            var carry = StatCarry(values: ["treasury": Double(game.variables[Self.societyUpkeepCarryKey] ?? "0") ?? 0])
-            game.applyCarried(-total, to: "treasury", carry: &carry)
+    private func pendingControlStateCharge(game: Game) -> ControlStateCharge {
+        let bill = societyUpkeepTotal(game: game)
+        let levy = inheritedFunding(game: game)
+        let flight = pendingCapitalFlight(game: game)
+        let net = bill - levy + flight.amount
+        var carry = StatCarry(values: ["treasury": storedCarry(Self.societyUpkeepCarryKey, game: game)])
+        let change = carry.add(-net, to: "treasury")
+        let levyLine = Int(levy.rounded())
+        let flightLine = Int(flight.amount.rounded(.towardZero))
+        return ControlStateCharge(
+            maintenance: levyLine - flightLine - change,
+            levy: levyLine,
+            capitalFlight: flightLine,
+            net: net,
+            flightTurns: flight.turns
+        )
+    }
+
+    /// The welfare level's cost (design §2.9): the social programs line runs
+    /// ×0.6/0.8/1/1.4/1.9 at levels 0–4, −2.4 … +5.4 a turn at the opening.
+    /// That line is the report's gross model, so the treasury takes the
+    /// difference from level 2, which today's tuning already carries.
+    private func welfareCostDelta(game: Game) -> Double {
+        let multiplier = SocietyService.shared.welfareCostMultiplier(game: game)
+        return Double(baseSocialPrograms(game: game)) * (multiplier - 1)
+    }
+
+    private func pendingWelfareCharge(game: Game) -> (treasuryChange: Int, delta: Double) {
+        let delta = welfareCostDelta(game: game)
+        var carry = StatCarry(values: ["treasury": storedCarry(Self.welfareCostCarryKey, game: game)])
+        return (carry.add(-delta, to: "treasury"), delta)
+    }
+
+    /// The report's control-state lines: this turn's charge once 2c″ has
+    /// run, otherwise what the next run will charge.
+    private func controlStateLinesForReport(game: Game) -> (maintenance: Int, levy: Int, capitalFlight: Int) {
+        if let raw = game.variables[Self.controlLinesChargedKey] {
+            let parts = raw.split(separator: ":").compactMap { Int($0) }
+            if parts.count == 4, parts[0] == game.turnNumber {
+                return (parts[1], parts[2], parts[3])
+            }
+        }
+        let pending = pendingControlStateCharge(game: game)
+        return (pending.maintenance, pending.levy, pending.capitalFlight)
+    }
+
+    /// Step 2c″: charge the Society share of Stability Maintenance less the
+    /// Stability levy, plus last turn's capital flight, through one carry;
+    /// consume the flight entries charged; then the welfare level's cost
+    /// through its own carry.
+    private func chargeControlStateLines(game: Game) {
+        // R6: S₀ is fixed by the first run if the opening did not fix it.
+        seedInheritedFunding(game: game)
+
+        let charge = pendingControlStateCharge(game: game)
+        if charge.net != 0 {
+            var carry = StatCarry(values: ["treasury": storedCarry(Self.societyUpkeepCarryKey, game: game)])
+            game.applyCarried(-charge.net, to: "treasury", carry: &carry)
             game.variables[Self.societyUpkeepCarryKey] = String(carry.values["treasury"] ?? 0)
         }
 
-        if !flight.turns.isEmpty,
+        if !charge.flightTurns.isEmpty,
            let raw = game.variables[Self.societyCapitalFlightKey],
            let data = raw.data(using: .utf8),
            var entries = try? JSONDecoder().decode([String: Double].self, from: data) {
-            for key in flight.turns { entries[key] = nil }
+            for key in charge.flightTurns { entries[key] = nil }
             let encoder = JSONEncoder()
             encoder.outputFormatting = .sortedKeys
             if entries.isEmpty {
@@ -828,11 +928,15 @@ class EconomyService {
                 game.variables[Self.societyCapitalFlightKey] = text
             }
         }
-        // Only a real charge is recorded; with none, the report falls back to
-        // the (now consumed, so empty) pending entries and shows 0.
-        game.variables[Self.societyCapitalFlightChargedKey] = flight.amount > 0
-            ? "\(game.turnNumber):\(flight.amount)"
-            : nil
+        game.variables[Self.controlLinesChargedKey] =
+            "\(game.turnNumber):\(charge.maintenance):\(charge.levy):\(charge.capitalFlight)"
+
+        let welfare = welfareCostDelta(game: game)
+        if welfare != 0 {
+            var carry = StatCarry(values: ["treasury": storedCarry(Self.welfareCostCarryKey, game: game)])
+            game.applyCarried(-welfare, to: "treasury", carry: &carry)
+            game.variables[Self.welfareCostCarryKey] = String(carry.values["treasury"] ?? 0)
+        }
     }
 
     // MARK: - Economic Projections
@@ -942,11 +1046,13 @@ class EconomyService {
         // treasury bracket, a turn after the state that bills it was saved.
         // P1 charges the Society share of Stability Maintenance
         // (SocietyService.upkeepBreakdown: the Engine, benefits, enforcement,
-        // the Portal) and §2.6's capital-flight line from last turn's
-        // incidents, both through one carry so fractional lines land as whole
-        // points. §3–§6's shares and the inherited Stability levy that
-        // offsets the opening bill S₀ (ruling R6) are P2's, when
-        // SurveillanceService.stabilityMaintenance sums every owner.
+        // the Portal) less the inherited Stability levy S₀ that pays the
+        // opening bill (ruling R6: the opening treasury runs as tuned today),
+        // plus §2.6's capital-flight line from last turn's incidents, all
+        // through one carry so fractional lines land as whole points; then
+        // the welfare level's cost (§2.9) through its own. §3–§6's shares
+        // join the bill, and S₀ moves to SurveillanceService.inheritedFunding,
+        // in P2, when SurveillanceService.stabilityMaintenance sums every owner.
         chargeControlStateLines(game: game)
 
         // 2d. Credit cycle — bubble evolution under the current lending
@@ -1333,6 +1439,13 @@ class EconomyService {
         game.recordAudit(for: region.regionId)
         // A regional audit counts as directing Economic Planning (design §10.4.3).
         EconomicActionService.shared.recordBureauUse(game: game)
+        // The auditors also read the militia's books (design §2.8): every
+        // suppressed incident the first secretary kept from the center
+        // becomes known.
+        let uncovered = revealHiddenIncidents(regionId: region.regionId, game: game)
+        let uncoveredNote = uncovered > 0
+            ? " The auditors also found \(uncovered) disturbance\(uncovered == 1 ? "" : "s") the governor's office never reported."
+            : ""
 
         let distortion = game.statDistortion(for: region.regionId)
         if distortion > 4 {
@@ -1353,18 +1466,39 @@ class EconomyService {
                 }
             }
 
-            let summary = "Audit of \(region.name): the returns were padded by \(distortion) points. The correction is handled quietly — figures restated, a deputy reassigned, the governor's office suddenly very cooperative."
+            let summary = "Audit of \(region.name): the returns were padded by \(distortion) points. The correction is handled quietly — figures restated, a deputy reassigned, the governor's office suddenly very cooperative." + uncoveredNote
             let event = GameEvent(turnNumber: game.turnNumber, eventType: .crisis, summary: summary)
             event.importance = 6
             game.events.append(event)
             return .paddingFound(distortion: distortion)
         } else {
             game.setStatDistortion(0, for: region.regionId)
-            let event = GameEvent(turnNumber: game.turnNumber, eventType: .outcome, summary: "Audit of \(region.name): the books are in order. The governor makes sure everyone knows they passed.")
+            let event = GameEvent(turnNumber: game.turnNumber, eventType: .outcome, summary: "Audit of \(region.name): the books are in order. The governor makes sure everyone knows they passed." + uncoveredNote)
             event.importance = 3
             game.events.append(event)
             return .booksClean
         }
+    }
+
+    /// §2.8: an audit uncovers the region's hidden incidents — every
+    /// suppressed incident still on record there that the regime did not
+    /// know of. Returns how many. Outside the society step, so it loads,
+    /// modifies and saves (§8.2.3); draws no RNG.
+    private func revealHiddenIncidents(regionId: String, game: Game) -> Int {
+        let society = SocietyService.shared
+        var state = society.state(in: game)
+        var revealed = 0
+        for index in state.incidents.indices
+        where state.incidents[index].regionId == regionId
+            && state.incidents[index].outcome == .suppressed
+            && !state.incidents[index].regimeKnows {
+            state.incidents[index].regimeKnows = true
+            revealed += 1
+        }
+        if revealed > 0 {
+            society.save(state, in: game)
+        }
+        return revealed
     }
 
     private func calculateGDPGrowth(game: Game) -> Int {
@@ -2232,16 +2366,26 @@ class EconomyService {
 
         // Full onset effects per type, plus the stat whose threshold defines the
         // crisis (excluded from the ongoing tick).
+        //
+        // Shortages, prices, food and jobs reach the public once (design
+        // §2.5, §8.2.5 rule 1): through the society step's stress indices
+        // (shelves and prices, food, jobs) → grievance → real → expressed
+        // support. So the four crises that ARE those conditions — shortage,
+        // hyperinflation, harvestFailure, laborUnrest — no longer write
+        // popularSupport, at onset or on the ongoing tick; the public ledger
+        // would otherwise fold the same hunger in a second time (a −5 a turn
+        // harvest tick settles at a publicShock of about −50). Their
+        // stability, treasury, output and food terms stay.
         let effects: [(stat: String, change: Int)]
         let triggerStat: String?
         switch crisisType {
         case .shortage:
             // Consumer goods unavailable (triggered by sector output, not a stat)
-            effects = [("popularSupport", -10), ("stability", -3)]
+            effects = [("stability", -3)]
             triggerStat = nil
         case .hyperinflation:
             // Currency collapse - most severe
-            effects = [("stability", -12), ("popularSupport", -15), ("treasury", -10)]
+            effects = [("stability", -12), ("treasury", -10)]
             triggerStat = "inflationRate"
         case .bankRun:
             // Financial panic
@@ -2249,7 +2393,7 @@ class EconomyService {
             triggerStat = "treasury"
         case .harvestFailure:
             // Agricultural crisis
-            effects = [("popularSupport", -15), ("stability", -8), ("foodSupply", -15)]
+            effects = [("stability", -8), ("foodSupply", -15)]
             triggerStat = "foodSupply"
         case .industrialCollapse:
             // Factory closures
@@ -2260,8 +2404,11 @@ class EconomyService {
             effects = [("treasury", -12), ("industrialOutput", -5)]
             triggerStat = "tradeBalance"
         case .laborUnrest:
-            // Strikes and work stoppages (popularSupport positive: workers feel empowered)
-            effects = [("stability", -10), ("industrialOutput", -8), ("popularSupport", 3)]
+            // Strikes and work stoppages. Society raises the strikes
+            // themselves from the jobs index (§2.6); the old popularSupport +3
+            // ("workers feel empowered") was a jobs condition reaching the
+            // public twice.
+            effects = [("stability", -10), ("industrialOutput", -8)]
             triggerStat = "unemploymentRate"
         case .blackMarket:
             // Underground economy - lost tax revenue

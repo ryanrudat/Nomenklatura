@@ -6,9 +6,9 @@
 //  table: the "Cascade" and "Year 99 and the Square" groups, prefix
 //  `society`). Kept in an extension so the seven society lanes never edit
 //  BalanceConfig.swift at the same time. The segment elasticities this lane
-//  borrows (θ₀, fear decay, memory floors, the fear floor's coefficients)
-//  belong to the Dynamics lane's groups and are read through private
-//  constants in SocietyService+Cascade.swift until the lanes merge.
+//  reads (θ₀, fear decay, the memory floors, the fear floor's coefficients,
+//  injustice decay, the region-repression θ weight) belong to the Dynamics
+//  lane's groups and are read from that lane's BalanceConfig statics.
 //
 
 import Foundation
@@ -44,10 +44,11 @@ extension BalanceConfig {
     /// A suppressed incident sparks its own region at this × m.
     static var societyCascadeSuppressedSpark: Double = 0.3
     /// Surprise σ = clamp(pool/(pool − gapBelief), 1, max)^exponent; the belief
-    /// closes 1/drift of its gap to the true gap each turn.
+    /// closes 1/drift of its gap to the true gap each turn (§2.10's
+    /// `societySurpriseMax / Exponent / BeliefDrift`).
     static var societySurpriseMax: Double = 2.5
     static var societySurpriseExponent: Double = 1.5
-    static var societyBeliefDrift: Double = 4
+    static var societySurpriseBeliefDrift: Double = 4
     /// θ = θ₀ + fear·w − org·w − injustice·w − cascadeTerm/divisor + shifts, clamped.
     static var societyThresholdFearWeight: Double = 0.35
     static var societyThresholdOrgWeight: Double = 0.25
@@ -63,17 +64,15 @@ extension BalanceConfig {
     /// The outlook repeats the calculation after this many turns of unrenewed fear.
     static var societyOutlookTurns: Int = 8
     /// National participation, in %, at which stirring, spreading, mass and
-    /// uprising begin; the stability drain a turn of each of those four.
+    /// uprising begin; the stability drain a turn of each of those four
+    /// (applied once, inside the Ledgers lane's Δstability, through
+    /// `SocietyService.stageDrain(_:)`).
     static var societyStageThresholds: [Double] = [0.5, 2, 5, 10]
     static var societyStageDrains: [Double] = [0, 1, 2, 4]
     /// The capital's mobilization, in %, that is an uprising on its own.
     static var societyUprisingCapitalPct: Double = 15
     /// Consecutive uprising turns before the regime falls in the streets.
     static var societyTurnsToCollapse: Int = 3
-    /// The risk estimate counts a survey that reported this many steps ago or
-    /// less (the survey is drawn after the cascade, so the one the regime
-    /// holds this turn is last step's).
-    static var societyCascadeSurveyValidTurns: Int = 1
 
     // MARK: - Society: Year 99 and the Square (§2.7)
 
@@ -121,8 +120,9 @@ extension BalanceConfig {
     static var societySquareForceElite: Int = 5
     static var societySquareForceReliance: Double = 15
     /// §10.5.9: the garrison's own reliance (reliance_G) on a Force success;
-    /// the design's `milGarrisonSquareReliance`, declared here so the two
-    /// lanes never declare one name twice (LANE-NOTES).
+    /// the design's `milGarrisonSquareReliance` (§10.5.11's mil group, which
+    /// no lane declares yet). Declared here under the Square's family so the
+    /// Military-Political file can alias it, not redeclare it, when P2 lands.
     static var societySquareForceGarrisonReliance: Double = 15
     /// A refusal with eliteLoyalty at or above this (and an heir path) is a
     /// removal the heir inherits; below it the regime ends.
@@ -131,6 +131,9 @@ extension BalanceConfig {
     // Concede
     static var societySquareConcedeIntensity: Double = 15
     static var societySquareConcedeParticipation: Double = 0.5
+    /// The answer's whole eliteLoyalty cost (§2.7's four costs: −8). The
+    /// concession impulse's own −I/6 (§2.4) is part of it: the answer applies
+    /// 8 − 15/6 = 5.5 at once through the carry and the impulse the rest.
     static var societySquareConcedeElite: Int = 8
     static var societySquareConcedeRival: Int = 10
     static var societySquareConcedeTreasury: Int = 4

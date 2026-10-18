@@ -69,11 +69,21 @@ extension BalanceConfig {
     /// The competence an empty first secretaryship counts at (an average office).
     static var societyBenefitVacantCompetence: Double = 50
 
-    // Assembly law (`assembly_rights`, §2.9's row; §2.6's incident factor).
-    // Read by the owners of θ, organization, preemption, grievance and the
-    // incident draw; the levers bill the dispersal upkeep. "loosened" is any
-    // state but the default and strengthened (modifiedWeak takes its own row
-    // where it has one).
+    // The two §2 laws' rows (§2.9). Keys are "<state>.<effect>": `strengthened`,
+    // `default`, `modifiedWeak`, and `loosened` = modifiedStrong or abolished
+    // (an abolished law reads `abolished.*` first). modifiedWeak reads only
+    // its own keys. Read through `SocietyService.lawEffect` /
+    // `assemblyLawEffect` / `religiousLawEffect`; a missing key is the
+    // reader's neutral value (0 for a term, 1 for a factor). Every stability
+    // and standing term ConsequenceEngine already schedules for a change
+    // (stability −3 when strengthened or abolished, standing −5 for the
+    // assembly law, stability −5 and −5 for the religious law) is its own
+    // and is not listed here, so no reader can apply it twice.
+
+    // Assembly law (`assembly_rights`; §2.6's incident factor). Read by the
+    // owners of θ, organization, preemption, grievance, IQ* and the incident
+    // draw; the levers bill the dispersal upkeep and apply the police
+    // overtime and the elite's loosening cost (`tickLevers`).
     static var societyAssemblyLawEffects: [String: Double] = [
         "strengthened.dispersalUpkeep": 0.5,
         "strengthened.dispersalPerIncident": 0.2,
@@ -84,19 +94,21 @@ extension BalanceConfig {
         "strengthened.grievanceUrbanYouthWorkers": 3,
         "strengthened.iq": -2,
         "strengthened.internalAffairsCorruptionEvery": 8,
+        "modifiedWeak.incidentFactor": 1.1,   // §2.6: 1.1 whenever loosened
         "modifiedWeak.theta": -3,
         "modifiedWeak.grievanceWorkersRetirees": -2,
         "modifiedWeak.preemptability": -0.05,
         "modifiedWeak.iq": 2,
         "loosened.incidentFactor": 1.1,
-        "loosened.theta": -8,          // modifiedStrong or abolished
+        "loosened.theta": -8,
         "loosened.iq": 5,
         "loosened.grievanceAll": -4,
-        "loosened.eliteLoyalty": -5,
-        "abolished.stability": -3,
+        "loosened.eliteLoyalty": -5,          // once, on entering modifiedStrong or abolished
     ]
 
-    // Religious-practice law (`religious_tolerance`, §2.9's row)
+    // Religious-practice law (`religious_tolerance`). The levers bill the
+    // enforcement and apply the register, standing abroad, reliance and the
+    // judgment entry (`tickLevers`); the other owners read the rest.
     static var societyReligiousLawEffects: [String: Double] = [
         "strengthened.enforcementUpkeep": 1.0,
         "strengthened.peripheryLawTerm": 8,
@@ -108,21 +120,25 @@ extension BalanceConfig {
         "loosened.faithOrgGrowth": 1.1,
         "strengthened.standingOnce": -4,
         "strengthened.standingPerTurn": -0.1,
-        "strengthened.diasporaMobilization": 2,
+        "strengthened.diasporaMobilization": 2,   // P5 (§6, TechFirmService)
         "strengthened.peripheryAssessmentBias": 4,
         "strengthened.peripheryPortalSigma": 1.5,
         "strengthened.reliancePerTurn": 1,
     ]
 
-    // Reassess Year 99 (once; §2.9's row)
+    // Reassess Year 99 (once; §2.9's row). Stance is derived, so the row's
+    // "stance −30" (the Predecessor) and "stance −20" (the man who sealed the
+    // square) are disposition deltas at §4.11's rate, disposition −2 ≈ stance
+    // −1 (`stanceScore` adds (disposition − 50)/2). The faction's −10 is
+    // stated as disposition.
     static var societyReassessmentEffects: [String: Double] = [
         "compensationPerTurn": 2,
         "compensationTurns": 4,
         "iq": 5,
         "surveyFearHalvedTurns": 8,
-        "predecessorDisposition": -30,
+        "predecessorDisposition": -60,
         "predecessorFactionDisposition": -10,
-        "deputyDisposition": -20,
+        "deputyDisposition": -40,
         "eliteLoyalty": -10,
         "injustice": -10,
         "real": 3,
@@ -137,6 +153,9 @@ extension BalanceConfig {
 
     // MARK: - Society: the Portal (ruling R2)
 
+    /// The opening responsiveness and protest learning (§2.12). `SocietyState`
+    /// carries the same values as its defaults; the bootstrap should seed
+    /// from these names (integration request).
     static var societyPortalStart: Int = 1
     /// The share of petitions answered at responsiveness 0…3.
     static var societyPortalAnswerRates: [Double] = [0.10, 0.30, 0.45, 0.60]
@@ -157,6 +176,9 @@ extension BalanceConfig {
     /// Periphery injustice when the order is revoked after it stood.
     static var societyEqualHearingRevokeInjustice: Double = 2
 
+    /// protestLearning: PL ← clamp(PL·(1 − decay) + perConcession × the
+    /// concessions applied this step + `societyPortalLearning`·max(0, r − 1)),
+    /// applied by the dynamics lane in step 1 (its one implementation).
     static var societyProtestLearningStart: Double = 5
     static var societyProtestLearningDecay: Double = 0.05
     static var societyProtestLearningPerConcession: Double = 3

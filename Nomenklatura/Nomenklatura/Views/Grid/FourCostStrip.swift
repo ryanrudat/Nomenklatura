@@ -12,16 +12,8 @@
 
 import SwiftUI
 
-/// How heavy each of the four costs is, 0 (none) to 3 (heavy), for the
-/// strip's meters. Presentation only: the owner's sentences are the price.
-struct FourCostLevels: Equatable {
-    var fiscal: Int
-    var informational: Int
-    var agent: Int
-    var backlash: Int
-
-    static let maxLevel = 3
-}
+// `FourCostLevels`, the meters' 0–3 weights, lives in
+// Services/GridOrderService.swift beside the tables that fill it.
 
 struct FourCostStrip: View {
     let costs: FourCosts

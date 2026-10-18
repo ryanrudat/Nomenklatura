@@ -24,21 +24,32 @@
 //  `apply` refuses exactly when it returns a reason.
 //
 //  Doors. Lever effects on segments go through §2's doors: `enqueue` for
-//  the welfare cut, the reassessment's IQ (`informationShock`), and from the
-//  per-step `tickLevers` the benefit's watch list (`restriction`) and cliff
-//  (`grievanceShock`); `setTimedTerm` for the benefit's relief, seepage,
-//  bought answers and IQ cost (ruling R15); `thresholdShifts` for θ. The
-//  dynamics lane applies them. Three one-off changes have no impulse kind
-//  that carries them alone (the reassessment's injustice −10 and real +3,
-//  the revoked order's periphery injustice +2); they are written to the
-//  segment stocks here, inside §2, clamped, and LANE-NOTES asks for a kind.
+//  the welfare cut and the reassessment's IQ (`informationShock`, which the
+//  dynamics lane alone lands on the stock); `setTimedTerm` for the
+//  benefit's relief, seepage, bought answers and IQ cost (ruling R15);
+//  `thresholdShifts` for θ. The dynamics lane applies them. Two
+//  owner-internal exceptions, both inside §2:
+//  - Three one-off changes have no impulse kind that carries them alone
+//    (the reassessment's injustice −10 and real +3, the revoked order's
+//    periphery injustice +2). They are written to the segment stocks
+//    between steps, clamped, falsification held; no step runs before the
+//    next one reads them, so they land exactly as a one-off impulse would.
+//  - `tickLevers` runs inside the step, before the queue is landed, so it
+//    appends its impulses (the watch list, the cliff, the religious
+//    register) to the working copy's queue and writes the benefits' terms
+//    to the working copy's `timedTerms`: through `enqueue` they would wait
+//    a step (the active-copy rule, §8.2.3).
 //
-//  The assembly and religious laws' effects are read by the other lanes
-//  from `game.laws` (and `societyAssemblyLawEffects` /
-//  `societyReligiousLawEffects`); this file bills their upkeep only.
+//  The assembly and religious laws (§2.9's rows) are read by their owners
+//  through `assemblyLawEffect` / `religiousLawEffect`, one resolver over
+//  `societyAssemblyLawEffects` / `societyReligiousLawEffects` for every
+//  state. This file bills their upkeep, and `tickLevers` applies the rows'
+//  own one-offs and per-turn costs that no other step owns (the register,
+//  standing abroad, reliance, the padded police overtime, the elite's
+//  loosening cost, the judgment entry).
 //
 //  RNG: one `game.rng` draw per commissioned survey (the leak), threaded in
-//  the house pattern. Nothing else here draws.
+//  the house pattern, at commission. Nothing else here draws.
 //
 
 import Foundation
@@ -46,13 +57,22 @@ import Foundation
 // MARK: - Lever ledger
 
 /// Lever bookkeeping `SocietyState` has no field for: the turn Year 99 was
-/// reassessed (compensation, the survey's halved fear term), and the Portal
-/// and equal-hearing settings in force before this turn's change, so their
-/// upkeep is billed a turn late like every other order (§8.2.3). Kept under
-/// its own `game.variables` key behind `leverLedger(in:)` /
-/// `saveLeverLedger`, so moving it onto `SocietyState` is a local change.
+/// reassessed (compensation, the survey's halved fear term), the turns an
+/// assessment was requested, the Portal and equal-hearing settings in force
+/// before this turn's change, and the two laws' states in force during the
+/// last step, so their upkeep is billed a turn late like every other order
+/// (§8.2.3) and their one-offs fire once. Kept under its own
+/// `game.variables` key behind `leverLedger(in:)` / `saveLeverLedger`, so
+/// moving it onto `SocietyState` is a local change. Every field is optional
+/// so a ledger saved before a field existed still decodes.
+///
+/// The Instruments lane reads `year99ReassessedTurn` and
+/// `assessmentRequestTurns` by these names (its decoding view); the
+/// contract is `assessmentRequested(turn:game:)` / `surveyFearTermHalved`.
 struct SocietyLeverLedger: Codable, Equatable {
     var year99ReassessedTurn: Int? = nil
+    /// Turns an assessment on request was signed (the last 12 turns).
+    var assessmentRequestTurns: [Int]? = nil
     var portalChangedTurn: Int? = nil
     var portalBefore: Int? = nil
     var equalHearingChangedTurn: Int? = nil
@@ -60,6 +80,10 @@ struct SocietyLeverLedger: Codable, Equatable {
     /// The turn the standing order was issued; a revocation on a later turn
     /// is read as a verdict on the March.
     var equalHearingIssuedTurn: Int? = nil
+    /// The two §2 laws' states (law id → `LawState` raw value) as
+    /// `tickLevers` found them in the step of `lawsInForceTurn`.
+    var lawsInForce: [String: String]? = nil
+    var lawsInForceTurn: Int? = nil
 }
 
 extension SocietyService {
@@ -72,18 +96,26 @@ extension SocietyService {
     static let welfareLeverIdPrefix = "welfare_"
     static func welfareLeverId(_ level: Int) -> String { "\(welfareLeverIdPrefix)\(level)" }
 
-    /// The Instruments lane's request and leak keys (its contract, 667116a):
-    /// the step draws an assessment when the request key holds this turn,
-    /// and §7's leak document reads the leak key. Named apart from that
-    /// lane's `assessmentRequestKey` / `surveyLeakKey` so both files compile.
-    static let leverAssessmentRequestKey = "society_assessment_request_turn"
+    /// The turn a commissioned survey leaked; §7's leak document reads it
+    /// (`surveyLeaked(turn:game:)`).
     static let leverSurveyLeakKey = "society_survey_leak_turn"
 
-    /// Impulse and term sources this lane sends.
+    /// Impulse and term sources this lane sends. The watch list's source
+    /// names a benefit, so the dynamics lane books it on `benefitWatch`; the
+    /// register's does not, so it lands on `lawList`.
     static let welfareCutSource = "welfare_cut"
     static let benefitWatchSource = "benefit_watch"
     static let benefitCliffSource = "benefit_cliff"
+    static let religiousRegisterSource = "religious_register"
     static func benefitTermSource(_ segment: SegmentId) -> String { "benefit_\(segment.rawValue)" }
+
+    /// The two laws §2.9 owns.
+    static let assemblyLawId = "assembly_rights"
+    static let religiousLawId = "religious_tolerance"
+    /// The man who sealed the square in Year 99 (§1.4's cast, today's Deputy
+    /// General Secretary). The reassessment's −20 stance follows him, not
+    /// whoever holds the post when the vote carries.
+    static let year99SquareTemplateId = "ozols"
 
     func leverLedger(in game: Game) -> SocietyLeverLedger {
         guard let raw = game.variables[Self.leverLedgerKey],
@@ -276,8 +308,11 @@ extension SocietyService {
     /// The benefit's effects as one timed target term (ruling R15), live from
     /// the signing step through `untilTurn`: the relief, scaled by delivery;
     /// the recipients' bought answers; the seepage into every other segment
-    /// already at the grievance floor, judged at signing; the IQ cost. Each
-    /// per-turn flow of §2.9 becomes a level through its drift divisor.
+    /// at or above the grievance floor; the IQ cost. Each per-turn flow of
+    /// §2.9 becomes a level through its drift divisor. Built at signing and
+    /// rebuilt from the working copy at the start of every step it runs
+    /// (`tickLevers`), so seepage and delivery follow §2.9's per-turn rule:
+    /// a segment that crosses 55 starts paying, one that falls below stops.
     func benefitTerm(for segment: SegmentId, state: SocietyState, untilTurn: Int, game: Game) -> SocietyTimedTerm {
         let grievanceDivisor = BalanceConfig.societyGrievanceDriftDivisor
         var segments: [String: SocietyTermDelta] = [:]
@@ -343,21 +378,21 @@ extension SocietyService {
     /// national real support is below 45 it also costs eliteLoyalty −3,
     /// rivalThreat +4 and credibility −2: the rival quotes your numbers.
     ///
-    /// MERGE: the Instruments lane (667116a) rolls the same leak in
-    /// `drawReadings` after the survey is drawn. Keep exactly one roll; the
-    /// levers brief puts it here, at commission.
+    /// This is the only leak roll (the Instruments lane draws the reading,
+    /// not the leak). The chance is in percent as a Double, so network 55
+    /// gives 14.5%, not 14%; one draw, whatever the outcome.
     private func rollSurveyLeak(_ state: SocietyState, turn: Int, game: Game) {
-        var chance = BalanceConfig.societySurveyLeakBase
-            + (100 - leverClamp(game.network, 0, 100)) / max(1, BalanceConfig.societySurveyLeakNetworkDivisor)
+        var chance = Double(BalanceConfig.societySurveyLeakBase)
+            + Double(100 - leverClamp(game.network, 0, 100)) / Double(max(1, BalanceConfig.societySurveyLeakNetworkDivisor))
         let service = NomenklaturaService.shared
         if let rector = service.holder(of: "party_school", in: game), let board = service.board(in: game),
            service.stanceScore(of: rector, board: board, game: game) < BalanceConfig.societySurveyLeakStanceThreshold {
-            chance += BalanceConfig.societySurveyLeakStanceBonus
+            chance += Double(BalanceConfig.societySurveyLeakStanceBonus)
         }
         var rng = game.rng
-        let roll = Int.random(in: 1...100, using: &rng)
+        let roll = Double.random(in: 0..<100, using: &rng)
         game.rng = rng
-        guard roll <= chance else { return }
+        guard roll < chance else { return }
 
         game.variables[Self.leverSurveyLeakKey] = String(turn)
         guard nationalReal(state) < BalanceConfig.societySurveyLeakRealThreshold else {
@@ -379,18 +414,26 @@ extension SocietyService {
 
     // MARK: A Data Administration assessment on request
 
-    /// The Director's reliance (§3.5) and the request key the Instruments
-    /// lane reads: the step draws an assessment this turn besides the free
-    /// one every four turns, then clears the key.
+    /// The Director's reliance (§3.5) and the request the Instruments lane
+    /// reads: this turn's step draws an assessment besides the free one
+    /// every four turns. The turn goes into the ledger's
+    /// `assessmentRequestTurns` (the last 12 turns kept).
     private func applyAssessment(game: Game) {
-        game.variables[Self.leverAssessmentRequestKey] = String(game.turnNumber)
+        let turn = game.turnNumber
+        var ledger = leverLedger(in: game)
+        var turns = ledger.assessmentRequestTurns ?? []
+        if !turns.contains(turn) { turns.append(turn) }
+        turns.removeAll { $0 < turn - SocietyState.keptTurns }
+        ledger.assessmentRequestTurns = turns
+        saveLeverLedger(ledger, in: game)
         ControlHooks.addReliance(postId: "first_deputy_protection",
                                  amount: BalanceConfig.societyAssessmentReliance, game: game)
     }
 
-    /// Whether an assessment is requested for `turn`.
+    /// Whether an assessment was requested for `turn`: the one contract the
+    /// Instruments lane's draw and this lane's lock read.
     func assessmentRequested(turn: Int, game: Game) -> Bool {
-        game.variables[Self.leverAssessmentRequestKey] == String(turn)
+        leverLedger(in: game).assessmentRequestTurns?.contains(turn) ?? false
     }
 
     // MARK: Portal responsiveness r 0–3 (ruling R2)
@@ -439,17 +482,6 @@ extension SocietyService {
         let table = BalanceConfig.societyPortalUpkeep
         guard !table.isEmpty else { return 0 }
         return table[leverClamp(responsiveness, 0, table.count - 1)]
-    }
-
-    /// `protestLearning` after one step (§2.9): PL·(1 − 0.05) + 3 per
-    /// `concession` impulse applied this step + 0.5·max(0, r − 1), clamped
-    /// 0–100. The dynamics lane applies it in step 1; held at r = 3 with no
-    /// concessions it settles at 1/0.05 = 20.
-    func nextProtestLearning(_ current: Double, concessionsApplied: Int, responsiveness: Int) -> Double {
-        let next = current * (1 - BalanceConfig.societyProtestLearningDecay)
-            + BalanceConfig.societyProtestLearningPerConcession * Double(max(0, concessionsApplied))
-            + BalanceConfig.societyPortalLearning * Double(max(0, responsiveness - 1))
-        return leverClamp(next, 0, 100)
     }
 
     /// The share of a segment's wronged who complain through the Portal
@@ -557,7 +589,12 @@ extension SocietyService {
     /// anniversary lowering thresholds); injustice −10 and real +3 for the
     /// three segments the Spring marked, written to the stocks with
     /// falsification held (see the header); θ −5 for 6 turns; IQ +5 through
-    /// `informationShock`; the Predecessor's camp pays in disposition.
+    /// `informationShock`; the Predecessor's camp pays. Stance is derived,
+    /// so §2.9's "stance −30" and "stance −20" are disposition deltas at
+    /// §4.11's rate (disposition −2 ≈ stance −1, `stanceScore`'s
+    /// (disposition − 50)/2): −60 for the Predecessor, −40 for the man who
+    /// sealed the square, wherever he now sits. The faction's −10 is stated
+    /// as disposition already.
     private func applyYear99Reassessment(game: Game) {
         let turn = game.turnNumber
         var state = self.state(in: game)
@@ -590,10 +627,13 @@ extension SocietyService {
                 game: game)
 
         // The Predecessor, his faction, and the Deputy General Secretary who
-        // cleared the square; each change is independent of order.
+        // cleared the square (found by who he is, not by the post: a
+        // reshuffled deputy_gs is not the man the verdict names). Lookups
+        // by template id, never a tie-break; each change is independent of
+        // order.
         let predecessor = game.characters.first { $0.templateId == NomenklaturaCatalog.predecessorTemplateId }
         if let predecessor {
-            predecessor.disposition = leverClamp(predecessor.disposition + Int(reassessmentEffect("predecessorDisposition", -30)), -100, 100)
+            predecessor.disposition = leverClamp(predecessor.disposition + Int(reassessmentEffect("predecessorDisposition", -60)), -100, 100)
             if let factionId = predecessor.factionId {
                 let loss = Int(reassessmentEffect("predecessorFactionDisposition", -10))
                 for member in game.characters
@@ -602,9 +642,9 @@ extension SocietyService {
                 }
             }
         }
-        if let deputy = NomenklaturaService.shared.holder(of: NomenklaturaService.heirPostId, in: game),
-           deputy.id != predecessor?.id {
-            deputy.disposition = leverClamp(deputy.disposition + Int(reassessmentEffect("deputyDisposition", -20)), -100, 100)
+        if let squareGeneral = game.characters.first(where: { $0.templateId == Self.year99SquareTemplateId }),
+           squareGeneral.id != predecessor?.id {
+            squareGeneral.disposition = leverClamp(squareGeneral.disposition + Int(reassessmentEffect("deputyDisposition", -40)), -100, 100)
         }
         game.applyStat("eliteLoyalty", change: Int(reassessmentEffect("eliteLoyalty", -10)))
         logLeverEvent("The Standing Committee reassessed the verdict on Year 99. The Red Pass Spring's dead are named; the Predecessor's camp is not.",
@@ -648,13 +688,18 @@ extension SocietyService {
 
     // MARK: - Per-step bookkeeping
 
-    /// The levers' own turn: the welfare clock and its re-centering; for each
-    /// running benefit the watch list (+0.3, a `restriction` impulse with
-    /// source `benefit_watch`); for each benefit that ended the cliff (a
-    /// `grievanceShock` +3 on the recipients) and its retirement. Impulses go
-    /// onto the working copy's queue, so they land in this step. Call once a
-    /// step, in step 1 before `applyPendingImpulsesAndTerms`; processTurn
-    /// (the core's) does not call it yet (LANE-NOTES).
+    /// The levers' own turn, in this fixed order: the welfare clock and its
+    /// re-centering; the two laws' rows (`tickLawEffects`); then, in signing
+    /// order, for each running benefit its term rebuilt from this step's
+    /// fields and the watch list (+0.3, a `restriction` impulse with source
+    /// `benefit_watch`), and for each benefit that ended the cliff (a
+    /// `grievanceShock` +3 on the recipients) and its retirement.
+    ///
+    /// Call once a step, in step 1 BEFORE `applyPendingImpulsesAndTerms`
+    /// (the core's processTurn; integration request): the impulses go onto
+    /// the working copy's queue and the terms into its `timedTerms`, so both
+    /// land in this step, and an ended benefit's term is already past its
+    /// `untilTurn` when the dynamics lane drops expired terms. No RNG.
     func tickLevers(_ state: inout SocietyState, game: Game) {
         let turn = game.turnNumber
 
@@ -666,10 +711,16 @@ extension SocietyService {
             recordDriver(&state, field: .grievance, segment: .retirees, text: text, game: game)
         }
 
+        tickLawEffects(&state, game: game)
+
         var running: [SocietyBenefit] = []
         for benefit in state.benefits {
             guard let segment = SegmentId(rawValue: benefit.segment) else { continue }
             if benefit.untilTurn >= turn {
+                // §2.9's seepage and delivery are per-turn rules: replace the
+                // term by its source (R15 refreshes, never stacks).
+                state.timedTerms[Self.benefitTermSource(segment)] =
+                    benefitTerm(for: segment, state: state, untilTurn: benefit.untilTurn, game: game)
                 state.pendingImpulses.append(.on(segment, kind: .restriction,
                                                  intensity: BalanceConfig.societyBenefitWatch,
                                                  visible: false, source: Self.benefitWatchSource))
@@ -683,6 +734,137 @@ extension SocietyService {
             }
         }
         state.benefits = running
+    }
+
+    // MARK: - The two laws (§2.9's rows)
+
+    /// One of §2.9's law effects for a law in `state`, from a table keyed
+    /// "<state>.<effect>": `strengthened`, `default`, `modifiedWeak`, and
+    /// `loosened` for modifiedStrong or abolished (an abolished law reads its
+    /// own `abolished.*` key first, then `loosened.*`). modifiedWeak reads
+    /// only its own keys. Nil when the row states nothing for that state, so
+    /// each reader supplies its neutral value (0 for a term, 1 for a factor).
+    static func lawEffect(_ table: [String: Double], _ effect: String, state: LawState) -> Double? {
+        let prefixes: [String]
+        switch state {
+        case .strengthened: prefixes = ["strengthened"]
+        case .defaultState: prefixes = ["default"]
+        case .modifiedWeak: prefixes = ["modifiedWeak"]
+        case .modifiedStrong: prefixes = ["modifiedStrong", "loosened"]
+        case .abolished: prefixes = ["abolished", "loosened"]
+        }
+        for prefix in prefixes {
+            if let value = table["\(prefix).\(effect)"] { return value }
+        }
+        return nil
+    }
+
+    /// The assembly law's effect at its current state (`societyAssemblyLawEffects`):
+    /// "theta", "orgGrowth", "preemptability", "incidentFactor", "iq", … for
+    /// the owners of θ, organization, preemption, the incident draw and IQ*.
+    func assemblyLawEffect(_ effect: String, game: Game) -> Double? {
+        Self.lawEffect(BalanceConfig.societyAssemblyLawEffects, effect,
+                       state: lawState(Self.assemblyLawId, game: game) ?? .defaultState)
+    }
+
+    /// The religious-practice law's effect at its current state (`societyReligiousLawEffects`).
+    func religiousLawEffect(_ effect: String, game: Game) -> Double? {
+        Self.lawEffect(BalanceConfig.societyReligiousLawEffects, effect,
+                       state: lawState(Self.religiousLawId, game: game) ?? .defaultState)
+    }
+
+    /// The parts of the two law rows no other step owns, applied in the step:
+    /// - religious law strengthened, once: the register (`lawList` +2 on the
+    ///   periphery, a `restriction` impulse), standing abroad −4 and the
+    ///   `periphery_faith_law` judgment entry; while strengthened, standing
+    ///   −0.1 a turn and reliance +1 a turn for the March's first secretary
+    ///   (`region_border`) and the State Protection chair (`state_protection`);
+    /// - assembly law strengthened: the Internal Affairs minister's
+    ///   corruption +1 every 8 turns (padded police overtime); moved to
+    ///   modifiedStrong or abolished: `eliteLoyalty` −5, once.
+    /// The laws' states are recorded in the ledger for the next bill and the
+    /// next step's change test. ConsequenceEngine keeps every stability and
+    /// standing term it already schedules (§2.5); nothing here repeats one.
+    /// P5: the strengthened religious law's diaspora mobilization +2 (§6)
+    /// waits for TechFirmService.
+    private func tickLawEffects(_ state: inout SocietyState, game: Game) {
+        let turn = game.turnNumber
+        var ledger = leverLedger(in: game)
+        let recorded = ledger.lawsInForce ?? [:]
+        var inForce: [String: String] = [:]
+
+        func states(_ lawId: String) -> (now: LawState, before: LawState)? {
+            guard let law = game.law(withId: lawId) else { return nil }
+            let now = law.lawCurrentState
+            inForce[lawId] = now.rawValue
+            if let raw = recorded[lawId], let before = LawState(rawValue: raw) { return (now, before) }
+            // No step recorded it: a change made this turn left the default.
+            return (now, law.turnEnacted == turn ? law.lawDefaultState : now)
+        }
+
+        let religious = BalanceConfig.societyReligiousLawEffects
+        if let law = states(Self.religiousLawId), law.now == .strengthened {
+            if law.before != .strengthened {
+                let register = Self.lawEffect(religious, "lawListOnce", state: .strengthened) ?? 0
+                if register > 0 {
+                    state.pendingImpulses.append(.on(.periphery, kind: .restriction, intensity: register,
+                                                     visible: false, source: Self.religiousRegisterSource))
+                }
+                let once = Self.lawEffect(religious, "standingOnce", state: .strengthened) ?? 0
+                if once != 0 {
+                    game.applyCarried(once, to: "internationalStanding", carry: &state.statCarry)
+                }
+                if !JudgmentLedger.has(kind: "periphery_faith_law", in: game) {
+                    JudgmentLedger.record(kind: "periphery_faith_law", game: game)
+                }
+                recordDriver(&state, field: .restricted, segment: .periphery,
+                             text: "the faith placed under the law; believers entered on a register", game: game)
+            }
+            let perTurn = Self.lawEffect(religious, "standingPerTurn", state: .strengthened) ?? 0
+            if perTurn != 0 {
+                game.applyCarried(perTurn, to: "internationalStanding", carry: &state.statCarry)
+            }
+            let reliance = Self.lawEffect(religious, "reliancePerTurn", state: .strengthened) ?? 0
+            if reliance != 0 {
+                ControlHooks.addReliance(postId: "region_border", amount: reliance, game: game)
+                ControlHooks.addReliance(postId: "state_protection", amount: reliance, game: game)
+            }
+        }
+
+        let assembly = BalanceConfig.societyAssemblyLawEffects
+        if let law = states(Self.assemblyLawId) {
+            if law.now == .strengthened,
+               let every = Self.lawEffect(assembly, "internalAffairsCorruptionEvery", state: .strengthened), every >= 1,
+               let enacted = game.law(withId: Self.assemblyLawId)?.turnEnacted {
+                let since = turn - enacted
+                if since > 0, since % Int(every) == 0,
+                   let minister = NomenklaturaService.shared.holder(of: "internal_affairs", in: game) {
+                    minister.personalityCorrupt = leverClamp(minister.personalityCorrupt + 1, 0, 100)
+                }
+            }
+            // Entering the loosened class costs the elite once; modifiedStrong
+            // → abolished is the same loosening carried further.
+            let loosened: Set<LawState> = [.modifiedStrong, .abolished]
+            if loosened.contains(law.now), !loosened.contains(law.before),
+               let elite = Self.lawEffect(assembly, "eliteLoyalty", state: law.now), elite != 0 {
+                game.applyCarried(elite, to: "eliteLoyalty", carry: &state.statCarry)
+            }
+        }
+
+        ledger.lawsInForce = inForce
+        ledger.lawsInForceTurn = turn
+        saveLeverLedger(ledger, in: game)
+    }
+
+    /// The state a law was in during `lastTurn`'s step, for the bill: the
+    /// state `tickLevers` recorded then, else the current one (a law changed
+    /// this turn with no record is taken to have left its default).
+    private func billedLawState(_ lawId: String, ledger: SocietyLeverLedger, lastTurn: Int, game: Game) -> LawState? {
+        if ledger.lawsInForceTurn == lastTurn, let raw = ledger.lawsInForce?[lawId] {
+            return LawState(rawValue: raw)
+        }
+        guard let law = game.law(withId: lawId) else { return nil }
+        return law.turnEnacted == game.turnNumber ? law.lawDefaultState : law.lawCurrentState
     }
 
     // MARK: - The Society share of Stability Maintenance (§2.10, 8.2.6)
@@ -699,9 +881,10 @@ extension SocietyService {
     /// assembly dispersal, 0.5 plus 0.2 per visible protest or riot last
     /// turn; the Year 99 compensation, 2 a turn for the 4 turns after the
     /// vote; the Common Cause stipends (§10.3.2), 0.3 a council, ×1.5 under a
-    /// corrupt channel holder. The two laws bill at their current state
-    /// (a law keeps no record of its previous one), which is the state in
-    /// force during this turn's step.
+    /// corrupt channel holder. The two laws bill at the state `tickLevers`
+    /// recorded in last turn's step (`billedLawState`). Welfare is not here:
+    /// it stays in `calculateSocialPrograms`, at the current level
+    /// (`welfareCostMultiplier`).
     func upkeepBreakdown(game: Game) -> [(label: String, amount: Double)] {
         let turn = game.turnNumber
         let last = turn - 1
@@ -731,13 +914,14 @@ extension SocietyService {
                 BalanceConfig.societyBenefitCostPerShare * Double(segment.openingShare))
         }
 
-        if lawState("religious_tolerance", game: game) == .strengthened {
-            add("Religious enforcement", BalanceConfig.societyReligiousLawEffects["strengthened.enforcementUpkeep"] ?? 1.0)
+        if let religious = billedLawState(Self.religiousLawId, ledger: ledger, lastTurn: last, game: game),
+           let enforcement = Self.lawEffect(BalanceConfig.societyReligiousLawEffects, "enforcementUpkeep", state: religious) {
+            add("Religious enforcement", enforcement)
         }
 
-        if lawState("assembly_rights", game: game) == .strengthened {
-            let base = BalanceConfig.societyAssemblyLawEffects["strengthened.dispersalUpkeep"] ?? 0.5
-            let perIncident = BalanceConfig.societyAssemblyLawEffects["strengthened.dispersalPerIncident"] ?? 0.2
+        if let assembly = billedLawState(Self.assemblyLawId, ledger: ledger, lastTurn: last, game: game),
+           let base = Self.lawEffect(BalanceConfig.societyAssemblyLawEffects, "dispersalUpkeep", state: assembly) {
+            let perIncident = Self.lawEffect(BalanceConfig.societyAssemblyLawEffects, "dispersalPerIncident", state: assembly) ?? 0
             let dispersed = state.incidents.filter {
                 $0.turn == last && $0.outcome == .visible && ($0.type == .protest || $0.type == .riot)
             }.count

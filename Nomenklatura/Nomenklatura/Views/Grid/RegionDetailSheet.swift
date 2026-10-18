@@ -4,8 +4,8 @@
 //
 //  One region (design §7.1.6): status AS REPORTED, partyControl,
 //  popularLoyalty, autonomyDesire and secession progress; the first
-//  secretary with stance and BARON badge; coverage by layer from the
-//  opening inputs scaled by the zone's mix; known incidents; the segment
+//  secretary with stance and BARON badge; coverage from the society step's
+//  inputs scaled by the zone's mix; known incidents; the segment
 //  mix; and the two region interventions, offered only while the reported
 //  status is unrest or worse, once per region every
 //  gridRegionInterventionCooldownTurns, for 1 AP plus the service's own
@@ -155,8 +155,9 @@ struct RegionDetailSheet: View {
             }
 
             block("Coverage", chip: "Own · as reported") {
-                let coverage = GridRegions.reportedCoverage(regionId: regionId)
-                let reach = GridRegions.reportedGridReach(regionId: regionId)
+                let inputs = readings.inputs()
+                let coverage = GridRegions.reportedCoverage(regionId: regionId, inputs: inputs)
+                let reach = GridRegions.reportedGridReach(regionId: regionId, inputs: inputs)
                 EstimateBar(reported: coverage, showChips: false)
                 HStack {
                     Text("COVERAGE \(Int(coverage.rounded())) · GRID REACH \(Int(reach.rounded()))")
@@ -297,7 +298,8 @@ struct RegionDetailSheet: View {
                     .font(.system(size: 8, design: .monospaced))
                     .tint(theme.inkBlack)
                 }
-                FourCostStrip(costs: deployCosts(deployLevel), levels: deployLevels(deployLevel), compact: true)
+                FourCostStrip(costs: GridRegionInterventions.deployCosts(deployLevel),
+                              levels: GridRegionInterventions.deployLevels(deployLevel), compact: true)
                 confirmButton("SEND TROOPS · \(BalanceConfig.gridRegionInterventionAP) AP", enabled: available && region.status != .martial) {
                     guard service.deployTroops(regionId: regionId, level: deployLevel, game: game) else { return }
                     notice = "Troops sent: \(deployLevel.displayName). The first secretary's next report will read calmer."
@@ -312,8 +314,8 @@ struct RegionDetailSheet: View {
                     .font(.system(size: 9, weight: .heavy, design: .monospaced))
                     .tracking(0.5)
                     .foregroundColor(theme.inkBlack)
-                FourCostStrip(costs: martialLawCosts(region),
-                              levels: FourCostLevels(fiscal: 3, informational: 2, agent: 1, backlash: 3), compact: true)
+                FourCostStrip(costs: GridRegionInterventions.martialLawCosts(region),
+                              levels: GridRegionInterventions.martialLawLevels, compact: true)
                 if region.status == .martial {
                     Text("Already under martial law. It lifts by itself once secession stands at zero long enough.")
                         .font(.system(size: 8, design: .serif)).italic().foregroundColor(theme.inkLight)
@@ -327,47 +329,8 @@ struct RegionDetailSheet: View {
         }
     }
 
-    private func deployCosts(_ level: DeploymentLevel) -> FourCosts {
-        let fiscal: String
-        let backlash: String
-        switch level {
-        case .minimal:
-            fiscal = "Treasury −5."
-            backlash = "Popular loyalty −3 here; injustice from a visible-repression impulse of intensity 6."
-        case .moderate:
-            fiscal = "Treasury −15."
-            backlash = "Popular loyalty −8 here; world tension +5; intensity 8."
-        case .overwhelming:
-            fiscal = "Treasury −30; reputation −10."
-            backlash = "Popular loyalty −20 here; world tension +15; intensity 12."
-        }
-        return FourCosts(
-            fiscal: fiscal,
-            informational: "The region's segments falsify more, so the Engine reads calm.",
-            agent: "The first secretary's reported status improves under occupation, which the cadre review rewards.",
-            backlash: backlash,
-            overused: "Injustice outlasts the fear."
-        )
-    }
-
-    private func deployLevels(_ level: DeploymentLevel) -> FourCostLevels {
-        switch level {
-        case .minimal: return FourCostLevels(fiscal: 1, informational: 1, agent: 1, backlash: 1)
-        case .moderate: return FourCostLevels(fiscal: 2, informational: 1, agent: 1, backlash: 2)
-        case .overwhelming: return FourCostLevels(fiscal: 3, informational: 2, agent: 1, backlash: 3)
-        }
-    }
-
-    private func martialLawCosts(_ region: Region) -> FourCosts {
-        let costs = RegionSecessionService.shared.martialLawNationalCosts(for: region)
-        return FourCosts(
-            fiscal: "Treasury \(costs["treasury"] ?? -20).",
-            informational: "Grid zone coverage halves while the movement order lasts.",
-            agent: "The warden pads his returns +2 a turn.",
-            backlash: "Stability \(costs["stability"] ?? -5), world tension +\(costs["worldTension"] ?? 10), international standing \(costs["internationalStanding"] ?? -15); a standing impulse of intensity 12 a turn.",
-            overused: "It lifts by itself once secession reaches zero for long enough; the grievance stays."
-        )
-    }
+    // The two interventions' four costs live in GridRegionInterventions
+    // (Services/GridOrderService.swift), shared with the lever list.
 
     // MARK: Pieces
 

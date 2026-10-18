@@ -8,11 +8,13 @@
 //  constituencies. Names follow §2.10's "Regions" group where it lists them.
 //  Kept out of BalanceConfig.swift so the P1 lanes land without conflicts.
 //
-//  The stability formula's constants (`societyRoutineUnrest`,
-//  `societyQuietRecoveryMax`, `societyIncidentStabilityCap`, the incident
-//  impacts) are §2.10's "Incidents" group and the stage drains
-//  (`societyStageDrains`) its "Cascade" group: those lanes declare them, so
-//  the ledger reads private copies until the merge (LANE-NOTES.md).
+//  Read from their owners, not declared here: §2.6's stability constants
+//  (`societyRoutineUnrest`, `societyQuietRecoveryMax`,
+//  `societyIncidentStabilityCap`, `societySuppressedStabilityWeight`) and
+//  the visible-incident impacts (the `stabilityImpact` column of
+//  `societyIncidentTypes`), all in §2.10's "Incidents" group and declared
+//  once in BalanceConfig+SocietyIncidents.swift; the stage drains (the
+//  Cascade lane's `societyStageDrains`, through `SocietyService.stageDrain(_:)`).
 //
 
 import Foundation

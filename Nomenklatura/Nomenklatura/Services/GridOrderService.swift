@@ -12,9 +12,20 @@
 //  `sign` is the one place a Grid order's directive points are spent. It
 //  takes the Grid's earmarked points (game.intVariable("grid_directive_points"),
 //  +1 at the start of each directive phase to a cap of 2) first, then the
-//  general pool, calls the owner's executor and refunds the points when the
-//  executor refuses. The owner charges its own treasury and checks its own
-//  cooldowns inside the executor; `GridOrder.treasury` is the displayed price.
+//  general pool, calls the owner's executor and refunds exactly what it took
+//  when the executor refuses. Only an order still drafted this turn can be
+//  signed. The owner charges its own treasury and checks its own cooldowns
+//  inside the executor; `GridOrder.treasury` is the displayed price, and the
+//  owner's lock reason (`SocietyService.leverRefusal`) is what the sheets and
+//  the GRID ORDERS block show before anyone signs.
+//
+//  Views call the lock checks from `body`, so none of them seeds
+//  `society_state`: with no saved state they report nothing to refuse, and
+//  `sign` asks the owner again.
+//
+//  `availableLevers(game:)` is §7.1.7's lever contract as `GridLever`
+//  values (society orders, region interventions, the Year 99 reassessment)
+//  for the harness's `nextGridLever`; `perform(_:game:)` plays one.
 //
 //  P1 owners: "society" → SocietyService.apply(_:game:). Later phases add
 //  their owners to `execute(_:game:)` (srv → SurveillanceService.execute,
@@ -91,16 +102,32 @@ final class GridOrderService {
         return list
     }
 
+    /// Why nothing can be drafted now; nil when drafting is open. Orders are
+    /// signed in the directive phase and lapse at turn end, so a draft made
+    /// once the personal-action phase has begun could never be signed.
+    func draftLockReason(game: Game) -> String? {
+        guard game.phase == GamePhase.personalAction.rawValue else { return nil }
+        return "The directive phase has passed this turn. An order drafted now would lapse unsigned."
+    }
+
     /// Draft an order; one with the same id (the same owner and lever slot
     /// this turn: one welfare level, one Portal level, one equal-hearing
     /// order, one survey, one assessment, one benefit per segment) replaces
-    /// the earlier draft instead of stacking beside it.
+    /// the earlier draft instead of stacking beside it. Nil, drafting
+    /// nothing, when `draftLockReason` gives a reason.
     @discardableResult
-    func draft(_ order: GridOrder, game: Game) -> GridOrder {
+    func draft(_ order: GridOrder, game: Game) -> GridOrder? {
+        guard draftLockReason(game: game) == nil else { return nil }
         var list = drafts(in: game).filter { $0.id != order.id }
         list.append(order)
         save(list, game: game)
         return order
+    }
+
+    /// The draft an order would replace: the same slot this turn holding a
+    /// different move (welfare 3 drafted over welfare 1).
+    func replacedDraft(by order: GridOrder, game: Game) -> GridOrder? {
+        drafts(in: game).first { $0.id == order.id && $0.payload != order.payload }
     }
 
     /// Draft a society move at the Grid's displayed price (§2.9).
@@ -140,44 +167,82 @@ final class GridOrderService {
         )
     }
 
+    // MARK: Lock reasons (§7.1.7 "The lever contract")
+
+    /// Whether the society model has a saved state. Every lock check a view
+    /// makes goes through this first, so a render never seeds the state.
+    static func hasSocietyState(_ game: Game) -> Bool {
+        SocietyService.shared.peekState(in: game) != nil
+    }
+
+    /// The owner's reason a society move cannot be signed now
+    /// (`SocietyService.leverRefusal`: a survey in the field or short of
+    /// treasury, a third benefit, a setting already in force, a vote already
+    /// pending), or nil. A game with no society state yet reports nothing;
+    /// `sign` asks the owner again.
+    func lockReason(for move: SocietyMove, game: Game) -> String? {
+        guard Self.hasSocietyState(game) else { return nil }
+        return SocietyService.shared.leverRefusal(move, game: game)
+    }
+
+    /// The owner's lock reason for a drafted order.
+    func lockReason(for order: GridOrder, game: Game) -> String? {
+        switch order.owner {
+        case Self.societyOwner:
+            guard let move = order.societyMove else { return "This order can no longer be read." }
+            return lockReason(for: move, game: game)
+        default:
+            return "No office executes this order yet."
+        }
+    }
+
     // MARK: Signing
 
-    /// Sign an order: spend its directive points (Grid points first, then
-    /// the general pool), run the owner's executor, and refund the points
-    /// when it refuses. Returns whether the order took effect. A signed
-    /// order leaves the queue; a refused one stays drafted.
+    /// Sign a drafted order: spend its directive points (Grid points first,
+    /// then the general pool), run the owner's executor, and refund what was
+    /// spent when it refuses. Returns whether the order took effect. A signed
+    /// order leaves the queue; a refused one stays drafted. Only the order as
+    /// it is drafted this turn can be signed: a second tap, or a caller
+    /// holding a copy that was since replaced or signed, spends nothing.
     @discardableResult
     func sign(_ order: GridOrder, game: Game) -> Bool {
-        let gridBefore = gridPoints(in: game)
-        let generalBefore = game.directivePoints
-
-        var needed = order.dp
-        let fromGrid = min(needed, gridBefore)
-        needed -= fromGrid
-        guard needed <= generalBefore else { return false }
-
-        game.setIntVariable(Self.pointsKey, gridBefore - fromGrid)
-        game.directivePoints = generalBefore - needed
-
-        let tookEffect = execute(order, game: game)
-        if !tookEffect {
-            game.setIntVariable(Self.pointsKey, gridBefore)
-            game.directivePoints = generalBefore
-            return false
-        }
-
-        discard(order, game: game)
+        guard order.turn == game.turnNumber,
+              let drafted = drafts(in: game).first(where: { $0.id == order.id && $0.payload == order.payload }),
+              spendAndExecute(drafted, game: game) else { return false }
+        discard(drafted, game: game)
         return true
     }
 
     /// Sign a society move without drafting it first: the harness's path
     /// (§2.10 `nextSocietyMove` → `sign` → `SocietyService.apply`), at the
     /// same price and through the same executor as a signed draft. A draft
-    /// of the same lever this turn is consumed when the move takes effect.
+    /// in the same slot this turn is consumed when the move takes effect.
     @discardableResult
     func sign(_ move: SocietyMove, game: Game) -> Bool {
-        guard let order = makeOrder(move, game: game) else { return false }
-        return sign(order, game: game)
+        guard let order = makeOrder(move, game: game), spendAndExecute(order, game: game) else { return false }
+        discard(order, game: game)
+        return true
+    }
+
+    /// Spend `order.dp`, Grid points first, then the general pool; refuse,
+    /// spending nothing, when both together are short. Run the owner's
+    /// executor and, when it refuses, give back exactly what was taken (an
+    /// executor that changed the pools itself before refusing keeps its
+    /// change).
+    private func spendAndExecute(_ order: GridOrder, game: Game) -> Bool {
+        let fromGrid = max(0, min(order.dp, gridPoints(in: game)))
+        let fromGeneral = max(0, order.dp - fromGrid)
+        guard fromGeneral <= game.directivePoints else { return false }
+
+        game.setIntVariable(Self.pointsKey, gridPoints(in: game) - fromGrid)
+        game.directivePoints -= fromGeneral
+
+        guard execute(order, game: game) else {
+            game.setIntVariable(Self.pointsKey, gridPoints(in: game) + fromGrid)
+            game.directivePoints += fromGeneral
+            return false
+        }
+        return true
     }
 
     /// Dispatch to the owner. P1 knows the society owner only.
@@ -201,7 +266,7 @@ final class GridOrderService {
         guard let region = game.regions.first(where: { $0.regionId == regionId }) else {
             return "This region is not in the game."
         }
-        guard region.status.severity >= RegionStatus.unrest.severity, region.status != .seceded else {
+        guard Self.interventionOffered(region) else {
             return "Offered only while the reported status is unrest or worse."
         }
         let cooldown = interventionCooldownRemaining(regionId: regionId, game: game)
@@ -250,6 +315,137 @@ final class GridOrderService {
 
     static func interventionKey(_ regionId: String) -> String { "grid_intervention_\(regionId)" }
 
+    /// A region intervention is offered while the reported status is unrest
+    /// or worse and the region has not seceded (§7.1.6).
+    static func interventionOffered(_ region: Region) -> Bool {
+        region.status.severity >= RegionStatus.unrest.severity && region.status != .seceded
+    }
+
+    // MARK: The Year 99 reassessment (§2.9, §7.1.7's law class)
+
+    /// Why the reassessment cannot be sponsored now, or nil: the owner's
+    /// `year99Refusal` (already reassessed, already on the agenda, no
+    /// committee sitting) and the sponsor's AP. Never seeds the state.
+    func reassessmentLockReason(game: Game) -> String? {
+        guard Self.hasSocietyState(game) else { return "The society file has not been opened yet." }
+        if let reason = SocietyService.shared.year99Refusal(game: game) { return reason }
+        if game.actionPoints < BalanceConfig.gridLawSponsorAP { return "No action points left this turn." }
+        return nil
+    }
+
+    /// Sponsor the reassessment: the owner puts it to the next Standing
+    /// Committee meeting (`proposeYear99Reassessment`) and the Grid, the law
+    /// path the Levers lane names, charges `gridLawSponsorAP` only when the
+    /// item is filed. Returns whether it was.
+    @discardableResult
+    func sponsorYear99Reassessment(game: Game) -> Bool {
+        guard game.actionPoints >= BalanceConfig.gridLawSponsorAP,
+              SocietyService.shared.proposeYear99Reassessment(game: game) else { return false }
+        game.actionPoints -= BalanceConfig.gridLawSponsorAP
+        return true
+    }
+
+    // MARK: The lever list (§7.1.7 "The lever contract")
+
+    /// One lever and the action that plays it.
+    private struct LeverEntry {
+        let lever: GridLever
+        let run: @MainActor () -> Bool
+    }
+
+    /// Every lever the Grid offers this turn as a `GridLever`, in a fixed
+    /// order: the society orders (agency orders, in `candidateMoves` order),
+    /// the region interventions (attention, regions by sorted id, deployment
+    /// levels in declaration order), then the Year 99 reassessment (law).
+    /// Locked levers are listed with their reason. The harness's
+    /// `nextGridLever` reads this list and plays a choice through `perform`;
+    /// the society orders are its `nextSocietyMove` hook's, so a strategy
+    /// that plays both should skip `.agencyOrder` here. The assembly and
+    /// religious-practice laws open `LawProposalSheet`, whose sponsor path is
+    /// the law owner's, and are not listed. No RNG; seeds nothing.
+    func availableLevers(game: Game) -> [GridLever] {
+        leverEntries(game: game).map(\.lever)
+    }
+
+    /// Play one lever from `availableLevers`, by id; false, spending nothing,
+    /// when it is not offered or is locked now.
+    @discardableResult
+    func perform(_ lever: GridLever, game: Game) -> Bool {
+        guard let entry = leverEntries(game: game).first(where: { $0.lever.id == lever.id }),
+              entry.lever.isAvailable else { return false }
+        return entry.run()
+    }
+
+    private func leverEntries(game: Game) -> [LeverEntry] {
+        var entries: [LeverEntry] = []
+        let points = availablePoints(in: game)
+
+        let state = Self.hasSocietyState(game) ? SocietyService.shared.state(in: game) : SocietyState()
+        for move in GridSocietyLevers.candidateMoves(state: state) {
+            let price = GridSocietyLevers.price(for: move)
+            var reason = lockReason(for: move, game: game)
+            if reason == nil, price.dp > points { reason = "Not enough directive points." }
+            let lever = GridLever(
+                id: "\(Self.societyOwner).\(GridSocietyLevers.leverKey(for: move))",
+                owner: Self.societyOwner,
+                costClass: .agencyOrder,
+                dp: price.dp,
+                treasury: price.treasury,
+                lockReason: reason.map { LockReason.other($0) },
+                fourCosts: GridSocietyLevers.fourCosts(for: move)
+            )
+            entries.append(LeverEntry(lever: lever, run: { [unowned self] in self.sign(move, game: game) }))
+        }
+
+        let regions = game.regions.filter { Self.interventionOffered($0) }.sorted { $0.regionId < $1.regionId }
+        for region in regions where region.status != .martial {
+            let regionId = region.regionId
+            let reason = interventionLockReason(regionId: regionId, game: game)
+            let cooldown = interventionCooldownRemaining(regionId: regionId, game: game)
+            for level in DeploymentLevel.allCases {
+                let lever = GridLever(
+                    id: "region.deploy_\(level.rawValue).\(regionId)",
+                    owner: "region",
+                    costClass: .attention,
+                    ap: BalanceConfig.gridRegionInterventionAP,
+                    treasury: GridRegionInterventions.deployTreasury(level),
+                    cooldownRemaining: cooldown,
+                    lockReason: reason.map { LockReason.other($0) },
+                    fourCosts: GridRegionInterventions.deployCosts(level)
+                )
+                entries.append(LeverEntry(lever: lever, run: { [unowned self] in
+                    self.deployTroops(regionId: regionId, level: level, game: game)
+                }))
+            }
+            let martial = GridLever(
+                id: "region.martial_law.\(regionId)",
+                owner: "region",
+                costClass: .attention,
+                ap: BalanceConfig.gridRegionInterventionAP,
+                treasury: GridRegionInterventions.martialLawTreasury(region),
+                cooldownRemaining: cooldown,
+                lockReason: reason.map { LockReason.other($0) },
+                fourCosts: GridRegionInterventions.martialLawCosts(region)
+            )
+            entries.append(LeverEntry(lever: martial, run: { [unowned self] in
+                self.imposeMartialLaw(regionId: regionId, game: game)
+            }))
+        }
+
+        let reassessment = GridLever(
+            id: "\(Self.societyOwner).\(SocietyService.reassessLeverId)",
+            owner: Self.societyOwner,
+            costClass: .law,
+            ap: BalanceConfig.gridLawSponsorAP,
+            lockReason: reassessmentLockReason(game: game).map { LockReason.other($0) },
+            fourCosts: GridSocietyLevers.reassessmentFourCosts
+        )
+        entries.append(LeverEntry(lever: reassessment, run: { [unowned self] in
+            self.sponsorYear99Reassessment(game: game)
+        }))
+        return entries
+    }
+
     // MARK: Storage
 
     private func save(_ list: [GridOrder], game: Game) {
@@ -269,12 +465,34 @@ final class GridOrderService {
 
 /// The Grid's table for the six society levers: id, title, price and the
 /// four costs, from §2.9's rows. The owner's `apply` enforces the price;
-/// this table only shows it. Laws and the Year 99 reassessment are not
-/// orders (§7.1.7's law class) and are not here.
+/// this table only shows it. Laws are not orders (§7.1.7's law class); the
+/// Year 99 reassessment's four costs are here for its sponsor sheet.
 enum GridSocietyLevers {
 
     static let welfareLevels = 0...4
     static let portalLevels = 0...3
+
+    /// The society orders a turn can offer, in a fixed order: welfare levels,
+    /// a benefit per segment (`SegmentId` order), the survey, the
+    /// assessment, Portal levels, then the equal-hearing order. Settings
+    /// already in force are left out.
+    static func candidateMoves(state: SocietyState) -> [SocietyMove] {
+        var moves: [SocietyMove] = welfareLevels.filter { $0 != state.welfareLevel }.map { .welfare($0) }
+        moves += SegmentId.allCases.map { .benefit($0) }
+        moves += [.survey, .assessment]
+        moves += portalLevels.filter { $0 != state.portalResponsiveness }.map { .portal($0) }
+        moves.append(.equalHearing(!state.equalHearing))
+        return moves
+    }
+
+    /// A move's key within the society owner, unique per move:
+    /// "welfare.3", "benefit.youth", "survey", "portal.2", "equalHearing.issue".
+    static func leverKey(for move: SocietyMove) -> String {
+        switch move {
+        case .survey, .assessment: return leverId(for: move)
+        default: return "\(leverId(for: move)).\(payloadKey(for: move))"
+        }
+    }
 
     static func leverId(for move: SocietyMove) -> String {
         switch move {
@@ -327,7 +545,7 @@ enum GridSocietyLevers {
         case .benefit(let segment):
             return "Six turns of relief for the \(segment.displayName.lowercased()), at most two benefits at once. Recipients go on a watch list."
         case .survey:
-            return "A list-experiment survey of private support, one turn, narrow band. Four-turn cooldown; repeat surveys widen the band."
+            return "A list-experiment survey of private support, one turn, narrow band. \(BalanceConfig.societySurveyCooldown)-turn cooldown; repeat surveys widen the band."
         case .assessment:
             return "Asks the Central Data Administration for its reading of private support, fear, organization and grievance now instead of at its four-turn cadence."
         case .portal(let level):
@@ -368,7 +586,7 @@ enum GridSocietyLevers {
             )
         case .survey:
             return FourCosts(
-                fiscal: "8 treasury.",
+                fiscal: "\(BalanceConfig.societySurveyCost) treasury.",
                 informational: "Reads private support only; each survey in the last 8 turns widens the next band.",
                 agent: "Leak chance 10% plus (100 − network)/10, +10 if the Party School's rector stands against you.",
                 backlash: "A leak while private support is low: elite loyalty −3, rival threat +4, credibility −2.",
@@ -422,6 +640,24 @@ enum GridSocietyLevers {
         }
     }
 
+    /// §2.9's row for the Year 99 reassessment, sponsored for 1 AP and voted
+    /// at the next Standing Committee meeting.
+    static let reassessmentFourCosts = FourCosts(
+        fiscal: "Compensation to the families: 2 treasury a turn for 4 turns.",
+        informational: "Information quality +5 as people talk; the survey's fear noise halves for 8 turns.",
+        agent: "The Predecessor −30 and his faction −10 disposition; the Deputy General Secretary who cleared the square −20; elite loyalty −10.",
+        backlash: "Injustice −10 for youth, the urban middle class and workers, and their Year 99 memory floors lift; private support +3; thresholds −5 for 6 turns.",
+        overused: "Once only. Opened during unrest, the reassessment can become the cascade."
+    )
+
+    static let reassessmentCostLevels = FourCostLevels(fiscal: 1, informational: 1, agent: 3, backlash: 2)
+
+    /// "1 DP", "1 DP + 8": the price as a lever button prints it.
+    static func priceText(for move: SocietyMove) -> String {
+        let price = price(for: move)
+        return price.treasury > 0 ? "\(price.dp) DP + \(price.treasury)" : "\(price.dp) DP"
+    }
+
     static func welfareName(_ level: Int) -> String {
         switch level {
         case 0: return "austerity"
@@ -449,6 +685,88 @@ enum GridSocietyLevers {
         default: return "60%"
         }
     }
+}
+
+// MARK: - Cost meters
+
+/// How heavy each of the four costs is, 0 (none) to 3 (heavy), for the
+/// FourCostStrip's meters. Presentation only: the owner's sentences are the
+/// price. Lives beside the tables that fill it, so the service does not
+/// depend on a view file.
+struct FourCostLevels: Equatable {
+    var fiscal: Int
+    var informational: Int
+    var agent: Int
+    var backlash: Int
+
+    static let maxLevel = 3
+}
+
+// MARK: - The region interventions' four costs (§7.1.6)
+
+/// The two interventions as RegionSecessionService prices them, in words,
+/// for RegionDetailSheet and the lever list. Effects §3 adds later are
+/// marked as arriving with the surveillance phase.
+@MainActor
+enum GridRegionInterventions {
+
+    /// The treasury `deployTroops` charges by level.
+    static func deployTreasury(_ level: DeploymentLevel) -> Int {
+        switch level {
+        case .minimal: return 5
+        case .moderate: return 15
+        case .overwhelming: return 30
+        }
+    }
+
+    static func deployCosts(_ level: DeploymentLevel) -> FourCosts {
+        let intensity = Int((BalanceConfig.societyTroopIntensities[level.rawValue] ?? 8).rounded())
+        let backlash: String
+        switch level {
+        case .minimal:
+            backlash = "Popular loyalty −3 here; injustice from a visible-repression impulse of intensity \(intensity)."
+        case .moderate:
+            backlash = "Popular loyalty −8 here; world tension +5; a visible-repression impulse of intensity \(intensity)."
+        case .overwhelming:
+            backlash = "Popular loyalty −20 here; world tension +15; a visible-repression impulse of intensity \(intensity)."
+        }
+        return FourCosts(
+            fiscal: level == .overwhelming
+                ? "Treasury −\(deployTreasury(level)); reputation −10."
+                : "Treasury −\(deployTreasury(level)).",
+            informational: "The region's segments falsify more, so the Engine reads calm.",
+            agent: "Occupation lifts party control here, so the first secretary's reported status improves.",
+            backlash: backlash,
+            overused: "Injustice outlasts the fear."
+        )
+    }
+
+    static func deployLevels(_ level: DeploymentLevel) -> FourCostLevels {
+        switch level {
+        case .minimal: return FourCostLevels(fiscal: 1, informational: 1, agent: 1, backlash: 1)
+        case .moderate: return FourCostLevels(fiscal: 2, informational: 1, agent: 1, backlash: 2)
+        case .overwhelming: return FourCostLevels(fiscal: 3, informational: 2, agent: 1, backlash: 3)
+        }
+    }
+
+    /// The treasury `imposeMartialLaw` charges (`martialLawNationalCosts`).
+    static func martialLawTreasury(_ region: Region) -> Int {
+        -(RegionSecessionService.shared.martialLawNationalCosts(for: region)["treasury"] ?? -20)
+    }
+
+    static func martialLawCosts(_ region: Region) -> FourCosts {
+        let costs = RegionSecessionService.shared.martialLawNationalCosts(for: region)
+        let intensity = Int(BalanceConfig.societyMartialLawIntensity.rounded())
+        return FourCosts(
+            fiscal: "Treasury \(costs["treasury"] ?? -20).",
+            informational: "Grid zone coverage halves while the movement order lasts (with the surveillance phase).",
+            agent: "The warden pads his returns +2 a turn (with the surveillance phase).",
+            backlash: "Stability \(costs["stability"] ?? -5), world tension +\(costs["worldTension"] ?? 10), international standing \(costs["internationalStanding"] ?? -15); a visible-repression impulse of intensity \(intensity) every turn it lasts.",
+            overused: "It lifts by itself once secession reaches zero for long enough; the grievance stays."
+        )
+    }
+
+    static let martialLawLevels = FourCostLevels(fiscal: 3, informational: 2, agent: 1, backlash: 3)
 }
 
 // MARK: - The five instruments' four costs (§2.8)
@@ -490,7 +808,7 @@ enum GridInstrumentCosts {
             )
         case .survey:
             return FourCosts(
-                fiscal: "8 treasury a survey.",
+                fiscal: "\(BalanceConfig.societySurveyCost) treasury a survey.",
                 informational: "Support only; repeat surveys degrade the band.",
                 agent: "A leak chance that rises as your network thins and the Party School turns against you.",
                 backlash: "A leak while private support is low costs elite loyalty, credibility and feeds the rival.",
@@ -539,7 +857,9 @@ enum GridInstrumentCosts {
         case .sentimentEngine: return "Every turn · 0.5 a turn"
         case .portal: return "Every turn · responsiveness upkeep"
         case .dataAdministration: return "Every 4 turns · on request 1 DP, reliance +8 (about +2 leverage)"
-        case .survey: return "On request · 1 DP + 8 treasury · 4-turn cooldown"
+        case .survey:
+            let price = GridSocietyLevers.price(for: .survey)
+            return "On request · \(price.dp) DP + \(price.treasury) treasury · \(BalanceConfig.societySurveyCooldown)-turn cooldown"
         }
     }
 }

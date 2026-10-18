@@ -86,19 +86,20 @@ extension BalanceConfig {
 
     // MARK: - Society: outcomes (§2.6's outcome table)
 
-    /// A visible incident: the segment's organization +Gain·m/5, at most
-    /// `societyIncidentVisibleOrgCap` a turn per segment (§2.3).
-    static var societyIncidentVisibleOrgGain: Double = 0.3
-    static var societyIncidentVisibleOrgCap: Double = 2
+    // A visible incident's organization +0.3·m/5 (at most +2 a turn) is the
+    // Dynamics lane's `societyOrgIncidentGain` / `Cap` (§2.3's organization
+    // line), and a preempted incident's pent +0.25·m is the `pent` column
+    // of its `quietPreemption` row in `societyImpulseEffects` (§2.4): one
+    // writer each (§8.2.5), so neither is declared here.
+
     /// A suppressed incident: the cell's grievance +this·m/5.
     static var societyIncidentSuppressedGrievance: Double = 0.2
     /// A suppressed incident: credibility −this through §4's `shockCredibility`.
     static var societyIncidentSuppressedCredibility: Double = 0.3
 
-    /// The pent stock: +PentGain·m per suppressed incident, +PreemptPentGain·m
-    /// per preempted one, decaying PentDecay a turn.
+    /// The pent stock: +PentGain·m per suppressed incident, decaying
+    /// PentDecay a turn.
     static var societyPentGain: Double = 0.5
-    static var societyPreemptPentGain: Double = 0.25
     static var societyPentDecay: Double = 0.1
     /// A release sparks a visible protest of magnitude pent/this.
     static var societyPentReleaseDivisor: Double = 2
@@ -110,7 +111,8 @@ extension BalanceConfig {
     /// Withdrawal: `withdrawal_s` +Gain·m, decaying Decay a turn.
     static var societyIncidentWithdrawalGain: Double = 0.5
     static var societyIncidentWithdrawalDecay: Double = 0.2
-    /// Capital flight: a revenue line of −m/this next turn (8.2.6).
+    /// Capital flight: a revenue line of −m/this next turn (8.2.6), recorded
+    /// as the positive amount m/this under game.variables["society_capital_flight"].
     static var societyIncidentFlightRevenueDivisor: Double = 3
     /// Capital flight: entrepreneurs' real +this·m (the most dissatisfied leave).
     static var societyIncidentFlightRealGain: Double = 0.1
@@ -121,11 +123,22 @@ extension BalanceConfig {
     static var societyIncidentMinorityAutonomy: Int = 2
     static var societyIncidentMinorityRegionId: String = "zone_7"
 
-    // §2.6's stability change (societyRoutineUnrest 1.0,
-    // societyQuietRecoveryMax 0.5, societyIncidentStabilityCap 4 and the
-    // suppressed weight 0.1) is the Ledgers lane's `applyStabilityChange`,
-    // and its tunables live in BalanceConfig+SocietyLedgers.swift, so they
-    // are not declared here (one declaration each at merge).
+    // MARK: - Society: the stability change (§2.6; §2.10 lists these here)
+    //
+    // Applied by the Ledgers lane's `applyStabilityChange`: Δstability =
+    // clamp(RoutineUnrest − Σ impact·m/5 (visible) − SuppressedWeight·Σ m/5
+    // (suppressed), −IncidentStabilityCap, +QuietRecoveryMax) − stage drain.
+    // Declared once, here. The visible impacts are the `stabilityImpact`
+    // column of `societyIncidentTypes` above.
+
+    /// The opening's routine unrest, the baseline the turn's incidents are measured against.
+    static var societyRoutineUnrest: Double = 1.0
+    /// The most a quiet turn can add to stability.
+    static var societyQuietRecoveryMax: Double = 0.5
+    /// The most a turn's incidents can take from stability (before the drain).
+    static var societyIncidentStabilityCap: Double = 4
+    /// A suppressed incident costs this share of a visible one (per m/5).
+    static var societySuppressedStabilityWeight: Double = 0.1
 
     // MARK: - Society: cards and the calendar (§2.6, §2.7, ruling R7)
 
@@ -137,8 +150,4 @@ extension BalanceConfig {
     static var societyOnboardingIncidentCardTurns: Int = 4
     // No anniversary release, protest roll, threshold shift or tightening in
     // turns 1…`societyAnniversaryQuietTurns` (ruling R7; Cascade's file).
-
-    /// How many turns of capital-flight lines are kept under
-    /// `game.variables["society_capital_flight"]`.
-    static var societyCapitalFlightKeptTurns: Int = 12
 }

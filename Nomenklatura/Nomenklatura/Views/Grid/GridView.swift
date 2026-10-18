@@ -34,6 +34,7 @@ enum GridSheet: Identifiable {
     case crises
     case confirmOrder(SocietyMove)
     case law(String)
+    case reassessYear99
 
     var id: String {
         switch self {
@@ -42,8 +43,9 @@ enum GridSheet: Identifiable {
         case .region(let regionId): return "region:\(regionId)"
         case .instrument(let instrument): return "instrument:\(instrument.rawValue)"
         case .crises: return "crises"
-        case .confirmOrder(let move): return "order:\(GridSocietyLevers.leverId(for: move)):\(GridSocietyLevers.payloadKey(for: move))"
+        case .confirmOrder(let move): return "order:\(GridSocietyLevers.leverKey(for: move))"
         case .law(let lawId): return "law:\(lawId)"
+        case .reassessYear99: return "law:reassess_year99"
         }
     }
 }
@@ -232,6 +234,9 @@ struct GridView: View {
             case .confirmOrder(let move):
                 GridOrderConfirmationSheet(game: game, move: move)
                     .presentationDetents([.medium, .large])
+            case .reassessYear99:
+                GridReassessmentSheet(game: game)
+                    .presentationDetents([.medium, .large])
             case .law(let lawId):
                 if let law = game.law(withId: lawId) {
                     LawProposalSheet(law: law, game: game)
@@ -275,10 +280,11 @@ struct GridHeaderChips: View {
         }
     }
 
-    /// "~13% LOW (EST.)", or a dash before any estimate exists.
+    /// "~13% LOW (EST.)" ("20%+" at the risk floor), or a dash before any
+    /// estimate exists.
     private var tippingText: String {
         guard let tippingPercent, let tippingWord else { return "—" }
-        return "~\(Int(tippingPercent.rounded()))% \(tippingWord) (EST.)"
+        return "\(GridBandWord.tippingPercentText(tippingPercent)) \(tippingWord) (EST.)"
     }
 
     var body: some View {

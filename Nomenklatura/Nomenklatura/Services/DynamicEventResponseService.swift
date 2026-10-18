@@ -222,7 +222,10 @@ final class DynamicEventResponseService {
         case .society?, .surveillance?, .firm?, .abroad?, .thoughtWork?:
             // Control-state routes: the registered owner applies the answer,
             // card effects included. Until it registers, the route logs and
-            // does nothing (design §8.3).
+            // does nothing (design §8.3). A saved Square card can be popped
+            // before any society step of this launch, so the society owner
+            // registers itself here as well (idempotent).
+            if case .society? = route { SocietyService.ensureRegistered() }
             if let route {
                 ControlRouteHandlers.dispatch(route, response: response, game: game)
             }

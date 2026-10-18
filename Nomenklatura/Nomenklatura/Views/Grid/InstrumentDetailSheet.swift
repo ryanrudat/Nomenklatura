@@ -65,9 +65,9 @@ struct InstrumentDetailSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    block("National reading", chip: national.map { "T\($0.turn)" } ?? "No report") {
+                    block("National reading", chip: national.map { $0.turn <= 0 ? "Inherited" : "T\($0.turn)" } ?? "No report") {
                         if let national {
-                            EstimateBar(bands: [national], dimmed: readings.isStaleBand(national) ? [national.id] : [], showChips: false)
+                            EstimateBar(bands: [national], dimmed: readings.isStale(national) ? [national.id] : [], showChips: false)
                             HStack(spacing: 6) {
                                 Text(national.text)
                                     .font(.system(size: 12, weight: .black, design: .monospaced))
@@ -75,27 +75,27 @@ struct InstrumentDetailSheet: View {
                                 BandWordChip(halfWidth: national.halfWidth)
                                 Text(readings.ageText(national).uppercased())
                                     .font(.system(size: 7, weight: .medium, design: .monospaced))
-                                    .foregroundColor(readings.isStaleBand(national) ? theme.stampRed : theme.inkLight)
+                                    .foregroundColor(readings.isStale(national) ? theme.stampRed : theme.inkLight)
                                 Spacer()
                             }
                         } else {
                             Text("This instrument has not reported yet.")
                                 .font(.system(size: 9, design: .serif)).italic().foregroundColor(theme.inkLight)
                         }
-                        BandSparkline(points: history, currentTurn: readings.turn, tint: tint)
+                        BandSparkline(points: history, currentTurn: readings.latestStepTurn, tint: tint)
                     }
 
                     block("By segment", chip: "Latest reading each") {
                         VStack(spacing: 6) {
                             ForEach(SegmentId.allCases, id: \.rawValue) { segment in
-                                let band = readings.latest(field, segment: segment, instrument: instrument).map(GridBand.init)
+                                let band = readings.latest(field, segment: segment, instrument: instrument).map { GridBand($0) }
                                 HStack(spacing: 8) {
                                     Text(segment.displayName.uppercased())
                                         .font(.system(size: 8, weight: .medium, design: .monospaced))
                                         .foregroundColor(theme.inkGray)
                                         .frame(width: 120, alignment: .leading)
                                     if let band {
-                                        EstimateBar(bands: [band], dimmed: readings.isStaleBand(band) ? [band.id] : [], rowHeight: 8, showChips: false)
+                                        EstimateBar(bands: [band], dimmed: readings.isStale(band) ? [band.id] : [], rowHeight: 8, showChips: false)
                                     } else {
                                         Text("—")
                                             .font(.system(size: 9, weight: .bold, design: .monospaced))
@@ -119,18 +119,26 @@ struct InstrumentDetailSheet: View {
                     operatorBlock
 
                     if let move = requestMove {
+                        let price = GridSocietyLevers.price(for: move)
+                        let locked = GridOrderService.shared.lockReason(for: move, game: game)
+                        if let locked {
+                            Text(locked)
+                                .font(.system(size: 9, design: .serif)).italic().foregroundColor(theme.stampRed)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         Button {
                             onRequest(move)
                         } label: {
-                            Text("REQUEST · \(GridSocietyLevers.price(for: move).dp) DP\(GridSocietyLevers.price(for: move).treasury > 0 ? " + \(GridSocietyLevers.price(for: move).treasury) TREASURY" : "")")
+                            Text("REQUEST · \(price.dp) DP\(price.treasury > 0 ? " + \(price.treasury) TREASURY" : "")")
                                 .font(.system(size: 9, weight: .heavy, design: .monospaced))
                                 .tracking(1)
-                                .foregroundColor(.white)
+                                .foregroundColor(locked == nil ? .white : theme.inkGray)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
-                                .background(theme.sovietRed)
+                                .background(locked == nil ? theme.sovietRed : theme.parchmentDark)
                         }
                         .buttonStyle(.plain)
+                        .disabled(locked != nil)
                     }
                 }
                 .padding(20)
@@ -260,12 +268,5 @@ struct InstrumentDetailSheet: View {
         .padding(12)
         .background(theme.parchmentDark.opacity(0.5))
         .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 0.5))
-    }
-}
-
-extension GridReadings {
-    /// A survey band is stale once the turn it reports has passed.
-    func isStaleBand(_ band: GridBand) -> Bool {
-        band.source == .survey && band.turn < turn
     }
 }

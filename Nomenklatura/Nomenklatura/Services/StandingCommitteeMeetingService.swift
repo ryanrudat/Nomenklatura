@@ -447,6 +447,9 @@ final class StandingCommitteeMeetingService {
         // goes back to the bureau that queued it, passed or not, so a carried
         // order executes with no toll and a defeated one closes its books.
         BureauActionRegistry.ensureRegistered()
+        // `lever:society.*` items (the welfare vote, the Year 99
+        // reassessment) resolve through SocietyService's registered owner.
+        SocietyService.ensureRegistered()
         for result in results {
             let leverIds = [result.item.relatedLeverId, result.item.id].compactMap { $0 }
             if let leverId = leverIds.first(where: { LeverAgendaId.parse($0) != nil }) {

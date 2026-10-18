@@ -91,8 +91,9 @@ protocol PlayerStrategy {
     /// their windows stay comparable; the control strategies set this true.
     var seesNewDirectives: Bool { get }
 
-    /// §2.10: the Society screen's levers. Loops until nil, unaffordable or
-    /// `SimulationRunner.harnessControlMovesPerHook`.
+    /// §2.10: the Society screen's levers, signed through
+    /// `GridOrderService.sign` (Grid points first). Loops until nil,
+    /// unaffordable or `SimulationRunner.harnessControlMovesPerHook`.
     func nextSocietyMove(game: Game, rng: inout SeededRNG) -> SocietyMove?
 
     /// §3.9: the surveillance umbrella's orders, rollouts, dials and laws.
@@ -106,7 +107,11 @@ protocol PlayerStrategy {
 
     /// §7.8: every other Grid lever — §4's directive bundle and levers, §5's
     /// levers, all laws and policy slots, region interventions. Pick from
-    /// `available`, which carries each lever's price and preview.
+    /// `available` (`GridOrderService.availableLevers` without the society
+    /// agency orders, which are `nextSocietyMove`'s), which carries each
+    /// lever's price, lock reason and four costs; the runner plays the pick
+    /// through `GridOrderService.perform`. P1 lists the region interventions
+    /// and the Year 99 reassessment; later phases add their owners' levers.
     func nextGridLever(available: [GridLever], game: Game, rng: inout SeededRNG) -> GridLever?
 
     /// §1.5: a sector focus, asked once per sector in `allCases` order. Return
@@ -183,7 +188,8 @@ enum RetirementChoice {
 /// and the legacy strategies (every hook nil) are untouched. P2 and P5
 /// replace these with the app target's types and delete them. §2's
 /// `SocietyMove` is the app target's (Models/Society.swift) since P1, and the
-/// runner executes it through `SocietyService.apply(_:game:)`.
+/// runner signs it through `GridOrderService.sign(_:game:)`, which runs
+/// `SocietyService.apply(_:game:)`.
 enum SurveillanceMove: Equatable {                                          // §3.9
     case rollout(LayerId, decree: Bool)
     case mothball(LayerId)
@@ -711,8 +717,9 @@ struct PatronageStrategy: PlayerStrategy {
 /// ≥ 60% odds, else Concede. Every decision reads `SocietyService.estimate`
 /// and the public state of the levers, never the truth (§8.4's rule); the
 /// Square and the crisis cards arrive through `respondToDynamicEvent` and
-/// `respondToCrisis` as today. The §3–§6 hooks stay nil until their owners
-/// land (P2–P5).
+/// `respondToCrisis` as today. Society orders cost 1 point each, which
+/// `GridOrderService.sign` takes from the Grid points first. The §3–§6
+/// hooks and `nextGridLever` stay nil until their owners land (P2–P5).
 @MainActor
 struct GreedyControlStrategy: PlayerStrategy {
     let name = "greedy-control"
@@ -769,7 +776,8 @@ struct GreedyControlStrategy: PlayerStrategy {
         // the regime's own record, which the Society screen shows; the
         // segment fields in the same struct are the truth and are not read.
         let levers = service.state(in: game)
-        guard game.directivePoints >= 1 else { return nil }
+        // Every society order costs 1 point, Grid points first (§7.1.7).
+        guard GridOrderService.shared.availablePoints(in: game) >= 1 else { return nil }
 
         // 1. A survey every 8 turns while the treasury can carry its 8.
         let lastSurvey = levers.surveyTurns.max()
@@ -789,10 +797,14 @@ struct GreedyControlStrategy: PlayerStrategy {
         }
 
         // 3. A targeted benefit for the highest estimated grievance while the
-        //    risk estimate is ≥ 55 (at most two benefits, §2.9).
+        //    risk estimate is ≥ 55 (at most two running, §2.9). Only benefits
+        //    still running count: one that ended last turn stays in the saved
+        //    list until the next step's tick retires it, but it holds neither
+        //    a slot nor its segment.
+        let running = service.activeBenefits(game: game)
         if let risk = estimate(.cascadeRisk, game: game), risk >= Self.benefitRiskThreshold,
-           levers.benefits.count < 2 {
-            let covered = Set(levers.benefits.map(\.segment))
+           running.count < BalanceConfig.societyBenefitMax {
+            let covered = Set(running.map(\.segment))
             var best: (segment: SegmentId, grievance: Double)?
             for segment in SegmentId.allCases where !covered.contains(segment.rawValue) {
                 guard let grievance = estimate(.grievance, segment, game: game) else { continue }
@@ -805,30 +817,18 @@ struct GreedyControlStrategy: PlayerStrategy {
         return nil
     }
 
-    /// The Square's odds as the card prints them (§2.7's Force formula from
-    /// the stats the player sees): militaryLoyalty − 10, +15 if the Capital
-    /// District commander's stance is ≥ 55 or −25 if ≤ 45, ±5 for the
-    /// Minister of Internal Affairs, clamped 5–95. The crowd's own term
-    /// (zone_1 mobilization / 2) is the street as the regime estimates it;
-    /// `estimate` carries no mobilization field, so it is taken at the
-    /// uprising floor (15% → −7.5), the smallest capital crowd the stage
-    /// implies. P1-merge: when the Cascade lane exposes the odds the card
-    /// prints (§7.6.1), read those instead.
+    /// The Square's odds exactly as the card prints them ("Do the forces
+    /// hold?", §7.6.1): the Cascade lane's `squareForceOdds`, the sum of the
+    /// terms the card lists (militaryLoyalty − 10, the Capital District
+    /// commander +15 / −25 or −10 with the post empty, ±5 for the Minister
+    /// of Internal Affairs, the garrison rotation, the capital crowd's
+    /// mobilization/2), clamped 5–95. The card shows the player every term,
+    /// so reading it is not reading the truth (§8.4's rule).
     static func squareForceOdds(game: Game) -> Int {
-        var odds = Double(game.militaryLoyalty) - 10
-        let board = NomenklaturaService.shared
-        if let seated = board.board(in: game) {
-            if let commander = board.holder(of: "capital_district", in: game) {
-                let stance = board.stanceScore(of: commander, board: seated, game: game)
-                if stance >= 55 { odds += 15 } else if stance <= 45 { odds -= 25 }
-            }
-            if let minister = board.holder(of: "internal_affairs", in: game) {
-                let stance = board.stanceScore(of: minister, board: seated, game: game)
-                odds += stance >= 55 ? 5 : (stance <= 45 ? -5 : 0)
-            }
-        }
-        odds -= 15.0 / 2
-        return Int(max(5, min(95, odds)).rounded())
+        // The figure the card printed, which is the figure the Force roll
+        // uses (the Cascade lane's staged odds); the live terms only before
+        // a card is staged.
+        SocietyService.shared.shownSquareForceOdds(game: game)
     }
 
     func respondToDynamicEvent(_ event: DynamicEvent, game: Game, rng: inout SeededRNG) -> EventResponse? {
@@ -877,29 +877,17 @@ enum SocietyTruth {
     }
 
     /// National participation P_nat in % of the population: Σ_s share_s/100 ·
-    /// Σ_r d[s][r]/100 · P[r][s], over the cells the game has (§2.7).
-    static func nationalParticipation(_ state: SocietyState) -> Double {
-        var total = 0.0
-        for segment in SegmentId.allCases {
-            let share = Double(segment.openingShare) / 100
-            let distribution = SocietyGeography.distribution(segment)
-            for regionId in state.cells.keys.sorted() {
-                let p = state.cells[regionId]?[segment.rawValue] ?? 0
-                // A bare game's pseudo-region carries the whole segment.
-                let d = state.cells.count == 1 ? 100.0 : (distribution[regionId] ?? 0)
-                total += share * d / 100 * p
-            }
-        }
-        return total
+    /// Σ_r d[s][r]/100 · P[r][s] (§2.7). The stage logic's own formula
+    /// (the Cascade lane's), so the tests and the stages read one number;
+    /// a bare game's pseudo-region carries the national shares.
+    static func nationalParticipation(_ state: SocietyState, game: Game) -> Double {
+        SocietyService.shared.nationalParticipation(state, game: game)
     }
 
-    /// A region's mobilization M_r = Σ_s mix[r][s]·P[r][s] / 100 (§2.3).
-    static func mobilization(_ state: SocietyState, regionId: String) -> Double {
-        guard let cells = state.cells[regionId] else { return 0 }
-        let mix = SocietyGeography.mix[regionId] ?? [:]
-        return SegmentId.allCases.reduce(0.0) { total, segment in
-            total + (mix[segment] ?? 0) / 100 * (cells[segment.rawValue] ?? 0)
-        }
+    /// A region's mobilization M_r = Σ_s mix[r][s]·P[r][s] / 100 (§2.3),
+    /// the Cascade lane's formula (the pseudo-region takes the national shares).
+    static func mobilization(_ state: SocietyState, regionId: String, game: Game) -> Double {
+        SocietyService.shared.regionMobilization(state, regionId: regionId, game: game)
     }
 
     /// Whether the run ended through Founders' Square: §2.7's two losses
@@ -916,7 +904,8 @@ enum SocietyTruth {
 struct HookSpend: Equatable {
     var ap: Int = 0
     var dp: Int = 0
-    /// Placeholder until Grid points exist (P1's GridOrderService).
+    /// The Grid's earmarked points (`GridOrderService.gridPoints`, §7.1.7),
+    /// which Grid orders spend before the general pool.
     var gridDP: Int = 0
 
     static func + (lhs: HookSpend, rhs: HookSpend) -> HookSpend {
@@ -932,13 +921,13 @@ struct SimulationTurnLedger {
     var apSpent: Int = 0
     /// General-pool directive points spent on directives and bureau moves.
     var generalDPSpent: Int = 0
-    /// Grid points spent on Grid orders. Placeholder: Grid points arrive with
-    /// P1's GridOrderService, and nothing spends them yet.
+    /// Grid points spent on Grid orders (`GridOrderService.sign` takes them
+    /// before the general pool; `beginDirectivePhase` regenerates them).
     var gridDPSpent: Int = 0
     /// The same spending broken down by the hook that spent it (§8.4, §8.7's
     /// per-hook usage report): "counter", "crisis", "decree",
-    /// "bureau.<track>", "directive", "board", "personal", and the Grid hooks
-    /// once they execute. Only hooks that spent something appear.
+    /// "bureau.<track>", "directive", "board", "personal", "society" and
+    /// "grid". Only hooks that spent something appear.
     var spentByHook: [String: HookSpend] = [:]
     /// Bureaus (track raw values) whose chief acted on neglect this turn.
     var neglectPenalties: [String] = []
@@ -948,26 +937,31 @@ struct SimulationTurnLedger {
     /// move without executing it).
     var controlMoves: [String] = []
 
-    /// Run `body` and book the AP and general DP it spent, under `hook`.
+    /// Run `body` and book the AP, general DP and Grid points it spent, under `hook`.
     @discardableResult
     mutating func charging<T>(_ game: Game, hook: String, _ body: () -> T) -> T {
         let ap = game.actionPoints
         let dp = game.directivePoints
+        let grid = GridOrderService.shared.gridPoints(in: game)
         let value = body()
         let apUsed = max(0, ap - game.actionPoints)
         let dpUsed = max(0, dp - game.directivePoints)
+        let gridUsed = max(0, grid - GridOrderService.shared.gridPoints(in: game))
         apSpent += apUsed
         generalDPSpent += dpUsed
-        if apUsed > 0 || dpUsed > 0 {
-            spentByHook[hook] = (spentByHook[hook] ?? HookSpend()) + HookSpend(ap: apUsed, dp: dpUsed)
+        gridDPSpent += gridUsed
+        if apUsed > 0 || dpUsed > 0 || gridUsed > 0 {
+            spentByHook[hook] = (spentByHook[hook] ?? HookSpend())
+                + HookSpend(ap: apUsed, dp: dpUsed, gridDP: gridUsed)
         }
         return value
     }
 
-    /// `hook=ap/dp` per spending hook, sorted by hook.
+    /// `hook=ap/dp` per spending hook, sorted by hook; `/gridN` follows when
+    /// the hook spent Grid points.
     var hookSummary: String {
         spentByHook.sorted { $0.key < $1.key }
-            .map { "\($0.key)=\($0.value.ap)/\($0.value.dp)" }
+            .map { "\($0.key)=\($0.value.ap)/\($0.value.dp)\($0.value.gridDP > 0 ? "/grid\($0.value.gridDP)" : "")" }
             .joined(separator: ";")
     }
 }
@@ -1053,6 +1047,20 @@ final class SimulationRunner {
     /// Moves a control hook may make in one turn (§8.4). A test-target
     /// constant, not a BalanceConfig tunable.
     static let harnessControlMovesPerHook = 3
+
+    /// A society move's stable ledger label: "survey", "assessment",
+    /// "welfare(3)", "benefit(youth)", "portal(2)", "equalHearing(true)".
+    /// Module-free, so a trace or a test can match it exactly.
+    static func label(for move: SocietyMove) -> String {
+        switch move {
+        case .welfare(let level): return "welfare(\(level))"
+        case .benefit(let segment): return "benefit(\(segment.rawValue))"
+        case .survey: return "survey"
+        case .assessment: return "assessment"
+        case .portal(let level): return "portal(\(level))"
+        case .equalHearing(let on): return "equalHearing(\(on))"
+        }
+    }
 
     /// The directive cards the legacy strategies (Greedy, Patronage, Random,
     /// DoNothing) see (§10.1; §8.4 runner change 5): today's four `sec_*`
@@ -1502,11 +1510,12 @@ final class SimulationRunner {
     // MARK: - The control step
 
     /// The control hooks in §8.4's fixed order, each looping until nil,
-    /// unaffordable or `harnessControlMovesPerHook`. The §2 hook executes
-    /// through SocietyService.apply (P1); the §3–§6 hooks have no owner yet,
-    /// so their moves are recorded and nothing executes; the §1.5 hooks run
-    /// through Game.setSectorFocus and EmergencyDecreeService; the bureau
-    /// moves run through the UI's execution paths.
+    /// unaffordable or `harnessControlMovesPerHook`. The §2 hook signs Grid
+    /// orders through GridOrderService.sign → SocietyService.apply and the
+    /// Grid hook plays GridOrderService.perform (P1); the §3–§6 hooks have no
+    /// owner yet, so their moves are recorded and nothing executes; the §1.5
+    /// hooks run through Game.setSectorFocus and EmergencyDecreeService; the
+    /// bureau moves run through the UI's execution paths.
     private func runControlStep(strategy: PlayerStrategy, game: Game, rng: inout SeededRNG, ledger: inout SimulationTurnLedger, trace: Bool) {
         let cap = Self.harnessControlMovesPerHook
         func record(_ hook: String, _ move: String) {
@@ -1514,27 +1523,23 @@ final class SimulationRunner {
             if trace { print("TRACE t\(game.turnNumber) control \(hook): \(move)") }
         }
 
-        // §2.10: the Society screen's levers, executed through the owner's
-        // `apply`, the UI's path. The loop ends on nil, on a refused or
-        // unaffordable move, on a move already tried this turn (loop safety:
-        // the strategies are stateless and read the saved state back), or at
-        // the cap. Every applied move costs one directive point.
-        // P1-merge: GridOrderService.sign(.society(move), game:) charges Grid
-        // points first and falls back to the general pool; until the Grid
-        // lane merges, the harness spends 1 general DP per applied move
-        // itself so the AP/DP accounting stays honest, booked under the
-        // "society" hook of the per-hook ledger.
+        // §2.10: the Society screen's levers, signed as Grid orders through
+        // `GridOrderService.sign`, the UI's path: it spends the order's point
+        // (Grid points first, then the general pool), runs
+        // `SocietyService.apply`, and refunds when the owner refuses. The
+        // loop ends on nil, on a refused or unaffordable move, on a move
+        // already tried this turn (loop safety: the strategies are stateless
+        // and read the saved state back), or at the cap. The spend is booked
+        // under the "society" hook of the per-hook ledger.
         var made = 0
         var societyTried: [String] = []
-        while made < cap, game.directivePoints >= 1,
+        while made < cap, GridOrderService.shared.availablePoints(in: game) >= 1,
               let move = strategy.nextSocietyMove(game: game, rng: &rng) {
-            let key = String(describing: move)
+            let key = Self.label(for: move)
             guard !societyTried.contains(key) else { break }
             societyTried.append(key)
             let applied = ledger.charging(game, hook: "society") {
-                let ok = SocietyService.shared.apply(move, game: game)
-                if ok { game.directivePoints = max(0, game.directivePoints - 1) }
-                return ok
+                GridOrderService.shared.sign(move, game: game)
             }
             record("society", "\(key)\(applied ? "" : " (refused)")")
             guard applied else { break }
@@ -1555,9 +1560,25 @@ final class SimulationRunner {
             record("overseas", String(describing: move))       // P5: §6.6 TechFirmService
             made += 1
         }
+        // §7.1.7: the Grid's other levers (the region interventions and the
+        // Year 99 reassessment) from `GridOrderService.availableLevers`,
+        // played through `perform`, the Grid's own path. The society agency
+        // orders are the hook above's (`nextSocietyMove`), so they are left
+        // off this list and cannot be signed twice. Same loop rules.
         made = 0
-        while made < cap, let lever = strategy.nextGridLever(available: [], game: game, rng: &rng) {
-            record("grid", lever.id)                           // P1: §7.1.7 GridOrderService.availableLevers / sign
+        var gridTried: [String] = []
+        while made < cap {
+            let available = GridOrderService.shared.availableLevers(game: game)
+                .filter { $0.costClass != .agencyOrder }
+            guard !available.isEmpty,
+                  let lever = strategy.nextGridLever(available: available, game: game, rng: &rng),
+                  !gridTried.contains(lever.id) else { break }
+            gridTried.append(lever.id)
+            let performed = ledger.charging(game, hook: "grid") {
+                GridOrderService.shared.perform(lever, game: game)
+            }
+            record("grid", "\(lever.id)\(performed ? "" : " (refused)")")
+            guard performed else { break }
             made += 1
         }
 

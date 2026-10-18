@@ -30,6 +30,9 @@ final class GameBootstrapService {
         // singletons' init; touch them so the registry is populated before
         // the first directive card or Standing Committee meeting (R21).
         BureauActionRegistry.ensureRegistered()
+        // The society lever resolver and the `society:` card route (the
+        // Founders' Square), registered here and on load, never from a view.
+        SocietyService.ensureRegistered()
 
         // Reset cross-game singleton state so a new run never inherits
         // pacing/cooldown/cache state from the previous game.
@@ -252,9 +255,27 @@ final class GameBootstrapService {
         // Record initial stats for sparkline history (so graphs have a starting point)
         newGame.recordAllStatHistory()
 
-        // Society (design §8.2.7): the opening state and its anchors, seeded
-        // before the reserves and the sectors.
-        _ = SocietyService.shared.state(in: newGame)
+        // Society (design §8.2.7): the closed-form opening state and its
+        // anchors, seeded after the board, the regions and the agenda and
+        // before the reserves and the sectors, then the public number. After
+        // the sparkline record, so the opening equilibrium reads the growth
+        // index (gdpHistory) the first society step reads, and the opening is
+        // a fixed point of the step with the inputs frozen (§2.10 case 1). A
+        // player faction's popularSupport bonus or penalty
+        // (applyFactionModifiers, above) is carried as an inherited public
+        // shock that fades 10% a turn (P1 ruling).
+        let factionPublicShock = Double(newGame.popularSupport - config.startingStats.popularSupport)
+        SocietyService.shared.seedOpening(game: newGame, inheritedShock: factionPublicShock)
+        // The turn-0 sparkline shows the society-written public number.
+        var publicHistory = newGame.popularSupportHistory
+        if !publicHistory.isEmpty {
+            publicHistory[publicHistory.count - 1] = newGame.popularSupport
+            newGame.popularSupportHistory = publicHistory
+        }
+
+        // Ruling R6 / §8.2.6: S₀, the inherited Stability levy that pays the
+        // opening bill, computed from the owners' bill functions.
+        EconomyService.shared.seedInheritedFunding(game: newGame)
 
         // Seed a modest starting buffer of foundational resources so the strategic
         // supply chain isn't self-starved on turn 1 while default sector focuses ramp

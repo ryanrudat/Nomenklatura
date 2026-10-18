@@ -405,7 +405,8 @@ enum SocietyGeography {
         for zone in zoneIds {
             raw[zone] = (populations[zone] ?? 0) * (mix[zone]?[segment] ?? 0)
         }
-        let total = raw.values.reduce(0, +)
+        // Summed in zone order, never Dictionary order (§8.2.7: bit-stable).
+        let total = zoneIds.reduce(0.0) { $0 + (raw[$1] ?? 0) }
         guard total > 0 else { return [:] }
         return raw.mapValues { $0 / total * 100 }
     }

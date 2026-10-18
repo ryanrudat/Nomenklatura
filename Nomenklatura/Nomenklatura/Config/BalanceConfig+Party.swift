@@ -56,7 +56,8 @@ extension BalanceConfig {
     // Common Cause Work (§10.3.2)
 
     static var partyCommonCauseTreasury: Int = 1
-    /// Stipends a turn per active council ("Common Cause stipends", billed by EconomyService, R5).
+    /// Stipends a turn per active council ("Common Cause stipends": a line of
+    /// `SocietyService.upkeepBreakdown`, the Society share of the bill, R5).
     static var partyCommonCauseStipend: Double = 0.3
     /// A channel holder with corruption > 60 pockets a share of the stipends.
     static var partyCommonCauseSkimMult: Double = 1.5

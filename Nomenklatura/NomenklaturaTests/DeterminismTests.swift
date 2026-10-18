@@ -202,4 +202,63 @@ final class DeterminismTests: XCTestCase {
             "snapshot1=\(snapshot1) snapshot2=\(snapshot2)"
         )
     }
+
+    /// Character ids are fresh UUIDs in every game, so two runs of one seed
+    /// name the same people differently, and a JSON dictionary keyed by
+    /// them sorts differently. Replace each character's UUID by its cast
+    /// template, any other UUID (a contact) by its order of first
+    /// appearance, then re-serialize with sorted keys, so equal structure
+    /// compares equal.
+    private static func canonicalIds(_ raw: String, game: Game) -> String {
+        guard let regex = try? NSRegularExpression(
+            pattern: "[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}") else { return raw }
+        var names: [String: String] = [:]
+        for character in game.characters {
+            // A generated contact's template can itself be a UUID: name it.
+            let template = character.templateId
+            let stable = regex.firstMatch(in: template, range: NSRange(template.startIndex..., in: template)) == nil
+            names[character.id.uuidString.uppercased()] = stable ? "char:\(template)" : "char:name:\(character.name)"
+        }
+        var others: [String: Int] = [:]
+        var result = ""
+        var cursor = raw.startIndex
+        for match in regex.matches(in: raw, range: NSRange(raw.startIndex..., in: raw)) {
+            guard let range = Range(match.range, in: raw) else { continue }
+            result += raw[cursor..<range.lowerBound]
+            let id = String(raw[range]).uppercased()
+            if let name = names[id] {
+                result += name
+            } else {
+                let index = others[id] ?? others.count
+                others[id] = index
+                result += "id#\(index)"
+            }
+            cursor = range.upperBound
+        }
+        result += raw[cursor...]
+        guard let data = result.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]),
+              let canonical = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .fragmentsAllowed]),
+              let text = String(data: canonical, encoding: .utf8) else { return result }
+        return text
+    }
+
+    /// §8.5 / 8.2.7: the same seed gives byte-identical control-state keys
+    /// after 40 turns of GreedyControl, the strategy that exercises the
+    /// society levers, the Grid and the Square. (P2–P5 add their keys to the
+    /// list as their services land.)
+    func testGreedyControlIsDeterministicOverFortyTurns() async throws {
+        let keys = ["society_state", "rng_seed", "grid_directive_points", "nomenklatura_board",
+                    "society_levers", "end_kind"]
+        var finals: [[String?]] = []
+        for _ in 0..<2 {
+            var final: [String?] = []
+            _ = try await SimulationRunner().run(seed: 11, strategy: GreedyControlStrategy(), maxTurns: 40,
+                                                 observe: { game in final = keys.map { key in game.variables[key].map { Self.canonicalIds($0, game: game) } } })
+            finals.append(final)
+        }
+        XCTAssertFalse(finals[0].isEmpty, "the observer ran")
+        XCTAssertNotNil(finals[0].first ?? nil, "8.2.7: the society state exists after the run")
+        XCTAssertEqual(finals[0], finals[1], "8.2.7: same seed, same GreedyControl run (keys \(keys))")
+    }
 }

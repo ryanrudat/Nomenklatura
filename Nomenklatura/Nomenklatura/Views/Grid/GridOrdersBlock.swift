@@ -5,8 +5,9 @@
 //  The GRID ORDERS block of the directive phase (design §7.1.7 "Why
 //  drafts"): the agency orders drafted on the Grid, each with its price,
 //  signed here through GridOrderService.sign (Grid points first, then the
-//  general pool; a refused order refunds) or discarded. Sits above the
-//  bureau list in DirectivePhaseView. Unsigned orders lapse at turn end.
+//  general pool; a refused order refunds) or discarded. An order the owner
+//  refuses now shows the owner's reason and cannot be signed. Sits above
+//  the bureau list in DirectivePhaseView. Unsigned orders lapse at turn end.
 //
 
 import SwiftUI
@@ -14,8 +15,9 @@ import SwiftUI
 struct GridOrdersBlock: View {
     @Bindable var game: Game
     @Environment(\.theme) var theme
-    /// The last signature's outcome, by order id.
-    @State private var outcome: (id: String, signed: Bool)?
+    /// The last signature's outcome, by order id, with the owner's reason
+    /// when it was refused.
+    @State private var outcome: (id: String, signed: Bool, reason: String?)?
 
     var body: some View {
         let service = GridOrderService.shared
@@ -76,10 +78,11 @@ struct GridOrdersBlock: View {
             }
 
             if let outcome, !outcome.signed {
-                Text("ORDER REFUSED · POINTS REFUNDED")
+                Text("ORDER REFUSED · NOTHING SPENT\(outcome.reason.map { " · \($0.uppercased())" } ?? "")")
                     .font(.system(size: 8, weight: .heavy, design: .monospaced))
                     .tracking(0.5)
                     .foregroundColor(theme.sovietRed)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 6)
             } else if outcome?.signed == true {
                 Text("ORDER SIGNED")
@@ -99,8 +102,10 @@ struct GridOrdersBlock: View {
     }
 
     private func orderRow(_ order: GridOrder) -> some View {
-        let canSign = GridOrderService.shared.canAfford(order, game: game)
-        let title = order.societyMove.map(GridSocietyLevers.title(for:)) ?? order.leverId
+        let canAfford = GridOrderService.shared.canAfford(order, game: game)
+        let locked = GridOrderService.shared.lockReason(for: order, game: game)
+        let canSign = canAfford && locked == nil
+        let title = order.societyMove.map { GridSocietyLevers.title(for: $0) } ?? order.leverId
         let ownerColor = theme.accentGold
 
         return HStack(spacing: 10) {
@@ -131,7 +136,12 @@ struct GridOrdersBlock: View {
                         .foregroundColor(theme.carbonCopy.opacity(0.8))
                 }
 
-                if !canSign {
+                if let locked {
+                    Text(locked.uppercased())
+                        .font(.system(size: 7, weight: .medium, design: .monospaced))
+                        .foregroundColor(theme.sovietRed)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if !canAfford {
                     Text("NOT ENOUGH DIRECTIVE POINTS")
                         .font(.system(size: 7, weight: .medium, design: .monospaced))
                         .foregroundColor(theme.sovietRed)
@@ -155,8 +165,9 @@ struct GridOrdersBlock: View {
 
             Button {
                 guard canSign else { return }
-                let signed = GridOrderService.shared.sign(order, game: game)
-                outcome = (order.id, signed)
+                let service = GridOrderService.shared
+                let signed = service.sign(order, game: game)
+                outcome = (order.id, signed, signed ? nil : service.lockReason(for: order, game: game))
             } label: {
                 Text("SIGN")
                     .font(.system(size: 8, weight: .bold, design: .monospaced))

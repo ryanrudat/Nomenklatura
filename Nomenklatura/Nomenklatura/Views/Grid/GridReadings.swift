@@ -9,6 +9,17 @@
 //  a segment's true fields. The decode of `society_state` is cached by
 //  SocietyService, so building one of these per render is cheap.
 //
+//  Timing. The society step runs at the end of turn T, before the turn
+//  number advances, so every reading is dated T and first seen on T+1:
+//  `latestStepTurn` is `turn − 1`, ages count from it, and a survey is
+//  current while the Instruments lane's `isSurveyValid` says so (the turn
+//  after the step that drew it). The inherited Year 103 survey (turn 0) is
+//  never current.
+//
+//  Nothing here seeds `society_state` from a view body: with no saved state
+//  every service call (`estimate`) is skipped and the Grid shows an empty
+//  Society section until the turn step seeds it.
+//
 
 import Foundation
 
@@ -113,12 +124,21 @@ struct BandPoint: Equatable {
 // MARK: - Band words (§7.1.2)
 
 enum GridBandWord {
-    /// FIRM ≤ 4, FAIR 5–9, POOR 10–15, BLIND above.
+    /// FIRM ≤ 4, FAIR 5–9, POOR 10–15, BLIND above, classified on the
+    /// half-width as printed ("±9" is FAIR, whatever the decimals).
     static func word(forHalfWidth h: Double) -> String {
-        if h <= BalanceConfig.gridBandFirmMax { return "FIRM" }
-        if h <= BalanceConfig.gridBandFairMax { return "FAIR" }
-        if h <= BalanceConfig.gridBandPoorMax { return "POOR" }
+        let shown = h.rounded()
+        if shown <= BalanceConfig.gridBandFirmMax { return "FIRM" }
+        if shown <= BalanceConfig.gridBandFairMax { return "FAIR" }
+        if shown <= BalanceConfig.gridBandPoorMax { return "POOR" }
         return "BLIND"
+    }
+
+    /// X* as text: "~13%", or "20%+" when the risk estimate is at its floor
+    /// (§2.7 clamps the risk at 0, so X* = reference means "this or more").
+    static func tippingPercentText(_ percent: Double) -> String {
+        if percent >= BalanceConfig.societyTippingReference { return "\(Int(BalanceConfig.societyTippingReference.rounded()))%+" }
+        return "~\(Int(percent.rounded()))%"
     }
 
     /// The TIPPING POINT chip's word from the risk estimate's midpoint.
@@ -138,21 +158,46 @@ struct GridReadings {
     let game: Game
     let state: SocietyState
     let turn: Int
+    /// Whether `society_state` is saved. When it is not, no service call is
+    /// made, because the service seeds a missing state.
+    let hasState: Bool
 
     init(game: Game) {
         self.game = game
         // Read, never seed, from a view body: a game without a society state
         // (one the bootstrap never reached) shows an empty Grid until the
         // turn step seeds it, rather than writing the model mid-render.
-        if game.variables[SocietyService.stateKey] != nil {
-            self.state = SocietyService.shared.state(in: game)
+        if let saved = SocietyService.shared.peekState(in: game) {
+            self.state = saved
+            self.hasState = true
         } else {
             self.state = SocietyState()
+            self.hasState = false
         }
         self.turn = game.turnNumber
     }
 
     private var service: SocietyService { SocietyService.shared }
+
+    /// The service's estimate from the state this render already holds, or
+    /// nil without a saved state. Passing the state keeps the call from
+    /// loading (and, for a missing state, seeding) its own.
+    private func serviceEstimate(_ field: SocietyField, segment: SegmentId?, regionId: String?) -> SocietyEstimate? {
+        guard hasState else { return nil }
+        return service.estimate(field, segment: segment, regionId: regionId, state: state, turn: turn)
+    }
+
+    /// The step whose readings are the newest the player can see: the one
+    /// that ran at the end of last turn.
+    var latestStepTurn: Int { turn - 1 }
+
+    /// What the society step reads from §3–§6 (coverage, grid reach, the
+    /// lists), through the service's `buildInputs` so the rows follow it
+    /// once later phases make it live. The frozen opening without a saved
+    /// state. Compute once per card; it is not free in later phases.
+    func inputs() -> SocietyInputs {
+        hasState ? service.buildInputs(game: game) : SocietyInputs.opening
+    }
 
     // MARK: Instrument readings
 
@@ -173,31 +218,53 @@ struct GridReadings {
         SocietyInstrument.allCases.compactMap { latest(field, segment: segment, instrument: $0, regionId: regionId) }
     }
 
-    /// A survey reading is valid only for the turn it reports (§2.8).
+    /// A survey reading is valid only for the turn it reports (§2.8): the
+    /// one rule is the Instruments lane's `isSurveyValid`. Other instruments
+    /// never go stale; they are dated instead.
     func isStale(_ reading: SocietyReading) -> Bool {
-        reading.instrument == .survey && reading.turn < turn
+        reading.instrument == .survey && !service.isSurveyValid(reading, turn: turn)
     }
 
-    func age(of band: GridBand) -> Int { max(0, turn - band.turn) }
+    /// The same rule for a band (a survey band is stale once the turn it
+    /// reports has passed).
+    func isStale(_ band: GridBand) -> Bool {
+        guard band.source == .survey else { return false }
+        let probe = SocietyReading(turn: band.turn, instrument: .survey, field: .realSupport, segment: nil,
+                                   regionId: nil, value: band.value, halfWidth: band.halfWidth, biasNote: "")
+        return !service.isSurveyValid(probe, turn: turn)
+    }
 
-    /// "T6 · 4 turns old"
+    /// Turns since the step that drew the band; 0 for last turn's step and
+    /// for the regime's own current figures.
+    func age(of band: GridBand) -> Int { max(0, latestStepTurn - band.turn) }
+
+    /// "T6", "T6 · 4 turns old"; the inherited Year 103 survey (turn 0)
+    /// reads "INHERITED".
     func ageText(_ band: GridBand) -> String {
         let old = age(of: band)
-        if old == 0 { return "T\(band.turn)" }
-        return "T\(band.turn) · \(old) turn\(old == 1 ? "" : "s") old"
+        let stamp = band.turn <= 0 ? "INHERITED" : "T\(band.turn)"
+        if old == 0 { return stamp }
+        return "\(stamp) · \(old) turn\(old == 1 ? "" : "s") old"
     }
 
     // MARK: Best estimate
 
     /// The best current estimate of a field: the service's `estimate` first;
-    /// until the Instruments lane reports, the latest reading (a survey valid
-    /// this turn, else the most recent instrument, ties in declaration order).
+    /// when it has none, the latest reading (a current survey, else the most
+    /// recent instrument, ties in declaration order).
     func best(_ field: SocietyField, segment: SegmentId?, regionId: String? = nil) -> GridBand? {
-        if let estimate = service.estimate(field, segment: segment, regionId: regionId, game: game) {
-            return GridBand(estimate)
+        if let estimate = serviceEstimate(field, segment: segment, regionId: regionId) {
+            var band = GridBand(estimate)
+            // Coverage and the restricted share are the regime's own records
+            // (the service returns them exact): the chip says OWN LISTS, not
+            // the instrument the estimate type falls back to.
+            if field == .coverage || field == .restricted {
+                band.source = .ownLists
+            }
+            return band
         }
         let candidates = latestByInstrument(field, segment: segment, regionId: regionId)
-        if let valid = candidates.first(where: { $0.instrument == .survey && $0.turn == turn }) {
+        if let valid = candidates.first(where: { $0.instrument == .survey && !isStale($0) }) {
             return GridBand(valid)
         }
         var pick: SocietyReading?
@@ -293,7 +360,7 @@ struct GridReadings {
     /// The best national estimate of a field: the service's, else the
     /// share-weighted aggregate of each segment's best estimate.
     func bestNational(_ field: SocietyField) -> GridBand? {
-        if let estimate = service.estimate(field, segment: nil, regionId: nil, game: game) {
+        if let estimate = serviceEstimate(field, segment: nil, regionId: nil) {
             return GridBand(estimate)
         }
         var total = 0.0, width = 0.0, weight = 0.0
@@ -316,11 +383,12 @@ struct GridReadings {
 
     // MARK: History (§7.1.2 BandSparkline)
 
-    /// One point a turn over the last `gridSparklineTurns` turns: a
-    /// segment's readings by one instrument, or their share-weighted national
-    /// aggregate when `segment` is nil.
+    /// One point a step over the last `gridSparklineTurns` steps, ending at
+    /// `latestStepTurn` (the sparkline's right edge): a segment's readings by
+    /// one instrument, or their share-weighted national aggregate when
+    /// `segment` is nil.
     func history(_ field: SocietyField, instrument: SocietyInstrument, segment: SegmentId?) -> [BandPoint] {
-        let oldest = turn - BalanceConfig.gridSparklineTurns
+        let oldest = latestStepTurn - BalanceConfig.gridSparklineTurns + 1
         var byTurn: [Int: (total: Double, width: Double, weight: Double)] = [:]
         for reading in state.readings
         where reading.field == field && reading.instrument == instrument && reading.turn >= oldest {
@@ -357,7 +425,7 @@ struct GridReadings {
     /// SIGHT: §2.8's band factor applied to a reference half-width; the
     /// word, never the number.
     var sightWord: String {
-        let factor = 0.4 + 1.2 * (1 - state.informationQuality / 100)
+        let factor = service.readingBandFactor(state)
         return GridBandWord.word(forHalfWidth: BalanceConfig.gridSightReferenceHalfWidth * factor)
     }
 
@@ -365,7 +433,7 @@ struct GridReadings {
     /// estimate and its band; nil until either exists. Never the true
     /// `cascadeRisk`.
     var riskEstimate: GridBand? {
-        if let estimate = service.estimate(.cascadeRisk, segment: nil, regionId: nil, game: game) {
+        if let estimate = serviceEstimate(.cascadeRisk, segment: nil, regionId: nil) {
             return GridBand(estimate)
         }
         guard state.cascadeRiskEstimate > 0 || state.cascadeRiskBand > 0 else { return nil }
@@ -377,7 +445,7 @@ struct GridReadings {
     /// tipping-point estimate, else the one the risk estimate implies,
     /// risk = 100·(1 − X*/20) (§2.7).
     var tippingPointEstimate: Double? {
-        if let estimate = service.estimate(.tippingPoint, segment: nil, regionId: nil, game: game) {
+        if let estimate = serviceEstimate(.tippingPoint, segment: nil, regionId: nil) {
             return estimate.value
         }
         guard let risk = riskEstimate else { return nil }

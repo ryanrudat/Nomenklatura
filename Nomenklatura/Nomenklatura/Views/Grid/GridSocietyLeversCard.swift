@@ -6,9 +6,11 @@
 //  level, a targeted benefit per segment, the survey and the assessment,
 //  Portal responsiveness and the equal-hearing order. Each control drafts
 //  an agency order through the confirmation sheet; the order is signed in
-//  the directive phase, Grid points first. Laws open the existing
-//  LawProposalSheet; the Year 99 reassessment is deferred with a note until
-//  its Committee category lands.
+//  the directive phase, Grid points first. A control the owner refuses now
+//  (`SocietyService.leverRefusal`, through GridOrderService) is drawn
+//  locked and its sheet says why. Laws open the existing LawProposalSheet,
+//  whose sponsor charge is the law path's; the Year 99 reassessment is
+//  sponsored here for `gridLawSponsorAP` and voted at the next meeting.
 //
 
 import SwiftUI
@@ -34,6 +36,11 @@ struct GridSocietyLeversCard: View {
 
     private func isDrafted(_ move: SocietyMove) -> Bool {
         orders.contains { $0.societyMove == move }
+    }
+
+    /// Whether the owner refuses the move now (never seeds the state).
+    private func isLocked(_ move: SocietyMove) -> Bool {
+        GridOrderService.shared.lockReason(for: move, game: game) != nil
     }
 
     var body: some View {
@@ -93,7 +100,8 @@ struct GridSocietyLeversCard: View {
                  note: "Levels 0 and 4 also go to a Standing Committee vote.") {
             HStack(spacing: 6) {
                 ForEach(Array(GridSocietyLevers.welfareLevels), id: \.self) { level in
-                    levelButton(level: level, current: state.welfareLevel, drafted: isDrafted(.welfare(level))) {
+                    levelButton(level: level, current: state.welfareLevel, drafted: isDrafted(.welfare(level)),
+                                locked: isLocked(.welfare(level))) {
                         open(.confirmOrder(.welfare(level)))
                     }
                 }
@@ -146,7 +154,8 @@ struct GridSocietyLeversCard: View {
                  note: "Answering teaches that pressure works: the more petitions are answered, the easier strikes and protests are to call.") {
             HStack(spacing: 6) {
                 ForEach(Array(GridSocietyLevers.portalLevels), id: \.self) { level in
-                    levelButton(level: level, current: state.portalResponsiveness, drafted: isDrafted(.portal(level))) {
+                    levelButton(level: level, current: state.portalResponsiveness, drafted: isDrafted(.portal(level)),
+                                locked: isLocked(.portal(level))) {
                         open(.confirmOrder(.portal(level)))
                     }
                 }
@@ -179,11 +188,20 @@ struct GridSocietyLeversCard: View {
 
     private var readingsRow: some View {
         let cooldown = surveyCooldownRemaining
-        return leverRow(title: "Bought readings", own: cooldown > 0 ? "SURVEY AVAILABLE IN \(cooldown)" : "SURVEY AVAILABLE",
-                        note: "The survey: 1 DP + 8 treasury, one turn, narrow band. The assessment: 1 DP and the Director's reliance.") {
+        let surveyLocked = isLocked(.survey)
+        let own: String
+        if cooldown > 0 {
+            own = "SURVEY AVAILABLE IN \(cooldown)"
+        } else {
+            own = surveyLocked ? "SURVEY LOCKED" : "SURVEY AVAILABLE"
+        }
+        let survey = GridSocietyLevers.price(for: .survey)
+        let assessment = GridSocietyLevers.price(for: .assessment)
+        return leverRow(title: "Bought readings", own: own,
+                        note: "The survey: \(survey.dp) DP + \(survey.treasury) treasury, one turn, narrow band. The assessment: \(assessment.dp) DP and the Director's reliance.") {
             HStack(spacing: 8) {
-                actionButton("ANONYMOUS SURVEY", drafted: isDrafted(.survey)) { open(.confirmOrder(.survey)) }
-                actionButton("ASSESSMENT", drafted: isDrafted(.assessment)) { open(.confirmOrder(.assessment)) }
+                actionButton("ANONYMOUS SURVEY", drafted: isDrafted(.survey), locked: surveyLocked) { open(.confirmOrder(.survey)) }
+                actionButton("ASSESSMENT", drafted: isDrafted(.assessment), locked: isLocked(.assessment)) { open(.confirmOrder(.assessment)) }
             }
         }
     }
@@ -191,17 +209,32 @@ struct GridSocietyLeversCard: View {
     // MARK: Laws
 
     private var lawsRow: some View {
-        leverRow(title: "Laws", own: "1 AP TO SPONSOR · VOTED AT THE NEXT MEETING",
-                 note: "The Year 99 reassessment is deferred: it arrives with its Committee category.") {
+        let reassessLocked = GridOrderService.shared.reassessmentLockReason(game: game) != nil
+        let reassessed = SocietyService.shared.year99ReassessedTurn(game: game) != nil
+            || (readings.hasState && !state.memoryFloorActive)
+        return leverRow(title: "Laws", own: "VOTED AT THE NEXT MEETING",
+                 note: "The two laws open the law sheet, where sponsoring a change costs \(BalanceConfig.gridLawSponsorAP) AP. Reassessing Year 99 costs \(BalanceConfig.gridLawSponsorAP) AP to sponsor, once.") {
             HStack(spacing: 8) {
                 lawButton("ASSEMBLY", lawId: "assembly_rights")
                 lawButton("RELIGIOUS PRACTICE", lawId: "religious_tolerance")
-                Text("YEAR 99 · DEFERRED")
-                    .font(.system(size: 7, weight: .bold, design: .monospaced))
-                    .foregroundColor(theme.inkLight)
+                Button {
+                    open(.reassessYear99)
+                } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("YEAR 99")
+                            .font(.system(size: 7, weight: .bold, design: .monospaced))
+                            .foregroundColor(reassessLocked ? theme.inkLight : theme.inkBlack)
+                        Text(reassessed ? "REASSESSED" : "REASSESS · \(BalanceConfig.gridLawSponsorAP) AP")
+                            .font(.system(size: 6, weight: .medium, design: .monospaced))
+                            .foregroundColor(theme.inkGray)
+                    }
                     .padding(.horizontal, 6)
                     .padding(.vertical, 4)
+                    .background(theme.parchmentDark)
                     .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 0.5))
+                }
+                .buttonStyle(.plain)
+                .disabled(reassessed)
             }
         }
     }
@@ -256,11 +289,13 @@ struct GridSocietyLeversCard: View {
         }
     }
 
-    private func levelButton(level: Int, current: Int, drafted: Bool, action: @escaping () -> Void) -> some View {
+    /// A level button; a locked level (a vote already pending) is drawn
+    /// faint but still opens its sheet, which gives the reason.
+    private func levelButton(level: Int, current: Int, drafted: Bool, locked: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text("\(level)")
                 .font(.system(size: 10, weight: .heavy, design: .monospaced))
-                .foregroundColor(level == current ? .white : theme.inkBlack)
+                .foregroundColor(level == current ? .white : (locked ? theme.inkLight : theme.inkBlack))
                 .frame(width: 30, height: 26)
                 .background(level == current ? theme.inkBlack : (drafted ? theme.accentGold.opacity(0.25) : theme.parchmentDark))
                 .overlay(Rectangle().stroke(drafted ? theme.accentGold : theme.borderTan, lineWidth: drafted ? 1 : 0.5))
@@ -269,15 +304,17 @@ struct GridSocietyLeversCard: View {
         .disabled(level == current)
     }
 
-    private func actionButton(_ label: String, drafted: Bool, action: @escaping () -> Void) -> some View {
+    /// A locked button is drawn faint but still opens its sheet, which
+    /// gives the owner's reason and will not draft the order.
+    private func actionButton(_ label: String, drafted: Bool, locked: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(drafted ? "\(label) · DRAFTED" : label)
+            Text(drafted ? "\(label) · DRAFTED" : (locked ? "\(label) · LOCKED" : label))
                 .font(.system(size: 8, weight: .heavy, design: .monospaced))
                 .tracking(0.5)
-                .foregroundColor(.white)
+                .foregroundColor(locked && !drafted ? theme.inkGray : .white)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(drafted ? theme.accentGold : theme.sovietRed)
+                .background(drafted ? theme.accentGold : (locked ? theme.parchmentDark : theme.sovietRed))
         }
         .buttonStyle(.plain)
     }
@@ -287,6 +324,8 @@ struct GridSocietyLeversCard: View {
 
 /// Shows the order's four costs and price before it is drafted. The owner
 /// has no `preview` yet, so the sheet says so and shows the costs only.
+/// It will not draft an order the owner refuses now (the reason is shown)
+/// or one drafted after the directive phase, which could never be signed.
 struct GridOrderConfirmationSheet: View {
     @Bindable var game: Game
     let move: SocietyMove
@@ -300,7 +339,29 @@ struct GridOrderConfirmationSheet: View {
         GridOrderService.shared.drafts(in: game).contains { $0.societyMove == move }
     }
 
+    /// The draft in the same slot this order would replace, if any.
+    private var replaced: GridOrder? {
+        guard let order = GridOrderService.shared.makeOrder(move, game: game) else { return nil }
+        return GridOrderService.shared.replacedDraft(by: order, game: game)
+    }
+
+    /// Why the order cannot be drafted now: the owner's refusal, else the phase.
+    private var lockReason: String? {
+        GridOrderService.shared.lockReason(for: move, game: game)
+            ?? GridOrderService.shared.draftLockReason(game: game)
+    }
+
+    private var draftLabel: String {
+        if alreadyDrafted { return "REDRAFT ORDER" }
+        if let replaced, let previous = replaced.societyMove {
+            return "REPLACES \(GridSocietyLevers.title(for: previous).uppercased())"
+        }
+        return "DRAFT ORDER"
+    }
+
     var body: some View {
+        let locked = lockReason
+
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -323,6 +384,17 @@ struct GridOrderConfirmationSheet: View {
                     priceCell(label: "DIRECTIVE POINTS", value: "\(price.dp)")
                     priceCell(label: "TREASURY", value: price.treasury > 0 ? "\(price.treasury)" : "—")
                     priceCell(label: "GRID · GENERAL", value: "\(GridOrderService.shared.gridPoints(in: game)) · \(game.directivePoints)")
+                }
+
+                if let locked {
+                    HStack(alignment: .top, spacing: 6) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 9))
+                        Text(locked)
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundColor(theme.stampRed)
                 }
 
                 FourCostStrip(costs: GridSocietyLevers.fourCosts(for: move), levels: GridSocietyLevers.costLevels(for: move))
@@ -357,21 +429,25 @@ struct GridOrderConfirmationSheet: View {
                     .buttonStyle(.plain)
 
                     Button {
-                        guard !drafted else { return }
+                        guard !drafted, lockReason == nil else { return }
                         if GridOrderService.shared.draft(move, game: game) != nil {
                             drafted = true
                         }
                         dismiss()
                     } label: {
-                        Text(alreadyDrafted ? "REDRAFT ORDER" : "DRAFT ORDER")
+                        Text(locked == nil ? draftLabel : "LOCKED")
                             .font(.system(size: 9, weight: .heavy, design: .monospaced))
                             .tracking(1)
-                            .foregroundColor(.white)
+                            .foregroundColor(locked == nil ? .white : theme.inkGray)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.7)
+                            .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
-                            .background(theme.sovietRed)
+                            .background(locked == nil ? theme.sovietRed : theme.parchmentDark)
                     }
                     .buttonStyle(.plain)
+                    .disabled(locked != nil)
                 }
             }
             .padding(20)
@@ -380,6 +456,17 @@ struct GridOrderConfirmationSheet: View {
     }
 
     private func priceCell(label: String, value: String) -> some View {
+        GridPriceCell(label: label, value: value)
+    }
+}
+
+/// One price figure in a Grid confirmation sheet.
+struct GridPriceCell: View {
+    let label: String
+    let value: String
+    @Environment(\.theme) var theme
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(.system(size: 6, weight: .bold, design: .monospaced))
@@ -393,5 +480,93 @@ struct GridOrderConfirmationSheet: View {
         .padding(8)
         .background(theme.parchmentDark)
         .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 0.5))
+    }
+}
+
+// MARK: - The Year 99 reassessment (§2.9, §7.1.7's law class)
+
+/// Sponsor the reassessment: §2.9's four costs, the sponsor's AP, and the
+/// owner's lock reason. Sponsoring files the item for the next Standing
+/// Committee meeting; the AP is charged only when it is filed.
+struct GridReassessmentSheet: View {
+    @Bindable var game: Game
+    @Environment(\.theme) var theme
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let locked = GridOrderService.shared.reassessmentLockReason(game: game)
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("LAW · SOCIETY · ONCE ONLY")
+                        .font(.system(size: 8, weight: .heavy, design: .monospaced))
+                        .tracking(2)
+                        .foregroundColor(theme.sovietRed)
+                    Text("REASSESS THE VERDICT ON YEAR 99")
+                        .font(.system(size: 15, weight: .black, design: .monospaced))
+                        .tracking(1)
+                        .foregroundColor(theme.inkBlack)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Rehabilitate the protesters of the Red Pass Spring and compensate their families. The Standing Committee votes on it at its next meeting; the men who cleared the square sit on it.")
+                        .font(theme.bodyFontSmall)
+                        .foregroundColor(theme.inkGray)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                HStack(spacing: 12) {
+                    GridPriceCell(label: "ACTION POINTS", value: "\(BalanceConfig.gridLawSponsorAP)")
+                    GridPriceCell(label: "YOU HAVE", value: "\(game.actionPoints)")
+                    GridPriceCell(label: "THEN", value: "VOTE")
+                }
+
+                if let locked {
+                    HStack(alignment: .top, spacing: 6) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 9))
+                        Text(locked)
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundColor(theme.stampRed)
+                }
+
+                FourCostStrip(costs: GridSocietyLevers.reassessmentFourCosts,
+                              levels: GridSocietyLevers.reassessmentCostLevels)
+
+                HStack(spacing: 10) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("CANCEL")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .tracking(1)
+                            .foregroundColor(theme.inkGray)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(theme.parchmentDark)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        guard GridOrderService.shared.reassessmentLockReason(game: game) == nil else { return }
+                        GridOrderService.shared.sponsorYear99Reassessment(game: game)
+                        dismiss()
+                    } label: {
+                        Text(locked == nil ? "SPONSOR · \(BalanceConfig.gridLawSponsorAP) AP" : "LOCKED")
+                            .font(.system(size: 9, weight: .heavy, design: .monospaced))
+                            .tracking(1)
+                            .foregroundColor(locked == nil ? .white : theme.inkGray)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(locked == nil ? theme.sovietRed : theme.parchmentDark)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(locked != nil)
+                }
+            }
+            .padding(20)
+        }
+        .background(theme.parchment)
     }
 }

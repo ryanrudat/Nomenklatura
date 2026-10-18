@@ -86,6 +86,18 @@ struct LawProposalSheet: View {
                             .padding(.horizontal, 15)
                         }
 
+                        // §7.1.7 "Laws are not free": sponsoring costs action points.
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: hasSponsorAP ? "bolt.fill" : "exclamationmark.triangle.fill")
+                                .font(.system(size: 11))
+                            Text(hasSponsorAP
+                                 ? "Sponsoring this change costs \(BalanceConfig.gridLawSponsorAP) action point, spent when it is filed."
+                                 : "Sponsoring a law costs \(BalanceConfig.gridLawSponsorAP) action point; none is left this turn.")
+                                .font(.system(size: 11, design: .serif))
+                        }
+                        .foregroundColor(hasSponsorAP ? theme.inkGray : theme.stampRed)
+                        .padding(.horizontal, 15)
+
                         // Warning about consequences
                         ConsequenceWarning(law: law)
                             .padding(.horizontal, 15)
@@ -122,8 +134,16 @@ struct LawProposalSheet: View {
         }
     }
 
+    /// §7.1.7: sponsoring a law costs `gridLawSponsorAP` (inherited agenda
+    /// items carry no sponsor cost; the Year 99 reassessment is charged by
+    /// `GridOrderService.sponsorYear99Reassessment`).
+    private var hasSponsorAP: Bool {
+        game.actionPoints >= BalanceConfig.gridLawSponsorAP
+    }
+
     private var canSubmit: Bool {
         guard let state = selectedState else { return false }
+        guard hasSponsorAP else { return false }
         let requirements = LawChangeRequirement.requirements(for: law, toState: state, game: game)
         guard game.powerConsolidationScore >= requirements.powerRequired else { return false }
 
@@ -141,7 +161,7 @@ struct LawProposalSheet: View {
     }
 
     private func submitProposal() {
-        guard let state = selectedState else { return }
+        guard let state = selectedState, hasSponsorAP else { return }
 
         // Submit law change proposal to Standing Committee agenda
         // The committee will vote on it during their next meeting
@@ -154,7 +174,9 @@ struct LawProposalSheet: View {
 
         if success {
             // Proposal was added to agenda - will be voted on at next committee meeting
-            // The actual law change happens when the vote passes
+            // The actual law change happens when the vote passes. The sponsor
+            // charge is spent only when the item is filed (§7.1.7).
+            game.actionPoints -= BalanceConfig.gridLawSponsorAP
         } else {
             // Failed to add proposal (shouldn't happen if UI checks are correct)
             // Could show an error here

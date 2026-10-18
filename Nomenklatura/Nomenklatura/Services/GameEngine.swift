@@ -792,15 +792,15 @@ class GameEngine {
     /// guardian's "guardian_detention" travels through `stageRemoval` and is
     /// not read here. No `GameOverType` case is added (§7.6).
     private func checkStreetLossConditions(game: Game) -> GameEndCheck? {
-        switch game.variables["end_kind"] {
-        case "square_refused":
+        switch game.variables[SocietyService.endKindKey] {
+        case SocietyService.endKindRefused:
             return GameEndCheck(
                 gameOver: true,
                 result: .lost,
                 reason: "The order went to the Capital Garrison at dusk: clear Founders' Square. The commander read it twice and did not give it. By morning the conscripts had put their rifles down among the crowd, the Secretariat's telephones rang unanswered, and the Chairman's car was turned back at the ring road. The regime did not fall to a rival. It fell to a square that would not empty.",
                 allowsHeirSuccession: false
             )
-        case "square_streets":
+        case SocietyService.endKindStreets:
             return GameEndCheck(
                 gameOver: true,
                 result: .lost,
@@ -1907,17 +1907,13 @@ class GameEngine {
                 }
                 switch sector {
                 case .agriculture:
-                    // A starved farm sector is a shortage, and shortages reach
-                    // the public through grievance (§8.2.5 rule 1): the grain
-                    // shock's shape, the countryside and the pensioners first.
-                    ControlHooks.enqueueSocietyImpulse(SocietyImpulse(
-                        kind: .grievanceShock,
-                        segmentWeights: BalanceConfig.societyGrainShortfallWeights,
-                        regionId: nil,
-                        intensity: BalanceConfig.societyStarvedAgricultureIntensity,
-                        visible: false,
-                        source: "sector_starved_agriculture"
-                    ), game: game)
+                    // A starved farm sector used to write popularSupport −2.
+                    // It sends nothing now (§8.2.5 rule 1): the farms' lost
+                    // output lowers foodSupply, which reaches the public
+                    // once, through the food index, and an unmet grain
+                    // import is its own shock above. A third channel for
+                    // the same hunger would count it again.
+                    break
                 case .defense:
                     game.applyStat("militaryLoyalty", change: -2)
                 case .lightIndustry:

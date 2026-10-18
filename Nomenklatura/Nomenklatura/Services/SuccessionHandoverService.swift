@@ -104,26 +104,32 @@ final class SuccessionHandoverService {
         // What the people privately thought, beside what they said (design
         // §8.1.2): national real support, the falsification gap, and the
         // regime's own restricted and coverage figures, share-weighted and
-        // rounded. The Archive's judgment reads the gap.
-        let society = SocietyService.shared
-        let state = society.state(in: game)
+        // rounded. The Archive's judgment reads the gap. The epilogue reaches
+        // here from GameOverView's body, so a game with no society state
+        // (none is seeded outside createNewGame and the step) leaves the
+        // four out rather than seeding one during a view update.
+        var finalStats: [String: Int] = [
+            "stability": game.stability,
+            "popularSupport": game.popularSupport,
+            "eliteLoyalty": game.eliteLoyalty,
+            "militaryLoyalty": game.militaryLoyalty,
+            "treasury": game.treasury,
+            "internationalStanding": game.internationalStanding,
+        ]
+        if game.variables[SocietyService.stateKey] != nil {
+            let society = SocietyService.shared
+            let state = society.state(in: game)
+            finalStats["realSupport"] = Int(society.nationalReal(state).rounded())
+            finalStats["gap"] = Int(society.nationalGap(state).rounded())
+            finalStats["restricted"] = Int(society.weighted(state) { $0.restricted }.rounded())
+            finalStats["coverage"] = Int(society.weighted(state) { $0.coverage }.rounded())
+        }
         return DynastyChapter(
             name: record.currentRulerName,
             startTurn: record.currentRulerStartTurn,
             endTurn: game.turnNumber,
             ending: ending,
-            finalStats: [
-                "stability": game.stability,
-                "popularSupport": game.popularSupport,
-                "eliteLoyalty": game.eliteLoyalty,
-                "militaryLoyalty": game.militaryLoyalty,
-                "treasury": game.treasury,
-                "internationalStanding": game.internationalStanding,
-                "realSupport": Int(society.nationalReal(state).rounded()),
-                "gap": Int(society.nationalGap(state).rounded()),
-                "restricted": Int(society.weighted(state) { $0.restricted }.rounded()),
-                "coverage": Int(society.weighted(state) { $0.coverage }.rounded()),
-            ],
+            finalStats: finalStats,
             ccWithYou: NomenklaturaService.shared.projection(game: game)?.withYou,
             judgmentEntries: record.pendingJudgmentEntries
         )

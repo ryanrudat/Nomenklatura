@@ -39,12 +39,13 @@ extension BalanceConfig {
         SegmentId.retirees.rawValue: 1.0,
     ]
 
-    /// A starved agriculture sector (supply satisfaction < 50, not imported)
-    /// used to write popularSupport −2; a starved light-industry sector −1.
-    /// Both are shortages, so they reach the public through grievance
-    /// (§8.2.5 rule 1): the same shape as the grain shock, and consumer
-    /// goods for the towns.
-    static var societyStarvedAgricultureIntensity: Double = 2
+    /// A starved light-industry sector (supply satisfaction < 50, not
+    /// imported) used to write popularSupport −1. Empty shelves are a
+    /// shortage, so they reach the public through grievance (§8.2.5 rule 1);
+    /// no stress index carries light-industry output (the shelves term reads
+    /// the policy-driven services share), so the shock is the one channel.
+    /// A starved farm sector sends nothing: it lowers foodSupply, which the
+    /// food index already carries, and an unmet grain import is its own shock.
     static var societyStarvedLightIndustryIntensity: Double = 1
     static var societyStarvedLightIndustryWeights: [String: Double] = [
         SegmentId.urbanMiddle.rawValue: 1.0,
@@ -60,37 +61,66 @@ extension BalanceConfig {
         SegmentId.retirees.rawValue: 0.5,
     ]
 
-    // Crisis-card answers (§2.4's table for `RegionalCrisisResponse`).
+    // MARK: - §2.4's existing actions and their impulses (§2.10's table)
 
-    /// strikeSuppress, disperse, crackdown: `visibleRepression` I_loc on the
-    /// incident's segment, or the region's segments when the card was not
-    /// society's.
-    static var societyCrisisRepressionIntensity: Double = 8
-    /// infiltrate: `quietPreemption` on the region's segments.
-    static var societyCrisisPreemptionIntensity: Double = 10
-    /// strikeTalks, dialogue, investigate, autonomyTalks: `consultation`.
-    static var societyCrisisConsultationIntensity: Double = 6
-    /// strikeConcede: `concession`.
-    static var societyCrisisConcessionIntensity: Double = 10
-    /// Martial law: `visibleRepression` on the region's segments on
-    /// imposition and on each turn it lasts.
-    static var societyMartialLawIntensity: Double = 12
-    /// deployTroops minimal / moderate / overwhelming, keyed by
-    /// `DeploymentLevel.rawValue`.
-    static var societyTroopIntensities: [String: Double] = [
-        "minimal": 6, "moderate": 8, "overwhelming": 12,
+    /// I_loc by existing action (§2.4's "existing actions and their
+    /// impulses", one copy; §7.1.6 reads the troop and martial-law rows):
+    /// - `crisis_repression`: strikeSuppress, disperse, crackdown →
+    ///   `visibleRepression` on the incident's segment
+    /// - `crisis_preemption`: a successful infiltrate → `quietPreemption`
+    /// - `crisis_consultation`: strikeTalks, dialogue, investigate,
+    ///   autonomyTalks → `consultation`
+    /// - `crisis_concession`: strikeConcede → `concession`
+    /// - `deploy_troops_<minimal|moderate|overwhelming>`: `visibleRepression`
+    ///   on every segment in the region
+    /// - `martial_law`: `visibleRepression` on the region's segments on
+    ///   imposition and on each turn it lasts
+    /// - `show_trial_martyr`: the martyr's news on urbanMiddle and youth
+    static var societyExistingActionImpulses: [String: Double] = [
+        "crisis_repression": 8,
+        "crisis_preemption": 10,
+        "crisis_consultation": 6,
+        "crisis_concession": 10,
+        "deploy_troops_minimal": 6,
+        "deploy_troops_moderate": 8,
+        "deploy_troops_overwhelming": 12,
+        "martial_law": 12,
+        "show_trial_martyr": 4,
     ]
+
+    /// strikeSuppress, disperse, crackdown (`crisis_repression`).
+    static var societyCrisisRepressionIntensity: Double { societyExistingActionImpulses["crisis_repression"] ?? 8 }
+    /// A successful infiltrate (`crisis_preemption`).
+    static var societyCrisisPreemptionIntensity: Double { societyExistingActionImpulses["crisis_preemption"] ?? 10 }
+    /// strikeTalks, dialogue, investigate, autonomyTalks (`crisis_consultation`).
+    static var societyCrisisConsultationIntensity: Double { societyExistingActionImpulses["crisis_consultation"] ?? 6 }
+    /// strikeConcede (`crisis_concession`).
+    static var societyCrisisConcessionIntensity: Double { societyExistingActionImpulses["crisis_concession"] ?? 10 }
+    /// Martial law, on imposition and each turn it lasts (`martial_law`).
+    static var societyMartialLawIntensity: Double { societyExistingActionImpulses["martial_law"] ?? 12 }
+    /// deployTroops by `DeploymentLevel.rawValue` (`deploy_troops_<level>`).
+    static var societyTroopIntensities: [String: Double] {
+        var byLevel: [String: Double] = [:]
+        for level in ["minimal", "moderate", "overwhelming"] {
+            if let intensity = societyExistingActionImpulses["deploy_troops_\(level)"] {
+                byLevel[level] = intensity
+            }
+        }
+        return byLevel
+    }
+    /// The martyr's news (`show_trial_martyr`).
+    static var societyMartyrNewsIntensity: Double { societyExistingActionImpulses["show_trial_martyr"] ?? 4 }
+
     /// How long a society card's segment is remembered for the answer that
     /// follows it (cards expire within two turns).
     static var societyCardSegmentMemoryTurns: Int = 2
 
     // Show trials (§2.4): `visibleRepression` on urbanMiddle with
     // I = intimidationGained / divisor, × decay for each trial concluded in
-    // the last `windowTurns`; a martyr is `mobilizingNews` I 4 on urbanMiddle
-    // and youth (the design's "injustice +4" has no restriction-free impulse
-    // kind; see LANE-NOTES).
+    // the last `windowTurns`; a martyr is `mobilizingNews` on urbanMiddle and
+    // youth (`show_trial_martyr` above; the design's "injustice +4" has no
+    // restriction-free impulse kind; see LANE-NOTES).
     static var societyShowTrialIntimidationDivisor: Double = 10
     static var societyShowTrialRepeatDecay: Double = 0.7
     static var societyShowTrialWindowTurns: Int = 8
-    static var societyMartyrNewsIntensity: Double = 4
 }

@@ -71,15 +71,23 @@ extension BalanceConfig {
     /// impulse's `source` selects a row; the multipliers apply on top of the
     /// elasticities. Keys: `injusticeMult.<segment>` scales the injustice the
     /// named segment takes; `injusticeAdd` adds a flat amount to every target
-    /// segment (family pressure abroad: +1 per use). Rows the Incidents lane
-    /// reads (capital-flight and emigration weights) are not here. The source
-    /// keys are provisional until §3 and §6 fix their impulses' `source`.
+    /// segment (family pressure abroad: +1 per use); `injusticePerI` adds
+    /// that much injustice per unit of the segment's I_s; `effects` scales
+    /// the kind's own target effects (0 keeps only the row's terms). Rows the
+    /// Incidents lane reads (capital-flight and emigration weights) are not
+    /// here. The §3 and §6 source keys are provisional until those sections
+    /// fix their impulses' `source`.
     static var societyToolReactions: [String: [String: Double]] = [
         "srv_account_freeze": ["injusticeMult.urbanMiddle": 1.3],
         "srv_exit_ban": ["injusticeMult.periphery": 1.5],
         "srv_passage_code": ["injusticeMult.periphery": 1.5],
         "srv_mobility": ["injusticeMult.periphery": 1.5],
         "abroad_family_pressure": ["injusticeAdd": 1.0],
+        // §2.4's show-trial martyr: "injustice +4 for urbanMiddle and youth"
+        // and nothing else. ShowTrialService sends it as mobilizingNews of
+        // I `societyMartyrNewsIntensity` (4) on both, since no impulse kind
+        // carries injustice alone; this row keeps only the injustice.
+        "show_trial_martyr": ["effects": 0, "injusticePerI": 1.0],
     ]
 
     // MARK: - Society: stress indices (§2.3)
@@ -150,9 +158,20 @@ extension BalanceConfig {
     ]
 
     /// Structural base of the grievance target. (shared)
+    ///
+    /// Calibrated (P1 integration, §8.5's BootstrapCalibrationTests; the fit
+    /// and residuals are in docs/plans/lanes/p1-integration.md "Calibration").
+    /// §2.3's 27/25/14/12/23/4/17 assume §2.12's board (first secretaries at
+    /// corruption 40, growth 5). These are re-fitted so each segment's real
+    /// support equals §2.12's column exactly at the live opening: the seated
+    /// first secretaries (zone_1 60, zone_2 45, zone_3 55, zone_5 35, the
+    /// vacant committees 55), the capable youth-league holder, and growth as
+    /// the seed reads it (3: gdpHistory after the turn-0 record, which is also
+    /// what the first step reads). Residual 0.00 in every segment. Re-fit if
+    /// the content pass reseats the opening board.
     static var societyStructuralBase: [String: Double] = [
-        "urbanMiddle": 27, "workers": 25, "rural": 14, "youth": 12,
-        "entrepreneurs": 23, "retirees": 4, "periphery": 17,
+        "urbanMiddle": 22.06, "workers": 22.50, "rural": 8.54, "youth": 11.88,
+        "entrepreneurs": 23.09, "retirees": -0.66, "periphery": 17.61,
     ]
 
     /// Grievance closes 1/divisor of the gap to its target a turn; a
@@ -168,31 +187,61 @@ extension BalanceConfig {
     static var societyWatchedGrievancePivot: Double = 30
     /// The entrepreneurs' term for §6's regulatory raids.
     static var societyRaidsGrievance: Double = 0.1
+
+    // The two society laws (§2.9). The numbers are the Levers lane's
+    // (§2.10's Levers group: `societyAssemblyLawEffects`,
+    // `societyReligiousLawEffects` in BalanceConfig+SocietyLevers.swift),
+    // read through its one key convention (`SocietyService.lawEffect`);
+    // these three tables only reshape them by `LawState` raw value and
+    // segment for the step and the bootstrap, so one retune moves both.
+
     /// The periphery's grievance term from `religious_tolerance` by
-    /// `LawState` raw value (§2.9; +5 at its default). (shared: Bootstrap)
-    static var societyReligiousLawTerm: [String: Double] = [
-        "defaultState": 5, "strengthened": 8, "modifiedWeak": 2, "modifiedStrong": 0, "abolished": 0,
-    ]
+    /// `LawState` raw value (+5 at its default). (shared: Bootstrap)
+    static var societyReligiousLawTerm: [String: Double] {
+        var table: [String: Double] = [:]
+        for state in LawState.allCases {
+            table[state.rawValue] = SocietyService.lawEffect(societyReligiousLawEffects, "peripheryLawTerm", state: state) ?? 0
+        }
+        return table
+    }
     /// The grievance terms of `assembly_rights` by `LawState` raw value →
-    /// segment (§2.9); 0 at its default.
-    static var societyAssemblyLawGrievance: [String: [String: Double]] = [
-        "strengthened": ["urbanMiddle": 3, "youth": 3, "workers": 3],
-        "modifiedWeak": ["workers": -2, "retirees": -2],
-        "modifiedStrong": ["urbanMiddle": -4, "workers": -4, "rural": -4, "youth": -4, "entrepreneurs": -4, "retirees": -4, "periphery": -4],
-        "abolished": ["urbanMiddle": -4, "workers": -4, "rural": -4, "youth": -4, "entrepreneurs": -4, "retirees": -4, "periphery": -4],
-    ]
-    /// Organization growth multipliers of the two society laws (§2.9), by
-    /// law id → `LawState` raw value → segment (a missing segment is ×1).
-    static var societyLawOrgGrowthMultipliers: [String: [String: [String: Double]]] = [
-        "assembly_rights": [
-            "strengthened": ["urbanMiddle": 0.85, "workers": 0.85, "rural": 0.85, "youth": 0.85, "entrepreneurs": 0.85, "retirees": 0.85, "periphery": 0.85],
-        ],
-        "religious_tolerance": [
-            "strengthened": ["periphery": 0.8, "retirees": 0.8],
-            "modifiedStrong": ["periphery": 1.1, "retirees": 1.1],
-            "abolished": ["periphery": 1.1, "retirees": 1.1],
-        ],
-    ]
+    /// segment; none at its default. (shared: Bootstrap)
+    static var societyAssemblyLawGrievance: [String: [String: Double]] {
+        let groups: [(effect: String, segments: [SegmentId])] = [
+            ("grievanceUrbanYouthWorkers", [.urbanMiddle, .youth, .workers]),
+            ("grievanceWorkersRetirees", [.workers, .retirees]),
+            ("grievanceAll", SegmentId.allCases),
+        ]
+        var table: [String: [String: Double]] = [:]
+        for state in LawState.allCases {
+            var bySegment: [String: Double] = [:]
+            for group in groups {
+                guard let value = SocietyService.lawEffect(societyAssemblyLawEffects, group.effect, state: state) else { continue }
+                for segment in group.segments {
+                    bySegment[segment.rawValue, default: 0] += value
+                }
+            }
+            if !bySegment.isEmpty { table[state.rawValue] = bySegment }
+        }
+        return table
+    }
+    /// Organization growth multipliers of the two society laws, by law id →
+    /// `LawState` raw value → segment (a missing segment is ×1): the assembly
+    /// law's for every segment, the religious law's faith channels for the
+    /// periphery and retirees. (shared: Bootstrap)
+    static var societyLawOrgGrowthMultipliers: [String: [String: [String: Double]]] {
+        var assembly: [String: [String: Double]] = [:]
+        var religious: [String: [String: Double]] = [:]
+        for state in LawState.allCases {
+            if let factor = SocietyService.lawEffect(societyAssemblyLawEffects, "orgGrowth", state: state) {
+                assembly[state.rawValue] = Dictionary(uniqueKeysWithValues: SegmentId.allCases.map { ($0.rawValue, factor) })
+            }
+            if let factor = SocietyService.lawEffect(societyReligiousLawEffects, "faithOrgGrowth", state: state) {
+                religious[state.rawValue] = [SegmentId.periphery.rawValue: factor, SegmentId.retirees.rawValue: factor]
+            }
+        }
+        return ["assembly_rights": assembly, "religious_tolerance": religious]
+    }
     /// The mass organizations' hook on `trade_unions` (workers) and
     /// `youth_league` (youth): grievance term and organization growth factor
     /// for a capable holder (competence ≥ 60, corruption ≤ 50), a corrupt one
@@ -247,10 +296,23 @@ extension BalanceConfig {
     // MARK: - Society: organization (§2.3)
 
     /// org += base·channel·(grievance/100)·factors − (decay + orgRate + disruption/reference)·org. (shared)
+    ///
+    /// `societyOrgDecay` calibrated (P1 integration, §8.5): §2.3's 0.02 with
+    /// §3.4's opening disruption of 0.2 points a turn (rate 0.008) puts every
+    /// segment's equilibrium organization above 100, against §2.12's
+    /// 15–34 (θ 15–19 points low, risk ≈ 99). §2.12's column implies a total
+    /// attrition of 0.107–0.169 a turn by segment; the per-segment
+    /// least-squares fit is 0.1455 (org rms 3.6), which leaves the opening
+    /// risk at 38.75, outside 35 ± 2 (the live capital route: zone_1's first
+    /// secretary at corruption 60). 0.16 is the middle of the decays that
+    /// give X* 13.0 / risk 35 (0.158–0.162): national org 24.3 (§2.12 28.2),
+    /// per-segment rms 4.3. Organization now relaxes in about 6 turns, so
+    /// §4's orgRate and §3's disruption move the equilibrium ~6× less than
+    /// at 0.028 (p1-bootstrap.md §3).
     static var societyOrgGrowthBase: Double = 8.5
-    static var societyOrgDecay: Double = 0.02
+    static var societyOrgDecay: Double = 0.16
     static var societyOrgDisruptionReference: Double = 25
-    /// The decay rate never falls below this (§4.2b: 0.02 + orgRate ≥ 0.005).
+    /// The decay rate never falls below this (§4.2b: decay + orgRate ≥ 0.005).
     static var societyOrgDecayFloor: Double = 0.005
     /// Last turn's visible own-segment incidents: gain per m/5, capped a turn.
     static var societyOrgIncidentGain: Double = 0.3
@@ -260,9 +322,20 @@ extension BalanceConfig {
 
     /// target = scale·(100 − real)·pressure; pressure = (fear/100)^exponent ·
     /// (coverageBase + (1 − coverageBase)·coverage/100) · §4's multiplier. (scale, exponent, cap shared)
-    static var societyFalsificationScale: Double = 0.55
+    ///
+    /// Calibrated (P1 integration, §8.5): §2.3's 0.55 / 0.3 give a national
+    /// gap of 8.8 (expressed 48.4) against §2.12's 14.3 (57.1); the coverage
+    /// factor at 0.3 halves the gap. The coverage term is kept on purpose
+    /// (feeling watched raises pretending, a designed backlash): the coverage
+    /// base was fitted in [0.5, 0.9] with the scale solved for national
+    /// expressed 57.1 at each, and 0.9 fits §2.12's per-segment expressed
+    /// best (rms 2.5; 0.5 gives 3.8). Scale 0.582 gives national expressed
+    /// 57.11. Residuals (expressed − §2.12): urbanMiddle −1.3, workers −0.7,
+    /// rural +1.2, youth −1.4, entrepreneurs −0.7, retirees +0.7,
+    /// periphery +6.1 (its coverage of 65 with fear 50).
+    static var societyFalsificationScale: Double = 0.582
     static var societyFalsificationFearExponent: Double = 0.7
-    static var societyFalsificationCoverageBase: Double = 0.3
+    static var societyFalsificationCoverageBase: Double = 0.9
     static var societyFalsificationDriftDivisor: Double = 2.5
     static var societyFalsificationCap: Double = 35
     /// reveal = min(max, weight·P_nat/D_nat).
@@ -276,10 +349,11 @@ extension BalanceConfig {
     /// `list` (Δ on a §2 list); `useGains` 1 applies the fear and injustice
     /// elasticities. Bystanders: `bystanderFear`, `bystanderInjustice`,
     /// `bystanderFalsification` (× the act's headline I_s). National terms:
-    /// `iq` (× I_loc for informationShock, × the headline I_s otherwise),
-    /// `thresholdShift` (× the headline I_s on every segment for
-    /// `thresholdTurns`), `eliteLoyalty` (× the headline I_s, through the
-    /// carry). Local terms: `regionRepression` and `pent` (× I_loc).
+    /// `iq` (a one-off on the IQ stock, × I_loc for informationShock, × the
+    /// headline I_s otherwise), `thresholdShift` (× the headline I_s on every
+    /// segment for `thresholdTurns`), `eliteLoyalty` (× the headline I_s,
+    /// through the carry). Local terms: `regionRepression` and `pent`
+    /// (× I_loc; this row is the only writer of a preemption's pent).
     static var societyImpulseEffects: [String: [String: Double]] = [
         "visibleRepression": ["fear": 0.8, "injustice": 0.3, "org": -0.25, "falsification": 0.4, "useGains": 1,
                               "bystanderFear": 0.125, "bystanderInjustice": 0.04, "bystanderFalsification": 0.1,
@@ -312,5 +386,21 @@ extension BalanceConfig {
     // Protest learning (§2.9): PL ← clamp(PL·(1 − decay) + perConcession·concessions
     // + portalLearning·max(0, r − 1), 0, 100). `societyProtestLearningDecay`,
     // `societyProtestLearningPerConcession` and `societyPortalLearning` are the
-    // Portal (R2) group's, in BalanceConfig+SocietyLevers.swift.
+    // Portal (R2) group's, in BalanceConfig+SocietyLevers.swift; the step
+    // applies the formula in one place, `applyPendingImpulsesAndTerms`.
+
+    // MARK: - Society: KNOWN DRIVERS (§7.1.6)
+
+    /// A segment's grievance moving at least this much in a turn (apart from
+    /// the impulses, which write their own lines) names what moved it.
+    static var societyDriverGrievanceMinMove: Double = 0.75
+    /// Real support, fear, organization or expressed support moving at least
+    /// this much in a turn gets a line.
+    static var societyDriverFieldMinMove: Double = 1
+    /// A second cause is named beside the first when it carries at least this
+    /// share of the turn's grievance move.
+    static var societyDriverSecondShare: Double = 0.25
+    /// A cell whose deviation dev[r][s] moved at least this much in a step
+    /// names its local cause (a standing deviation is not news).
+    static var societyDriverCellMinChange: Double = 1
 }

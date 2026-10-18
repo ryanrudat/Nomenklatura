@@ -158,7 +158,7 @@ struct GridSocietySection: View {
         let field = GridInstrumentCosts.primaryField(for: instrument)
         let band = readings.national(field, instrument: instrument)
             ?? (instrument == .regionalReport ? readings.national(.expressedSupport, instrument: instrument) : nil)
-        let stale = band.map { instrument == .survey && $0.turn < readings.turn } ?? false
+        let stale = band.map { readings.isStale($0) } ?? false
         let operatorNote = operatorLine(for: instrument)
 
         return VStack(alignment: .leading, spacing: 4) {
@@ -273,11 +273,14 @@ struct GridSocietySection: View {
 
     /// §7.1.3's row at about 370 pt: label, share and the disagree chip;
     /// the Engine's expressed band above the best real-support band; a
-    /// caption with grievance (PORTAL) and restricted (OWN LISTS).
+    /// caption with grievance as the Portal reads it (the best estimate
+    /// until the Portal has reported) and restricted (OWN LISTS). The Data
+    /// Administration's grievance is in the segment sheet.
     private func segmentRow(_ segment: SegmentId) -> some View {
-        let expressed = readings.latest(.expressedSupport, segment: segment, instrument: .sentimentEngine).map(GridBand.init)
+        let expressed = readings.latest(.expressedSupport, segment: segment, instrument: .sentimentEngine).map { GridBand($0) }
         let real = readings.best(.realSupport, segment: segment)
-        let grievance = readings.best(.grievance, segment: segment)
+        let grievance = readings.latest(.grievance, segment: segment, instrument: .portal).map { GridBand($0) }
+            ?? readings.best(.grievance, segment: segment)
         let restricted = state[segment].restricted
         let disagree = readings.segmentDisagrees(segment)
         var bands: [GridBand] = []
@@ -345,9 +348,10 @@ struct GridSocietySection: View {
         }
     }
 
-    /// A survey band is dimmed once it is a turn old (§7.1.2 "Stale").
+    /// A survey band is dimmed once the turn it reports has passed (§7.1.2
+    /// "Stale"; the Instruments lane's `isSurveyValid`).
     private func dimmedIds(_ bands: [GridBand]) -> Set<String> {
-        Set(bands.filter { $0.source == .survey && $0.turn < readings.turn }.map(\.id))
+        Set(bands.filter { readings.isStale($0) }.map(\.id))
     }
 
     // MARK: - S4 REGIONS
@@ -355,6 +359,7 @@ struct GridSocietySection: View {
     private var regionsCard: some View {
         GridCard(code: "S4", title: "Regions", subtitle: "Zone order · as reported") {
             let regions = GridRegions.ordered(in: game)
+            let inputs = readings.inputs()
             if regions.isEmpty {
                 Text("NO REGIONS IN THIS GAME")
                     .font(.system(size: 8, weight: .bold, design: .monospaced))
@@ -363,7 +368,7 @@ struct GridSocietySection: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(regions.enumerated()), id: \.element.regionId) { index, region in
-                        regionRow(region)
+                        regionRow(region, inputs: inputs)
                         if index < regions.count - 1 { GridRule() }
                     }
                 }
@@ -371,9 +376,9 @@ struct GridSocietySection: View {
         }
     }
 
-    private func regionRow(_ region: Region) -> some View {
+    private func regionRow(_ region: Region, inputs: SocietyInputs) -> some View {
         let incidents = readings.knownIncidents(sinceTurn: readings.turn - 2, regionId: region.regionId).count
-        let coverage = GridRegions.reportedCoverage(regionId: region.regionId)
+        let coverage = GridRegions.reportedCoverage(regionId: region.regionId, inputs: inputs)
         let secretary = GridRegions.firstSecretary(for: region.regionId, game: game)
 
         return Button {
@@ -471,7 +476,9 @@ struct GridSocietySection: View {
     private var tippingLine: some View {
         if let tipping = readings.tippingPointEstimate {
             HStack(spacing: 4) {
-                Text("Tipping point: about \(Int(tipping.rounded()))% of the street (est.).")
+                Text(tipping >= BalanceConfig.societyTippingReference
+                     ? "Tipping point: \(Int(BalanceConfig.societyTippingReference.rounded()))% of the street or more (est.)."
+                     : "Tipping point: about \(Int(tipping.rounded()))% of the street (est.).")
                 if let outlook = readings.outlookEstimate {
                     Text("If fear is not renewed: \(Int(outlook.rounded())).")
                 }
@@ -603,11 +610,12 @@ enum GridRegions {
         return result
     }
 
-    /// Coverage AS REPORTED for a zone: the opening coverage of each segment
-    /// (SocietyInputs.opening) weighted by the zone's mix (SocietyGeography).
-    /// A region outside the geography reads the national share-weighted figure.
-    static func reportedCoverage(regionId: String) -> Double {
-        let coverage = SocietyInputs.opening.coverage
+    /// Coverage AS REPORTED for a zone: each segment's coverage from the
+    /// step's inputs (`GridReadings.inputs()`, the opening in P1) weighted by
+    /// the zone's mix (SocietyGeography). A region outside the geography
+    /// reads the national share-weighted figure.
+    static func reportedCoverage(regionId: String, inputs: SocietyInputs) -> Double {
+        let coverage = inputs.coverage
         if let mix = SocietyGeography.mix[regionId] {
             var total = 0.0, weight = 0.0
             for segment in SegmentId.allCases {
@@ -627,8 +635,8 @@ enum GridRegions {
     }
 
     /// Grid reach for a zone, the same way.
-    static func reportedGridReach(regionId: String) -> Double {
-        let reach = SocietyInputs.opening.gridReach
+    static func reportedGridReach(regionId: String, inputs: SocietyInputs) -> Double {
+        let reach = inputs.gridReach
         let weights: [SegmentId: Double]
         if let mix = SocietyGeography.mix[regionId] {
             weights = mix
@@ -698,6 +706,6 @@ enum GridRegions {
     /// A region intervention is offered while the reported status is unrest
     /// or worse (§7.1.6); GridOrderService holds the rule and the cooldown.
     static func interventionsOffered(for region: Region) -> Bool {
-        region.status.severity >= RegionStatus.unrest.severity && region.status != .seceded
+        GridOrderService.interventionOffered(region)
     }
 }

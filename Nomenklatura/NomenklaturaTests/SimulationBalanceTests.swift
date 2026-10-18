@@ -96,16 +96,19 @@ final class SimulationBalanceTests: XCTestCase {
     /// collapses with every system on, and two more things hold — at turn
     /// 12 the median cascadeOutlook − cascadeRisk is ≥ 10 (fear that is not
     /// renewed is a debt), and no passive game ends through Founders'
-    /// Square before turn 10. Those asserts are guarded by `societyLive`
-    /// (a society_state with cells) so the bounds above stay unchanged
-    /// until P1 lands. Measured at 860ee3e (P0 merged, society stubbed):
-    /// 30, 31, 15, 16, 12, 19 (median 17.5); turn-12 outlook − risk 14 on
-    /// every seed, the skeleton's stored opening figures.
+    /// Square before turn 10. P1 has landed, so those asserts run
+    /// unconditionally (the earlier `societyLive` guard, "cells
+    /// non-empty", was always true once the skeleton seeded empty cells, so
+    /// it gated nothing); the run instead checks that the society step
+    /// really ran, so the two asserts cannot pass on stored opening figures.
+    /// Measured at 860ee3e (P0 merged, society stubbed): 30, 31, 15, 16, 12,
+    /// 19 (median 17.5); turn-12 outlook − risk 14 on every seed, the
+    /// skeleton's stored opening figures.
     func testPassiveCollapseBaseline() async throws {
         let seeds: [UInt64] = [42, 99, 1, 2, 3, 4]
         var collapseTurns: [Int] = []
         var turns: [String] = []
-        var societyLive = false
+        var societySteps: [String] = []
         var outlookGapsAtTwelve: [Double] = []
         var squareEndsBeforeTen: [String] = []
         for seed in seeds {
@@ -118,9 +121,10 @@ final class SimulationBalanceTests: XCTestCase {
                 played = game
             }, observe: { game in
                 let truth = SocietyTruth.state(game)
-                if !truth.cells.isEmpty { societyLive = true }
                 if game.turnNumber == 12 {
                     outlookGapsAtTwelve.append(truth.cascadeOutlook - truth.cascadeRisk)
+                    // One realHistory entry per processSociety step.
+                    societySteps.append("\(seed):\(truth.realHistory.count)")
                 }
             })
             if let played, result.turnsPlayed < 10, SocietyTruth.endedAtTheSquare(played) {
@@ -142,23 +146,27 @@ final class SimulationBalanceTests: XCTestCase {
         XCTAssertLessThanOrEqual(median, 22, "do-nothing collapses too slowly: median turn \(median) [\(turns.joined(separator: " "))]")
 
         // §8.4 target 4, the society model's two passive asserts.
-        if societyLive {
-            let gaps = outlookGapsAtTwelve.sorted()
-            print("=== passive society: turn-12 outlook − risk \(gaps) ===")
-            if !gaps.isEmpty {
-                let medianGap = gaps.count % 2 == 0
-                    ? (gaps[gaps.count / 2 - 1] + gaps[gaps.count / 2]) / 2
-                    : gaps[gaps.count / 2]
-                XCTAssertGreaterThanOrEqual(
-                    medianGap, 10,
-                    "§8.4 target 4: at turn 12 the median cascadeOutlook − cascadeRisk under passive play is \(medianGap) [\(gaps)] — fear that is not renewed must read as a debt of at least 10 points"
-                )
-            }
-            XCTAssertTrue(
-                squareEndsBeforeTen.isEmpty,
-                "§8.4 target 4: passive games ended through Founders' Square before turn 10 [\(squareEndsBeforeTen.joined(separator: " "))] — the street must not take the regime that fast"
+        let gaps = outlookGapsAtTwelve.sorted()
+        print("=== passive society: turn-12 outlook − risk \(gaps), society steps by turn 12 [\(societySteps.joined(separator: " "))] ===")
+        XCTAssertFalse(gaps.isEmpty, "§8.4 target 4: no passive seed reached turn 12, so the outlook debt was never measured [\(turns.joined(separator: " "))]")
+        for entry in societySteps {
+            let steps = Int(entry.split(separator: ":").last ?? "") ?? 0
+            XCTAssertGreaterThanOrEqual(steps, 12,
+                                        "§8.4 target 4: the society step must run every turn, one realHistory entry each (seed:entries at the end of turn 12: \(entry)); otherwise the outlook and risk read at turn 12 are the bootstrap's")
+        }
+        if !gaps.isEmpty {
+            let medianGap = gaps.count % 2 == 0
+                ? (gaps[gaps.count / 2 - 1] + gaps[gaps.count / 2]) / 2
+                : gaps[gaps.count / 2]
+            XCTAssertGreaterThanOrEqual(
+                medianGap, 10,
+                "§8.4 target 4: at turn 12 the median cascadeOutlook − cascadeRisk under passive play is \(medianGap) [\(gaps)] — fear that is not renewed must read as a debt of at least 10 points"
             )
         }
+        XCTAssertTrue(
+            squareEndsBeforeTen.isEmpty,
+            "§8.4 target 4: passive games ended through Founders' Square before turn 10 [\(squareEndsBeforeTen.joined(separator: " "))] — the street must not take the regime that fast"
+        )
     }
 
     /// A competent player proxy must reach the Survival-victory horizon

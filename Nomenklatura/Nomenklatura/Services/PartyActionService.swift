@@ -592,8 +592,10 @@ final class PartyActionService: BureauActionOwner {
            let oldGuard = game.factions.first(where: { $0.factionId == "old_guard" }) {
             oldGuard.playerStanding = max(0, oldGuard.playerStanding - 1)
         }
-        // P1: §10.3.2 common_cause_work — "Common Cause stipends" (0.3 a turn per
-        // council, ×1.5 under a corrupt holder) is a line in EconomyService.processEconomy (R5).
+        // §10.3.2 common_cause_work — "Common Cause stipends" (0.3 a turn per
+        // council, ×1.5 under a corrupt holder) are a line of
+        // `SocietyService.upkeepBreakdown` (the Society share of the Stability
+        // Maintenance bill, R5); no second line belongs in processEconomy.
 
         ledger[segment.rawValue] = CommonCauseCouncil(
             startedTurn: game.turnNumber,

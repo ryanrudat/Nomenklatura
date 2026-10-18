@@ -11,7 +11,12 @@
 //  because only the levers charge them: `societySurveyCost` (8),
 //  `societySurveyCooldown` (4), `societyAssessmentReliance` (8) and
 //  `societyEngineUpkeep` (0.5), with the survey-leak figures. They are not
-//  repeated here (LANE-NOTES.md).
+//  repeated here. The assembly law's IQ terms and the religious law's
+//  instrument figures are read from the Levers tables
+//  (`societyAssemblyLawEffects`, `societyReligiousLawEffects`).
+//
+//  "In the last N turns" means this turn and the N − 1 before it
+//  (turn − t < N) for every window below.
 //
 
 import Foundation
@@ -24,14 +29,27 @@ extension BalanceConfig {
     /// − gapWeight·gapNat − fearWeight·fearNat − distortionWeight·mean
     /// distortion − assessmentBiasWeight·|Data Administration bias|
     /// + surveyBonus (a survey in the last surveyBonusTurns turns)
-    /// − preemptionCost per preemption + portalWeight·(r − 1) + Σ timed IQ.
-    static var societyIQBase: Double = 55
+    /// − preemptionCost per preemption this turn + portalWeight·(r − 1)
+    /// + the assembly law's standing IQ (Levers' `societyAssemblyLawEffects`
+    /// "strengthened.iq" / "modifiedWeak.iq" / "loosened.iq") + Σ timed IQ.
+    /// The Data Administration bias is the assessment's own threat-side
+    /// shading, ambition/divisor + §3's reliance term, share-weighted with the
+    /// periphery's extremism counts; the readings carry the same figure.
+    ///
+    /// `societyIQBase` calibrated (P1 integration, §8.5 "IQ 50 ± 1"): §2.8's
+    /// 55 gives IQ* = 48.1 at the live opening, because the seated Data
+    /// Administration Director's ambition (70) makes the bias 3.5 + 2 = 5.5
+    /// against §2.8's arithmetic of 3; the stock would open at 50 and drift
+    /// to 48. 56.9 makes the opening IQ* 50.0, so the seeded stock is the
+    /// equilibrium under frozen inputs, like every other opening field.
+    static var societyIQBase: Double = 56.9
     static var societyIQSurveillanceWeight: Double = 0.8
     static var societyIQGapWeight: Double = 0.4
     static var societyIQFearWeight: Double = 0.1
     static var societyIQDistortionWeight: Double = 0.5
     static var societyIQAssessmentBiasWeight: Double = 0.5
     static var societyIQSurveyBonus: Double = 8
+    /// The bonus holds in the commissioning turn and the three after it.
     static var societyIQSurveyBonusTurns: Int = 4
     static var societyIQPreemptionCost: Double = 0.3
     static var societyIQPortalWeight: Double = 2
@@ -94,8 +112,10 @@ extension BalanceConfig {
 
     /// Free every this many turns; on request through the Levers lane.
     static var societyAssessmentCadence: Int = 4
-    /// The Director's shading: organization and grievance + ambition/divisor,
-    /// real support − ambition/divisor (`personalityAmbitious`).
+    /// The Director's shading: organization and grievance + ambition/divisor
+    /// (`personalityAmbitious`) + §3's reliance term (`SocietyInputs.assessmentBias`,
+    /// reliance/10), real support − the same; only §3's term while the post
+    /// is vacant.
     static var societyAssessmentAmbitionDivisor: Double = 20
     /// A Director against you understates the gap by this much (real read higher).
     static var societyAssessmentAgainstGapBias: Double = 5
@@ -111,8 +131,9 @@ extension BalanceConfig {
     /// List-experiment designs overstate hidden dissent a little.
     static var societySurveyBias: Double = -2
     /// Noise σ = (surveyNoise + fear/fearDivisor) × designEffect
-    /// + repeatNoise per other survey in the last repeatWindow turns,
-    /// − schoolNoiseCut when the `party_school` holder is competent.
+    /// + repeatNoise per other survey in the last repeatWindow turns (this
+    /// one and the repeatWindow − 1 before it), − schoolNoiseCut when the
+    /// `party_school` holder is competent.
     static var societySurveyNoise: Double = 2
     static var societySurveyFearDivisor: Double = 25
     static var societySurveyDesignEffect: Double = 1.3
@@ -122,8 +143,8 @@ extension BalanceConfig {
     static var societySurveySchoolNoiseCut: Double = 0.5
     static var societySurveyMinNoise: Double = 0.5
     /// After Year 99 is reassessed people talk: the survey's fear term × this
-    /// for the Levers lane's `societyReassessmentEffects["surveyFearHalvedTurns"]`
-    /// turns (§2.9).
+    /// while the Levers lane's `surveyFearTermHalved(game:)` holds
+    /// (`societyReassessmentEffects["surveyFearHalvedTurns"]` turns, §2.9).
     static var societySurveyReassessedFearFactor: Double = 0.5
     /// The inherited Year 103 survey's band is widened by this for staleness.
     static var societySurveyInheritedBandFactor: Double = 1.5

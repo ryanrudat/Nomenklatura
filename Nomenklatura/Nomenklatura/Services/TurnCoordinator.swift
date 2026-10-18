@@ -43,6 +43,8 @@ final class TurnCoordinator {
         // A loaded save may meet the Committee or build its cards before any
         // bureau surface is touched: the owners must be registered first.
         BureauActionRegistry.ensureRegistered()
+        // The society lever resolver and the Square's card route, likewise.
+        SocietyService.ensureRegistered()
 
         ProjectService.shared.updateProjectsForTurn(game: game)
         let completions = ProjectService.shared.checkProjectCompletions(game: game)

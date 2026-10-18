@@ -18,23 +18,38 @@
 //  adds a step's impulse flows after each field's drift ("grievance +=
 //  (g* − grievance)/4 + impulses"), so a sustained flow d moves the
 //  equilibrium by d × the drift divisor. `applyPendingImpulsesAndTerms`
-//  therefore lands the act's local and national terms at once and holds the
-//  segment flows for the field updates that follow it in the same step;
-//  `landImpulse` applies an act in full immediately, for callers outside
-//  that sequence.
+//  therefore lands each act's local and national terms at once and leaves
+//  its segment flows in the queue as carriers (source `society.flow.<field>`),
+//  which each field update takes after its own drift. Everything stays in
+//  `SocietyState`: nothing is held between calls outside it, and a full
+//  step leaves the queue empty.
 //
-//  Cells. dev[r][s] is derived each step (`derivedCells`) and stored beside
-//  the cascade's participation as `state.cells[r]["<segment>.dev"]`, so the
-//  incidents, cascade and ledger lanes read one figure (Σ_r d·dev = 0).
+//  Ownership settled at the P1 merge. The visible-incident organization
+//  bump (+0.3·m/5, last turn's incidents) and quietPreemption's pent
+//  +0.25·I_loc are applied here only; the Incidents lane enqueues the
+//  impulse and applies neither. One-off IQ effects (`informationShock`,
+//  consultation) are applied here only, whole and unclamped: the
+//  Instruments lane drifts IQ from the stock the step started with and
+//  clamps after, which gives §2.8's "IQ += (IQ* − IQ)/4 + Σ one-offs".
+//
+//  Cells. dev[r][s] is derived each step and stored beside the cascade's
+//  participation as `state.cells[r]["<segment>.dev"]`; every reader goes
+//  through `storedCellDeviation(_:regionId:segment:)` (Σ_r d·dev = 0).
 //
 //  KNOWN DRIVERS (§7.1.6) name what moved a field in words, never with
 //  magnitudes: printing the true deltas would leak the truth.
+//
+//  Two keys outside `society_state` (spine 0.7; candidates for SocietyState
+//  fields): `society_economy_anchors` (the decline term's bootstrap values)
+//  and `society_grievance_reference` (what grievance has absorbed of each
+//  g* term, for the drivers).
 //
 
 import Foundation
 
 /// One region × segment cell as §2.3 derives it. `thresholdOffset` is the
-/// local deterrence term 0.2·regionRepression_r, to add to the segment's θ_s.
+/// local deterrence term 0.2·regionRepression_r. The Cascade lane's
+/// θ[r][s] already adds it, so a reader never adds both.
 struct SocietyCellTerms: Equatable {
     var deviation: Double
     var grievance: Double
@@ -61,13 +76,24 @@ struct SocietyImpulseFlows: Equatable {
     }
 }
 
-/// A step's impulse flows between landing and the field updates, for one
-/// game and turn. Each update takes its own component; the falsification
-/// update clears the rest.
-private struct DynamicsFlowStash {
-    var game: ObjectIdentifier
-    var turn: Int
-    var flows: [SegmentId: SocietyImpulseFlows]
+/// The five fields impulse flows go into, as they wait in the queue
+/// between landing and their field update.
+private enum DynamicsFlowComponent: String, CaseIterable {
+    case grievance
+    case fear
+    case injustice
+    case organization
+    case falsification
+
+    var keyPath: WritableKeyPath<SocietyImpulseFlows, Double> {
+        switch self {
+        case .grievance: return \.grievance
+        case .fear: return \.fear
+        case .injustice: return \.injustice
+        case .organization: return \.organization
+        case .falsification: return \.falsification
+        }
+    }
 }
 
 /// One zone's local, non-redistributive causes (§2.3's localAdd).
@@ -97,44 +123,75 @@ private struct DynamicsCellParts {
     var deviation: Double { role + governor + local }
 }
 
-extension SocietyService {
+/// One term of g*, with the words a KNOWN DRIVERS line uses when it pushes
+/// grievance up and when it eases it.
+private struct DynamicsGrievanceTerm {
+    var key: String
+    var value: Double
+    var rising: String
+    var easing: String
+}
 
-    private static var dynamicsFlowStash: DynamicsFlowStash?
+extension SocietyService {
 
     /// `game.variables` key for each region's economic anchors (the decline
     /// term's reference): regionId → {industrialCapacity, agriculturalOutput}.
     static let economyAnchorsKey = "society_economy_anchors"
 
+    /// `game.variables` key for what grievance has absorbed of each g* term:
+    /// segment → term → level. It follows each term with grievance's own lag,
+    /// so (term − absorbed)/4 is exactly that term's share of a turn's drift.
+    static let grievanceReferenceKey = "society_grievance_reference"
+
     /// Suffix of the deviation stored beside a cell's participation.
     private static let dynamicsDeviationSuffix = ".dev"
 
+    /// Source prefix of the flow carriers `applyPendingImpulsesAndTerms`
+    /// leaves in the queue for the field updates. Reserved: no tool uses it.
+    private static let dynamicsFlowSourcePrefix = "society.flow."
+
     /// §2.8's IQ range (`societyIQMin`…`societyIQMax`, the Instruments
-    /// group's), for the one-off IQ effects landed here.
+    /// group's), for an impulse landed outside the step.
     private static var dynamicsIQRange: ClosedRange<Double> {
         BalanceConfig.societyIQMin...max(BalanceConfig.societyIQMin, BalanceConfig.societyIQMax)
     }
 
     // MARK: - 1. Impulses and timed terms (§2.3, §2.4)
 
-    /// Drop timed terms whose `untilTurn` has passed, apply every queued
-    /// impulse through §2.4's table (reach by region, segment weights, the
-    /// tool reaction row, bystander terms, the periphery's standing and file
-    /// meter), feed `protestLearning` from concessions (§2.9), and clear the
-    /// queue. Impulses apply in queue order; segments in sorted key order.
+    /// Drop timed terms whose `untilTurn` has passed, fade the stocks this
+    /// turn's acts renew, apply every queued impulse through §2.4's table
+    /// (reach by region, segment weights, the tool reaction row, bystander
+    /// terms, the periphery's standing and file meter), feed
+    /// `protestLearning` from concessions (§2.9), and replace the queue with
+    /// the segment flows the field updates add after their drift.
+    /// Impulses apply in queue order; segments in `SegmentId.allCases` order.
     func applyPendingImpulsesAndTerms(_ state: inout SocietyState, inputs: SocietyInputs, game: Game) {
         let turn = game.turnNumber
         state.timedTerms = state.timedTerms.filter { $0.value.untilTurn >= turn }
 
-        // Local deterrence fades before this turn's acts renew it, so
-        // "+I_loc per visible repression, decays 15% a turn" holds exactly.
+        // Stocks fade before this turn's acts renew them, so an act's
+        // addition lands whole: local deterrence 15% a turn ("+I_loc per
+        // visible repression, decays 15%"), §2's own lists 10% (a benefit's
+        // +0.3 watch list a turn settles at 3, the register's "+2 once" is
+        // 2). The pent stock's 10% is the Incidents lane's, after the draws.
         dynDecayRegionRepression(&state)
+        dynDecayLists(&state)
 
         let queue = state.pendingImpulses
         state.pendingImpulses.removeAll()
         var flows: [SegmentId: SocietyImpulseFlows] = [:]
         var concessions = 0
         for impulse in queue {
-            let landed = dynLand(impulse, in: &state, inputs: inputs, game: game)
+            if let component = dynFlowComponent(of: impulse) {
+                // Flows a partial step carried and no field update took:
+                // they enter with this step's.
+                for segment in SegmentId.allCases {
+                    guard let value = impulse.segmentWeights[segment.rawValue] else { continue }
+                    flows[segment, default: SocietyImpulseFlows()][keyPath: component.keyPath] += value * impulse.intensity
+                }
+                continue
+            }
+            let landed = dynLand(impulse, in: &state, inputs: inputs, game: game, beforeIQDrift: true)
             for segment in SegmentId.allCases {
                 if let flow = landed[segment] {
                     flows[segment, default: SocietyImpulseFlows()].add(flow)
@@ -143,9 +200,11 @@ extension SocietyService {
             if impulse.kind == .concession { concessions += 1 }
         }
         // The segment flows enter after each field's drift (§2.3).
-        Self.dynamicsFlowStash = DynamicsFlowStash(game: ObjectIdentifier(game), turn: turn, flows: flows)
+        state.pendingImpulses.append(contentsOf: dynFlowCarriers(flows))
 
-        // Protest learning (§2.9, ruling R2): answering teaches that pressure works.
+        // Protest learning (§2.9, ruling R2), computed here only:
+        // PL ← clamp(PL·0.95 + 3·concessions + 0.5·max(0, r − 1), 0, 100).
+        // Answering teaches that pressure works.
         let answering = Double(max(0, state.portalResponsiveness - 1))
         let learned = state.protestLearning * (1 - BalanceConfig.societyProtestLearningDecay)
             + BalanceConfig.societyProtestLearningPerConcession * Double(concessions)
@@ -154,14 +213,16 @@ extension SocietyService {
     }
 
     /// Land one impulse in full now, through §2.4's table: its local and
-    /// national terms and its segment flows. For a caller that resolves an
-    /// act outside the step's field updates (a preempted incident, a test);
-    /// everything else goes through `enqueue`. A concession landed here does
-    /// not count toward this step's `protestLearning`. Returns true for a
-    /// concession.
+    /// national terms and its segment flows, with no drift around them.
+    /// For SocietyService's own callers that resolve an act outside the
+    /// step's field updates, and for its tests; every other service acts
+    /// on society only through `enqueue` and `setTimedTerm` (§2.1's two
+    /// doors). A concession landed here does not count toward a step's
+    /// `protestLearning`. The caller saves `state` (its `statCarry` included).
+    /// Returns true for a concession.
     @discardableResult
     func landImpulse(_ impulse: SocietyImpulse, in state: inout SocietyState, inputs: SocietyInputs, game: Game) -> Bool {
-        let flows = dynLand(impulse, in: &state, inputs: inputs, game: game)
+        let flows = dynLand(impulse, in: &state, inputs: inputs, game: game, beforeIQDrift: false)
         let participation = dynSegmentParticipation(state, zones: SocietyGeography.zones(in: game))
         let reveal = dynReveal(state, participation: participation)
         for segment in SegmentId.allCases {
@@ -185,11 +246,16 @@ extension SocietyService {
     /// §2.4's table for one impulse: applies the local and national terms
     /// (lists, local deterrence, the pent stock, threshold shifts, the elite
     /// and standing carries, IQ, the periphery's file meter) and returns the
-    /// segment flows, targets and bystanders alike.
-    private func dynLand(_ impulse: SocietyImpulse, in state: inout SocietyState, inputs: SocietyInputs, game: Game) -> [SegmentId: SocietyImpulseFlows] {
+    /// segment flows, targets and bystanders alike. `beforeIQDrift` is true
+    /// inside the step, where the Instruments lane's IQ drift follows.
+    private func dynLand(_ impulse: SocietyImpulse, in state: inout SocietyState, inputs: SocietyInputs,
+                         game: Game, beforeIQDrift: Bool) -> [SegmentId: SocietyImpulseFlows] {
         let kind = impulse.kind
         let effects = BalanceConfig.societyImpulseEffects[kind.rawValue] ?? [:]
         let reaction = BalanceConfig.societyToolReactions[impulse.source] ?? [:]
+        // A reaction row can scale the kind's own target effects (0 keeps
+        // only the row's own terms, as for the show trial's martyr).
+        let ownEffects = reaction["effects"] ?? 1
         let zones = SocietyGeography.zones(in: game)
         let turn = game.turnNumber
         // A bare game runs on one pseudo-region carrying the whole nation,
@@ -212,8 +278,11 @@ extension SocietyService {
             let value = impulse.intensity * weight * reach
             if value != 0 { intensities[segment] = value }
         }
-        // The act's headline intensity for its national terms (θ, the elite,
-        // consultation's IQ, bystanders): the largest segment intensity.
+        // The I of the act's national terms (θ, the elite, consultation's IQ,
+        // bystanders): its largest segment intensity I_s, so a regional act
+        // weighs by how far it carried. §2.4 does not say which I these
+        // terms read for a regional act; this reading is recorded for a
+        // ruling in docs/plans/lanes/p1-integration.md.
         let headline = SegmentId.allCases.compactMap { intensities[$0] }.max { abs($0) < abs($1) } ?? 0
 
         let useGains = (effects["useGains"] ?? 0) > 0
@@ -224,21 +293,23 @@ extension SocietyService {
         for segment in SegmentId.allCases {
             guard let intensity = intensities[segment] else { continue }
             let key = segment.rawValue
+            let own = ownEffects * intensity
             var flow = SocietyImpulseFlows()
             if let c = effects["fear"] {
-                flow.fear = c * intensity * (useGains ? (BalanceConfig.societyFearGain[key] ?? 1) : 1)
+                flow.fear = c * own * (useGains ? (BalanceConfig.societyFearGain[key] ?? 1) : 1)
             }
             if let c = effects["injustice"] {
-                flow.injustice = c * intensity
+                flow.injustice = c * own
                     * (useGains ? (BalanceConfig.societyInjusticeGain[key] ?? 1) : 1)
                     * (reaction["injusticeMult.\(key)"] ?? 1)
             }
-            flow.injustice += reaction["injusticeAdd"] ?? 0
-            if let c = effects["grievance"] { flow.grievance = c * intensity }
-            if let c = effects["org"] { flow.organization = c * intensity }
-            if let c = effects["falsification"] { flow.falsification = c * intensity }
-            if let c = effects["list"] {
-                dynAdjustList(for: segment, by: c * intensity, source: impulse.source, state: &state)
+            // The tool's own injustice: a flat amount per use, or per unit of I_s.
+            flow.injustice += (reaction["injusticeAdd"] ?? 0) + (reaction["injusticePerI"] ?? 0) * intensity
+            if let c = effects["grievance"] { flow.grievance = c * own }
+            if let c = effects["org"] { flow.organization = c * own }
+            if let c = effects["falsification"] { flow.falsification = c * own }
+            if let c = effects["list"], own != 0 {
+                dynAdjustList(for: segment, by: c * own, source: impulse.source, state: &state)
             }
             flows[segment] = flow
             if let words = dynImpulseWords(kind, intensity: intensity, place: place) {
@@ -270,7 +341,12 @@ extension SocietyService {
             // P2: §3 records 0.05·I_loc thousand held (SurveillanceService).
         }
         if let c = effects["pent"], let regionId {
-            // What the region heard about and nobody could post (§2.6).
+            // What the region heard about and nobody could post (§2.6). This
+            // row is the only writer of a preemption's pent (the Incidents
+            // lane enqueues the impulse). It lands at the start of the next
+            // step, before the draws, which so see it whole, as they see a
+            // suppressed incident's; the stock's 10% decay is the Incidents
+            // lane's, after the draws.
             state.pent[regionId, default: 0] += c * impulse.intensity
             // P2: SurveillanceService.absorbPreemption(0.2·I thousand organizers):
             // they enter next turn's disruption, fear and detainedShare. The IQ
@@ -291,13 +367,26 @@ extension SocietyService {
             // shock's I is national; consultation's +0.1·I reads the headline.
             let base = kind == .informationShock ? impulse.intensity : headline
             if base != 0 {
-                let range = Self.dynamicsIQRange
-                state.informationQuality = min(range.upperBound, max(range.lowerBound, state.informationQuality + c * base))
+                if beforeIQDrift {
+                    // §2.8: IQ += (IQ* − IQ)/4 + Σ one-offs. The Instruments
+                    // lane's update later in the step takes the drift from
+                    // the stock the step started with (the saved state) and
+                    // clamps 5–95 after it, so the one-off lands whole and
+                    // unclamped here: a clamp now would cut a shock near the
+                    // bounds that the drift would have brought back inside.
+                    state.informationQuality += c * base
+                } else {
+                    let range = Self.dynamicsIQRange
+                    state.informationQuality = min(range.upperBound, max(range.lowerBound, state.informationQuality + c * base))
+                }
             }
         }
 
-        // The periphery arc (§2.2, spine 0.9): its costs are built into §2's own math.
-        let coercive: Set<SocietyImpulseKind> = [.visibleRepression, .quietPreemption, .wrongfulDetention]
+        // The periphery arc (§2.2, spine 0.9): its costs are built into §2's
+        // own math. Coercive: repression, preemption, wrongful detention, and
+        // an intimidation fearShock (§3.7's sweeps, inspections and lockdowns
+        // arrive as fearShock, §2.4's last row).
+        let coercive: Set<SocietyImpulseKind> = [.visibleRepression, .quietPreemption, .wrongfulDetention, .fearShock]
         if let onPeriphery = intensities[.periphery], onPeriphery > 0 {
             if coercive.contains(kind) {
                 game.applyCarried(-BalanceConfig.societyPeripheryStandingCost * onPeriphery,
@@ -454,17 +543,18 @@ extension SocietyService {
 
     /// grievance_s += (g*_s − grievance_s)/4 + §3's grievance impulse + Σ impulses.
     func updateGrievance(_ state: inout SocietyState, inputs: SocietyInputs, game: Game) {
-        if game.variables[Self.economyAnchorsKey] == nil && !game.regions.isEmpty {
-            // No anchors yet (the bootstrap stores none): today's values are the reference.
-            recordEconomyAnchors(game: game)
-        }
+        // The decline term's anchors are the bootstrap's (`storeCellDeviations`
+        // records them at the seed); a region that has none yet anchors now.
+        dynEnsureEconomyAnchors(game: game)
         let stress = dynStressIndices(game: game, welfareLevel: state.welfareLevel, welfareExpectation: state.welfareExpectation)
         let zones = SocietyGeography.zones(in: game)
         let causes = dynLocalCauses(zones: zones, inputs: inputs, game: game)
         let laws = dynLawGrievance(game: game)
         let massOrg = dynMassOrganization(game: game)
         let growth = stress["growth"] ?? 0
-        let flows = dynConsumeFlows(\.grievance, game: game)
+        let flows = dynTakeFlows(.grievance, from: &state)
+        let divisor = BalanceConfig.societyGrievanceDriftDivisor
+        var reference = dynGrievanceReference(game: game)
 
         for segment in SegmentId.allCases {
             let key = segment.rawValue
@@ -485,49 +575,114 @@ extension SocietyService {
                 * (BalanceConfig.societySophistication[key] ?? 1)
 
             // Every term of g*, with the words a KNOWN DRIVERS line uses for it.
-            let terms: [(words: String, value: Double)] = [
-                ("food shortages", (weights["food"] ?? 0) * (stress["food"] ?? 0)),
-                (segment == .youth ? "no jobs for graduates" : "unemployment", (weights["jobs"] ?? 0) * jobs),
-                ("prices and empty shelves", (weights["prices"] ?? 0) * (stress["prices"] ?? 0)),
-                ("inequality", (weights["inequality"] ?? 0) * (stress["inequality"] ?? 0)),
-                ("welfare and pensions", (weights["welfare"] ?? 0) * (stress["welfare"] ?? 0)),
-                ("officials' corruption", (weights["corruption"] ?? 0) * (stress["corruption.\(key)"] ?? 0)),
-                (growthTerm > 0 ? "a shrinking economy" : "growth", growthTerm),
-                ("old wrongs remembered", BalanceConfig.societyInjusticeGrievanceWeight * fields.injustice),
-                ("the lists and restrictions", BalanceConfig.societyRestrictedGrievanceWeight * fields.restricted),
-                ("being watched", watched),
-                ("the law", laws[segment] ?? 0),
-                ("the official organizations", massOrg[segment]?.term ?? 0),
-                ("credit scores and blacklists", inputs.creditTerms[segment]?.grievance ?? 0),
-                ("raids on business", segment == .entrepreneurs ? BalanceConfig.societyRaidsGrievance * inputs.regulatoryRaids : 0),
-                ("local troubles", local),
-                ("the official line", inputs.targetOffsets[segment]?.grievance ?? 0),
-                ("recent measures", dynLiveTimedTerm(for: segment, in: state, turn: game.turnNumber).grievance),
+            let terms: [DynamicsGrievanceTerm] = [
+                .init(key: "base", value: BalanceConfig.societyStructuralBase[key] ?? 0,
+                      rising: "longstanding grievances", easing: "longstanding grievances"),
+                .init(key: "food", value: (weights["food"] ?? 0) * (stress["food"] ?? 0),
+                      rising: "food shortages", easing: "food easier to find"),
+                .init(key: "jobs", value: (weights["jobs"] ?? 0) * jobs,
+                      rising: segment == .youth ? "no jobs for graduates" : "unemployment",
+                      easing: segment == .youth ? "graduate jobs opening" : "more jobs"),
+                .init(key: "prices", value: (weights["prices"] ?? 0) * (stress["prices"] ?? 0),
+                      rising: "prices and empty shelves", easing: "prices steadying"),
+                .init(key: "inequality", value: (weights["inequality"] ?? 0) * (stress["inequality"] ?? 0),
+                      rising: "inequality", easing: "inequality narrowing"),
+                .init(key: "welfare", value: (weights["welfare"] ?? 0) * (stress["welfare"] ?? 0),
+                      rising: "welfare and pensions", easing: "welfare and pensions improving"),
+                .init(key: "corruption", value: (weights["corruption"] ?? 0) * (stress["corruption.\(key)"] ?? 0),
+                      rising: "officials' corruption", easing: "officials less corrupt"),
+                .init(key: "growth", value: growthTerm,
+                      rising: "the economy slowing", easing: "growth"),
+                .init(key: "injustice", value: BalanceConfig.societyInjusticeGrievanceWeight * fields.injustice,
+                      rising: "old wrongs remembered", easing: "old wrongs fading"),
+                .init(key: "restricted", value: BalanceConfig.societyRestrictedGrievanceWeight * fields.restricted,
+                      rising: "the lists and restrictions", easing: "names off the lists"),
+                .init(key: "watched", value: watched,
+                      rising: "being watched", easing: "less watching"),
+                .init(key: "law", value: laws[segment] ?? 0,
+                      rising: "the law", easing: "the law relaxed"),
+                .init(key: "massOrg", value: massOrg[segment]?.term ?? 0,
+                      rising: "the official organizations failing them", easing: "the official organizations listening"),
+                .init(key: "credit", value: inputs.creditTerms[segment]?.grievance ?? 0,
+                      rising: "credit scores and blacklists", easing: "credit pressure easing"),
+                .init(key: "raids", value: segment == .entrepreneurs ? BalanceConfig.societyRaidsGrievance * inputs.regulatoryRaids : 0,
+                      rising: "raids on business", easing: "fewer raids"),
+                .init(key: "local", value: local,
+                      rising: "local troubles", easing: "local troubles easing"),
+                .init(key: "offsets", value: inputs.targetOffsets[segment]?.grievance ?? 0,
+                      rising: "the official line failing", easing: "the official line"),
+                .init(key: "timed", value: dynLiveTimedTerm(for: segment, in: state, turn: game.turnNumber).grievance,
+                      rising: "recent measures", easing: "recent measures"),
             ]
-            let target = (BalanceConfig.societyStructuralBase[key] ?? 0) + terms.reduce(0) { $0 + $1.value }
+            let target = terms.reduce(0) { $0 + $1.value }
 
             let before = fields.grievance
             let shock = inputs.standingGrievanceShocks[segment] ?? 0
             let flow = flows[segment] ?? 0
-            fields.grievance = dynClamp(before + (target - before) / BalanceConfig.societyGrievanceDriftDivisor + shock + flow)
+            fields.grievance = dynClamp(before + (target - before) / divisor + shock + flow)
             state[segment] = fields
 
-            // The impulses wrote their own lines; this names the standing pressure.
-            let drift = fields.grievance - before - flow
-            if abs(drift) >= 0.75 {
-                let words: String
-                if drift > 0 {
-                    words = terms.filter { $0.value > 0 }.sorted { $0.value > $1.value }.prefix(2)
-                        .map(\.words).joined(separator: "; ")
-                } else {
-                    words = terms.filter { $0.value < 0 }.min { $0.value < $1.value }.map { "relief: \($0.words)" }
-                        ?? "hardship easing"
-                }
-                if !words.isEmpty {
-                    recordDriver(&state, field: .grievance, segment: segment, text: words, game: game)
-                }
+            // KNOWN DRIVERS. §3's standing shock is a flow a turn: it counts
+            // as the level divisor × shock, so the drift splits exactly into
+            // each term's (term − absorbed)/divisor plus what the stock has
+            // yet to give back of earlier impulses. The impulses wrote their
+            // own lines.
+            let decomposed = terms + [
+                DynamicsGrievanceTerm(key: "programs", value: divisor * shock,
+                                      rising: "the security programs and arrears", easing: "the security programs easing"),
+            ]
+            var absorbed = reference[key] ?? [:]
+            for term in decomposed where absorbed[term.key] == nil {
+                // A term with no reference yet counts as absorbed: the
+                // bootstrap opens at the equilibrium.
+                absorbed[term.key] = term.value
+            }
+            dynRecordGrievanceDriver(&state, segment: segment, terms: decomposed, absorbed: absorbed,
+                                     before: before, divisor: divisor, game: game)
+            for term in decomposed {
+                let level = absorbed[term.key] ?? term.value
+                absorbed[term.key] = divisor > 0 ? level + (term.value - level) / divisor : term.value
+            }
+            reference[key] = absorbed
+        }
+        dynSaveGrievanceReference(reference, game: game)
+    }
+
+    /// Name what moved a segment's grievance this turn, without magnitudes:
+    /// the one or two parts of the drift that pushed it the way it went.
+    private func dynRecordGrievanceDriver(_ state: inout SocietyState, segment: SegmentId, terms: [DynamicsGrievanceTerm],
+                                          absorbed: [String: Double], before: Double, divisor: Double, game: Game) {
+        guard divisor > 0 else { return }
+        var parts: [(words: String, size: Double, order: Int)] = []
+        var movement = 0.0
+        var level = 0.0
+        for (order, term) in terms.enumerated() {
+            let reference = absorbed[term.key] ?? term.value
+            let part = (term.value - reference) / divisor
+            movement += part
+            level += reference
+            if part != 0 { parts.append((part > 0 ? term.rising : term.easing, part, order)) }
+        }
+        // The stock below what its terms have built: earlier relief wearing
+        // off; above it: an earlier shock fading.
+        let residue = (level - before) / divisor
+        movement += residue
+        if residue != 0 {
+            parts.append((residue > 0 ? "earlier relief wearing off" : "an earlier shock fading", residue, terms.count))
+        }
+        guard abs(movement) >= BalanceConfig.societyDriverGrievanceMinMove else { return }
+
+        let movers = parts
+            .filter { $0.size * movement > 0 }
+            .sorted { abs($0.size) != abs($1.size) ? abs($0.size) > abs($1.size) : $0.order < $1.order }
+        var named: [String] = []
+        for (index, mover) in movers.prefix(2).enumerated() {
+            if index == 0 || abs(mover.size) >= BalanceConfig.societyDriverSecondShare * abs(movement) {
+                named.append(mover.words)
             }
         }
+        guard !named.isEmpty else { return }
+        recordDriver(&state, field: .grievance, segment: segment, text: named.joined(separator: "; "), game: game)
     }
 
     /// `lawTerm_s` (§2.9): `religious_tolerance` for the periphery (+5 at its
@@ -596,7 +751,7 @@ extension SocietyService {
             state[segment] = fields
 
             let change = fields.realSupport - before
-            if abs(change) >= 1 {
+            if abs(change) >= BalanceConfig.societyDriverFieldMinMove {
                 recordDriver(&state, field: .realSupport, segment: segment,
                              text: change < 0 ? "grievance settling into private disloyalty" : "grievance easing in private",
                              game: game)
@@ -608,38 +763,27 @@ extension SocietyService {
 
     /// Fear decays toward its floor (0.25·coverage + 0.1·injustice + terms),
     /// injustice decays 1.5% a turn above its memory floor, restricted is the
-    /// sum of §3's, §5's and §2's components.
+    /// sum of §3's, §5's and §2's components. §2's own lists faded at the
+    /// start of the step, before this turn's additions.
     func updateFearInjusticeRestricted(_ state: inout SocietyState, inputs: SocietyInputs, game: Game) {
-        let fearFlows = dynConsumeFlows(\.fear, game: game)
-        let injusticeFlows = dynConsumeFlows(\.injustice, game: game)
+        let fearFlows = dynTakeFlows(.fear, from: &state)
+        let injusticeFlows = dynTakeFlows(.injustice, from: &state)
 
         for segment in SegmentId.allCases {
             let key = segment.rawValue
             var fields = state[segment]
-            let credit = inputs.creditTerms[segment] ?? .zero
-            let timed = dynLiveTimedTerm(for: segment, in: state, turn: game.turnNumber)
+            let fearBefore = fields.fear
+            let drifted = unrenewedFearAndInjustice(fields, segment: segment, state: state, inputs: inputs, turn: game.turnNumber)
 
             // Fear: being watched, plus memory; impulses saturate.
-            let floor = BalanceConfig.societyFearCoverageFloor * fields.coverage
-                + BalanceConfig.societyFearInjusticeFloor * fields.injustice
-                + credit.fear + timed.fear
-            let fearBefore = fields.fear
-            if fields.fear > floor {
-                fields.fear -= (BalanceConfig.societyFearDecay[key] ?? 0.06) * (fields.fear - floor)
-            } else {
-                fields.fear += (floor - fields.fear) / BalanceConfig.societyFearRiseDivisor
-            }
-            let fearFlow = (fearFlows[segment] ?? 0) * (1 - fields.fear / 100)
-            fields.fear = dynClamp(fields.fear + fearFlow)
+            // P2: + §3.4's fearImpulse_s once SocietyInputs carries the row
+            // (it has only standingGrievanceShocks); it saturates the same way.
+            let fearFlow = (fearFlows[segment] ?? 0) * (1 - drifted.fear / 100)
+            fields.fear = dynClamp(drifted.fear + fearFlow)
 
             // Injustice: a slow memory with a floor no relief goes below.
             let memory = dynMemoryFloor(for: segment, state: state)
-            let remembered = max(memory, fields.injustice * (1 - BalanceConfig.societyInjusticeDecay))
-            fields.injustice = dynClamp(max(memory, remembered + (injusticeFlows[segment] ?? 0)))
-
-            // §2's own lists fade 10% a turn.
-            state.benefitWatch[key] = dynDecayedList(state.benefitWatch[key])
-            state.lawList[key] = dynDecayedList(state.lawList[key])
+            fields.injustice = dynClamp(max(memory, drifted.injustice + (injusticeFlows[segment] ?? 0)))
 
             // Restricted: a sum of components, never a stock of its own.
             let components = (inputs.flaggedShare[segment] ?? 0)
@@ -660,8 +804,8 @@ extension SocietyService {
             }
 
             // The impulses wrote their own lines; this names the drift.
-            let drift = fields.fear - fearBefore - fearFlow
-            if abs(drift) >= 1 {
+            let drift = drifted.fear - fearBefore
+            if abs(drift) >= BalanceConfig.societyDriverFieldMinMove {
                 recordDriver(&state, field: .fear, segment: segment,
                              text: drift < 0 ? "the memory of repression fading" : "the sense of being watched",
                              game: game)
@@ -669,11 +813,46 @@ extension SocietyService {
         }
     }
 
+    /// One turn of §2.3's fear and injustice with no impulses: fear moves
+    /// toward its floor, read from the injustice the turn starts with, then
+    /// injustice loses 1.5% above its memory floor. The step adds the
+    /// impulse flows on top; a projection (the Cascade lane's outlook, "8
+    /// turns in which no fear is renewed") calls it turn by turn, so the two
+    /// share one order and one set of tunables. Pure.
+    func unrenewedFearAndInjustice(_ fields: SegmentState, segment: SegmentId, state: SocietyState,
+                                   inputs: SocietyInputs, turn: Int) -> (fear: Double, injustice: Double) {
+        let coverage = inputs.coverage[segment] ?? fields.coverage
+        let floor = BalanceConfig.societyFearCoverageFloor * coverage
+            + BalanceConfig.societyFearInjusticeFloor * fields.injustice
+            + (inputs.creditTerms[segment]?.fear ?? 0)
+            + dynLiveTimedTerm(for: segment, in: state, turn: turn).fear
+        var fear = fields.fear
+        if fear > floor {
+            fear -= (BalanceConfig.societyFearDecay[segment.rawValue] ?? 0.06) * (fear - floor)
+        } else {
+            fear += (floor - fear) / BalanceConfig.societyFearRiseDivisor
+        }
+        let memory = dynMemoryFloor(for: segment, state: state)
+        let injustice = max(memory, fields.injustice * (1 - BalanceConfig.societyInjusticeDecay))
+        return (dynClamp(fear), dynClamp(injustice))
+    }
+
     /// Every memory floor while `memoryFloorActive` (the Year-99 file and the
     /// Removal of Year 35); after the reassessment only the permanent ones.
     private func dynMemoryFloor(for segment: SegmentId, state: SocietyState) -> Double {
         let table = state.memoryFloorActive ? BalanceConfig.societyMemoryFloors : BalanceConfig.societyMemoryFloorsPermanent
         return table[segment.rawValue] ?? 0
+    }
+
+    /// §2's own lists (the benefit watch list, the religious-law register)
+    /// fade 10% a turn.
+    private func dynDecayLists(_ state: inout SocietyState) {
+        for key in state.benefitWatch.keys.sorted() {
+            state.benefitWatch[key] = dynDecayedList(state.benefitWatch[key])
+        }
+        for key in state.lawList.keys.sorted() {
+            state.lawList[key] = dynDecayedList(state.lawList[key])
+        }
     }
 
     private func dynDecayedList(_ value: Double?) -> Double? {
@@ -699,14 +878,15 @@ extension SocietyService {
     /// Organization grows with grievance through the segment's channels and
     /// decays at 0.02 + §4's orgRate + §3's disruption/25 (a rate, ruling R4).
     /// §5's and the timed organization terms enter at the decay rate; last
-    /// turn's visible own-segment incidents add 0.3·m/5 each, at most +2.
+    /// turn's visible own-segment incidents add 0.3·m/5 each, at most +2
+    /// (the only place this bump is applied).
     func updateOrganization(_ state: inout SocietyState, inputs: SocietyInputs, game: Game) {
         let zones = SocietyGeography.zones(in: game)
         let massOrg = dynMassOrganization(game: game)
         let lawMultipliers = dynLawOrganizationMultipliers(game: game)
         let lastTurn = game.turnNumber - 1
         let visibleLastTurn = state.incidents.filter { $0.turn == lastTurn && $0.outcome == .visible }
-        let flows = dynConsumeFlows(\.organization, game: game)
+        let flows = dynTakeFlows(.organization, from: &state)
 
         for segment in SegmentId.allCases {
             let key = segment.rawValue
@@ -746,7 +926,7 @@ extension SocietyService {
             state[segment] = fields
 
             let drift = fields.organization - before - flow
-            if abs(drift) >= 1 {
+            if abs(drift) >= BalanceConfig.societyDriverFieldMinMove {
                 let words: String
                 if drift > 0 {
                     words = incidentBoost > 0
@@ -781,10 +961,7 @@ extension SocietyService {
     /// Falsification drifts toward 0.55·(100 − real)·pressure, damped by
     /// restriction, reveal and mobilization; expressed = real + falsification.
     func updateFalsification(_ state: inout SocietyState, inputs: SocietyInputs, game: Game) {
-        let flows = dynConsumeFlows(\.falsification, game: game)
-        // The last field update of the step: nothing of the stash is left to take.
-        Self.dynamicsFlowStash = nil
-
+        let flows = dynTakeFlows(.falsification, from: &state)
         let zones = SocietyGeography.zones(in: game)
         let participation = dynSegmentParticipation(state, zones: zones)
         let reveal = dynReveal(state, participation: participation)
@@ -811,7 +988,7 @@ extension SocietyService {
             state[segment] = fields
 
             let drift = fields.expressedSupport - expressedBefore - flow
-            if abs(drift) >= 1 {
+            if abs(drift) >= BalanceConfig.societyDriverFieldMinMove {
                 let words: String
                 if drift < 0 && m < 0.5 {
                     words = "visible dissent: pretending collapses"
@@ -866,34 +1043,52 @@ extension SocietyService {
     // MARK: - 8. Regional cells (§2.3)
 
     /// Rebuild the regional deviations dev[r][s] so Σ_r d·g[r][s] = g_s,
-    /// store them beside the cascade's participation, and name the largest
-    /// local causes.
+    /// store them beside the cascade's participation, and name the cells
+    /// whose deviation moved this step.
     func recomputeCells(_ state: inout SocietyState, inputs: SocietyInputs, game: Game) {
         let zones = SocietyGeography.zones(in: game)
         let causes = dynLocalCauses(zones: zones, inputs: inputs, game: game)
         let parts = dynCellParts(state, zones: zones, causes: causes, game: game)
+        // What the cells held before this step (nil where none was stored).
+        var previous: [String: [SegmentId: Double]] = [:]
+        for zone in zones {
+            for segment in SegmentId.allCases {
+                previous[zone, default: [:]][segment] = state.cells[zone]?[segment.rawValue + Self.dynamicsDeviationSuffix]
+            }
+        }
         dynStore(parts, in: &state)
 
-        // KNOWN DRIVERS: the local causes that lift a cell well above its segment.
+        // KNOWN DRIVERS: a cell whose deviation moved by a point or more,
+        // named by the part that sits furthest the way it moved (the role
+        // offsets never move).
         var departures: [(zone: String, segment: SegmentId, size: Double, words: String)] = []
         for zone in zones {
             let name = dynRegionName(zone, game: game) ?? "the region"
             let seated = game.regions.first { $0.regionId == zone }?.governor != nil
             for segment in SegmentId.allCases {
-                guard let cell = parts[zone]?[segment] else { continue }
-                if cell.governor >= 2 {
-                    departures.append((zone, segment, cell.governor,
-                                       seated ? "a corrupt first secretary, \(name)" : "no first secretary, \(name)"))
-                }
-                if cell.local >= 2, let cause = causes[zone] {
-                    let words: String
-                    switch segment {
-                    case .workers: words = "factories idling, \(name)"
-                    case .rural: words = cause.farms >= cause.interception ? "harvests falling, \(name)" : "petitioners turned away, \(name)"
-                    default: words = "petitioners turned away, \(name)"
+                guard let cell = parts[zone]?[segment], let before = previous[zone]?[segment] else { continue }
+                let change = cell.deviation - before
+                guard abs(change) >= BalanceConfig.societyDriverCellMinChange else { continue }
+                let localMoved = change > 0 ? cell.local > cell.governor : cell.local < cell.governor
+                let words: String
+                if localMoved {
+                    if change < 0 {
+                        words = "local troubles easing, \(name)"
+                    } else {
+                        switch segment {
+                        case .workers: words = "factories idling, \(name)"
+                        case .rural:
+                            let cause = causes[zone] ?? DynamicsLocalCauses()
+                            words = cause.farms >= cause.interception ? "harvests falling, \(name)" : "petitioners turned away, \(name)"
+                        default: words = "petitioners turned away, \(name)"
+                        }
                     }
-                    departures.append((zone, segment, cell.local, words))
+                } else if change > 0 {
+                    words = seated ? "a corrupt first secretary, \(name)" : "no first secretary, \(name)"
+                } else {
+                    words = "a new first secretary, \(name)"
                 }
+                departures.append((zone, segment, abs(change), words))
             }
         }
         departures.sort { $0.size != $1.size ? $0.size > $1.size : ($0.zone, $0.segment.rawValue) < ($1.zone, $1.segment.rawValue) }
@@ -904,21 +1099,26 @@ extension SocietyService {
 
     /// Write dev[r][s] into `state.cells[r]["<segment>.dev"]` for every zone
     /// the game has, keeping the cascade's keys. For the bootstrap, so the
-    /// opening anchors read the same figure the step will.
+    /// opening anchors read the same figure the step will. Records the
+    /// decline term's economic anchors first where none are stored, so they
+    /// are the seed's values (§2.3: "below its bootstrap value").
     func storeCellDeviations(_ state: inout SocietyState, inputs: SocietyInputs, game: Game) {
+        dynEnsureEconomyAnchors(game: game)
         let zones = SocietyGeography.zones(in: game)
         let causes = dynLocalCauses(zones: zones, inputs: inputs, game: game)
         dynStore(dynCellParts(state, zones: zones, causes: causes, game: game), in: &state)
     }
 
-    /// The deviation stored for a cell by the last `recomputeCells`; 0 before one ran.
+    /// dev[r][s], as the last `recomputeCells` (or the bootstrap's
+    /// `storeCellDeviations`) stored it; 0 before one ran. The one reader
+    /// of `state.cells[r]["<segment>.dev"]` every lane uses.
     func storedCellDeviation(_ state: SocietyState, regionId: String, segment: SegmentId) -> Double {
         state.cells[regionId]?[segment.rawValue + Self.dynamicsDeviationSuffix] ?? 0
     }
 
     /// dev, g, D and the θ offset for every region × segment (§2.3), zero
-    /// on average by construction. Pure; `recomputeCells` stores the
-    /// deviations, so a reader inside the step can use either.
+    /// on average by construction, computed afresh from the state. Pure;
+    /// inside the step, read `storedCellDeviation` instead.
     func derivedCells(_ state: SocietyState, inputs: SocietyInputs, game: Game) -> [String: [String: SocietyCellTerms]] {
         let zones = SocietyGeography.zones(in: game)
         let causes = dynLocalCauses(zones: zones, inputs: inputs, game: game)
@@ -1015,12 +1215,13 @@ extension SocietyService {
         return decoded
     }
 
-    /// Record every region's industrialCapacity and agriculturalOutput as the
-    /// decline term's anchors. The bootstrap may call it at seed; the step
-    /// calls it once when none are stored.
+    /// Record industrialCapacity and agriculturalOutput as the decline
+    /// term's anchors for every region that has none; recorded anchors are
+    /// kept. `storeCellDeviations` calls it at the seed; the step calls it
+    /// for a region that appears later.
     func recordEconomyAnchors(game: Game) {
-        var anchors: [String: [String: Double]] = [:]
-        for region in game.regions {
+        var anchors = economyAnchors(game: game)
+        for region in game.regions.sorted(by: { $0.regionId < $1.regionId }) where anchors[region.regionId] == nil {
             anchors[region.regionId] = [
                 "industrialCapacity": Double(region.industrialCapacity),
                 "agriculturalOutput": Double(region.agriculturalOutput),
@@ -1029,7 +1230,18 @@ extension SocietyService {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         guard let data = try? encoder.encode(anchors), let raw = String(data: data, encoding: .utf8) else { return }
-        game.variables[Self.economyAnchorsKey] = raw
+        if game.variables[Self.economyAnchorsKey] != raw {
+            game.variables[Self.economyAnchorsKey] = raw
+        }
+    }
+
+    /// Anchor any region that has no economic anchor yet.
+    private func dynEnsureEconomyAnchors(game: Game) {
+        guard !game.regions.isEmpty else { return }
+        let anchors = economyAnchors(game: game)
+        if game.regions.contains(where: { anchors[$0.regionId] == nil }) {
+            recordEconomyAnchors(game: game)
+        }
     }
 
     /// Local deterrence fades 15% a turn.
@@ -1087,21 +1299,65 @@ extension SocietyService {
         return raw.mapValues { $0 / total }
     }
 
-    /// Take one component of this step's impulse flows (and zero it), for
-    /// the field update that adds it after its drift.
-    private func dynConsumeFlows(_ component: WritableKeyPath<SocietyImpulseFlows, Double>, game: Game) -> [SegmentId: Double] {
-        guard var stash = Self.dynamicsFlowStash,
-              stash.game == ObjectIdentifier(game), stash.turn == game.turnNumber else { return [:] }
-        var result: [SegmentId: Double] = [:]
-        for segment in SegmentId.allCases {
-            guard var flows = stash.flows[segment] else { continue }
-            let value = flows[keyPath: component]
-            if value != 0 { result[segment] = value }
-            flows[keyPath: component] = 0
-            stash.flows[segment] = flows
+    // MARK: Flow carriers
+
+    /// One carrier per field with a nonzero flow: the flow values as
+    /// segment weights at intensity 1, under `society.flow.<field>`.
+    private func dynFlowCarriers(_ flows: [SegmentId: SocietyImpulseFlows]) -> [SocietyImpulse] {
+        var carriers: [SocietyImpulse] = []
+        for component in DynamicsFlowComponent.allCases {
+            var weights: [String: Double] = [:]
+            for segment in SegmentId.allCases {
+                let value = flows[segment]?[keyPath: component.keyPath] ?? 0
+                if value != 0 { weights[segment.rawValue] = value }
+            }
+            guard !weights.isEmpty else { continue }
+            carriers.append(SocietyImpulse(kind: .grievanceShock, segmentWeights: weights, regionId: nil,
+                                           intensity: 1, visible: false,
+                                           source: Self.dynamicsFlowSourcePrefix + component.rawValue))
         }
-        Self.dynamicsFlowStash = stash
+        return carriers
+    }
+
+    private func dynFlowComponent(of impulse: SocietyImpulse) -> DynamicsFlowComponent? {
+        guard impulse.source.hasPrefix(Self.dynamicsFlowSourcePrefix) else { return nil }
+        return DynamicsFlowComponent(rawValue: String(impulse.source.dropFirst(Self.dynamicsFlowSourcePrefix.count)))
+    }
+
+    /// Take one field's carried flows out of the queue, for the update that
+    /// adds them after its drift. Real impulses in the queue stay.
+    private func dynTakeFlows(_ component: DynamicsFlowComponent, from state: inout SocietyState) -> [SegmentId: Double] {
+        guard state.pendingImpulses.contains(where: { dynFlowComponent(of: $0) == component }) else { return [:] }
+        var result: [SegmentId: Double] = [:]
+        var kept: [SocietyImpulse] = []
+        for impulse in state.pendingImpulses {
+            guard dynFlowComponent(of: impulse) == component else {
+                kept.append(impulse)
+                continue
+            }
+            for segment in SegmentId.allCases {
+                if let value = impulse.segmentWeights[segment.rawValue] {
+                    result[segment, default: 0] += value * impulse.intensity
+                }
+            }
+        }
+        state.pendingImpulses = kept
         return result
+    }
+
+    // MARK: Grievance reference
+
+    private func dynGrievanceReference(game: Game) -> [String: [String: Double]] {
+        guard let raw = game.variables[Self.grievanceReferenceKey], let data = raw.data(using: .utf8),
+              let decoded = try? JSONDecoder().decode([String: [String: Double]].self, from: data) else { return [:] }
+        return decoded
+    }
+
+    private func dynSaveGrievanceReference(_ reference: [String: [String: Double]], game: Game) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let data = try? encoder.encode(reference), let raw = String(data: data, encoding: .utf8) else { return }
+        game.variables[Self.grievanceReferenceKey] = raw
     }
 
     private func dynClamp(_ value: Double) -> Double {

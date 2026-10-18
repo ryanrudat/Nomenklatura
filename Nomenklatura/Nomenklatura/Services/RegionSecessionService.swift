@@ -33,18 +33,23 @@ class RegionSecessionService {
                 region.applyGovernorEffects()
             }
 
-            // Martial law is felt every turn it lasts (design §2.4): the
-            // occupation sends `visibleRepression` on the region's segments.
-            // The turn it was imposed, imposeMartialLaw already sent it.
-            if region.status == .martial,
-               !game.flags.contains("martial_law_\(region.regionId)_\(game.turnNumber)") {
-                enqueueRegionImpulse(.visibleRepression, region: region, segment: nil,
-                                     intensity: BalanceConfig.societyMartialLawIntensity,
-                                     visible: true, source: "martial_law", game: game)
-            }
-
             // Check for status transitions
             updateRegionStatus(region: region, game: game)
+
+            // Martial law is felt every turn it lasts (design §2.4): one
+            // `visibleRepression` on the region's segments lands at each
+            // society step from imposition to the last martial turn. This
+            // slot runs after the step, so what it sends lands at the next
+            // one: it sends only while the region is still martial after the
+            // status update (a lift this turn sends nothing after it), and
+            // not when an imposition since this turn's step already queued
+            // the occupation's impulse for the same next step.
+            if region.status == .martial,
+               !martialLawImpulsePending(regionId: region.regionId, game: game) {
+                enqueueRegionImpulse(.visibleRepression, region: region, segment: nil,
+                                     intensity: BalanceConfig.societyMartialLawIntensity,
+                                     visible: true, source: Self.martialLawSource, game: game)
+            }
 
             // Increment time in current status
             region.turnsInCurrentStatus += 1
@@ -131,8 +136,9 @@ class RegionSecessionService {
         // one term, which the Ledgers lane builds from the region's grievance,
         // organization and mobilization against its bootstrap anchors. It
         // equals (100 − popularLoyalty)/3 at bootstrap, so no region changes
-        // status at the opening.
-        score += Int(SocietyService.shared.instabilityTerm(regionId: region.regionId, game: game))
+        // status at the opening. The term is fractional once society moves;
+        // the caller rounds it (the Ledgers lane's contract), never truncates.
+        score += Int(SocietyService.shared.instabilityTerm(regionId: region.regionId, game: game).rounded())
 
         // Military presence stabilizes
         score -= region.militaryPresence / BalanceConfig.militaryPresenceInstabilityDivisor
@@ -262,11 +268,23 @@ class RegionSecessionService {
         // processTurn repeats it each turn the occupation lasts.
         enqueueRegionImpulse(.visibleRepression, region: region, segment: nil,
                              intensity: BalanceConfig.societyMartialLawIntensity,
-                             visible: true, source: "martial_law", game: game)
+                             visible: true, source: Self.martialLawSource, game: game)
         game.flags.append("martial_law_\(region.regionId)_\(game.turnNumber)")
     }
 
     // MARK: - Impulses into society (design §2.4)
+
+    /// The occupation's impulse source (and its `societyToolReactions` row).
+    static let martialLawSource = "martial_law"
+
+    /// Whether the occupation's impulse for this region is already queued for
+    /// the next society step (an imposition after this turn's step). Reads
+    /// the saved queue; no RNG.
+    private func martialLawImpulsePending(regionId: String, game: Game) -> Bool {
+        SocietyService.shared.state(in: game).pendingImpulses.contains {
+            $0.source == Self.martialLawSource && $0.regionId == regionId
+        }
+    }
 
     /// Every segment of a region at weight 1: the impulse's reach already
     /// scales by the share of each segment living there (d[s][r]).
@@ -318,26 +336,52 @@ class RegionSecessionService {
     }
 
     /// The impulse a crisis answer sends into society (design §2.4's table),
-    /// on top of its RegionShift and card effects.
-    private func enqueueCrisisResponseImpulse(_ response: RegionalCrisisResponse, region: Region, game: Game) {
+    /// on top of its RegionShift and card effects. Which cards carry one:
+    /// - the people's own cards (laborStrike, demonstration: their answers
+    ///   are the strike* and disperse/dialogue/wait groups) — society raises
+    ///   them now, so the incident's segment is known; a card left from
+    ///   before falls back to the strikers or the region's segments;
+    /// - the secession movement's answers (infiltrate, autonomyTalks,
+    ///   martialLaw), which §2.4 lists although society never raises that
+    ///   card: on the region's segments;
+    /// - investigate and crackdown only on a society-raised card (minority
+    ///   unrest's ethnicTension), as §2.4 states. On the service's own
+    ///   cards — corruption, sabotage, accidents, smuggling, mutiny, the
+    ///   border — they act on officials, saboteurs and soldiers, not on a
+    ///   segment of the people, and send none.
+    private func enqueueCrisisResponseImpulse(_ response: RegionalCrisisResponse, region: Region,
+                                              succeeded: Bool, game: Game) {
         let segment = takeSocietyCardSegment(regionId: region.regionId, game: game)
         switch response {
-        case .strikeSuppress, .disperse, .crackdown:
-            // On the incident's segment, or the strikers when the card was the
-            // service's own labor strike, else everyone in the region.
+        case .strikeSuppress, .disperse:
+            // On the incident's segment, or the strikers on a labor strike
+            // left from before, else everyone in the region.
             let target = segment ?? (response == .strikeSuppress ? SegmentId.workers.rawValue : nil)
             enqueueRegionImpulse(.visibleRepression, region: region, segment: target,
                                  intensity: BalanceConfig.societyCrisisRepressionIntensity,
                                  visible: true, source: "crisis_\(response.rawValue)", game: game)
+        case .crackdown:
+            guard let segment else { break }
+            enqueueRegionImpulse(.visibleRepression, region: region, segment: segment,
+                                 intensity: BalanceConfig.societyCrisisRepressionIntensity,
+                                 visible: true, source: "crisis_crackdown", game: game)
         case .infiltrate:
+            // A failed infiltration was found out and preempted nobody: its
+            // backfire is the `infiltrateFailed` shift alone.
+            guard succeeded else { break }
             enqueueRegionImpulse(.quietPreemption, region: region, segment: nil,
                                  intensity: BalanceConfig.societyCrisisPreemptionIntensity,
                                  visible: false, source: "crisis_infiltrate", game: game)
-        case .strikeTalks, .dialogue, .investigate, .autonomyTalks:
+        case .strikeTalks, .dialogue, .autonomyTalks:
             let target = segment ?? (response == .strikeTalks ? SegmentId.workers.rawValue : nil)
             enqueueRegionImpulse(.consultation, region: region, segment: target,
                                  intensity: BalanceConfig.societyCrisisConsultationIntensity,
                                  visible: false, source: "crisis_\(response.rawValue)", game: game)
+        case .investigate:
+            guard let segment else { break }
+            enqueueRegionImpulse(.consultation, region: region, segment: segment,
+                                 intensity: BalanceConfig.societyCrisisConsultationIntensity,
+                                 visible: false, source: "crisis_investigate", game: game)
         case .strikeConcede:
             enqueueRegionImpulse(.concession, region: region, segment: segment ?? SegmentId.workers.rawValue,
                                  intensity: BalanceConfig.societyCrisisConcessionIntensity,
@@ -444,8 +488,10 @@ class RegionSecessionService {
         BalanceConfig.regionalResponseShifts[shiftKey]?.apply(to: region)
         game.applyStatEffects(remainder.filter { $0.value != 0 })
         // How the answer lands on the people (design §2.4); the shifts above
-        // keep working through the loyalty ledger (§2.5).
-        enqueueCrisisResponseImpulse(response, region: region, game: game)
+        // keep working through the loyalty ledger (§2.5). A failed
+        // infiltration preempted nobody.
+        enqueueCrisisResponseImpulse(response, region: region,
+                                     succeeded: shiftKey != Self.infiltrationFailedKey, game: game)
         game.flags.append("regional_response_\(shiftKey)_\(region.regionId)_\(game.turnNumber)")
     }
 
@@ -565,7 +611,9 @@ class RegionSecessionService {
         // below, and draw no RNG. Sorted by region, then magnitude.
         let candidates = SocietyService.shared.pendingCardCandidates(game: game).sorted {
             if $0.regionId != $1.regionId { return $0.regionId < $1.regionId }
-            return $0.magnitude > $1.magnitude
+            if $0.magnitude != $1.magnitude { return $0.magnitude > $1.magnitude }
+            if $0.type != $1.type { return $0.type.rawValue < $1.type.rawValue }
+            return $0.segment < $1.segment
         }
         var regionsWithSocietyCard: Set<String> = []
         for candidate in candidates {
@@ -641,16 +689,12 @@ class RegionSecessionService {
         return events
     }
 
-    /// The existing card a society incident becomes (design §2.6's table):
-    /// strike → laborStrike, protest and riot → demonstration, minority
-    /// unrest → ethnicTension. The other incident types raise no card.
+    /// The existing card a society incident becomes (design §2.6's table,
+    /// one copy: the `card` column of `societyIncidentTypes`): strike →
+    /// laborStrike, protest and riot → demonstration, minority unrest →
+    /// ethnicTension. The other incident types raise no card.
     static func cardType(for type: IncidentType) -> RegionEventType? {
-        switch type {
-        case .strike: return .laborStrike
-        case .protest, .riot: return .demonstration
-        case .minorityUnrest: return .ethnicTension
-        case .petitionWave, .onlineStorm, .withdrawal, .capitalFlight, .emigration: return nil
-        }
+        SocietyService.incidentProfile(type).card.flatMap { RegionEventType(rawValue: $0) }
     }
 
     private func severity(_ event: RegionalCrisisEvent) -> Int {

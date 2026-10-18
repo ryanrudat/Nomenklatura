@@ -4,50 +4,59 @@
 //
 //  P1 lane: Cascade (design §2.7). Owns the one cascade round a turn over
 //  the 49 cells (thresholds, the surprise factor, local and spilled
-//  participation, sparks), the stages and their stability drains, the
-//  tipping point X* and `cascadeRisk` (true and estimated), `cascadeOutlook`,
-//  the Year 99 anniversary (threshold shifts and the protest roll), the
-//  uprising clock and Founders' Square: staging the card,
-//  `applySquareResponse` for Force / Concede / Hold, dismissal defaults and
-//  the `end_kind` losses. The Square's Force roll draws game.rng outside the
-//  step and threads it itself.
+//  participation, sparks), the stages, the tipping point X* and
+//  `cascadeRisk` (true and estimated), `cascadeOutlook`, the Year 99
+//  anniversary (threshold shifts and the protest roll), the uprising clock
+//  and Founders' Square: staging the card, `applySquareResponse` for Force /
+//  Concede / Hold, dismissal defaults and the `end_kind` losses. The Square's
+//  Force roll draws game.rng outside the step and threads it itself.
+//
+//  The stage drain (0/0/1/2/4 stability a turn) is part of §2.6's Δstability
+//  and is applied in one place only: the Ledgers lane's
+//  `applyStabilityChange`, which reads `state.stage` (set here) through
+//  `stageDrain(_:)`. This lane writes no stability for the stage.
 //
 //  Cells. `state.cells[regionId][segment]` is the cell's participation P in
-//  % of the segment's people in that region (the documented schema); this
-//  lane also writes `state.cells[regionId]["<segment>.D"]`, the cell's dissent
-//  pool D = clamp(100 − real + dev), so the Dynamics lane can compute
-//  `reveal` and `mobilized_s` from P and D without rerunning the round. It
-//  reads the Dynamics lane's grievance deviation from
-//  `state.cells[regionId]["<segment>.dev"]` when present (0 otherwise); the
-//  handshake is written up in LANE-NOTES.md.
+//  % of the segment's people in that region (the documented schema). The
+//  Dynamics lane stores its grievance deviation dev[r][s] beside it under
+//  "<segment>.dev"; this lane reads it only through the Dynamics lane's
+//  `storedCellDeviation(_:regionId:segment:)`, the one reader of that key.
+//  The dissent pool D[r][s] = clamp(100 − real + dev) is computed, not stored.
 //
 //  The Square's responses arrive through `EventResponseRoute.society` and
 //  `ControlRouteHandlers.register(.society, …)`; `ensureRouteRegistered()`
-//  runs from the step and from `applySquareResponse`, and should also run
-//  from the game creation and load paths (LANE-NOTES), because a saved queue
-//  can hold a society: event the Desk pops before the step has run.
+//  runs from the step and from `applySquareResponse`, and must also run from
+//  the game creation and load paths (p1-integration.md), because a saved
+//  queue can hold a society: event the Desk pops before the step has run.
 //
 //  The estimate. `cascadeRiskEstimate`, its band and `cascadeOutlookEstimate`
-//  read the regime's best figure for each segment's real support: the latest
-//  survey if it reported this step or the last (the one the regime holds this
-//  turn; the inherited Year 103 survey, dated turn 0, never counts), else the
-//  latest Data Administration reading, else — before any instrument has
-//  reported — the truth shaded by the Director's bias with his half-width
-//  (`SocietyInputs.assessmentBias` / `assessmentHalfWidth`). Fear and
-//  organization: the latest Data Administration reading, else the truth. The
-//  surprise factor in the estimate reads the people's gap belief displaced by
-//  the regime's own error in national real support, so a regime that
-//  overrates private support underrates its risk. `refreshCascadeEstimate`
-//  recomputes it and may be called again after the step's readings are drawn
-//  (LANE-NOTES).
+//  read the regime's best figure for each segment's real support, in the
+//  Instruments lane's order (its `estimate(.realSupport, …)`): a survey valid
+//  this turn (`isSurveyValid`), else the latest Data Administration reading,
+//  else the latest survey however stale (the inherited Year 103 one
+//  included), else — only in a bare game with no readings at all — the
+//  truth shaded by the Director's bias with his half-width. Fear and
+//  organization: the latest Data Administration reading, else the truth (no
+//  other instrument measures them). Injustice and the cells' deviations are
+//  the truth: injustice is the stock of the regime's own acts, and no
+//  instrument reads a single cell. The surprise factor in the estimate
+//  reads the people's gap belief displaced by the regime's own error in
+//  national real support, so a regime that overrates private support
+//  underrates its risk (§2.7), and exact readings reproduce the true risk.
+//  `refreshCascadeMeasures` recomputes the truth and the estimate; it is
+//  pure in the state, so the bootstrap and a post-readings refresh can call it.
 //
 //  RNG: `rollAnniversaryProtest` (one draw an anniversary turn, inside the
-//  step) and the Force roll (one draw, outside the step) thread
-//  `var rng = game.rng … game.rng = rng` themselves. Nothing else here draws.
+//  step: the Incidents lane's `drawIncidents` calls it right after the cell
+//  draws) and the Force roll (one draw, outside the step) thread
+//  `var rng = game.rng … game.rng = rng` themselves. Nothing else here
+//  draws; the round itself draws nothing.
 //
 //  `applySquareResponse` runs outside the step (the Desk and the harness
-//  answer between turns): it loads, changes and saves the state itself, and
-//  everything it sends to society goes through `pendingImpulses`.
+//  answer between turns): it loads, changes and saves the state itself,
+//  then sends its impulses through `enqueue` and calls the other services'
+//  seams only after that save, so a seam that writes society state is never
+//  overwritten by a stale copy.
 //
 
 import Foundation
@@ -67,12 +76,16 @@ private enum CascadeBorrowed {
 }
 
 /// A spark into this turn's round: a visible incident anywhere, or a
-/// suppressed one in its own region (§2.7).
+/// suppressed one in its own region (§2.7). `undamped` marks a pent-stock
+/// release (the Incidents lane's `pentReleaseIdPrefix` ids), which no
+/// censorship damps (§2.6): its remote reach ignores c and it takes no
+/// breakthrough factor (there was no filter to break through).
 private struct CascadeSpark {
     let regionId: String
     let segment: SegmentId
     let magnitude: Double
     let visible: Bool
+    let undamped: Bool
 }
 
 /// The zones a game runs on, with mix[r][s] and d[s][r] (§2.2). A bare game
@@ -111,7 +124,9 @@ private struct CascadeGeography {
                     : (SocietyGeography.mix[zone]?[segment] ?? Double(segment.openingShare))
                 raw[zone] = (populations[zone] ?? 1) * mix
             }
-            let total = raw.values.reduce(0, +)
+            // Summed in the zones' sorted order, never in Dictionary order
+            // (hash-seeded per launch), so d[s][r] is bit-identical across launches.
+            let total = zones.reduce(0.0) { $0 + (raw[$1] ?? 0) }
             distribution[segment] = total > 0 ? raw.mapValues { $0 / total * 100 } : [:]
         }
         self.distribution = distribution
@@ -155,8 +170,15 @@ extension SocietyService {
     static let squareResponsePrefix = "society:square_"
     /// The turn a Hold was answered: that turn's round runs under curfew.
     static let squareHoldTurnKey = "society_square_hold_turn"
-    /// The turn Founders' Square was cleared by force: its quarter is a second anniversary.
+    /// The turns Founders' Square was cleared by force, comma-separated in
+    /// order (a single turn reads as a one-entry list): each clearing's
+    /// quarter is an anniversary, so a second clearing in another quarter
+    /// adds a date rather than replacing the first (§2.7, §4.9).
     static let squareAnniversaryTurnKey = "society_square_anniversary_turn"
+    /// The Force odds the waiting Square card printed (5–95; absent when no
+    /// card waits). The answer rolls against these, so the shown and rolled
+    /// chances agree (§10's rule) even if the board moves before the answer.
+    static let squareStagedOddsKey = "society_square_force_odds"
     /// The turn the anniversary protest roll was last drawn (one draw a turn, whoever calls first).
     static let anniversaryRolledKey = "society_anniversary_rolled"
     /// After a concession the crowd's new leaders are unknown: Data
@@ -164,10 +186,10 @@ extension SocietyService {
     static let assessmentOrgBandUntilKey = "society_assessment_org_band_until"
     /// The anniversary protest's incident id prefix.
     static let anniversaryIncidentPrefix = "anniversary_protest_"
-    /// Cell keys beside the participation: the dissent pool this lane
-    /// writes, the grievance deviation the Dynamics lane writes.
-    static let cellDissentSuffix = ".D"
-    static let cellDeviationSuffix = ".dev"
+    /// The key this lane once wrote beside each cell's participation for its
+    /// dissent pool. Nothing reads it; the round removes it from old states,
+    /// so a cell row holds only P and the Dynamics lane's ".dev".
+    private static let retiredCellDissentSuffix = ".D"
 
     // MARK: - The round (§2.7)
 
@@ -185,7 +207,7 @@ extension SocietyService {
         let shifts = liveThresholdShifts(state, game: game)
 
         // A Hold answered this turn: one round of curfew and blackout.
-        let holdActive = turn > 0 && game.intVariable(Self.squareHoldTurnKey) == turn
+        let holdActive = isSquareHoldActive(game: game)
         let spreadCut = holdActive
             ? BalanceConfig.societySquareHoldSpreadCut
             : min(1, max(0, BalanceConfig.societySpreadCutPerDelete * inputs.deleteRate))
@@ -194,35 +216,25 @@ extension SocietyService {
 
         // Sparks: visible incidents anywhere, suppressed ones in their own
         // region; none from a zone under a connectivity suspension (§2.4),
-        // none under the curfew. The anniversary roll is drawn whether or not
-        // the curfew holds, so the draw count never depends on the answer.
+        // none under the curfew. The Year 99 anniversary protest arrives
+        // among the incidents: the Incidents lane's `drawIncidents` draws
+        // `rollAnniversaryProtest` (the one draw a turn) and returns it.
         var sparks: [CascadeSpark] = []
-        let anniversaryProtest = rollAnniversaryProtest(game: game)
         if !holdActive {
             for incident in incidents where !inputs.zoneBlackout.contains(incident.regionId) {
                 guard let segment = SegmentId(rawValue: incident.segment) else { continue }
                 switch incident.outcome {
                 case .visible:
                     sparks.append(CascadeSpark(regionId: incident.regionId, segment: segment,
-                                               magnitude: Double(incident.magnitude), visible: true))
+                                               magnitude: Double(incident.magnitude), visible: true,
+                                               undamped: incident.id.hasPrefix(Self.pentReleaseIdPrefix)))
                 case .suppressed:
                     sparks.append(CascadeSpark(regionId: incident.regionId, segment: segment,
-                                               magnitude: Double(incident.magnitude), visible: false))
+                                               magnitude: Double(incident.magnitude), visible: false,
+                                               undamped: false))
                 case .preempted:
                     continue
                 }
-            }
-            // Until the Incidents lane returns the anniversary protest among
-            // the turn's incidents (LANE-NOTES), its spark is applied here.
-            if let protest = anniversaryProtest,
-               !incidents.contains(where: { $0.id == protest.id }),
-               !inputs.zoneBlackout.contains(protest.regionId),
-               let segment = SegmentId(rawValue: protest.segment) {
-                sparks.append(CascadeSpark(regionId: protest.regionId, segment: segment,
-                                           magnitude: Double(protest.magnitude), visible: true))
-                recordDriver(&state, field: .cascadeRisk, segment: segment,
-                             text: "Anniversary vigil in the capital: a youth protest of magnitude \(protest.magnitude).",
-                             game: game)
             }
         }
 
@@ -255,7 +267,8 @@ extension SocietyService {
         let persistence = BalanceConfig.societyCascadePersistence
         let spillWeight = BalanceConfig.societyCascadeSpill
         let breakthrough = 1 + BalanceConfig.societyBreakthroughFactor * spreadCut
-        let remote = BalanceConfig.societyCascadeRemoteSpark * c
+        let remoteBase = BalanceConfig.societyCascadeRemoteSpark
+        let remote = remoteBase * c
         let capitalFactor = BalanceConfig.societyCascadeCapitalSparkFactor
         let suppressedFactor = BalanceConfig.societyCascadeSuppressedSpark
 
@@ -263,6 +276,7 @@ extension SocietyService {
             let spillR = spill(excluding: zone)
             var cells = state.cells[zone] ?? [:]
             for segment in SegmentId.allCases {
+                cells.removeValue(forKey: segment.rawValue + Self.retiredCellDissentSuffix)
                 let theta = cellThreshold(state, inputs: inputs, regionId: zone, segment: segment, shifts: shifts)
                 let pool = cellDissent(state, regionId: zone, segment: segment)
 
@@ -279,13 +293,17 @@ extension SocietyService {
                 for spark in sparks {
                     let link = linkage(segment, spark.segment)
                     if spark.visible {
+                        // A pent-stock release is damped by no censorship:
+                        // its remote reach is 0.3 without c, and it takes no
+                        // breakthrough factor (§2.6).
                         let k: Double
                         if spark.regionId == zone {
                             k = 1
                         } else {
-                            k = remote * (spark.regionId == CascadeBorrowed.capitalZoneId ? capitalFactor : 1)
+                            k = (spark.undamped ? remoteBase : remote)
+                                * (spark.regionId == CascadeBorrowed.capitalZoneId ? capitalFactor : 1)
                         }
-                        x += sigma * breakthrough * spark.magnitude * link * k
+                        x += sigma * (spark.undamped ? 1 : breakthrough) * spark.magnitude * link * k
                     } else if spark.regionId == zone {
                         x += sigma * suppressedFactor * spark.magnitude * link
                     }
@@ -295,13 +313,12 @@ extension SocietyService {
                 let previous = oldP[zone]?[segment] ?? 0
                 let p = min(pool, max(pool * gain, persistence * previous))
                 cells[segment.rawValue] = p
-                cells[segment.rawValue + Self.cellDissentSuffix] = pool
             }
             state.cells[zone] = cells
         }
 
         // People learn slowly what others privately think.
-        let drift = max(1, BalanceConfig.societyBeliefDrift)
+        let drift = max(1, BalanceConfig.societySurpriseBeliefDrift)
         state.gapBelief += (nationalGap(state) - state.gapBelief) / drift
     }
 
@@ -310,7 +327,8 @@ extension SocietyService {
     /// Set `stage` from national participation (or the capital's), count
     /// `uprisingTurns`, recompute the tipping point, the true and estimated
     /// risk and the outlook, stage or re-queue Founders' Square, and write
-    /// `end_kind` = "square_streets" on the third uprising turn.
+    /// `end_kind` = "square_streets" on the third uprising turn. The stage's
+    /// stability drain is the Ledgers lane's (it reads `state.stage`).
     func updateStageAndSquare(_ state: inout SocietyState, inputs: SocietyInputs, game: Game) {
         Self.ensureRouteRegistered()
         let geo = CascadeGeography(game: game)
@@ -333,18 +351,8 @@ extension SocietyService {
             if stage == .quiet { state.holdsInRow = 0 }
         }
 
-        // The stage drain, through the carry (the Ledgers lane's stability
-        // change leaves this term to this lane; LANE-NOTES).
-        let drain = stageDrain(stage)
-        if drain > 0 {
-            game.applyCarried(-drain, to: "stability", carry: &state.statCarry)
-        }
-
         // The tipping point and the risk: the truth, then the regime's estimate.
-        state.tippingPoint = tippingPoint(state, inputs: inputs, game: game)
-        state.cascadeRisk = cascadeRisk(state, inputs: inputs, game: game)
-        state.cascadeOutlook = cascadeRisk(outlookState(state, inputs: inputs, game: game), inputs: inputs, game: game)
-        refreshCascadeEstimate(&state, inputs: inputs, game: game)
+        refreshCascadeMeasures(&state, inputs: inputs, game: game)
 
         if stage != previous {
             let text = stage > previous
@@ -358,14 +366,20 @@ extension SocietyService {
             removePendingSquareCards(game: game)
             return
         }
-        // The game is already ending (an end kind, or a removal the heir inherits).
-        guard game.variables[Self.endKindKey] == nil, !game.hasStagedRemoval else { return }
+        // The game is already ending at the Square, or a removal the heir
+        // inherits is staged. Another system's end kind (P2's guardian
+        // detention, which an heir survives) does not close the Square.
+        guard !isSquareEnding(game), !game.hasStagedRemoval else { return }
 
         if state.uprisingTurns >= BalanceConfig.societyTurnsToCollapse {
             // The clock has run out: the regime falls in the streets (§7.6.1).
-            // GameEngine.checkLossConditions turns the key into the loss (LANE-NOTES).
+            // GameEngine.checkStreetLossConditions turns the key into the
+            // loss. The step still ends in the uprising stage, so the card is
+            // re-queued as on every such step (§2.7) — with Hold, Hold behind
+            // it its default is Concede (§2.10 case 10) — but no answer can
+            // land once the key is written.
+            stageSquare(&state, national: national, capital: capital, geo: geo, final: true, game: game)
             game.variables[Self.endKindKey] = Self.endKindStreets
-            removePendingSquareCards(game: game)
             game.stageStateEvent(StateEventPayload(
                 id: "founders_square_fall_\(game.turnNumber)",
                 stampText: "THE STREETS",
@@ -377,13 +391,41 @@ extension SocietyService {
             return
         }
 
-        stageSquare(&state, national: national, capital: capital, geo: geo, game: game)
+        stageSquare(&state, national: national, capital: capital, geo: geo, final: false, game: game)
+    }
+
+    /// Whether this turn's round runs under a Hold's curfew and blackout (a
+    /// Hold answered this turn): spreadCut 0.7 and no new sparks anywhere.
+    /// Other lanes that treat the night as a blackout (the pent release)
+    /// should read this rather than the key.
+    func isSquareHoldActive(game: Game) -> Bool {
+        let turn = game.turnNumber
+        return turn > 0 && game.intVariable(Self.squareHoldTurnKey) == turn
+    }
+
+    /// Whether `end_kind` holds one of the Square's two endings.
+    func isSquareEnding(_ game: Game) -> Bool {
+        let kind = game.variables[Self.endKindKey]
+        return kind == Self.endKindRefused || kind == Self.endKindStreets
+    }
+
+    /// The true tipping point, risk and outlook, then the regime's estimate
+    /// (`refreshCascadeEstimate`). Pure in the state: it reads the game's
+    /// regions and variables but writes nothing to the game and draws no
+    /// RNG, so the bootstrap can call it on the opening state (one formula
+    /// for turn 0 and every turn after) and the step can call it again
+    /// after its readings are drawn.
+    func refreshCascadeMeasures(_ state: inout SocietyState, inputs: SocietyInputs, game: Game) {
+        state.tippingPoint = tippingPoint(state, inputs: inputs, game: game)
+        state.cascadeRisk = cascadeRisk(state, inputs: inputs, game: game)
+        state.cascadeOutlook = cascadeRisk(outlookState(state, inputs: inputs, game: game), inputs: inputs, game: game)
+        refreshCascadeEstimate(&state, inputs: inputs, game: game)
     }
 
     /// The regime's estimate of the risk, its band (from recomputing at the
     /// ends of the real-support band) and the estimated outlook, from the
     /// best current readings (the file header gives the fallback order).
-    /// `updateStageAndSquare` calls it; it is pure in the state and draws
+    /// `refreshCascadeMeasures` calls it; it is pure in the state and draws
     /// nothing, so it can run again after the step's readings are drawn.
     func refreshCascadeEstimate(_ state: inout SocietyState, inputs: SocietyInputs, game: Game) {
         let views = estimatedViews(of: state, inputs: inputs, game: game)
@@ -396,7 +438,9 @@ extension SocietyService {
                                                    inputs: inputs, game: game)
     }
 
-    /// The stability drain a turn at a stage (§2.7): 0 / 0 / 1 / 2 / 4.
+    /// The stability drain a turn at a stage (§2.7): 0 / 0 / 1 / 2 / 4. Read
+    /// by the Ledgers lane's `applyStabilityChange`, the one place it is
+    /// applied (inside §2.6's Δstability); this lane never applies it.
     func stageDrain(_ stage: CascadeStage) -> Double {
         let drains = BalanceConfig.societyStageDrains
         let index = stage.rank - 1
@@ -457,12 +501,16 @@ extension SocietyService {
     }
 
     /// A region's own X* (its detail sheet, §2.7): the capital's route run
-    /// with that region's mix, dissent pools and thresholds.
-    func regionTippingPoint(regionId: String, game: Game) -> Double {
-        let state = self.state(in: game)
+    /// with that region's mix, dissent pools and thresholds. By default from
+    /// the regime's estimate (the view `cascadeRiskEstimate` reads), since
+    /// the Grid shows only estimates; `estimated: false` gives the truth, for
+    /// tests and the epilogue only.
+    func regionTippingPoint(regionId: String, game: Game, estimated: Bool = true) -> Double {
+        let truth = self.state(in: game)
         let inputs = buildInputs(game: game)
         let geo = CascadeGeography(game: game)
         guard geo.zones.contains(regionId) else { return BalanceConfig.societyCascadeTippingMax }
+        let state = estimated ? estimatedViews(of: truth, inputs: inputs, game: game).center : truth
         return regionTippingRoute(state, inputs: inputs, regionId: regionId,
                                   shifts: liveThresholdShifts(state, game: game),
                                   sigma: surpriseFactor(state), geo: geo)
@@ -533,13 +581,21 @@ extension SocietyService {
     }
 
     /// The live threshold shifts: `state.thresholdShifts` still in force (the
-    /// owners' concession and reassessment shifts) plus this turn's
-    /// anniversary shift for youth and urbanMiddle (ruling R7: none in the
-    /// quiet turns; the Red Pass shift stops once Year 99 is reassessed, the
-    /// Square's own anniversary never does).
+    /// owners' concession and reassessment shifts), the assembly law's θ term
+    /// for every segment (§2.9), plus this turn's anniversary shift for youth
+    /// and urbanMiddle (ruling R7: none in the quiet turns; the Red Pass
+    /// shift stops once Year 99 is reassessed, the Square's own anniversary
+    /// never does). Read by the round, the tipping point and the estimate.
     func liveThresholdShifts(_ state: SocietyState, game: Game) -> [ThresholdShift] {
         let turn = game.turnNumber
         var shifts = state.thresholdShifts.filter { $0.untilTurn >= turn }
+        // §2.9's assembly law moves every threshold while it stands
+        // (strengthened +4, modifiedWeak −3, modifiedStrong or abolished −8;
+        // 0 at the default), read through the Levers lane's resolver.
+        let lawTheta = assemblyLawEffect("theta", game: game) ?? 0
+        if lawTheta != 0 {
+            shifts.append(ThresholdShift(segment: nil, amount: lawTheta, untilTurn: turn))
+        }
         let redPass = state.memoryFloorActive && isRedPassAnniversary(turn: turn)
         if redPass || isSquareAnniversary(turn: turn, game: game) {
             for segment in [SegmentId.youth, .urbanMiddle] {
@@ -587,9 +643,11 @@ extension SocietyService {
         state.cells[regionId]?[segment.rawValue] ?? 0
     }
 
-    /// The Dynamics lane's grievance deviation for the cell, 0 until it writes one.
+    /// The Dynamics lane's grievance deviation for the cell, 0 until it writes
+    /// one. Read through that lane's `storedCellDeviation`, the one reader of
+    /// the "<segment>.dev" key; kept as a name for this lane's callers.
     func cellDeviation(_ state: SocietyState, regionId: String, segment: SegmentId) -> Double {
-        state.cells[regionId]?[segment.rawValue + Self.cellDeviationSuffix] ?? 0
+        storedCellDeviation(state, regionId: regionId, segment: segment)
     }
 
     /// D[r][s] = clamp(100 − real_s + dev[r][s]), the cell's dissent pool.
@@ -637,7 +695,8 @@ extension SocietyService {
         return total
     }
 
-    /// Multiply every cell's participation (Force ×0.1, Concede ×0.5).
+    /// Multiply every cell's participation (Force ×0.1, Concede ×0.5); the
+    /// Dynamics lane's ".dev" keys are left alone.
     private func scaleParticipation(_ state: inout SocietyState, by factor: Double) {
         for zone in state.cells.keys.sorted() {
             for segment in SegmentId.allCases {
@@ -650,14 +709,19 @@ extension SocietyService {
 
     // MARK: - The estimate and the outlook (§2.7)
 
-    /// The regime's view of the segments. Real support: the latest survey if
-    /// it reported this step or the last (the survey is drawn after the
-    /// cascade in the step, so the one in hand this turn is last step's; the
-    /// inherited Year 103 survey, dated turn 0, never counts), else the latest
-    /// Data Administration reading, else the truth shaded by the Director's
-    /// bias with his half-width (the regime has no better figure until an
-    /// instrument reports). Fear and organization: the latest Data
-    /// Administration reading, else the truth. `low` and `high` move real
+    /// The regime's view of the segments, in the Instruments lane's order
+    /// (its `estimate(.realSupport, …)`, so the Grid's real-support figure
+    /// and the risk estimate read the same reading). Real support: a survey
+    /// valid this turn (`isSurveyValid`: it reported this step or the last;
+    /// the survey is drawn after the cascade in the step, and the inherited
+    /// Year 103 survey, dated turn 0, is never valid), else the latest Data
+    /// Administration reading, else the latest survey however stale (the
+    /// Year 103 one included: the regime's best figure until turn 4's
+    /// assessment), else — only when no instrument has ever reported, as in
+    /// a bare game — the truth shaded by the Director's bias with his
+    /// half-width. Fear and organization: the latest Data Administration
+    /// reading, else the truth. Among readings of one turn the one drawn
+    /// last counts, as in the Instruments lane. `low` and `high` move real
     /// support to the ends of its band, for the risk band.
     private func estimatedViews(of state: SocietyState, inputs: SocietyInputs,
                                 game: Game) -> (center: SocietyState, low: SocietyState, high: SocietyState) {
@@ -667,24 +731,32 @@ extension SocietyService {
         var high = state
 
         func latest(_ instrument: SocietyInstrument, _ field: SocietyField, _ segment: SegmentId) -> SocietyReading? {
-            state.readings
-                .filter { $0.instrument == instrument && $0.field == field && $0.segment == segment.rawValue && $0.regionId == nil }
-                .max { $0.turn < $1.turn }
+            var best: SocietyReading?
+            for reading in state.readings
+            where reading.instrument == instrument && reading.field == field
+                && reading.segment == segment.rawValue && reading.regionId == nil {
+                if let current = best, current.turn > reading.turn { continue }
+                best = reading
+            }
+            return best
         }
 
         for segment in SegmentId.allCases {
             let truth = state[segment]
             let real: Double
             let halfWidth: Double
-            if let survey = latest(.survey, .realSupport, segment),
-               survey.turn > 0, turn - survey.turn <= BalanceConfig.societyCascadeSurveyValidTurns {
+            let survey = latest(.survey, .realSupport, segment)
+            if let survey, isSurveyValid(survey, turn: turn) {
                 real = survey.value
                 halfWidth = survey.halfWidth
             } else if let assessment = latest(.dataAdministration, .realSupport, segment) {
                 real = assessment.value
                 halfWidth = assessment.halfWidth
+            } else if let survey {
+                real = survey.value
+                halfWidth = survey.halfWidth
             } else {
-                real = truth.realSupport - inputs.assessmentBias
+                real = truth.realSupport - dataAdministrationShading(inputs: inputs, game: game)
                 halfWidth = inputs.assessmentHalfWidth
             }
             let fear = latest(.dataAdministration, .fear, segment)?.value ?? truth.fear
@@ -721,48 +793,27 @@ extension SocietyService {
     }
 
     /// The state after `societyOutlookTurns` turns in which no fear is
-    /// renewed: fear decays toward its floor (0.25·coverage + 0.1·injustice +
-    /// the credit and timed fear terms) at the segment's rate while injustice
-    /// decays 1.5% a turn toward its memory floor; nothing else moves.
-    private func outlookState(_ base: SocietyState, inputs: SocietyInputs, game: Game) -> SocietyState {
+    /// renewed: each turn is the Dynamics lane's `unrenewedFearAndInjustice`
+    /// (fear toward its floor, read from the injustice the turn starts with,
+    /// then injustice 1.5% toward its memory floor), so the outlook and the
+    /// step share one order and one set of tunables; nothing else moves.
+    /// Timed fear terms are read live at the current turn. Internal so the
+    /// bootstrap's opening outlook calls the same function.
+    func outlookState(_ base: SocietyState, inputs: SocietyInputs, game: Game) -> SocietyState {
         var projected = base
         let turns = max(0, BalanceConfig.societyOutlookTurns)
         let currentTurn = game.turnNumber
         for segment in SegmentId.allCases {
             var fields = projected[segment]
-            let coverage = inputs.coverage[segment] ?? fields.coverage
-            let decay = BalanceConfig.societyFearDecay[segment.rawValue] ?? 0.06
-            let floor = memoryFloor(segment, state: base)
-            var timedFear = 0.0
-            for source in base.timedTerms.keys.sorted() {
-                guard let term = base.timedTerms[source], term.untilTurn >= currentTurn else { continue }
-                timedFear += term.segments[segment.rawValue]?.fear ?? 0
-            }
-            let standingFear = (inputs.creditTerms[segment]?.fear ?? 0) + timedFear
-            var fear = fields.fear
-            var injustice = fields.injustice
             for _ in 0..<turns {
-                injustice = max(floor, injustice * (1 - BalanceConfig.societyInjusticeDecay))
-                let fearFloor = BalanceConfig.societyFearCoverageFloor * coverage
-                    + BalanceConfig.societyFearInjusticeFloor * injustice + standingFear
-                if fear > fearFloor {
-                    fear -= decay * (fear - fearFloor)
-                } else {
-                    fear += (fearFloor - fear) / max(1, BalanceConfig.societyFearRiseDivisor)
-                }
+                let next = unrenewedFearAndInjustice(fields, segment: segment, state: base,
+                                                     inputs: inputs, turn: currentTurn)
+                fields.fear = next.fear
+                fields.injustice = next.injustice
             }
-            fields.fear = max(0, min(100, fear))
-            fields.injustice = max(0, min(100, injustice))
             projected[segment] = fields
         }
         return projected
-    }
-
-    /// The injustice memory floor (§2.3): the Year-99 file while it stands,
-    /// the Removal of Year 35 for the periphery always.
-    private func memoryFloor(_ segment: SegmentId, state: SocietyState) -> Double {
-        let floors = state.memoryFloorActive ? BalanceConfig.societyMemoryFloors : BalanceConfig.societyMemoryFloorsPermanent
-        return floors[segment.rawValue] ?? 0
     }
 
     // MARK: - Year 99 (§2.7, ruling R7)
@@ -778,14 +829,27 @@ extension SocietyService {
             && quarter(of: turn) == BalanceConfig.societyAnniversaryQuarter
     }
 
-    /// The second anniversary a clearing of Founders' Square by force adds.
-    func isSquareAnniversary(turn: Int, game: Game) -> Bool {
-        let cleared = game.intVariable(Self.squareAnniversaryTurnKey)
-        guard cleared > 0, turn > cleared, turn > BalanceConfig.societyAnniversaryQuietTurns else { return false }
-        return quarter(of: turn) == quarter(of: cleared)
+    /// The turns Founders' Square was cleared by force, in order.
+    func squareClearingTurns(game: Game) -> [Int] {
+        (game.variables[Self.squareAnniversaryTurnKey] ?? "")
+            .split(separator: ",")
+            .compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+            .filter { $0 > 0 }
     }
 
-    /// Whether this turn is an anniversary for the protest roll (either one).
+    /// The anniversary each clearing of Founders' Square by force adds: the
+    /// quarter it happened in, from the next year on (after the quiet turns).
+    func isSquareAnniversary(turn: Int, game: Game) -> Bool {
+        guard turn > BalanceConfig.societyAnniversaryQuietTurns else { return false }
+        return squareClearingTurns(game: game).contains { cleared in
+            turn > cleared && quarter(of: turn) == quarter(of: cleared)
+        }
+    }
+
+    /// Whether this turn is an anniversary (the Red Pass Spring's or a
+    /// Square clearing's): the protest roll, and the Incidents lane's
+    /// pent-stock release, act on either. Reassessing Year 99 stops only the
+    /// Red Pass threshold shift (`liveThresholdShifts`), not the date itself.
     func isAnniversaryTurn(game: Game) -> Bool {
         isRedPassAnniversary(turn: game.turnNumber) || isSquareAnniversary(turn: game.turnNumber, game: game)
     }
@@ -793,11 +857,12 @@ extension SocietyService {
     /// The anniversary protest roll (§2.7): on an anniversary turn after the
     /// quiet turns, one game.rng draw whether or not it fires. At 50% a youth
     /// protest in the capital of magnitude round(5 + 4u), with u the draw
-    /// rescaled inside the firing band, so one draw serves both. Marks the
-    /// turn as rolled: a second caller in the same turn draws nothing and
-    /// gets nil, so the Incidents lane may take the roll into `drawIncidents`
-    /// (returning the incident among the turn's incidents) without a second
-    /// draw here (LANE-NOTES).
+    /// rescaled inside the firing band, so one draw serves both. Its one
+    /// caller is the Incidents lane's `drawIncidents`, right after the cell
+    /// draws, which returns the protest among the turn's incidents (so it
+    /// reaches the feed, the stability change, the cards and this lane's
+    /// round as a spark). Marks the turn as rolled: a second call in the same
+    /// turn draws nothing and returns nil.
     func rollAnniversaryProtest(game: Game) -> SocietyIncident? {
         let turn = game.turnNumber
         guard isAnniversaryTurn(game: game), game.intVariable(Self.anniversaryRolledKey) != turn else { return nil }
@@ -828,6 +893,7 @@ extension SocietyService {
     // MARK: - Founders' Square (§2.7)
 
     /// Register the society route with DynamicEventResponseService, once.
+    /// Idempotent; the game creation and load paths should call it too.
     static func ensureRouteRegistered() {
         guard !ControlRouteHandlers.isRegistered(.society) else { return }
         ControlRouteHandlers.register(.society) { action, subjectId, response, game in
@@ -921,10 +987,24 @@ extension SocietyService {
         return terms
     }
 
-    /// Force's odds, in %: the terms' sum, clamped 5–95.
+    /// Force's odds, in %: the terms' sum, clamped 5–95, from the board as it
+    /// stands now.
     func squareForceOdds(_ state: SocietyState, game: Game) -> Int {
         let total = squareForceTerms(state, game: game).reduce(0) { $0 + $1.points }
         return max(BalanceConfig.societySquareForceMinChance, min(BalanceConfig.societySquareForceMaxChance, total))
+    }
+
+    /// The odds the waiting Square card printed, nil when no card waits.
+    func stagedSquareForceOdds(game: Game) -> Int? {
+        let odds = game.intVariable(Self.squareStagedOddsKey)
+        return odds > 0 ? odds : nil
+    }
+
+    /// The odds a Force answer rolls against now: the waiting card's printed
+    /// figure, else the live terms. Strategies (GreedyControl's "Force at ≥
+    /// 60%") should read this, so they decide on what the card shows.
+    func shownSquareForceOdds(game: Game) -> Int {
+        stagedSquareForceOdds(game: game) ?? squareForceOdds(state(in: game), game: game)
     }
 
     /// §10.5.8: 10 × the rotation's turns left/8, rounded (10 at issue, 5 with
@@ -944,22 +1024,29 @@ extension SocietyService {
         event.responseOptions?.contains { $0.id.hasPrefix(Self.squareResponsePrefix) } ?? false
     }
 
-    /// Drop any Square card still waiting: it is replaced by this step's card
-    /// (fresh odds and options), or the street has gone home.
+    /// Drop any Square card still waiting, and the odds it printed: it is
+    /// replaced by this step's card (fresh odds and options), or the street
+    /// has gone home.
     private func removePendingSquareCards(game: Game) {
         let pending = game.pendingDynamicEvents
         let kept = pending.filter { !isSquareCard($0) }
         if kept.count != pending.count {
             game.pendingDynamicEvents = kept
         }
+        if game.variables[Self.squareStagedOddsKey] != nil {
+            game.variables[Self.squareStagedOddsKey] = nil
+        }
     }
 
     /// Stage the overlay (priority 3) and queue the `.critical` card with its
     /// three answers; the default is Hold while a hold remains, else Concede.
     /// A card still waiting from an earlier step is replaced, so the odds and
-    /// the options are this step's.
+    /// the options are this step's; the printed odds are stored for the roll.
+    /// `final` is the step the clock runs out: the card is still queued (the
+    /// step ends in the uprising stage), but the fall's overlay is staged
+    /// instead of this one and no answer can land.
     private func stageSquare(_ state: inout SocietyState, national: Double, capital: Double,
-                             geo: CascadeGeography, game: Game) {
+                             geo: CascadeGeography, final: Bool, game: Game) {
         let turn = game.turnNumber
         let capitalName = geo.capitalZone.flatMap { id in game.regions.first { $0.regionId == id }?.name } ?? "the capital"
         let terms = squareForceTerms(state, game: game)
@@ -968,13 +1055,15 @@ extension SocietyService {
         let holdAllowed = state.holdsInRow < holdMax
         let turnsLeft = max(0, BalanceConfig.societyTurnsToCollapse - state.uprisingTurns)
 
-        game.stageStateEvent(StateEventPayload(
-            id: "founders_square_\(turn)",
-            stampText: "STATE OF EMERGENCY",
-            title: "Founders' Square",
-            body: "The crowd on Founders' Square has not gone home. \(formatPercent(capital)) of \(capitalName) is in the streets, \(formatPercent(national)) of the country. The garrison awaits orders.",
-            accent: .red
-        ), priority: 3)
+        if !final {
+            game.stageStateEvent(StateEventPayload(
+                id: "founders_square_\(turn)",
+                stampText: "STATE OF EMERGENCY",
+                title: "Founders' Square",
+                body: "The crowd on Founders' Square has not gone home. \(formatPercent(capital)) of \(capitalName) is in the streets, \(formatPercent(national)) of the country. The garrison awaits orders.",
+                accent: .red
+            ), priority: 3)
+        }
 
         var options: [EventResponse] = [
             EventResponse(
@@ -987,7 +1076,7 @@ extension SocietyService {
             ),
             EventResponse(
                 id: squareResponseId(.concede),
-                text: "Pay the arrears, compensate the injured and hear the crowd's demands. Treasury −\(BalanceConfig.societySquareConcedeTreasury). The Standing Committee must back it; if it will not, the night is held instead.",
+                text: "Pay the arrears, compensate the injured and hear the crowd's demands. Treasury −\(BalanceConfig.societySquareConcedeTreasury). The Standing Committee must back it; if it will not, \(holdAllowed ? "the night is held instead" : "the garrison is ordered in instead").",
                 shortText: "Concede",
                 effects: [:],
                 riskLevel: .medium,
@@ -1011,8 +1100,16 @@ extension SocietyService {
         let holdLine = holdAllowed
             ? "Nights held in a row: \(state.holdsInRow) of \(holdMax)."
             : "The night has been held \(holdMax) times in a row; it cannot be held again."
+        let clockLine: String
+        if final || turnsLeft == 0 {
+            clockLine = "the street has outlasted the regime"
+        } else if turnsLeft == 1 {
+            clockLine = "if the street is still out after the next turn, the regime falls"
+        } else {
+            clockLine = "\(turnsLeft) turns before the regime falls in the streets"
+        }
         let detail = """
-            Mobilization in \(capitalName): \(formatPercent(capital)). National participation: \(formatPercent(national)). Uprising turn \(state.uprisingTurns) of \(BalanceConfig.societyTurnsToCollapse): \(turnsLeft == 1 ? "if the street is still out after the next turn, the regime falls" : "\(turnsLeft) turns before the regime falls in the streets").
+            Mobilization in \(capitalName): \(formatPercent(capital)). National participation: \(formatPercent(national)). Uprising turn \(state.uprisingTurns) of \(BalanceConfig.societyTurnsToCollapse): \(clockLine).
 
             Do the forces hold?
             \(termLines)
@@ -1036,19 +1133,38 @@ extension SocietyService {
             accentColor: "stampRed"
         )
         game.queueDynamicEvent(event)
+        // The roll uses the figure the card prints (§10: shown, stored and
+        // rolled chances agree). The final card takes no answer.
+        if !final {
+            game.setIntVariable(Self.squareStagedOddsKey, odds)
+        }
         logSquare(game, importance: 9, "Founders' Square: \(formatPercent(capital)) of \(capitalName) in the streets (uprising turn \(state.uprisingTurns)).")
     }
 
-    /// Answer Founders' Square (§2.7's table). Force rolls the garrison;
-    /// Concede is decided by the Standing Committee's projected vote; Hold
-    /// is allowed at most twice in a row. Returns false when the answer was
-    /// not available (no hold left, no Square staged).
+    /// Answer Founders' Square (§2.7's table). Force rolls the garrison
+    /// against the odds the card printed; Concede is decided by the Standing
+    /// Committee's projected vote; Hold is allowed at most twice in a row.
+    /// Returns false, changing nothing, when no Square is open (the stage is
+    /// below the uprising, one of the Square's endings is written, or a
+    /// removal is staged).
+    ///
+    /// It runs outside the step (the Desk and the harness answer between
+    /// turns): it loads, changes and saves the state, and only then sends its
+    /// impulses through `enqueue` and calls the other services' seams
+    /// (credibility, reliance, History's Judgment, the removal), so a seam
+    /// that writes society state is never overwritten by this copy.
     @discardableResult
     func applySquareResponse(_ answer: SquareAnswer, game: Game) -> Bool {
         Self.ensureRouteRegistered()
+        guard !isStepActive else { return false }   // §8.2.3: the step's one save would discard this answer
         var state = self.state(in: game)
-        guard state.stage == .uprising, game.variables[Self.endKindKey] == nil, !game.hasStagedRemoval else { return false }
+        guard state.stage == .uprising, !isSquareEnding(game), !game.hasStagedRemoval else { return false }
         let holdMax = BalanceConfig.societySquareHoldMax
+        // The card is answered: the odds it printed are used once, here.
+        let stagedOdds = stagedSquareForceOdds(game: game)
+        if stagedOdds != nil {
+            game.variables[Self.squareStagedOddsKey] = nil
+        }
 
         // A third Hold in a row is not on offer: it becomes the dismissal
         // default, Concede (§7.4.4).
@@ -1056,23 +1172,26 @@ extension SocietyService {
         if effective == .hold, state.holdsInRow >= holdMax {
             effective = .concede
         }
-        // Concede needs the Committee behind it; without a majority the
-        // answer becomes Hold, or Force when no hold remains.
+        // Concede needs the Committee behind it; without a projected
+        // majority the answer becomes Hold, or Force when no hold remains.
         if effective == .concede, !committeeBacksConcession(game: game) {
             effective = state.holdsInRow < holdMax ? .hold : .force
             logSquare(game, importance: 8, "The Standing Committee will not back concessions at Founders' Square; the night is \(effective == .hold ? "held" : "answered by force").")
         }
 
         let turn = game.turnNumber
+        var impulses: [SocietyImpulse] = []
+        var afterSave: [@MainActor () -> Void] = []
+
         switch effective {
         case .hold:
             state.holdsInRow += 1
             game.applyStat("treasury", change: -BalanceConfig.societySquareHoldTreasury)
             game.applyStat("internationalStanding", change: -BalanceConfig.societySquareHoldStanding)
-            state.pendingImpulses.append(SocietyImpulse(
+            impulses.append(SocietyImpulse(
                 kind: .informationShock, segmentWeights: [:], regionId: nil,
                 intensity: -BalanceConfig.societySquareHoldIQ, visible: false, source: "square_hold"))
-            state.pendingImpulses.append(SocietyImpulse(
+            impulses.append(SocietyImpulse(
                 kind: .grievanceShock,
                 segmentWeights: [SegmentId.workers.rawValue: 1, SegmentId.youth.rawValue: 1, SegmentId.entrepreneurs.rawValue: 1],
                 regionId: nil, intensity: BalanceConfig.societySquareHoldGrievance, visible: false, source: "square_hold"))
@@ -1085,10 +1204,20 @@ extension SocietyService {
         case .concede:
             state.holdsInRow = 0
             game.applyStat("treasury", change: -BalanceConfig.societySquareConcedeTreasury)
-            game.applyStat("eliteLoyalty", change: -BalanceConfig.societySquareConcedeElite)
+            // §2.7's eliteLoyalty −8 is the answer's whole elite cost (the
+            // four-costs line). The concession impulse lands its own −I/6 of
+            // it next step (§2.4's row, the Dynamics lane), so the answer
+            // applies the rest now, through the carry: −8 in all, not −10.5.
+            let intensity = BalanceConfig.societySquareConcedeIntensity
+            let impulseElite = (BalanceConfig.societyImpulseEffects["concession"]?["eliteLoyalty"] ?? 0) * intensity
+            let directElite = max(0, Double(BalanceConfig.societySquareConcedeElite) + impulseElite)
+            game.applyCarried(-directElite, to: "eliteLoyalty", carry: &state.statCarry)
             game.applyStat("rivalThreat", change: BalanceConfig.societySquareConcedeRival)
+            // The two segments with the most people out: share_s·P_s, not
+            // the share of each segment that is out (which would over-rank
+            // the small periphery and entrepreneurs). Ties: allCases order.
             let ranked = SegmentId.allCases
-                .map { ($0, segmentParticipation(state, segment: $0, game: game)) }
+                .map { ($0, Double($0.openingShare) / 100 * segmentParticipation(state, segment: $0, game: game)) }
                 .enumerated()
                 .sorted { lhs, rhs in
                     if lhs.element.1 != rhs.element.1 { return lhs.element.1 > rhs.element.1 }
@@ -1098,9 +1227,9 @@ extension SocietyService {
             let recipients = Array(ranked.prefix(2))
             var weights: [String: Double] = [:]
             for segment in recipients { weights[segment.rawValue] = 1 }
-            state.pendingImpulses.append(SocietyImpulse(
+            impulses.append(SocietyImpulse(
                 kind: .concession, segmentWeights: weights, regionId: nil,
-                intensity: BalanceConfig.societySquareConcedeIntensity, visible: true, source: "square_concede"))
+                intensity: intensity, visible: true, source: "square_concede"))
             scaleParticipation(&state, by: BalanceConfig.societySquareConcedeParticipation)
             game.setIntVariable(Self.assessmentOrgBandUntilKey, turn + BalanceConfig.societySquareConcedeOrgBandTurns)
             let names = recipients.map(\.displayName).joined(separator: " and ")
@@ -1111,26 +1240,38 @@ extension SocietyService {
         case .force:
             state.holdsInRow = 0
             game.applyStat("treasury", change: -BalanceConfig.societySquareForceTreasury)
-            let odds = squareForceOdds(state, game: game)
+            let odds = stagedOdds ?? squareForceOdds(state, game: game)
             var rng = game.rng
             let roll = Int.random(in: 1...100, using: &rng)
             game.rng = rng
             if roll <= odds {
-                resolveForceSuccess(&state, game: game)
+                resolveForceSuccess(&state, impulses: &impulses, afterSave: &afterSave, game: game)
             } else {
-                resolveForceRefusal(&state, game: game)
+                resolveForceRefusal(&state, afterSave: &afterSave, game: game)
             }
         }
 
         save(state, in: game)
+        for impulse in impulses {
+            enqueue(impulse, game: game)
+        }
+        for call in afterSave {
+            call()
+        }
         return true
     }
 
-    /// The garrison clears the square (§2.7 Force, success).
-    private func resolveForceSuccess(_ state: inout SocietyState, game: Game) {
+    /// The garrison clears the square (§2.7 Force, success). State changes
+    /// land in `state`; impulses and the other services' seams are returned
+    /// for after the save.
+    private func resolveForceSuccess(_ state: inout SocietyState, impulses: inout [SocietyImpulse],
+                                     afterSave: inout [@MainActor () -> Void], game: Game) {
         let turn = game.turnNumber
         let geo = CascadeGeography(game: game)
-        let mobilization = Dictionary(uniqueKeysWithValues: geo.zones.map { ($0, regionMobilization(state, regionId: $0, geo: geo)) })
+        var mobilization: [String: Double] = [:]
+        for zone in geo.zones {
+            mobilization[zone] = regionMobilization(state, regionId: zone, geo: geo)
+        }
 
         scaleParticipation(&state, by: BalanceConfig.societySquareForceParticipation)
 
@@ -1148,7 +1289,7 @@ extension SocietyService {
             for segment in SegmentId.allCases where geo.mix(zone, segment) > 0 {
                 weights[segment.rawValue] = 1
             }
-            state.pendingImpulses.append(SocietyImpulse(
+            impulses.append(SocietyImpulse(
                 kind: .visibleRepression, segmentWeights: weights, regionId: zone,
                 intensity: intensity, visible: true, source: "square_force"))
         }
@@ -1156,17 +1297,20 @@ extension SocietyService {
         game.applyStat("internationalStanding", change: -BalanceConfig.societySquareForceStanding)
         game.applyStat("stability", change: BalanceConfig.societySquareForceStability)
         game.applyStat("eliteLoyalty", change: -BalanceConfig.societySquareForceElite)
-        ControlHooks.shockCredibility(-BalanceConfig.societySquareForceCredibility, reason: "square_force", game: game)
-        state.pendingImpulses.append(SocietyImpulse(
+        impulses.append(SocietyImpulse(
             kind: .informationShock, segmentWeights: [:], regionId: nil,
             intensity: -BalanceConfig.societySquareForceIQ, visible: false, source: "square_force"))
-        ControlHooks.addReliance(postId: CascadeBorrowed.stateSecurityPostId,
-                                 amount: BalanceConfig.societySquareForceReliance, game: game)
-        // The men who cleared the square learn their price (§10.5.9's reliance_G).
-        ControlHooks.addReliance(postId: CascadeBorrowed.garrisonPostId,
-                                 amount: BalanceConfig.societySquareForceGarrisonReliance, game: game)
-        game.setIntVariable(Self.squareAnniversaryTurnKey, turn)
-        JudgmentLedger.record(kind: "the_square", game: game)
+        recordSquareClearing(turn: turn, game: game)
+
+        afterSave.append {
+            ControlHooks.shockCredibility(-BalanceConfig.societySquareForceCredibility, reason: "square_force", game: game)
+            ControlHooks.addReliance(postId: CascadeBorrowed.stateSecurityPostId,
+                                     amount: BalanceConfig.societySquareForceReliance, game: game)
+            // The men who cleared the square learn their price (§10.5.9's reliance_G).
+            ControlHooks.addReliance(postId: CascadeBorrowed.garrisonPostId,
+                                     amount: BalanceConfig.societySquareForceGarrisonReliance, game: game)
+            JudgmentLedger.record(kind: "the_square", game: game)
+        }
 
         game.stageStateEvent(StateEventPayload(
             id: "founders_square_cleared_\(turn)",
@@ -1180,15 +1324,27 @@ extension SocietyService {
         logSquare(game, importance: 10, "Founders' Square cleared by force. The garrison obeyed; the date is now an anniversary.")
     }
 
-    /// The garrison will not fire (§2.7 Force, failure).
-    private func resolveForceRefusal(_ state: inout SocietyState, game: Game) {
+    /// Add a clearing's turn to the anniversary list (its quarter becomes a
+    /// date; a second clearing in the same turn is not added twice).
+    private func recordSquareClearing(turn: Int, game: Game) {
+        var turns = squareClearingTurns(game: game)
+        guard !turns.contains(turn) else { return }
+        turns.append(turn)
+        game.variables[Self.squareAnniversaryTurnKey] = turns.map(String.init).joined(separator: ",")
+    }
+
+    /// The garrison will not fire (§2.7 Force, failure). The removal (or the
+    /// end kind) is decided now; staging the removal waits for the save.
+    private func resolveForceRefusal(_ state: inout SocietyState, afterSave: inout [@MainActor () -> Void], game: Game) {
         removePendingSquareCards(game: game)
         let heirPath = game.resolveHeirForContinuation() != nil
         if game.eliteLoyalty >= BalanceConfig.societySquareRefusalEliteFloor && heirPath {
-            game.stageRemoval(reason: "The capital garrison would not clear Founders' Square. The Standing Committee sat through the night and, to save the Party, retired its Chairman.")
+            afterSave.append {
+                game.stageRemoval(reason: "The capital garrison would not clear Founders' Square. The Standing Committee sat through the night and, to save the Party, retired its Chairman.")
+            }
             logSquare(game, importance: 10, "Founders' Square: the garrison refused the order. The Standing Committee removes the Chairman to save the Party.")
         } else {
-            // GameEngine.checkLossConditions turns the key into the loss (LANE-NOTES).
+            // GameEngine.checkStreetLossConditions turns the key into the loss.
             game.variables[Self.endKindKey] = Self.endKindRefused
             logSquare(game, importance: 10, "Founders' Square: the garrison refused the order. Nothing stands between the square and the Party's buildings.")
         }
@@ -1205,9 +1361,12 @@ extension SocietyService {
 
     /// Whether the Standing Committee backs concessions, from
     /// `StandingCommitteeMeetingService.projectVote` (no game.rng), the
-    /// Chairman sponsoring and voting for: more likely votes for than
-    /// against (uncertain members and abstainers are no majority either way).
-    /// With no committee seated there is nobody to refuse.
+    /// Chairman sponsoring and voting for. "If the projection has no
+    /// majority" (§2.7) is read as the projection itself: it backs the
+    /// concession only when `projectedPassed` is true, i.e. the likely votes
+    /// for outnumber the likely votes against plus every uncertain member;
+    /// a vote the uncertain members could still swing is no majority. With
+    /// no committee seated there is nobody to refuse.
     private func committeeBacksConcession(game: Game) -> Bool {
         guard game.standingCommittee != nil else { return true }
         let item = CommitteeAgendaItem(
@@ -1220,7 +1379,7 @@ extension SocietyService {
             turnSubmitted: game.turnNumber
         )
         let projection = StandingCommitteeMeetingService.shared.projectVote(item: item, playerVote: .for, game: game)
-        return projection.likelyFor > projection.likelyAgainst
+        return projection.projectedPassed == true
     }
 
     private func adjustDisposition(ofHolder postId: String, by delta: Int, game: Game) {

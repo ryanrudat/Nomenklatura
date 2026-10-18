@@ -22,8 +22,9 @@ extension BalanceConfig {
     static var gridDirectivePointRegen: Int = 1
     static var gridDirectivePointCap: Int = 2
 
-    // The survey's cooldown the S7 caption shows is the owner's
-    // `societySurveyCooldown` (BalanceConfig+SocietyLevers.swift).
+    // The survey's price and cooldown the Grid shows are the owner's
+    // `societySurveyCost` / `societySurveyCooldown`
+    // (BalanceConfig+SocietyLevers.swift).
 
     // MARK: - Region interventions (§7.1.6)
 
@@ -34,8 +35,10 @@ extension BalanceConfig {
 
     // MARK: - Laws (§7.1.7 "Laws are not free")
 
-    /// Action points sponsoring a law from the Grid costs. The Grid defers
-    /// the sponsor charge to the law path's owner and only displays it.
+    /// Action points sponsoring a law from the Grid costs. Charged by
+    /// GridOrderService.sponsorYear99Reassessment when the reassessment is
+    /// filed; for the two laws, which open LawProposalSheet, the charge is
+    /// the law path's owner's and the Grid only names it.
     static var gridLawSponsorAP: Int = 1
 
     // MARK: - Reading display (§7.1.2)

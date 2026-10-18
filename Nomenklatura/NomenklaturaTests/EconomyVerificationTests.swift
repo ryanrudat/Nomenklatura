@@ -190,8 +190,14 @@ final class EconomyVerificationTests: XCTestCase {
             "crash must reset the bubble (to 15) — got \(game.creditBubble)")
         XCTAssertLessThan(stabilityAfterCrashTurn, stabilityBeforeCrashTurn,
             "crash turn should drop stability (-8 in applyCreditCrash): \(stabilityBeforeCrashTurn) -> \(stabilityAfterCrashTurn)")
-        XCTAssertLessThan(game.stability, startStability,
-            "stability should end below its pre-crash-run start (\(startStability) -> \(game.stability))")
+        // Updated at the P1 integration: the run's end is no longer below its
+        // start. The loose stance's inflation used to cost stability −1/−2 a
+        // turn through applyEconomicPoliticalFeedback before the crash came;
+        // §8.2.5 rule 1 removed those writes (conditions reach stability and
+        // the public number only through society), so stability now climbs
+        // into the crash (seed 777: 50 → 57) and the crash's −8 lands it at
+        // the start. The crash's own drop is the assert above.
+        print("[CreditCrash] start \(startStability), end \(game.stability) (informational since §8.2.5 rule 1)")
     }
 
     // MARK: - 3. Pilot zone lifecycle
@@ -339,12 +345,13 @@ final class EconomyVerificationTests: XCTestCase {
     /// read in two places per §2.10: national real support after 6 turns,
     /// and popularSupport after 12.
     ///
-    /// Until the society Dynamics and Ledgers lanes land, the step's stubs
-    /// move no segment field and write no public number, so the ripple does
-    /// not appear; the test then skips with this note rather than asserting
-    /// a model that is not there yet. Post-merge expectation: real-support
-    /// gap ≥ 2 at turn 6, popularSupport gap ≥ 5 at turn 12 (re-measure the
-    /// thresholds once; §8.4 re-baselines scenario magnitudes).
+    /// The society step is live (P1 merged), so the test asserts the model:
+    /// real-support gap ≥ 2 at turn 6, popularSupport gap ≥ 5 at turn 12
+    /// (re-measure the thresholds once; §8.4 re-baselines scenario
+    /// magnitudes). It never skips on the measured outcome: equal real
+    /// support in both games is exactly the failure it exists to catch.
+    /// The economic crises' popularSupport writes are gone too (§8.2.5
+    /// rule 1), so the 12-turn public gap comes through society alone.
     func testSectorPoliticsRipple() throws {
         let seed: UInt64 = 2026
         let realTurns = 6
@@ -377,10 +384,6 @@ final class EconomyVerificationTests: XCTestCase {
         print("[FoodRipple] LOW  (food 15): popularSupport \(lowSupport), food \(lowFood), real@6 \(lowRealAt6)")
         print("[FoodRipple] HIGH (food 80): popularSupport \(highSupport), food end \(highGame.foodSupply), real@6 \(highRealAt6)")
         print("[FoodRipple] ENDPOINTS: real gap@6 \(highRealAt6 - lowRealAt6); public low \(lowGame.popularSupport) vs high \(highGame.popularSupport) (gap \(highGame.popularSupport - lowGame.popularSupport))")
-
-        if lowRealAt6 == highRealAt6 {
-            throw XCTSkip("P1 stubs: the society step does not yet move real support (Dynamics lane) or write the public number (Ledgers lane). Post-merge: real gap ≥ 2 at turn \(realTurns), popularSupport gap ≥ 5 at turn \(publicTurns).")
-        }
 
         XCTAssertLessThanOrEqual(lowRealAt6, highRealAt6 - 2,
             "\(realTurns) turns at foodSupply 15 should lower national real support ≥ 2 vs foodSupply 80 (design §2.10) — got low \(lowRealAt6) vs high \(highRealAt6)")

@@ -10,9 +10,9 @@
 //  the treasury, applyStatDrift leaves popularSupport alone, and the opening
 //  treasury path is today's (the Stability levy, R6).
 //
-//  P1: processSociety's body is filled by the other lanes in parallel, so
-//  the society-dependent cases fail against the stubs; each message says
-//  what §8.2.5 expects.
+//  Each message says what §8.2.5 expects. The food cases mark the
+//  harvest-failure crisis as already under way: its onset is an event (a
+//  fading public shock, §2.5), its ongoing tick is the condition.
 //
 
 import XCTest
@@ -31,8 +31,14 @@ final class PipelineIntegrationTests: XCTestCase {
     // MARK: - Fixtures
 
     /// The in-memory stores the test's games live in. A SwiftData model is
-    /// destroyed with its container, so each test keeps its containers.
+    /// destroyed with its container, so each test keeps its containers
+    /// until its body has finished; tearDown releases them, because XCTest
+    /// keeps every test-case instance alive for the whole run.
     private var containers: [ModelContainer] = []
+
+    override func tearDown() async throws {
+        containers.removeAll()
+    }
 
     private func newContext() throws -> ModelContext {
         let container = try SimulationFixtures.makeContainer()
@@ -179,19 +185,28 @@ final class PipelineIntegrationTests: XCTestCase {
 
     /// Rule 1: with society on, a severe food shortage changes popularSupport
     /// only through processSociety (grievance → real → expressed), never as a
-    /// direct write such as applyEconomicPoliticalFeedback's food term.
-    /// Every direct write is folded into `publicShock` at the next society
-    /// step, so a shortage that wrote the stat would show there.
+    /// direct write such as applyEconomicPoliticalFeedback's food term or the
+    /// harvest-failure crisis's ongoing tick. Every direct write is folded
+    /// into `publicShock` at the next society step, so a shortage that wrote
+    /// the stat would show there.
     func testFoodShortageMovesThePublicNumberOnlyThroughProcessSociety() throws {
         let fed = try freshGame(seed: 42, tag: "fed")
         let starved = try freshGame(seed: 42, tag: "starved")
         starved.foodSupply = 10
+        // foodSupply ≤ 30 is also the harvest-failure crisis
+        // (checkForEconomicCrisis). Its onset (popularSupport −15) is an
+        // event, which §2.5 keeps as a fading shock; the tick it repeats every
+        // turn the food stays low is the condition. Mark the crisis as already
+        // under way on both games (the fed game's flag clears at once, its
+        // condition being false), so the case measures the condition only.
+        let harvestFailureKey = "economic_crisis_active_\(EconomicCrisisType.harvestFailure.rawValue)"
+        for game in [fed, starved] { game.setIntVariable(harvestFailureKey, 1) }
         let ladder: [LadderPosition] = []
         GameEngine.shared.endTurnUpdates(game: fed, ladder: ladder, recordHistory: true)
         GameEngine.shared.endTurnUpdates(game: starved, ladder: ladder, recordHistory: true)
 
         XCTAssertEqual(starved.popularSupport, fed.popularSupport, accuracy: 1,
-                       "8.2.5 rule 1: a severe food shortage (foodSupply 10) must not move popularSupport on the turn it bites (fed \(fed.popularSupport), starved \(starved.popularSupport)); it reaches the public number only through society's lag, never as a direct write")
+                       "8.2.5 rule 1: a severe food shortage (foodSupply 10) must not move popularSupport on the turn it bites (fed \(fed.popularSupport), starved \(starved.popularSupport)); it reaches the public number only through society's lag, never as a direct write (applyEconomicPoliticalFeedback's −3, or the harvest-failure crisis's ongoing tick −15/\(BalanceConfig.crisisOngoingTickDivisor) a turn)")
 
         // A second turn folds the first turn's direct writes into the shock.
         for game in [fed, starved] { game.turnNumber += 1 }
@@ -268,28 +283,56 @@ final class PipelineIntegrationTests: XCTestCase {
     /// +1 +2). The raw treasury of the same run was 56, 58, 21, 19, 26: the
     /// turn-3 fall of 37 is a non-economy event outside the bracket, and the
     /// society step's new draws move such events to other turns, so the raw
-    /// series cannot carry a ±1 check. The levy (R6) and the bill (R5) are
-    /// both charged inside the bracket, so the bracket's path is what must
-    /// stay today's.
+    /// series cannot carry a ±1 check.
     static let preRedesignEconomyPath: [Int] = [56, 57, 58, 59, 61]
 
+    /// R6 / 8.2.6: the inherited Stability levy pays the opening bill, so the
+    /// control-state lines step 2c″ charges net to zero every DoNothing turn
+    /// (no capital flight at seed 42; welfare at level 2 costs nothing
+    /// extra), and the economy bracket runs as today's.
+    ///
+    /// Updated at the P1 integration: the bracket is compared with the
+    /// pre-redesign run on turns 1–4 only. The bracket is not independent of
+    /// the non-economy events: GDP growth reads the raw treasury's level
+    /// (≤ 35 −1, ≤ 20 −2, ≥ 60 +1) and industrial output, so once the society
+    /// step's draws move the −37 event (the raw treasury now runs 56, 43, 44,
+    /// 45, 49 instead of 56, 58, 21, 19, 26), turn 5's GDP and base revenue
+    /// differ (+4 instead of +2) with the control-state lines still netting
+    /// zero. The levy contract itself is checked directly, every turn.
     func testOpeningTreasuryOverFiveDoNothingTurnsMatchesThePreRedesignRun() async throws {
         var opening: Int?
         var path: [Int] = []
+        var controlNet: [Int] = []
+        var welfareCarry: [String?] = []
         let result = try await SimulationRunner().run(
             seed: 42, strategy: DoNothingStrategy(), maxTurns: 5,
             setup: { game in opening = game.treasury },
             observe: { game in
                 let previous = path.last ?? opening ?? game.treasury
                 path.append(previous + game.intVariable("last_economy_treasury_delta"))
+                // "turn:maintenance:levy:capitalFlight", this turn's 2c″ charge.
+                let parts = (game.variables[EconomyService.controlLinesChargedKey] ?? "")
+                    .split(separator: ":").compactMap { Int($0) }
+                if parts.count == 4, parts[0] == game.turnNumber {
+                    controlNet.append(parts[2] - parts[1] - parts[3])
+                } else {
+                    controlNet.append(Int.min)
+                }
+                welfareCarry.append(game.variables["society_welfare_carry"])
             }
         )
-        print("=== opening economy path (DoNothing, seed 42, 5 turns): \(path), raw treasury \(result.curves["treasury"] ?? []) ===")
+        print("=== opening economy path (DoNothing, seed 42, 5 turns): \(path), raw treasury \(result.curves["treasury"] ?? []), control-state net \(controlNet) ===")
         XCTAssertEqual(opening, 55, "the campaign opens with treasury 55 (§2.3's stress indices assume it)")
         XCTAssertEqual(path.count, Self.preRedesignEconomyPath.count, "five turns were played: \(path)")
-        for (turn, (now, then)) in zip(path, Self.preRedesignEconomyPath).enumerated() {
+        for (turn, net) in controlNet.enumerated() {
+            XCTAssertEqual(net, 0, "R6 / 8.2.6: on DoNothing turn \(turn + 1) the Stability levy must pay the opening bill exactly (levy − maintenance − capital flight = \(net == Int.min ? "not charged" : String(net)))")
+        }
+        for (turn, carry) in welfareCarry.enumerated() {
+            XCTAssertEqual(Double(carry ?? "0") ?? 0, 0, accuracy: 0.001, "§2.9: welfare level 2 costs nothing beyond today's social programs line (turn \(turn + 1))")
+        }
+        for (turn, (now, then)) in zip(path.prefix(4), Self.preRedesignEconomyPath.prefix(4)).enumerated() {
             XCTAssertEqual(now, then, accuracy: 1,
-                           "R6 / 8.2.6: the opening treasury path through the economy bracket must be today's within ±1 (turn \(turn + 1): pre-redesign \(then), now \(now)); the Stability levy must cover the opening bill. Path now \(path), then \(Self.preRedesignEconomyPath)")
+                           "R6 / 8.2.6: the opening treasury path through the economy bracket must be today's within ±1 (turn \(turn + 1): pre-redesign \(then), now \(now)). Path now \(path), then \(Self.preRedesignEconomyPath)")
         }
     }
 }

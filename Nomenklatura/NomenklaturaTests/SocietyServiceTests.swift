@@ -3,16 +3,19 @@
 //  NomenklaturaTests
 //
 //  The society model's contract (design §2.10's twelve cases, plus §8.5's
-//  adapter, timed-term and Portal checks and the harness hook). Every case
-//  states what §2 expects; a failure message names the design's figure. The
-//  cases drive `SocietyService` directly — the step alone, or its parts —
-//  against the frozen Year 104 inputs (`SocietyInputs.opening`), so nothing
-//  but the society model moves the numbers. Assertions read the truth
-//  (`SocietyService.state(in:)`), which only tests and `observe` may do.
+//  adapter, timed-term and Portal checks, the P1 merge's one-writer rulings
+//  and the harness hook). Every case states what §2 expects; a failure
+//  message names the design's figure. The cases drive `SocietyService`
+//  directly — the step alone, or its parts — against the frozen Year 104
+//  inputs (`SocietyInputs.opening`), so nothing but the society model moves
+//  the numbers. Assertions read the truth (`SocietyService.state(in:)`),
+//  which only tests and `observe` may do.
 //
-//  P1: the seven lane files are filled in parallel with this suite, so a
-//  case that needs a lane's body fails against that lane's stub. The
-//  message says what the design expects in each case.
+//  The one-writer cases pin the P1 rulings: the visible-incident
+//  organization bump and quietPreemption's pent are the Dynamics lane's
+//  (Incidents enqueues, and adds neither); the stage drain is charged once,
+//  in the stability change; an informationShock lands once; every cell
+//  reader takes dev[r][s] from `cells[r]["<segment>.dev"]`.
 //
 
 import XCTest
@@ -31,8 +34,14 @@ final class SocietyServiceTests: XCTestCase {
     // MARK: - Fixtures
 
     /// The in-memory stores the test's games live in. A SwiftData model is
-    /// destroyed with its container, so each test keeps its containers.
+    /// destroyed with its container, so each test keeps its containers
+    /// until its body has finished; tearDown releases them, because XCTest
+    /// keeps every test-case instance alive for the whole run.
     private var containers: [ModelContainer] = []
+
+    override func tearDown() async throws {
+        containers.removeAll()
+    }
 
     private func newContext() throws -> ModelContext {
         let container = try SimulationFixtures.makeContainer()
@@ -109,6 +118,29 @@ final class SocietyServiceTests: XCTestCase {
     private func squareAction(of response: EventResponse?) -> String? {
         guard let response, case .society(let action, _)? = EventResponseRoute(responseId: response.id) else { return nil }
         return action
+    }
+
+    /// The Square answer a card applies when dismissed (§7.4.4).
+    private func defaultAction(of card: DynamicEvent) -> String? {
+        squareAction(of: card.responseOptions?.first { $0.id == card.defaultResponseId })
+    }
+
+    /// Put `participation` % of every cell in the streets and save, so the
+    /// next step's round starts from it (the persistence floor keeps 0.4 of
+    /// it). With every cell equal, national participation and every
+    /// region's mobilization equal it.
+    private func setStreet(_ game: Game, participation: Double) {
+        var state = truth(game)
+        for regionId in state.cells.keys.sorted() {
+            for segment in SegmentId.allCases { state.cells[regionId]?[segment.rawValue] = participation }
+        }
+        society.save(state, in: game)
+    }
+
+    /// Enough of the street out that the step ends at the uprising stage
+    /// (the capital's 15% route), with or without a Hold's curfew.
+    private func fillTheStreet(_ game: Game) {
+        setStreet(game, participation: 50)
     }
 
     // MARK: - 1. Frozen inputs hold (§2.10 case 1)
@@ -189,30 +221,83 @@ final class SocietyServiceTests: XCTestCase {
 
     // MARK: - 3. Preemption (§2.10 case 3)
 
-    /// A preempted incident never happens: it feeds the pent stock (+0.25·m),
-    /// sends `quietPreemption` with I = m, and removes no organization
-    /// directly (the organizers leave through §3's disruption rate, R4).
+    /// A preempted incident never happens: it sends `quietPreemption` with
+    /// I = m, which feeds the pent stock (+0.25·I, §2.4's row) once, when the
+    /// impulse lands, and it removes no organization directly (the
+    /// organizers leave through §3's disruption rate, R4). The P1 ruling:
+    /// the Dynamics lane's impulse row owns the pent add, so
+    /// `resolveIncidentEffects` adds none itself; it only enqueues.
     func testPreemptedIncidentFeedsPentStockAndRemovesNoOrganizationDirectly() throws {
         let game = try freshGame()
         var state = truth(game)
-        let orgBefore = state[.workers].organization
+        // Below organization's clamp, so a direct removal would show.
+        var workers = state[.workers]
+        workers.organization = 30
+        state[.workers] = workers
         let pentBefore = state.pent["zone_2"] ?? 0
-        let injusticeBefore = state[.workers].injustice
         let caught = incident(.strike, "zone_2", .workers, magnitude: 6, outcome: .preempted, turn: game.turnNumber)
 
         society.resolveIncidentEffects(&state, incidents: [caught], inputs: inputs, game: game)
 
-        XCTAssertEqual((state.pent["zone_2"] ?? 0) - pentBefore, 0.25 * 6, accuracy: 0.1,
-                       "§2.10 case 3: a preempted magnitude-6 incident must add 0.25·m = 1.5 to zone_2's pent stock (was \(pentBefore), now \(state.pent["zone_2"] ?? 0))")
-        XCTAssertEqual(state[.workers].organization, orgBefore, accuracy: 0.001,
-                       "§2.10 case 3: preemption removes no organization directly (\(orgBefore) → \(state[.workers].organization)); arrests reach organization only through §3's disruption rate (R4)")
-        let queued = (state.pendingImpulses + truth(game).pendingImpulses).contains {
-            $0.kind == .quietPreemption && abs($0.intensity - 6) < 0.01 && ($0.segmentWeights[SegmentId.workers.rawValue] ?? 0) > 0
+        XCTAssertEqual(state[.workers].organization, 30, accuracy: 0.001,
+                       "§2.10 case 3: preemption removes no organization directly (30 → \(state[.workers].organization)); arrests reach organization only through §3's disruption rate (R4)")
+        // The stock decays 10% a turn before the turn's additions (§2.6); a
+        // preempted incident adds nothing to it here.
+        let decayedBefore = pentBefore * (1 - BalanceConfig.societyPentDecay)
+        XCTAssertEqual(state.pent["zone_2"] ?? 0, decayedBefore, accuracy: 0.001,
+                       "§2.10 case 3 / P1 ruling: resolveIncidentEffects must not add a preempted incident's pent itself (zone_2 \(decayedBefore) → \(state.pent["zone_2"] ?? 0)); the quietPreemption impulse's §2.4 row adds 0.25·I when it lands, so a second add counts it twice")
+
+        // Outside the step `enqueue` saves the impulse into the game's queue;
+        // inside it, into the step's working copy. Either way it waits.
+        let pending = (state.pendingImpulses + truth(game).pendingImpulses).filter {
+            $0.kind == .quietPreemption && $0.regionId == "zone_2" && abs($0.intensity - 6) < 0.01
+                && ($0.segmentWeights[SegmentId.workers.rawValue] ?? 0) > 0
         }
-        // Applied in place, the kin injustice is 0.05·I at the quiet reach d = 41%.
-        let appliedNow = state[.workers].injustice > injusticeBefore + 0.01
-        XCTAssertTrue(queued || appliedNow,
-                      "§2.10 case 3: a preempted incident must send quietPreemption with I = m (6) on the organizers' segment (kin injustice +0.05·I), queued for the step or applied in it")
+        XCTAssertEqual(pending.count, 1,
+                       "§2.10 case 3: a preempted incident must enqueue exactly one quietPreemption with I = m (6) on the organizers' segment in zone_2 (found \(pending.count))")
+
+        // Landing it adds the pent once, and the kin injustice 0.05·I at the
+        // quiet reach d (workers in zone_2: about 41%).
+        var landed = state
+        for impulse in pending { society.landImpulse(impulse, in: &landed, inputs: inputs, game: game) }
+        XCTAssertEqual((landed.pent["zone_2"] ?? 0) - decayedBefore, 0.25 * 6, accuracy: 0.1,
+                       "§2.10 case 3: a preempted magnitude-6 incident must add 0.25·m = 1.5 to zone_2's pent stock, once, through its quietPreemption impulse (was \(decayedBefore), now \(landed.pent["zone_2"] ?? 0))")
+        XCTAssertGreaterThan(landed[.workers].injustice, state[.workers].injustice + 0.01,
+                             "§2.4: quietPreemption gives the organizers' kin injustice +0.05·I at the quiet reach (\(state[.workers].injustice) → \(landed[.workers].injustice))")
+        XCTAssertEqual(landed[.workers].organization, 30, accuracy: 0.001,
+                       "§2.10 case 3 / R4: the impulse itself removes no organization either (30 → \(landed[.workers].organization))")
+    }
+
+    /// The P1 ruling: a visible incident raises its segment's organization
+    /// once, at the next step, through the Dynamics lane's organization
+    /// update (+0.3·m/5 from last turn's visible incidents, at most +2 a
+    /// turn, §2.3). `resolveIncidentEffects` must not apply the bump again.
+    func testAVisibleIncidentRaisesOrganizationOnceAtTheNextStep() throws {
+        let game = try freshGame(tag: "org_bump")
+        func atThirty(_ state: SocietyState) -> SocietyState {
+            var copy = state
+            var workers = copy[.workers]
+            workers.organization = 30   // below the clamp, so a bump would show
+            copy[.workers] = workers
+            return copy
+        }
+
+        var resolved = atThirty(truth(game))
+        let spark = incident(.protest, "zone_2", .workers, magnitude: 8, outcome: .visible, turn: game.turnNumber)
+        society.resolveIncidentEffects(&resolved, incidents: [spark], inputs: inputs, game: game)
+        XCTAssertEqual(resolved[.workers].organization, 30, accuracy: 0.001,
+                       "P1 ruling: resolveIncidentEffects must not raise organization for a visible incident (30 → \(resolved[.workers].organization)); the next step's organization update adds the +0.3·m/5, and a second bump counts it twice")
+
+        // The next step reads the incident from the feed, dated last turn.
+        var withSpark = atThirty(truth(game))
+        withSpark.incidents.append(incident(.protest, "zone_2", .workers, magnitude: 8, outcome: .visible,
+                                            turn: game.turnNumber - 1))
+        var without = atThirty(truth(game))
+        society.updateOrganization(&withSpark, inputs: inputs, game: game)
+        society.updateOrganization(&without, inputs: inputs, game: game)
+        let bump = withSpark[.workers].organization - without[.workers].organization
+        XCTAssertEqual(bump, min(2, 0.3 * 8 / 5), accuracy: 0.01,
+                       "§2.3: last turn's visible magnitude-8 workers' incident adds 0.3·m/5 = 0.48 to workers' organization in the step (got \(bump))")
     }
 
     // MARK: - 4. No self-feeding (§2.10 case 4)
@@ -226,17 +311,17 @@ final class SocietyServiceTests: XCTestCase {
         let spark = incident(.protest, "zone_2", .workers, magnitude: 8, outcome: .visible, turn: game.turnNumber)
 
         round(&state, sparks: [spark], game: game)
-        let first = SocietyTruth.nationalParticipation(state)
+        let first = SocietyTruth.nationalParticipation(state, game: game)
         XCTAssertGreaterThan(first, 0,
                              "§2.10 case 4: a visible magnitude-8 spark must put some of the street out (national participation stayed 0)")
 
         round(&state, sparks: [], game: game)
-        let second = SocietyTruth.nationalParticipation(state)
+        let second = SocietyTruth.nationalParticipation(state, game: game)
         XCTAssertLessThan(second, first,
                           "§2.10 case 4: with no new spark participation must fall every round (round 1 \(first)% → round 2 \(second)%)")
 
         round(&state, sparks: [], game: game)
-        let third = SocietyTruth.nationalParticipation(state)
+        let third = SocietyTruth.nationalParticipation(state, game: game)
         XCTAssertLessThan(third, second,
                           "§2.10 case 4: with no new spark participation must fall every round (round 2 \(second)% → round 3 \(third)%)")
         XCTAssertLessThan(third, 0.5,
@@ -266,7 +351,7 @@ final class SocietyServiceTests: XCTestCase {
         var opening = truth(game)
         let roundsAtOpening = roundsToUprising(&opening)
         XCTAssertNotNil(roundsAtOpening,
-                        "§2.10 case 5 / §2.7: a magnitude-12 zone_1 youth spark at the opening keeps growing and reaches the uprising stage (in about 6 rounds); it never did in 12 rounds (stage \(opening.stage.rawValue), national participation \(SocietyTruth.nationalParticipation(opening))%)")
+                        "§2.10 case 5 / §2.7: a magnitude-12 zone_1 youth spark at the opening keeps growing and reaches the uprising stage (in about 6 rounds); it never did in 12 rounds (stage \(opening.stage.rawValue), national participation \(SocietyTruth.nationalParticipation(opening, game: game))%)")
         if let roundsAtOpening {
             XCTAssertGreaterThanOrEqual(roundsAtOpening, 3,
                                         "§2.10 case 5: at the opening the uprising stage must take 3 or more rounds, not \(roundsAtOpening)")
@@ -340,6 +425,14 @@ final class SocietyServiceTests: XCTestCase {
         let fed = try freshGame(seed: 42, tag: "fed")
         let starved = try freshGame(seed: 42, tag: "starved")
         starved.foodSupply = 10
+        // foodSupply ≤ 30 is also the harvest-failure crisis. Its onset
+        // (checkForEconomicCrisis: popularSupport −15) is an event, which §2.5
+        // keeps as a fading shock; its ongoing tick, every turn the food stays
+        // low, is the condition. Mark the crisis as already under way on both
+        // games (the fed game's flag clears at once, its condition being
+        // false), so the case measures the condition and not the onset.
+        let harvestFailureKey = "economic_crisis_active_\(EconomicCrisisType.harvestFailure.rawValue)"
+        for game in [fed, starved] { game.setIntVariable(harvestFailureKey, 1) }
         let ladder: [LadderPosition] = []
         func turn() {
             GameEngine.shared.endTurnUpdates(game: fed, ladder: ladder, recordHistory: true)
@@ -350,7 +443,7 @@ final class SocietyServiceTests: XCTestCase {
         }
         turn()
         XCTAssertEqual(starved.popularSupport, fed.popularSupport, accuracy: 1,
-                       "§2.10 case 7: a food shortage must reach popularSupport only through grievance → real → expressed (a lag of turns), never as applyEconomicPoliticalFeedback's direct −3 (fed \(fed.popularSupport), starved \(starved.popularSupport) after one turn)")
+                       "§2.10 case 7: a food shortage must reach popularSupport only through grievance → real → expressed (a lag of turns), never as a direct write: applyEconomicPoliticalFeedback's −3, or the harvest-failure crisis's ongoing tick (−15/\(BalanceConfig.crisisOngoingTickDivisor) a turn) (fed \(fed.popularSupport), starved \(starved.popularSupport) after one turn)")
         turn()
         XCTAssertEqual(truth(starved).publicShock, truth(fed).publicShock, accuracy: 1,
                        "§2.10 case 7: the shortage must write nothing to popularSupport directly, so it adds nothing to publicShock (fed \(truth(fed).publicShock), starved \(truth(starved).publicShock))")
@@ -436,50 +529,101 @@ final class SocietyServiceTests: XCTestCase {
 
     // MARK: - 10. Founders' Square (§2.10 case 10)
 
-    /// A dismissed Square card applies Hold, Hold, then Concede; held turns
-    /// count toward the clock, and the third uprising turn writes `end_kind`.
-    func testTheSquareDismissalAppliesHoldHoldConcedeAndTheClockWritesEndKind() throws {
-        let game = try freshGame(tag: "square")
+    /// §2.7's clock: three consecutive uprising steps end the regime in the
+    /// streets, and held turns count toward it. The first two steps each
+    /// stage the .critical card, whose dismissal applies Hold; the third
+    /// writes `end_kind` = "square_streets". The game is over on that step,
+    /// so no card is required there (the Cascade lane stages none).
+    func testHeldTurnsCountTowardTheClockAndTheThirdUprisingStepWritesEndKind() throws {
+        let game = try freshGame(tag: "square_clock")
         game.turnNumber = 7   // turns 7–9: past onboarding, no anniversary
 
-        /// Put the street out everywhere so the step ends at the uprising stage.
-        func fillTheStreet() {
-            var state = truth(game)
-            for regionId in state.cells.keys.sorted() {
-                for segment in SegmentId.allCases { state.cells[regionId]?[segment.rawValue] = 40 }
-            }
-            society.save(state, in: game)
-        }
-
-        var defaults: [String] = []
-        for clock in 1...3 {
-            fillTheStreet()
+        for clock in 1...2 {
+            fillTheStreet(game)
             step(game)
             let state = truth(game)
             XCTAssertEqual(state.stage, .uprising,
-                           "§2.10 case 10: with 40% of every cell out the step must end at the uprising stage (step \(clock): \(state.stage.rawValue), national participation \(SocietyTruth.nationalParticipation(state))%)")
+                           "§2.10 case 10: with half of every cell out the step must end at the uprising stage (step \(clock): \(state.stage.rawValue), national participation \(SocietyTruth.nationalParticipation(state, game: game))%)")
             XCTAssertEqual(state.uprisingTurns, clock,
                            "§2.10 case 10: uprisingTurns counts consecutive uprising steps, held turns included (expected \(clock), got \(state.uprisingTurns))")
-            if clock < 3 {
-                XCTAssertNil(game.variables["end_kind"], "§2.10 case 10: no end_kind before the third uprising step (step \(clock))")
-            }
+            XCTAssertNil(game.variables["end_kind"], "§2.10 case 10: no end_kind before the third uprising step (step \(clock))")
             guard let card = popSquareEvent(from: game) else {
-                XCTFail("§2.10 case 10: a step that ends at the uprising stage must stage and queue the Founders' Square card (step \(clock))")
-                continue
+                return XCTFail("§2.10 case 10: a step that ends at the uprising stage before the clock runs out must stage and queue the Founders' Square card (step \(clock))")
             }
             XCTAssertEqual(card.priority, .critical, "§2.10 case 10 / §2.7: Founders' Square is a .critical DynamicEvent")
+            XCTAssertEqual(defaultAction(of: card), "square_hold",
+                           "§7.4.4: while a hold remains the card's dismissal default is Hold (step \(clock), default \(defaultAction(of: card) ?? "none"))")
             let applied = DynamicEventResponseService.shared.applyDefaultResponse(for: card, game: game)
-            defaults.append(squareAction(of: applied) ?? "none")
-            if clock <= 2 {
-                XCTAssertEqual(truth(game).holdsInRow, clock,
-                               "§2.10 case 10: after \(clock) dismissal(s) holdsInRow must be \(clock) (got \(truth(game).holdsInRow))")
-            }
+            XCTAssertEqual(squareAction(of: applied), "square_hold", "§2.10 case 10: dismissing the card applies Hold (step \(clock))")
+            XCTAssertEqual(truth(game).holdsInRow, clock,
+                           "§2.10 case 10: after \(clock) dismissal(s) holdsInRow must be \(clock) (got \(truth(game).holdsInRow))")
         }
-        XCTAssertEqual(defaults, ["square_hold", "square_hold", "square_concede"],
-                       "§2.10 case 10 / §7.4.4: dismissing the Square must apply Hold while a hold remains (at most two in a row), then Concede; the defaults applied were \(defaults)")
+
+        // The third uprising step, two of them held: the clock runs out.
+        fillTheStreet(game)
+        step(game)
+        XCTAssertEqual(truth(game).uprisingTurns, 3,
+                       "§2.10 case 10: held turns count toward the clock; the third consecutive uprising step is uprising turn 3 (got \(truth(game).uprisingTurns))")
         XCTAssertEqual(game.variables["end_kind"], "square_streets",
                        "§2.10 case 10: the third consecutive uprising step must write end_kind = \"square_streets\" (the regime fell in the streets); end_kind is \(game.variables["end_kind"] ?? "nil")")
         XCTAssertTrue(SocietyTruth.endedAtTheSquare(game), "the harness reads a Square ending from end_kind")
+    }
+
+    /// §7.4.4's dismissal defaults: Hold while a hold remains, at most two in
+    /// a row, then Concede. Two held uprising steps, then a step at the mass
+    /// stage: the clock stops, but the street has not gone home, so it is
+    /// the same crisis and the holds do not reset (only a quiet street,
+    /// Force or Concede ends the run). The card that comes back offers no
+    /// third Hold, and its dismissal applies Concede.
+    func testTheSquareDismissalAppliesHoldHoldThenConcede() throws {
+        let game = try freshGame(tag: "square_defaults")
+        game.turnNumber = 8   // steps on turns 8, 9 and 11; the dip on 10 runs no round, so no anniversary draw
+
+        var defaults: [String] = []
+        for clock in 1...2 {
+            fillTheStreet(game)
+            step(game)
+            XCTAssertEqual(truth(game).stage, .uprising, "§2.10 case 10: the street is at the uprising stage (step \(clock))")
+            guard let card = popSquareEvent(from: game) else {
+                return XCTFail("§2.10 case 10: an uprising step must queue the Founders' Square card (step \(clock))")
+            }
+            let applied = DynamicEventResponseService.shared.applyDefaultResponse(for: card, game: game)
+            defaults.append(squareAction(of: applied) ?? "none")
+        }
+        XCTAssertEqual(truth(game).holdsInRow, 2, "§2.10 case 10: two dismissals hold the night twice (holdsInRow \(truth(game).holdsInRow))")
+
+        // A dip to the mass stage (7% everywhere: mass nationally, below the
+        // capital's 15% route): the clock stops, the holds stand.
+        setStreet(game, participation: 7)
+        var dipped = truth(game)
+        society.updateStageAndSquare(&dipped, inputs: inputs, game: game)
+        society.save(dipped, in: game)
+        game.turnNumber += 1
+        XCTAssertEqual(truth(game).stage, .mass, "§2.7: 7% of the country out is the mass stage (got \(truth(game).stage.rawValue))")
+        XCTAssertEqual(truth(game).uprisingTurns, 0, "§2.7: a step below the uprising stage stops the clock (uprisingTurns \(truth(game).uprisingTurns))")
+        XCTAssertEqual(truth(game).holdsInRow, 2,
+                       "§2.7 / §7.4.4: a dip to the mass stage is the same crisis, so the holds in a row stand (holdsInRow \(truth(game).holdsInRow))")
+
+        // The street comes back: no hold remains, so the default is Concede.
+        fillTheStreet(game)
+        step(game)
+        XCTAssertEqual(truth(game).stage, .uprising, "§2.10 case 10: the street is back at the uprising stage")
+        XCTAssertEqual(truth(game).uprisingTurns, 1, "§2.7: the clock restarts after the dip (uprisingTurns \(truth(game).uprisingTurns))")
+        guard let card = popSquareEvent(from: game) else {
+            return XCTFail("§2.10 case 10: the uprising step after the dip must queue the Founders' Square card")
+        }
+        let offersHold = card.responseOptions?.contains { squareAction(of: $0) == "square_hold" } ?? false
+        XCTAssertFalse(offersHold, "§2.7: Hold is allowed at most twice in a row; the third card must not offer it")
+        XCTAssertEqual(defaultAction(of: card), "square_concede",
+                       "§7.4.4: with no hold left the card's dismissal default is Concede (default \(defaultAction(of: card) ?? "none"))")
+        let applied = DynamicEventResponseService.shared.applyDefaultResponse(for: card, game: game)
+        defaults.append(squareAction(of: applied) ?? "none")
+        XCTAssertEqual(defaults, ["square_hold", "square_hold", "square_concede"],
+                       "§2.10 case 10 / §7.4.4: dismissing the Square must apply Hold while a hold remains (at most two in a row), then Concede; the defaults applied were \(defaults)")
+        // Concede ends the run of holds; so does the Force a refused Concede
+        // becomes when no hold remains (§2.7's Concede row).
+        XCTAssertEqual(truth(game).holdsInRow, 0,
+                       "§2.7: answering with Concede ends the run of holds (holdsInRow \(truth(game).holdsInRow))")
     }
 
     // MARK: - 11. The periphery (§2.10 case 11)
@@ -611,29 +755,132 @@ final class SocietyServiceTests: XCTestCase {
         XCTAssertTrue(truth(game).pendingImpulses.isEmpty, "§2.4: the step applies and clears the queue it loaded")
     }
 
+    // MARK: - One writer per quantity (8.2.5 rule 4, the P1 rulings)
+
+    /// The stage drain (§2.7: 0 / 0 / 1 / 2 / 4) is charged once a step, in
+    /// the stability change (`applyStabilityChange` reads the stage
+    /// `updateStageAndSquare` set). At the spreading stage with no incidents
+    /// stability moves by the quiet recovery +0.5 less the drain 1 (§2.6).
+    func testTheStageDrainIsChargedOnceAStep() throws {
+        let game = try freshGame(tag: "drain")
+        setStreet(game, participation: 3)   // 3% everywhere: spreading (2–5%), capital below 15%
+        var state = truth(game)
+        let before = Double(game.stability) + (state.statCarry.values["stability"] ?? 0)
+
+        // The two places in the step that could charge it, in step order.
+        society.updateStageAndSquare(&state, inputs: inputs, game: game)
+        XCTAssertEqual(state.stage, .spreading, "§2.7: 3% of the country out is the spreading stage (got \(state.stage.rawValue))")
+        society.applyStabilityChange(&state, incidents: [], game: game)
+
+        let after = Double(game.stability) + (state.statCarry.values["stability"] ?? 0)
+        XCTAssertEqual(after - before, 0.5 - 1, accuracy: 0.001,
+                       "§2.6 / §2.7: at spreading with no incidents stability moves +0.5 − 1 = −0.5 a step (got \(after - before)); −1.5 means the stage drain was charged twice (updateStageAndSquare and applyStabilityChange)")
+    }
+
+    /// §2.8 / 8.2.5 rule 4: an `informationShock` moves IQ once, when the
+    /// Dynamics lane lands it at the start of the step. §2.8's update is
+    /// IQ += (IQ* − IQ)/4 + Σ one-off IQ effects this turn, with the drift
+    /// taken from the stock the step started with, so the one-off lands
+    /// whole: against a same-seed control, a −10 shock leaves IQ exactly 10
+    /// lower after the step (IQ* reads neither). Updated at the P1
+    /// integration: the test expected 10·(1 − 1/4) = 7.5, the shock drifting
+    /// a quarter away in its own step, which §2.8's formula does not do.
+    func testAnInformationShockMovesInformationQualityOnce() throws {
+        let shocked = try freshGame(tag: "iq_shock")
+        let control = try freshGame(tag: "iq_control")
+        society.enqueue(SocietyImpulse(kind: .informationShock, segmentWeights: [:], regionId: nil,
+                                       intensity: -10, visible: false, source: "test_blackout"), game: shocked)
+        step(shocked)
+        step(control)
+        let difference = truth(shocked).informationQuality - truth(control).informationQuality
+        XCTAssertEqual(difference, -10, accuracy: 0.05,
+                       "§2.8: a −10 information shock lands once, whole: IQ must be 10 below the same-seed control after one step (got \(difference)); −7.5 means it drifted in its own step, about −17.5 or −20 that it was applied twice")
+    }
+
+    /// dev[r][s] lives in `state.cells[r]["<segment>.dev"]` (the Dynamics
+    /// lane writes it each step), and every cell reader takes that one
+    /// value: the Incidents lane's cell grievance g[r][s] = grievance_s +
+    /// dev, the Cascade lane's dissent pool D = 100 − real_s + dev, and the
+    /// Ledgers lane's regional grievance Σ_s mix·(grievance_s + dev) (§2.3).
+    func testEveryCellReaderReadsTheOneStoredGrievanceDeviation() throws {
+        let game = try freshGame(tag: "dev")
+        step(game)
+        let state = truth(game)
+        let zones = SocietyGeography.zones(in: game)
+        let cellGrievance = society.incidentCellGrievances(state, zones: zones)
+        var stored = 0
+        for zone in zones {
+            let mix = SocietyGeography.mix[zone] ?? [:]
+            let mixTotal = SegmentId.allCases.reduce(0.0) { $0 + (mix[$1] ?? 0) }
+            var regional = 0.0
+            for segment in SegmentId.allCases {
+                let dev = state.cells[zone]?[segment.rawValue + ".dev"]
+                if dev != nil { stored += 1 }
+                let deviation = dev ?? 0
+                let fields = state[segment]
+                XCTAssertEqual(cellGrievance[zone]?[segment] ?? -1, max(0, min(100, fields.grievance + deviation)), accuracy: 0.001,
+                               "§2.3: the Incidents lane's g[\(zone)][\(segment.rawValue)] must be grievance + the stored dev \(deviation)")
+                XCTAssertEqual(society.cellDissent(state, regionId: zone, segment: segment),
+                               max(0, min(100, 100 - fields.realSupport + deviation)), accuracy: 0.001,
+                               "§2.7: the Cascade lane's D[\(zone)][\(segment.rawValue)] must be 100 − real + the stored dev \(deviation)")
+                if mixTotal > 0 { regional += (mix[segment] ?? 0) / mixTotal * (fields.grievance + deviation) }
+            }
+            if mixTotal > 0 {
+                let anchors = society.regionalAnchorValues(state, regionId: zone, game: game)
+                XCTAssertEqual(anchors.grievance, regional, accuracy: 0.01,
+                               "§2.3 / §2.5: the Ledgers lane's regional grievance for \(zone) must be Σ mix·(grievance + the stored dev) = \(regional), got \(anchors.grievance)")
+            }
+        }
+        XCTAssertEqual(stored, zones.count * SegmentId.allCases.count,
+                       "§2.3: the step stores dev[r][s] for every cell under \"<segment>.dev\" (stored \(stored) of \(zones.count * SegmentId.allCases.count))")
+    }
+
     // MARK: - Levers (§2.9, ruling R2)
 
     /// The Portal's state is §2's (R2): `.portal(r)` sets responsiveness,
-    /// its upkeep line follows 0 / 0.3 / 0.8 / 1.5, and answering teaches
-    /// that pressure works (protestLearning +0.5·(r − 1) a turn).
+    /// its upkeep line follows 0 / 0.3 / 0.8 / 1.5, billed from the turn
+    /// after signing like every order (§8.2.3), and answering teaches that
+    /// pressure works (protestLearning +0.5·(r − 1) a turn).
     func testPortalResponsivenessSetsUpkeepAndProtestLearning() throws {
         let game = try freshGame(tag: "portal")
         let directivePoints = game.directivePoints
-        let before = society.upkeepBreakdown(game: game).reduce(0.0) { $0 + $1.amount }
+        func upkeep() -> Double { society.upkeepBreakdown(game: game).reduce(0.0) { $0 + $1.amount } }
+        let before = upkeep()
         XCTAssertTrue(society.apply(.portal(3), game: game),
                       "§2.9: `.portal(3)` is available at the opening (1 DP, which GridOrderService.sign takes)")
         XCTAssertEqual(game.directivePoints, directivePoints,
-                       "§2.10: apply executes after GridOrderService.sign has taken the point; it must not charge directive points itself (the harness pays them until the Grid lane merges)")
+                       "§2.10: apply executes after GridOrderService.sign has taken the point; it must not charge directive points itself")
         let state = truth(game)
         XCTAssertEqual(state.portalResponsiveness, 3, "R2: Portal responsiveness is §2's field (got \(state.portalResponsiveness))")
-        let after = society.upkeepBreakdown(game: game).reduce(0.0) { $0 + $1.amount }
-        XCTAssertEqual(after - before, 1.5 - 0.3, accuracy: 0.05,
-                       "§2.9: the Portal line goes from 0.3 (r 1) to 1.5 (r 3); upkeep \(before) → \(after)")
+        XCTAssertEqual(upkeep(), before, accuracy: 0.001,
+                       "§8.2.3: an order signed this turn is billed from next turn; this turn's bill still carries the Portal at r 1 (upkeep \(before) → \(upkeep()))")
         let learning = state.protestLearning
         step(game)
+        let after = upkeep()
+        XCTAssertEqual(after - before, 1.5 - 0.3, accuracy: 0.05,
+                       "§2.9: from the next turn the Portal line goes from 0.3 (r 1) to 1.5 (r 3); upkeep \(before) → \(after)")
         XCTAssertEqual(truth(game).protestLearning, learning * 0.95 + 0.5 * 2, accuracy: 0.05,
                        "§2.9: protestLearning ← PL·0.95 + 0.5·max(0, r − 1) a step at r 3 (\(learning) → \(truth(game).protestLearning))")
         XCTAssertFalse(society.apply(.portal(4), game: game), "§2.9: responsiveness runs 0–3")
+    }
+
+    /// §8.5: Portal r changes the band. IQ* carries +2 per Portal level
+    /// above 1 (§2.8), so an answering Portal raises information quality
+    /// and every instrument's band factor 0.4 + 1.2·(1 − IQ/100) narrows.
+    /// (Its petition weight is the Incidents lane's draw term and §5's I_r
+    /// is P4's; neither is observable here without the draw.)
+    func testPortalResponsivenessRaisesInformationQualityAndNarrowsTheBands() throws {
+        let answering = try freshGame(tag: "portal_open")
+        let token = try freshGame(tag: "portal_token")
+        XCTAssertTrue(society.apply(.portal(3), game: answering), "§2.9: `.portal(3)` is available at the opening")
+        step(answering, turns: 4)
+        step(token, turns: 4)
+        let open = truth(answering).informationQuality
+        let closed = truth(token).informationQuality
+        XCTAssertGreaterThan(open, closed + 1,
+                             "§2.8: IQ* is +4 at Portal 3 against Portal 1, so after four turns (IQ moves a quarter of the way a turn) information quality must be about 2.7 higher (Portal 3: \(open), Portal 1: \(closed))")
+        let band = { (iq: Double) in 0.4 + 1.2 * (1 - iq / 100) }
+        XCTAssertLessThan(band(open), band(closed), "§2.8: a higher IQ narrows every instrument's band (factor \(band(open)) against \(band(closed)))")
     }
 
     /// The survey (§2.8): 8 treasury and a 4-turn cooldown; the turn it
@@ -656,20 +903,25 @@ final class SocietyServiceTests: XCTestCase {
 
     // MARK: - The harness hook (§2.10, §7.8)
 
-    /// GreedyControl plays society through `SocietyService.apply` and pays
-    /// one directive point per applied move (until GridOrderService.sign
-    /// lands); the legacy strategies keep the hook nil.
-    func testGreedyControlPlaysSocietyThroughApplyAndPaysOneDirectivePointPerMove() async throws {
+    /// GreedyControl plays society through Grid orders: each move is signed
+    /// with `GridOrderService.sign`, which takes 1 point (the Grid's
+    /// earmarked points first, then the general pool) and runs
+    /// `SocietyService.apply`. The legacy strategies keep the hook nil.
+    func testGreedyControlSignsSocietyOrdersSpendingGridPointsFirst() async throws {
         let control = try await SimulationRunner().run(seed: 1, strategy: GreedyControlStrategy(), maxTurns: 2)
         let moves = control.ledgers.flatMap(\.controlMoves).filter { $0.hasPrefix("society:") }
         XCTAssertTrue(moves.contains("society: survey"),
-                      "§2.10: on turn 1 (treasury 55 ≥ 30, no survey yet) GreedyControl commissions a survey and SocietyService.apply executes it; society moves were \(moves)")
+                      "§2.10: on turn 1 (treasury 55 ≥ 30, no survey yet) GreedyControl commissions a survey and GridOrderService.sign → SocietyService.apply executes it; society moves were \(moves)")
         let applied = moves.filter { !$0.hasSuffix("(refused)") }.count
-        XCTAssertEqual(control.totalSpentByHook["society"]?.dp ?? 0, applied,
-                       "§8.4: the harness books one general DP per applied society move under the \"society\" hook (moves \(moves), spent \(control.totalSpentByHook["society"].map { "\($0)" } ?? "nothing"))")
+        let spend = control.totalSpentByHook["society"] ?? HookSpend()
+        XCTAssertEqual(spend.dp + spend.gridDP, applied,
+                       "§2.9 / §7.1.7: every applied society order costs 1 point, booked under the \"society\" hook (moves \(moves), spent \(spend))")
+        XCTAssertEqual(control.ledgers.first?.spentByHook["society"]?.gridDP, 1,
+                       "§7.1.7: Grid points pay first; turn 1's directive phase regenerates one Grid point and the first society order spends it (turn 1 spent \(control.ledgers.first?.spentByHook["society"].map { "\($0)" } ?? "nothing"))")
 
         let legacy = try await SimulationRunner().run(seed: 1, strategy: GreedyStrategy(), maxTurns: 2)
         XCTAssertFalse(legacy.ledgers.flatMap(\.controlMoves).contains { $0.hasPrefix("society:") },
                        "§8.4: the legacy Greedy keeps nextSocietyMove nil, so its windows stay comparable")
+        XCTAssertEqual(legacy.totalGridDPSpent, 0, "§8.4: the legacy Greedy spends no Grid points")
     }
 }
