@@ -34,14 +34,6 @@ import Foundation
 
 // MARK: - Seams to other lanes (collapse at merge; LANE-NOTES.md)
 
-/// §2.2's platform exposure column, the Segments group's
-/// `societyPlatformExposure` (Dynamics lane), mirrored so this lane builds
-/// alone. The Sentiment Engine's σ divides by it.
-private let instrumentPlatformExposure: [SegmentId: Double] = [
-    .urbanMiddle: 1.0, .workers: 0.7, .rural: 0.35, .youth: 1.0,
-    .entrepreneurs: 0.9, .retirees: 0.3, .periphery: 0.5,
-]
-
 /// The Levers lane keeps the assessment requests and the Year 99
 /// reassessment turn in its own ledger under this key (`SocietyLeverLedger`).
 /// Read through a private view until `assessmentRequested(turn:game:)` and
@@ -198,7 +190,7 @@ extension SocietyService {
         let platformsTerm = 1 + BalanceConfig.societyEnginePlatformsNoiseStep
             * (BalanceConfig.societyEnginePlatformsReference - Double(platforms))
         for segment in SegmentId.allCases {
-            let exposure = max(0.1, instrumentPlatformExposure[segment] ?? 1)
+            let exposure = max(0.1, BalanceConfig.societyPlatformExposure[segment.rawValue] ?? 1)
             let bias = inputs.sentimentBias[segment] ?? 0
             let sigma = BalanceConfig.societyEngineNoise / exposure * platformsTerm * band
             let value = state[segment].expressedSupport + bias + sigma * gaussian(using: &rng)
@@ -236,7 +228,7 @@ extension SocietyService {
                     note += "; the March is under-read without equal hearing"
                 }
                 if religiousStrengthened {
-                    sigma *= BalanceConfig.societyReligiousLawPortalNoise
+                    sigma *= BalanceConfig.societyReligiousLawEffects["strengthened.peripheryPortalSigma"] ?? 1.5
                     note += "; faith-house complaints go unfiled under the religious law"
                 }
             }
@@ -289,7 +281,8 @@ extension SocietyService {
         for segment in SegmentId.allCases {
             let fields = state[segment]
             let underground = inputs.undergroundShare[segment] ?? 0
-            let extremism = (segment == .periphery && religiousStrengthened) ? BalanceConfig.societyReligiousLawAssessmentBias : 0
+            let extremism = (segment == .periphery && religiousStrengthened)
+                ? (BalanceConfig.societyReligiousLawEffects["strengthened.peripheryAssessmentBias"] ?? 4) : 0
             let threatBias = ambitionShade + extremism
             let threatNote = "Inflating the threat wins budget (\(signed(threatBias)))"
                 + (extremism > 0 ? "; local chiefs inflate extremism counts" : "")
@@ -324,7 +317,8 @@ extension SocietyService {
         let schoolCut = (rector?.personalityCompetent ?? 0) >= BalanceConfig.societySurveySchoolCompetence
             ? BalanceConfig.societySurveySchoolNoiseCut : 0
         var fearFactor = 1.0
-        if let reassessed = ledger.year99ReassessedTurn, turn - reassessed < BalanceConfig.societySurveyReassessedFearTurns {
+        let reassessedTurns = Int(BalanceConfig.societyReassessmentEffects["surveyFearHalvedTurns"] ?? 8)
+        if let reassessed = ledger.year99ReassessedTurn, turn - reassessed < reassessedTurns {
             fearFactor = BalanceConfig.societySurveyReassessedFearFactor
         }
 

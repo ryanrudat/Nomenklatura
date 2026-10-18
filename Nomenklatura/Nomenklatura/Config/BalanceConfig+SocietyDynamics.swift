@@ -10,12 +10,11 @@
 //
 //  Owned by the Dynamics lane (SocietyService+Dynamics.swift).
 //
-//  MERGE NOTE. Several names here are also defined, with the same type and
-//  the same value, by other P1 lanes' files (the Bootstrap lane's closed-form
-//  opening, the Levers lane's protest learning, the Cascade lane's spreadCut).
-//  They are marked "(shared)": keep one copy of each at merge. Where a lane
-//  named a concept first, this file uses that lane's name, type and keys so
-//  that deleting the duplicate is the whole reconciliation.
+//  Names marked "(shared)" are also read by other lanes (the Bootstrap
+//  lane's closed-form opening reads most of this file). At the P1 merge
+//  each tunable kept one definition, in its §2.10 group owner's file: the
+//  welfare index step and protest learning are the Levers lane's
+//  (BalanceConfig+SocietyLevers.swift), spreadCut the Cascade lane's.
 //
 
 import Foundation
@@ -45,6 +44,14 @@ extension BalanceConfig {
     static var societyRealLag: [String: Double] = [
         "urbanMiddle": 6, "workers": 5, "rural": 6, "youth": 4,
         "entrepreneurs": 4, "retirees": 8, "periphery": 8,
+    ]
+
+    /// Platform exposure (§2.2): the online-storm weight multiplier (the
+    /// Incidents lane) and the divisor of the Sentiment Engine's σ (the
+    /// Instruments lane). (shared)
+    static var societyPlatformExposure: [String: Double] = [
+        "urbanMiddle": 1.0, "workers": 0.7, "rural": 0.35, "youth": 1.0,
+        "entrepreneurs": 0.9, "retirees": 0.3, "periphery": 0.5,
     ]
 
     /// Channels for collective action, multiplying organization growth. (shared)
@@ -103,9 +110,8 @@ extension BalanceConfig {
     /// welfare index = base − step·(welfare level − reference)·k_fin + welfareExpectation,
     /// + arrearsCrisis while treasury < `treasuryCrisisThreshold`, else
     /// + arrearsWarning while treasury < arrearsWarningTreasury.
+    /// The step is `societyWelfareIndexStep` (Levers group, its file).
     static var societyWelfareIndexBase: Double = 30
-    /// (shared: Levers, Bootstrap)
-    static var societyWelfareIndexStep: Double = 10
     static var societyWelfareReferenceLevel: Double = 2
     static var societyWelfareArrearsCrisis: Double = 25
     static var societyWelfareArrearsWarning: Double = 10
@@ -293,8 +299,7 @@ extension BalanceConfig {
     ]
     /// News carries a visible act to the rest of the segment: reach = d + (1 − d)·news·(1 − spreadCut).
     static var societyNewsReach: Double = 0.3
-    /// spreadCut = perDelete × §4's deleteRate. (shared: Cascade)
-    static var societySpreadCutPerDelete: Double = 0.6
+    // spreadCut = `societySpreadCutPerDelete` × §4's deleteRate (Cascade group, its file).
     /// The periphery arc (§2.2): standing abroad −cost·I per coercive impulse;
     /// §6's diasporaMobilization +diaspora·I (P5).
     static var societyPeripheryStandingCost: Double = 0.1
@@ -304,10 +309,8 @@ extension BalanceConfig {
     /// A periphery restricted share at or above this writes `periphery_restricted` once.
     static var societyPeripheryJudgmentRestricted: Double = 25
 
-    // MARK: - Society: protest learning (§2.9; shared: Levers)
-
-    /// PL ← clamp(PL·(1 − decay) + perConcession·concessions + portalLearning·max(0, r − 1), 0, 100).
-    static var societyProtestLearningDecay: Double = 0.05
-    static var societyProtestLearningPerConcession: Double = 3
-    static var societyPortalLearning: Double = 0.5
+    // Protest learning (§2.9): PL ← clamp(PL·(1 − decay) + perConcession·concessions
+    // + portalLearning·max(0, r − 1), 0, 100). `societyProtestLearningDecay`,
+    // `societyProtestLearningPerConcession` and `societyPortalLearning` are the
+    // Portal (R2) group's, in BalanceConfig+SocietyLevers.swift.
 }

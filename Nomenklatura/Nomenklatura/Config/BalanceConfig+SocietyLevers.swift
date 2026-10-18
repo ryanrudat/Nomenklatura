@@ -9,17 +9,14 @@
 //  Ruling R15: §2.9 states several lever effects as per-turn flows ("+0.5 a
 //  turn"). The levers send them as timed target terms, converting each flow
 //  with the stock's drift divisor (grievance 4, falsification 2.5, §2.1
-//  "Flows and targets"); `societyLeverGrievanceDriftDivisor` and
-//  `societyLeverFalsificationDriftDivisor` mirror the Dynamics group's
-//  `societyGrievanceDriftDivisor` / `societyFalsificationDriftDivisor` and
-//  should point at them once both files are merged.
+//  "Flows and targets"), read from the Dynamics group's
+//  `societyGrievanceDriftDivisor` / `societyFalsificationDriftDivisor`
+//  (BalanceConfig+SocietyDynamics.swift) since the P1 merge.
 //
 //  The last block holds names from §2.10's "Instruments" group that the
 //  levers charge (the survey's price, cooldown and leak, the assessment's
-//  reliance, the Engine's upkeep line). The Instruments lane defines the same
-//  names with the same types and values (667116a,
-//  BalanceConfig+SocietyInstruments.swift); at the merge delete this block and
-//  keep theirs. Same names and types, so either copy compiles alone.
+//  reliance, the Engine's upkeep line). Their only definition is here: the
+//  Instruments lane does not repeat them.
 //
 
 import Foundation
@@ -71,10 +68,6 @@ extension BalanceConfig {
     static var societyBenefitDeliveryBase: Double = 0.5
     /// The competence an empty first secretaryship counts at (an average office).
     static var societyBenefitVacantCompetence: Double = 50
-
-    // Flow → target-term conversion (ruling R15; see the header)
-    static var societyLeverGrievanceDriftDivisor: Double = 4
-    static var societyLeverFalsificationDriftDivisor: Double = 2.5
 
     // Assembly law (`assembly_rights`, §2.9's row; §2.6's incident factor).
     // Read by the owners of θ, organization, preemption, grievance and the
@@ -175,8 +168,7 @@ extension BalanceConfig {
     ]
 
     // MARK: - Society: Instruments-group names the levers charge (§2.8)
-    // DUPLICATE of BalanceConfig+SocietyInstruments.swift (Instruments lane,
-    // 667116a): same names, types and values. Delete this block at the merge.
+    // The only definition of each (the Instruments lane's file does not repeat them).
 
     /// The anonymous survey: treasury at commission, turns between surveys.
     static var societySurveyCost: Int = 8

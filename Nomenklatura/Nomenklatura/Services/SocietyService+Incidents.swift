@@ -35,23 +35,12 @@
 
 import Foundation
 
-// MARK: - Mirrors of other groups' tunables (collapse at merge; LANE-NOTES.md)
+// Other groups' tunables are read from their owners since the P1 merge:
+// platform exposure `societyPlatformExposure` (Segments), the Portal answer
+// rate `SocietyService.portalAnswerRate(_:)` over `societyPortalAnswerRates`
+// (Portal), the Red Pass Spring's quarter `societyAnniversaryQuarter` (Year 99).
 
-/// §2.2's platform exposure column (the Segments group's
-/// `societyPlatformExposure`), mirrored so this lane builds alone.
-private let incidentPlatformExposure: [SegmentId: Double] = [
-    .urbanMiddle: 1.0, .workers: 0.7, .rural: 0.35, .youth: 1.0,
-    .entrepreneurs: 0.9, .retirees: 0.3, .periphery: 0.5,
-]
-
-/// §2.9's Portal answer rate a by responsiveness r 0–3 (the Portal group's
-/// `societyPortalAnswerRates`).
-private let incidentPortalAnswerRates: [Double] = [0.10, 0.30, 0.45, 0.60]
-
-/// The Red Pass Spring's quarter (ruling R7; the Square group's
-/// `societyAnniversaryQuarter`). One turn is one quarter, so Q2 is turns
-/// 2, 6, 10, …
-private let incidentAnniversaryQuarter = 2
+/// One turn is one quarter, so the anniversary's Q2 is turns 2, 6, 10, …
 private let quartersPerYear = 4
 
 /// What every draw in a turn shares: the law, exit, Portal, learning,
@@ -390,7 +379,7 @@ extension SocietyService {
     /// turns, so the first release falls on turn 6.
     static func isPentReleaseAnniversary(_ turn: Int) -> Bool {
         turn > BalanceConfig.societyAnniversaryQuietTurns
-            && turn % quartersPerYear == incidentAnniversaryQuarter % quartersPerYear
+            && turn % quartersPerYear == BalanceConfig.societyAnniversaryQuarter % quartersPerYear
     }
 
     /// Release a region's pent stock (§2.6): a visible protest of magnitude
@@ -500,8 +489,7 @@ extension SocietyService {
         let finance = Double(LayerId.finance.openingLevel)
         let exitOpen = min(1, max(0, 1 - (mobility + finance) / 8))
 
-        let responsiveness = min(incidentPortalAnswerRates.count - 1, max(0, state.portalResponsiveness))
-        let answerRate = incidentPortalAnswerRates[responsiveness]
+        let answerRate = Self.portalAnswerRate(state.portalResponsiveness)
 
         let custodySlack: Double
         if inputs.custodyPlaces > 0 {
@@ -531,14 +519,16 @@ extension SocietyService {
     }
 
     /// 0.9 under a strengthened assembly law, 1.0 at its default (and for a
-    /// game with no laws), 1.1 when loosened (§2.6).
+    /// game with no laws), 1.1 when loosened (§2.6; the Levers lane's
+    /// `societyAssemblyLawEffects` incident factors).
     private func incidentAssemblyFactor(game: Game) -> Double {
         guard let law = game.law(withId: "assembly_rights"),
               let lawState = LawState(rawValue: law.currentState) else { return 1 }
+        let effects = BalanceConfig.societyAssemblyLawEffects
         switch lawState {
-        case .strengthened: return 0.9
+        case .strengthened: return effects["strengthened.incidentFactor"] ?? 0.9
         case .defaultState: return 1.0
-        case .modifiedWeak, .modifiedStrong, .abolished: return 1.1
+        case .modifiedWeak, .modifiedStrong, .abolished: return effects["loosened.incidentFactor"] ?? 1.1
         }
     }
 
@@ -557,7 +547,7 @@ extension SocietyService {
         weights[.riot, default: 0] *= (1 + max(0, grievance - 70) / 10) * (1 - org / 100)   // unorganized anger
         weights[.strike, default: 0] *= org / 30 * context.learningFactor
         weights[.protest, default: 0] *= context.learningFactor
-        weights[.onlineStorm, default: 0] *= (incidentPlatformExposure[segment] ?? 1) * context.onlineCensorFactor
+        weights[.onlineStorm, default: 0] *= (BalanceConfig.societyPlatformExposure[segment.rawValue] ?? 1) * context.onlineCensorFactor
         weights[.petitionWave, default: 0] *= context.petitionFactor
 
         // Exit: closing it moves the weight to protest; the diaspora's pull
@@ -669,11 +659,12 @@ extension SocietyService {
     private func incidentHideShare(regionId: String, game: Game) -> Double {
         guard let region = game.regions.first(where: { $0.regionId == regionId }),
               region.governor != nil else { return 0 }
-        var hide = 0.15 + 0.02 * Double(game.statDistortion(for: regionId))
+        var hide = BalanceConfig.societyRegionalHideBase
+            + BalanceConfig.societyRegionalHidePerDistortion * Double(game.statDistortion(for: regionId))
         if let board = NomenklaturaService.shared.board(in: game),
            let post = NomenklaturaCatalog.posts.first(where: { $0.regionId == regionId }),
            NomenklaturaService.shared.isBaron(postId: post.id, board: board, game: game) {
-            hide += 0.1
+            hide += BalanceConfig.societyRegionalHideBaron
         }
         return min(0.9, max(0, hide))
     }

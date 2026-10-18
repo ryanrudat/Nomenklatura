@@ -22,10 +22,8 @@ extension BalanceConfig {
     static var gridDirectivePointRegen: Int = 1
     static var gridDirectivePointCap: Int = 2
 
-    /// The survey's cooldown as the Grid displays it (§2.8: 4 turns). The
-    /// owner's `societySurveyCooldown` enforces it inside
-    /// `SocietyService.apply`; this copy only drives the S7 caption.
-    static var gridSurveyCooldownTurns: Int = 4
+    // The survey's cooldown the S7 caption shows is the owner's
+    // `societySurveyCooldown` (BalanceConfig+SocietyLevers.swift).
 
     // MARK: - Region interventions (§7.1.6)
 
@@ -52,10 +50,9 @@ extension BalanceConfig {
     static var gridTippingElevated: Double = 40
     static var gridTippingHigh: Double = 60
     static var gridTippingSevere: Double = 80
-    /// §2.7's reference street share: risk = 100·(1 − X*/reference). The
-    /// society lane's `societyTippingReference` is the same 20; the Grid
-    /// only uses it to read a risk estimate back as a percentage.
-    static var gridTippingReference: Double = 20
+    // §2.7's reference street share (risk = 100·(1 − X*/reference)) is the
+    // Cascade lane's `societyTippingReference`; the Grid reads it to turn a
+    // risk estimate back into a percentage.
 
     /// Turns of readings a detail sheet's sparkline shows.
     static var gridSparklineTurns: Int = 12

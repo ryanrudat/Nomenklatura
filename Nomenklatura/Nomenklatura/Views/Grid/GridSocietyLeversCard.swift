@@ -29,7 +29,7 @@ struct GridSocietyLeversCard: View {
 
     private var surveyCooldownRemaining: Int {
         guard let last = state.surveyTurns.max() else { return 0 }
-        return max(0, last + BalanceConfig.gridSurveyCooldownTurns - readings.turn)
+        return max(0, last + BalanceConfig.societySurveyCooldown - readings.turn)
     }
 
     private func isDrafted(_ move: SocietyMove) -> Bool {

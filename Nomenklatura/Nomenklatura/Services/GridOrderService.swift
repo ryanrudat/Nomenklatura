@@ -342,7 +342,7 @@ enum GridSocietyLevers {
     /// Directive points and treasury at the owner's price (§2.8, §2.9).
     static func price(for move: SocietyMove) -> (dp: Int, treasury: Int) {
         switch move {
-        case .survey: return (1, 8)
+        case .survey: return (1, BalanceConfig.societySurveyCost)
         case .welfare, .benefit, .assessment, .portal, .equalHearing: return (1, 0)
         }
     }

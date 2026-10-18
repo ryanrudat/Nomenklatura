@@ -85,8 +85,8 @@ extension BalanceConfig {
     static var societyPortalFearNoise: Double = 0.15
     /// The periphery's σ multiplier unless the equal-hearing order stands.
     static var societyPeripheryPortalNoise: Double = 1.5
-    /// The periphery's σ multiplier under a strengthened religious law (§2.9).
-    static var societyReligiousLawPortalNoise: Double = 1.5
+    // The periphery's σ multiplier under a strengthened religious law (§2.9)
+    // is the Levers lane's `societyReligiousLawEffects["strengthened.peripheryPortalSigma"]`.
     /// Above welfare level 2, retirees and rural complain less: σ + this per level.
     static var societyWelfarePortalNoisePerLevel: Double = 1
 
@@ -99,9 +99,9 @@ extension BalanceConfig {
     static var societyAssessmentAmbitionDivisor: Double = 20
     /// A Director against you understates the gap by this much (real read higher).
     static var societyAssessmentAgainstGapBias: Double = 5
-    /// Under a strengthened religious law, "extremism" counts inflate the
-    /// periphery's organization and grievance by this much (§2.9).
-    static var societyReligiousLawAssessmentBias: Double = 4
+    // Under a strengthened religious law, "extremism" counts inflate the
+    // periphery's organization and grievance by the Levers lane's
+    // `societyReligiousLawEffects["strengthened.peripheryAssessmentBias"]` (§2.9).
     /// After a Concede at the Square the crowd's new leaders are unknown:
     /// organization bands × this while the Cascade lane's window runs (§2.7).
     static var societyAssessmentConcedeOrgBandFactor: Double = 1.5
@@ -122,10 +122,9 @@ extension BalanceConfig {
     static var societySurveySchoolNoiseCut: Double = 0.5
     static var societySurveyMinNoise: Double = 0.5
     /// After Year 99 is reassessed people talk: the survey's fear term × this
-    /// for this many turns (§2.9). The span mirrors the Levers lane's
-    /// `societyReassessmentEffects["surveyFearHalvedTurns"]`; collapse at merge.
+    /// for the Levers lane's `societyReassessmentEffects["surveyFearHalvedTurns"]`
+    /// turns (§2.9).
     static var societySurveyReassessedFearFactor: Double = 0.5
-    static var societySurveyReassessedFearTurns: Int = 8
     /// The inherited Year 103 survey's band is widened by this for staleness.
     static var societySurveyInheritedBandFactor: Double = 1.5
 }

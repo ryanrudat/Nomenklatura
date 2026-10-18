@@ -8,9 +8,9 @@
 //  §10.5.1 fix 9). Only the values the integration lane's own edits read live
 //  here: the impulse intensities the existing crisis answers, troop
 //  deployments, martial law and show trials send into society, the grievance
-//  shocks that replace the removed popularSupport writes, the anniversary
-//  quiet window (ruling R7), and the militaryLoyalty drift the Military lane
-//  asked GameEngine.applyStatDrift to carry. The society step's own tables
+//  shocks that replace the removed popularSupport writes, and the
+//  militaryLoyalty drift the Military lane asked GameEngine.applyStatDrift
+//  to carry. The society step's own tables
 //  (`societyImpulseEffects`, `societyToolReactions`, …) are the Dynamics
 //  lane's and are declared in its file.
 //
@@ -21,11 +21,8 @@ extension BalanceConfig {
 
     // MARK: - Society Integration (§2.4, §2.5, §8.2.5)
 
-    /// Ruling R7: no anniversary protest roll, threshold shift or tightening
-    /// before turn 5 (turns ≤ this value are quiet). §7.4.1's
-    /// `onboardingIncidentCardTurns` names the same window; the Cascade lane
-    /// reads whichever has landed.
-    static var societyAnniversaryQuietTurns: Int = 4
+    // Ruling R7's quiet window, `societyAnniversaryQuietTurns`, is the Year 99
+    // group's (BalanceConfig+SocietyCascade.swift).
 
     // §10.5.1 fix 9: "the barracks forget the drive". Above the ceiling,
     // militaryLoyalty falls one point a turn (GameEngine.applyStatDrift).

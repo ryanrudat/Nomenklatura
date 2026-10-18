@@ -297,7 +297,7 @@ struct SocietyOpeningModel {
         self.ministerCorruption = ministerCorruption
         let campaignFactor = Self.campaignFactor(game: game)
         self.campaignFactor = campaignFactor
-        let lawTerms = Self.lawTerms(BalanceConfig.societyLawGrievanceTerms, game: game, combine: +, neutral: 0)
+        let lawTerms = Self.lawTerms(Self.lawGrievanceTable, game: game, combine: +, neutral: 0)
         let lawOrgFactors = Self.lawTerms(BalanceConfig.societyLawOrgGrowthMultipliers, game: game, combine: *, neutral: 1)
 
         // The opening levers are SocietyState()'s defaults (welfare 2, no
@@ -611,9 +611,9 @@ struct SocietyOpeningModel {
             - BalanceConfig.societyWelfareIndexStep * (Double(welfareLevel) - BalanceConfig.societyWelfareReferenceLevel) * financeSkim(game: game)
             + welfareExpectation
         if game.treasury < BalanceConfig.treasuryCrisisThreshold {
-            welfare += BalanceConfig.societyWelfareCrisisPenalty
-        } else if game.treasury < BalanceConfig.societyWelfareStrainThreshold {
-            welfare += BalanceConfig.societyWelfareStrainPenalty
+            welfare += BalanceConfig.societyWelfareArrearsCrisis
+        } else if game.treasury < BalanceConfig.societyWelfareArrearsWarningTreasury {
+            welfare += BalanceConfig.societyWelfareArrearsWarning
         }
         indices["welfare"] = clamp(welfare, 0, 100)
 
@@ -672,8 +672,8 @@ struct SocietyOpeningModel {
         guard game.activeAntiCorruptionCampaign?.isActive ?? false else { return 1 }
         let weights = BalanceConfig.societyCorruptionWeights
         let chair = NomenklaturaService.shared.holder(of: "party_control", in: game)
-        if (chair?.personalityCorrupt ?? 0) > BalanceConfig.societyCorruptControlThreshold {
-            return weights["campaignCorruptControl"] ?? 0.9
+        if (chair?.personalityCorrupt ?? 0) > BalanceConfig.societyCorruptChairThreshold {
+            return weights["campaignCorruptChair"] ?? 0.9
         }
         return weights["campaign"] ?? 0.75
     }
@@ -682,18 +682,20 @@ struct SocietyOpeningModel {
     /// holder channels grievance (−2, growth ×0.8); a corrupt one feeds it
     /// (+3, ×1.2); a vacancy (+1, ×1.1); no board, or any other holder, 0 and ×1.
     static func massOrganization(postId: String, game: Game) -> (term: Double, factor: Double) {
+        let terms = BalanceConfig.societyMassOrgTerms
+        let factors = BalanceConfig.societyMassOrgFactors
         switch MinistryEconomy.occupancy(of: postId, in: game) {
         case .noBoard:
             return (0, 1)
         case .vacant:
-            return (BalanceConfig.societyMassOrgVacantTerm, BalanceConfig.societyMassOrgVacantFactor)
+            return (terms["vacant"] ?? 1, factors["vacant"] ?? 1.1)
         case .held(let holder):
             if holder.personalityCompetent >= BalanceConfig.societyMassOrgCompetence
                 && holder.personalityCorrupt <= BalanceConfig.societyMassOrgCleanCorruption {
-                return (BalanceConfig.societyMassOrgGoodTerm, BalanceConfig.societyMassOrgGoodFactor)
+                return (terms["capable"] ?? -2, factors["capable"] ?? 0.8)
             }
             if holder.personalityCorrupt > BalanceConfig.societyMassOrgCorruptCorruption {
-                return (BalanceConfig.societyMassOrgCorruptTerm, BalanceConfig.societyMassOrgCorruptFactor)
+                return (terms["corrupt"] ?? 3, factors["corrupt"] ?? 1.2)
             }
             return (0, 1)
         }
@@ -719,14 +721,22 @@ struct SocietyOpeningModel {
     }
 
     /// The injustice memory floor: the Removal of Year 35 always, the Year-99
-    /// file while it is unreassessed.
+    /// file while it is unreassessed (the Dynamics lane's two tables: every
+    /// floor while active, the permanent ones after the reassessment).
     static func memoryFloor(_ segment: SegmentId, year99Active: Bool) -> Double {
-        let floors = BalanceConfig.societyMemoryFloors
-        var floor = floors["removal"]?[segment.rawValue] ?? 0
-        if year99Active, let year99 = floors["year99"]?[segment.rawValue] {
-            floor = max(floor, year99)
-        }
-        return floor
+        let floors = year99Active ? BalanceConfig.societyMemoryFloors : BalanceConfig.societyMemoryFloorsPermanent
+        return floors[segment.rawValue] ?? 0
+    }
+
+    /// The two society laws' grievance terms as a law id → `LawState.rawValue`
+    /// → segment table, built from the Dynamics lane's tables
+    /// (`societyAssemblyLawGrievance`, and `societyReligiousLawTerm` for the
+    /// periphery) so the opening and the per-turn step read one number.
+    static var lawGrievanceTable: [String: [String: [String: Double]]] {
+        [
+            "assembly_rights": BalanceConfig.societyAssemblyLawGrievance,
+            "religious_tolerance": BalanceConfig.societyReligiousLawTerm.mapValues { [SegmentId.periphery.rawValue: $0] },
+        ]
     }
 
     /// d[s][r] as fractions over the zones a game has: the design's

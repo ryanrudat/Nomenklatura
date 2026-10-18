@@ -279,11 +279,11 @@ extension SocietyService {
     /// already at the grievance floor, judged at signing; the IQ cost. Each
     /// per-turn flow of §2.9 becomes a level through its drift divisor.
     func benefitTerm(for segment: SegmentId, state: SocietyState, untilTurn: Int, game: Game) -> SocietyTimedTerm {
-        let grievanceDivisor = BalanceConfig.societyLeverGrievanceDriftDivisor
+        let grievanceDivisor = BalanceConfig.societyGrievanceDriftDivisor
         var segments: [String: SocietyTermDelta] = [:]
         var recipients = SocietyTermDelta()
         recipients.grievance = -BalanceConfig.societyBenefitRelief * benefitDelivery(for: segment, game: game) * grievanceDivisor
-        recipients.expressed = BalanceConfig.societyBenefitFalsification * BalanceConfig.societyLeverFalsificationDriftDivisor
+        recipients.expressed = BalanceConfig.societyBenefitFalsification * BalanceConfig.societyFalsificationDriftDivisor
         segments[segment.rawValue] = recipients
         for other in SegmentId.allCases where other != segment {
             guard state[other].grievance >= BalanceConfig.societyBenefitSeepageGrievanceFloor else { continue }

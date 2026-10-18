@@ -52,32 +52,11 @@
 
 import Foundation
 
-/// Values this lane borrows from §2.2 and §2.3's tables (the Segments and
-/// Fear groups, whose tunables the Dynamics lane owns). Private here so the
-/// two files never declare the same name; the integration pass points these
-/// at `BalanceConfig.societyThresholdBase`, `societyFearDecay`,
-/// `societyMemoryFloors`, `societyFearCoverageFloor`,
-/// `societyFearInjusticeFloor`, `societyInjusticeDecay` and
-/// `societyRegionRepressionThetaWeight` (LANE-NOTES).
+/// Ids this lane reads. The §2.2/§2.3 tunables it once mirrored here
+/// (θ₀, fear decay, the memory floors, the fear floor's coefficients,
+/// injustice decay, the region-repression θ weight) are read from their
+/// owners' BalanceConfig statics since the P1 merge.
 private enum CascadeBorrowed {
-    /// θ₀ per segment (§2.2).
-    static let thresholdBase: [SegmentId: Double] = [
-        .urbanMiddle: 27, .workers: 24, .rural: 26, .youth: 22, .entrepreneurs: 34, .retirees: 27, .periphery: 29,
-    ]
-    /// Fear decay a turn, share of the excess over the floor (§2.2).
-    static let fearDecay: [SegmentId: Double] = [
-        .urbanMiddle: 0.06, .workers: 0.06, .rural: 0.05, .youth: 0.09, .entrepreneurs: 0.06, .retirees: 0.03, .periphery: 0.04,
-    ]
-    /// The Year-99 file (lifts only if the verdict is reassessed) and the
-    /// Removal of Year 35 (§2.3).
-    static let year99MemoryFloor: [SegmentId: Double] = [.youth: 12, .urbanMiddle: 10, .workers: 8]
-    static let removalMemoryFloor: [SegmentId: Double] = [.periphery: 20]
-    static let fearCoverageFloor = 0.25
-    static let fearInjusticeFloor = 0.1
-    static let injusticeDecay = 0.015
-    /// θ[r][s] = θ_s + this × regionRepression_r (§2.3).
-    static let regionRepressionThetaWeight = 0.2
-
     /// Posts the Square reads (NomenklaturaPosts): the Director of State
     /// Protection takes the reliance (§3.5); the Commander of the Capital
     /// Military District and the Minister of Internal Affairs move the odds.
@@ -530,7 +509,7 @@ extension SocietyService {
     func segmentThreshold(_ state: SocietyState, inputs: SocietyInputs, segment: SegmentId,
                           shifts: [ThresholdShift]) -> Double {
         let fields = state[segment]
-        var theta = CascadeBorrowed.thresholdBase[segment] ?? 27
+        var theta = BalanceConfig.societyThresholdBase[segment.rawValue] ?? 27
         theta += BalanceConfig.societyThresholdFearWeight * fields.fear
         theta -= BalanceConfig.societyThresholdOrgWeight * fields.organization
         theta -= BalanceConfig.societyThresholdInjusticeWeight * fields.injustice
@@ -546,7 +525,7 @@ extension SocietyService {
                        shifts: [ThresholdShift]) -> Double {
         let base = segmentThreshold(state, inputs: inputs, segment: segment, shifts: shifts)
         let repression = state.regionRepression[regionId] ?? 0
-        return clampTheta(base + CascadeBorrowed.regionRepressionThetaWeight * repression)
+        return clampTheta(base + BalanceConfig.societyRegionRepressionThetaWeight * repression)
     }
 
     private func clampTheta(_ theta: Double) -> Double {
@@ -752,7 +731,7 @@ extension SocietyService {
         for segment in SegmentId.allCases {
             var fields = projected[segment]
             let coverage = inputs.coverage[segment] ?? fields.coverage
-            let decay = CascadeBorrowed.fearDecay[segment] ?? 0.06
+            let decay = BalanceConfig.societyFearDecay[segment.rawValue] ?? 0.06
             let floor = memoryFloor(segment, state: base)
             var timedFear = 0.0
             for source in base.timedTerms.keys.sorted() {
@@ -763,13 +742,13 @@ extension SocietyService {
             var fear = fields.fear
             var injustice = fields.injustice
             for _ in 0..<turns {
-                injustice = max(floor, injustice * (1 - CascadeBorrowed.injusticeDecay))
-                let fearFloor = CascadeBorrowed.fearCoverageFloor * coverage
-                    + CascadeBorrowed.fearInjusticeFloor * injustice + standingFear
+                injustice = max(floor, injustice * (1 - BalanceConfig.societyInjusticeDecay))
+                let fearFloor = BalanceConfig.societyFearCoverageFloor * coverage
+                    + BalanceConfig.societyFearInjusticeFloor * injustice + standingFear
                 if fear > fearFloor {
                     fear -= decay * (fear - fearFloor)
                 } else {
-                    fear += (fearFloor - fear) / 4
+                    fear += (fearFloor - fear) / max(1, BalanceConfig.societyFearRiseDivisor)
                 }
             }
             fields.fear = max(0, min(100, fear))
@@ -782,11 +761,8 @@ extension SocietyService {
     /// The injustice memory floor (§2.3): the Year-99 file while it stands,
     /// the Removal of Year 35 for the periphery always.
     private func memoryFloor(_ segment: SegmentId, state: SocietyState) -> Double {
-        var floor = CascadeBorrowed.removalMemoryFloor[segment] ?? 0
-        if state.memoryFloorActive {
-            floor = max(floor, CascadeBorrowed.year99MemoryFloor[segment] ?? 0)
-        }
-        return floor
+        let floors = state.memoryFloorActive ? BalanceConfig.societyMemoryFloors : BalanceConfig.societyMemoryFloorsPermanent
+        return floors[segment.rawValue] ?? 0
     }
 
     // MARK: - Year 99 (§2.7, ruling R7)

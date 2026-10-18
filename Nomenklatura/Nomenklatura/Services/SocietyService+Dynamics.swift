@@ -108,8 +108,11 @@ extension SocietyService {
     /// Suffix of the deviation stored beside a cell's participation.
     private static let dynamicsDeviationSuffix = ".dev"
 
-    /// §2.8's IQ range, for the one-off IQ effects landed here.
-    private static let dynamicsIQRange: ClosedRange<Double> = 5...95
+    /// §2.8's IQ range (`societyIQMin`…`societyIQMax`, the Instruments
+    /// group's), for the one-off IQ effects landed here.
+    private static var dynamicsIQRange: ClosedRange<Double> {
+        BalanceConfig.societyIQMin...max(BalanceConfig.societyIQMin, BalanceConfig.societyIQMax)
+    }
 
     // MARK: - 1. Impulses and timed terms (§2.3, §2.4)
 

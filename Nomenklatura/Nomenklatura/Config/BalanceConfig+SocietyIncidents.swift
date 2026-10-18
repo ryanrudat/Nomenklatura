@@ -7,10 +7,10 @@
 //  never edit BalanceConfig.swift at the same time. Defaults are the
 //  design's numbers; the harness owns the final values.
 //
-//  Also here, by the P1 rulings: `societyAnniversaryQuietTurns` (R7: no
-//  anniversary release, protest roll or tightening before turn 5) and
-//  `societyOnboardingIncidentCardTurns` (§2.6: no society card in turns
-//  1–4). If another lane's tunables file carries a copy of either, keep one.
+//  Also here, by the P1 rulings: `societyOnboardingIncidentCardTurns` (§2.6:
+//  no society card in turns 1–4). R7's `societyAnniversaryQuietTurns` (no
+//  anniversary release, protest roll or tightening before turn 5) is the
+//  Year 99 group's, in BalanceConfig+SocietyCascade.swift.
 //
 
 import Foundation
@@ -135,9 +135,8 @@ extension BalanceConfig {
     /// No society card is raised in turns 1…this (§7.5's scripted opening
     /// incident is §7's).
     static var societyOnboardingIncidentCardTurns: Int = 4
-    /// No anniversary release, protest roll, threshold shift or tightening in
-    /// turns 1…this (ruling R7), so the first anniversary that acts is turn 6.
-    static var societyAnniversaryQuietTurns: Int = 4
+    // No anniversary release, protest roll, threshold shift or tightening in
+    // turns 1…`societyAnniversaryQuietTurns` (ruling R7; Cascade's file).
 
     /// How many turns of capital-flight lines are kept under
     /// `game.variables["society_capital_flight"]`.

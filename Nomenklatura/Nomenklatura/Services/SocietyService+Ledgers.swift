@@ -27,15 +27,15 @@ import Foundation
 
 // MARK: - Figures owned by other lanes' tunables
 
-/// Figures the ledgers read whose tunables belong to other §2.10 groups: the
-/// stability formula's constants are the "Incidents" group's
-/// (`societyRoutineUnrest`, `societyQuietRecoveryMax`,
-/// `societyIncidentStabilityCap`, `societySuppressedStabilityWeight` and the
-/// `stabilityImpact` column of `societyIncidentTypes`), the stage drains the
-/// "Cascade" group's (`societyStageDrains`). They are private here so this
-/// lane never declares a name another lane's tunables file declares; the
-/// values are the design's. MERGE: point each at its owner's BalanceConfig
-/// static and delete this enum (LANE-NOTES.md).
+/// Figures the ledgers read whose tunables belong to other §2.10 groups.
+/// The visible-incident impacts are the `stabilityImpact` column of the
+/// Incidents lane's `societyIncidentTypes` and the stage drains the Cascade
+/// lane's `stageDrain(_:)` (`societyStageDrains`); both are read from there
+/// since the P1 merge. The stability formula's four constants below are
+/// §2.10's "Incidents" group names (`societyRoutineUnrest`,
+/// `societyQuietRecoveryMax`, `societyIncidentStabilityCap`,
+/// `societySuppressedStabilityWeight`), which no lane declares as a
+/// BalanceConfig static yet; the values are the design's.
 private enum LedgerBorrowed {
     /// §2.6: the opening's routine unrest the turn's incidents are measured against.
     static let routineUnrest = 1.0
@@ -45,26 +45,6 @@ private enum LedgerBorrowed {
     static let incidentStabilityCap = 4.0
     /// Stability lost per m/5 of a suppressed incident.
     static let suppressedStabilityWeight = 0.1
-    /// Stability lost per m/5 of a visible incident (§2.6's table).
-    static let incidentImpact: [IncidentType: Double] = [
-        .petitionWave: 0.2,
-        .strike: 1.0,
-        .protest: 1.0,
-        .riot: 2.0,
-        .onlineStorm: 0.5,
-        .withdrawal: 0,
-        .capitalFlight: 0.3,
-        .emigration: 0.2,
-        .minorityUnrest: 1.5,
-    ]
-    /// Stability drained a turn at each stage (§2.7).
-    static let stageDrain: [CascadeStage: Double] = [
-        .quiet: 0,
-        .stirring: 0,
-        .spreading: 1,
-        .mass: 2,
-        .uprising: 4,
-    ]
 }
 
 /// One region's mix-weighted society aggregates (§2.3's last paragraph).
@@ -99,7 +79,7 @@ extension SocietyService {
             let perFive = Double(incident.magnitude) / 5
             switch incident.outcome {
             case .visible:
-                visibleImpact += (LedgerBorrowed.incidentImpact[incident.type] ?? 0) * perFive
+                visibleImpact += (BalanceConfig.societyIncidentTypes[incident.type.rawValue]?.stabilityImpact ?? 0) * perFive
             case .suppressed:
                 suppressedSize += perFive
             case .preempted:
@@ -112,7 +92,7 @@ extension SocietyService {
             - LedgerBorrowed.suppressedStabilityWeight * suppressedSize
         let incidentChange = min(LedgerBorrowed.quietRecoveryMax,
                                  max(-LedgerBorrowed.incidentStabilityCap, unrest))
-        let drain = LedgerBorrowed.stageDrain[state.stage] ?? 0
+        let drain = stageDrain(state.stage)
 
         let change = incidentChange - drain
         guard change != 0 else { return }

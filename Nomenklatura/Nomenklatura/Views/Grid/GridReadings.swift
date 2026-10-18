@@ -381,7 +381,7 @@ struct GridReadings {
             return estimate.value
         }
         guard let risk = riskEstimate else { return nil }
-        return max(0, BalanceConfig.gridTippingReference * (1 - risk.value / 100))
+        return max(0, BalanceConfig.societyTippingReference * (1 - risk.value / 100))
     }
 
     /// The word from the risk estimate's midpoint; nil with no estimate.
