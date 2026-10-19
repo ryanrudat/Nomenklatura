@@ -88,6 +88,10 @@ extension BalanceConfig {
         // I `societyMartyrNewsIntensity` (4) on both, since no impulse kind
         // carries injustice alone; this row keeps only the injustice.
         "show_trial_martyr": ["effects": 0, "injusticePerI": 1.0],
+        // Ruling R22: the Square's concession teaches its winners an
+        // anniversary's worth (θ −3), not −0.5·15: the crowd that won is the
+        // one that goes home, and the lesson's year always holds a Red Pass date.
+        "square_concede": ["thresholdCap": 3],
     ]
 
     // MARK: - Society: stress indices (§2.3)
@@ -360,8 +364,9 @@ extension BalanceConfig {
     /// elasticities. Bystanders: `bystanderFear`, `bystanderInjustice`,
     /// `bystanderFalsification` (× the act's headline I_s). National terms:
     /// `iq` (a one-off on the IQ stock, × I_loc for informationShock, × the
-    /// headline I_s otherwise), `thresholdShift` (× the headline I_s on every
-    /// segment for `thresholdTurns`), `eliteLoyalty` (× the headline I_s,
+    /// headline I_s otherwise), `thresholdShift` (× each target's I_s on that
+    /// segment for `thresholdTurns`, from `thresholdDelay` turns after the act
+    /// lands; ruling R22), `eliteLoyalty` (× the headline I_s,
     /// through the carry). Local terms: `regionRepression` and `pent`
     /// (× I_loc; this row is the only writer of a preemption's pent).
     static var societyImpulseEffects: [String: [String: Double]] = [
@@ -376,7 +381,8 @@ extension BalanceConfig {
         "restriction": ["injustice": 0.2, "org": -0.3, "list": 1.0],
         "release": ["injustice": -0.1, "list": -1.0],
         "concession": ["grievance": -0.6, "injustice": -0.1, "org": 0.15,
-                       "thresholdShift": -0.5, "thresholdTurns": 4, "eliteLoyalty": -1.0 / 6.0],
+                       "thresholdShift": -0.5, "thresholdTurns": 4, "thresholdDelay": 2,
+                       "eliteLoyalty": -1.0 / 6.0],
         "consultation": ["grievance": -0.3, "org": 0.05, "iq": 0.1],
         "grievanceShock": ["grievance": 1.0],
         "fearShock": ["fear": 1.0],

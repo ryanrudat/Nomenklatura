@@ -131,6 +131,11 @@ extension BalanceConfig {
     // Concede
     static var societySquareConcedeIntensity: Double = 15
     static var societySquareConcedeParticipation: Double = 0.5
+    /// Ruling R22: the two segments the regime conceded to won their
+    /// demands and go home: their participation falls to this share
+    /// everywhere (every other cell to `societySquareConcedeParticipation`),
+    /// and the uprising clock starts again.
+    static var societySquareConcedeWinnersParticipation: Double = 0.2
     /// The answer's whole eliteLoyalty cost (§2.7's four costs: −8). The
     /// concession impulse's own −I/6 (§2.4) is part of it: the answer applies
     /// 8 − 15/6 = 5.5 at once through the carry and the impulse the rest.
@@ -150,4 +155,11 @@ extension BalanceConfig {
     static var societySquareHoldGarrisonDisposition: Int = 5
     /// The curfew's spreadCut for the next round, which also has no new sparks.
     static var societySquareHoldSpreadCut: Double = 0.7
+    /// Ruling R22: the share of the capital's own crowd the curfew keeps at
+    /// home that night. The capital's cells take this off their local term
+    /// and off the persistence floor in the held round. Fitted at the
+    /// opening: one night breaks a crowd at 17–19% of the capital, two
+    /// nights one at 28–39%, and two nights leave a city at 54–59% in the
+    /// streets (0.6 failed the second mark, 0.7 the third).
+    static var societySquareHoldCurfew: Double = 0.65
 }

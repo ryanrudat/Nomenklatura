@@ -276,9 +276,14 @@ extension SocietyService {
         let remote = remoteBase * c
         let capitalFactor = BalanceConfig.societyCascadeCapitalSparkFactor
         let suppressedFactor = BalanceConfig.societyCascadeSuppressedSpark
+        // Ruling R22: the curfew keeps part of the capital's own crowd at home,
+        // off its local term and off the persistence floor.
+        let curfewZone = holdActive ? geo.capitalZone : nil
+        let curfewKeep = 1 - min(1, max(0, BalanceConfig.societySquareHoldCurfew))
 
         for zone in geo.zones {
             let spillR = spill(excluding: zone)
+            let keep = zone == curfewZone ? curfewKeep : 1
             var cells = state.cells[zone] ?? [:]
             for segment in SegmentId.allCases {
                 cells.removeValue(forKey: segment.rawValue + Self.retiredCellDissentSuffix)
@@ -292,7 +297,7 @@ extension SocietyService {
                     numerator += weight * (oldP[zone]?[other] ?? 0)
                     denominator += weight
                 }
-                let local = denominator > 0 ? numerator / denominator : 0
+                let local = keep * (denominator > 0 ? numerator / denominator : 0)
 
                 var x = sigma * (local + spillWeight * c * spillR)
                 for spark in sparks {
@@ -316,7 +321,7 @@ extension SocietyService {
 
                 let gain = max(0, logistic(x, theta: theta, kappa: kappa) - logistic(0, theta: theta, kappa: kappa))
                 let previous = oldP[zone]?[segment] ?? 0
-                let p = min(pool, max(pool * gain, persistence * previous))
+                let p = min(pool, max(pool * gain, keep * persistence * previous))
                 cells[segment.rawValue] = p
             }
             state.cells[zone] = cells
@@ -345,7 +350,8 @@ extension SocietyService {
         let previous = state.stage
         state.stage = stage
 
-        // The clock counts consecutive uprising steps. Holds count consecutive
+        // The clock counts consecutive uprising steps (a Concede the Committee
+        // backs starts it again, ruling R22). Holds count consecutive
         // Hold answers: Force or Concede ends the run, and so does a street
         // that has gone home altogether (quiet); a dip to mass and back is the
         // same crisis, so the next card's default is Concede (§7.4.4).
@@ -400,7 +406,8 @@ extension SocietyService {
     }
 
     /// Whether this turn's round runs under a Hold's curfew and blackout (a
-    /// Hold answered this turn): spreadCut 0.7 and no new sparks anywhere.
+    /// Hold answered this turn): spreadCut 0.7 and no new sparks anywhere,
+    /// and half of the capital's own crowd kept at home (ruling R22).
     /// Other lanes that treat the night as a blackout (the pent release)
     /// should read this rather than the key.
     func isSquareHoldActive(game: Game) -> Bool {
@@ -593,7 +600,7 @@ extension SocietyService {
     /// never does). Read by the round, the tipping point and the estimate.
     func liveThresholdShifts(_ state: SocietyState, game: Game) -> [ThresholdShift] {
         let turn = game.turnNumber
-        var shifts = state.thresholdShifts.filter { $0.untilTurn >= turn }
+        var shifts = state.thresholdShifts.filter { $0.isLive(on: turn) }
         // §2.9's assembly law moves every threshold while it stands
         // (strengthened +4, modifiedWeak −3, modifiedStrong or abolished −8;
         // 0 at the default), read through the Levers lane's resolver.
@@ -700,13 +707,16 @@ extension SocietyService {
         return total
     }
 
-    /// Multiply every cell's participation (Force ×0.1, Concede ×0.5); the
-    /// Dynamics lane's ".dev" keys are left alone.
-    private func scaleParticipation(_ state: inout SocietyState, by factor: Double) {
+    /// Multiply every cell's participation (Force ×0.1, Concede ×0.5), the
+    /// `except` segments' by `winners` instead (Concede's ×0.2 for the two it
+    /// conceded to, ruling R22); the Dynamics lane's ".dev" keys are left alone.
+    private func scaleParticipation(_ state: inout SocietyState, by factor: Double,
+                                    except: Set<SegmentId> = [], winners: Double = 0) {
         for zone in state.cells.keys.sorted() {
             for segment in SegmentId.allCases {
                 if let p = state.cells[zone]?[segment.rawValue] {
-                    state.cells[zone]?[segment.rawValue] = max(0, p * factor)
+                    let f = except.contains(segment) ? winners : factor
+                    state.cells[zone]?[segment.rawValue] = max(0, p * f)
                 }
             }
         }
@@ -1083,21 +1093,21 @@ extension SocietyService {
             ),
             EventResponse(
                 id: squareResponseId(.concede),
-                text: "Pay the arrears, compensate the injured and hear the crowd's demands. Treasury −\(BalanceConfig.societySquareConcedeTreasury). The Standing Committee must back it; if it will not, \(holdAllowed ? "the night is held instead" : "the garrison is ordered in instead").",
+                text: "Pay the arrears, compensate the injured and hear the crowd's demands. Treasury −\(BalanceConfig.societySquareConcedeTreasury). The Standing Committee sits tonight; if more of it is against you than with you, \(holdAllowed ? "the night is held instead" : "the garrison is ordered in instead").",
                 shortText: "Concede",
                 effects: [:],
                 riskLevel: .medium,
-                followUpHint: "The elite resents weakness, the rival gains, and every threshold falls for a year: the street learns that pressure works."
+                followUpHint: "The two groups with the most people out go home and the uprising clock starts again. The elite resents weakness, the rival gains, and two turns later the groups that won learn that pressure works: their thresholds fall for a year."
             ),
         ]
         if holdAllowed {
             options.append(EventResponse(
                 id: squareResponseId(.hold),
-                text: "Curfew and a connectivity blackout for one night. Treasury −\(BalanceConfig.societySquareHoldTreasury); the regime goes blind for a turn, standing abroad suffers, and those cut off from work resent it. At most \(holdMax) nights in a row.",
+                text: "Curfew in \(capitalName) and a connectivity blackout for one night. Treasury −\(BalanceConfig.societySquareHoldTreasury); the regime goes blind for a turn, standing abroad suffers, and those cut off from work resent it. At most \(holdMax) nights in a row.",
                 shortText: "Hold the Night",
                 effects: [:],
                 riskLevel: .medium,
-                followUpHint: "Buys one round with no new sparks; the garrison resents policing curfews."
+                followUpHint: "For one night half of \(capitalName)'s crowd is kept at home and no new sparks land. A crowd just over the edge can break; a city that has come out will not. Held nights count toward the clock, and the garrison resents policing curfews."
             ))
         }
 
@@ -1237,11 +1247,16 @@ extension SocietyService {
             impulses.append(SocietyImpulse(
                 kind: .concession, segmentWeights: weights, regionId: nil,
                 intensity: intensity, visible: true, source: "square_concede"))
-            scaleParticipation(&state, by: BalanceConfig.societySquareConcedeParticipation)
+            // Ruling R22: those who won go home, the rest of the crowd halves,
+            // and the clock starts again: a crowd that returns is a new crisis.
+            // Their lesson (the impulse's θ shift) waits two turns.
+            scaleParticipation(&state, by: BalanceConfig.societySquareConcedeParticipation,
+                               except: Set(recipients), winners: BalanceConfig.societySquareConcedeWinnersParticipation)
+            state.uprisingTurns = 0
             game.setIntVariable(Self.assessmentOrgBandUntilKey, turn + BalanceConfig.societySquareConcedeOrgBandTurns)
             let names = recipients.map(\.displayName).joined(separator: " and ")
             recordDriver(&state, field: .cascadeRisk, segment: nil,
-                         text: "Concessions at Founders' Square to \(names); half the crowd goes home.", game: game)
+                         text: "Concessions at Founders' Square to \(names); they go home, and half the rest of the crowd with them.", game: game)
             logSquare(game, importance: 9, "Founders' Square: the regime concedes to \(names). The elite resents it; the street has learned.")
 
         case .force:
@@ -1368,12 +1383,12 @@ extension SocietyService {
 
     /// Whether the Standing Committee backs concessions, from
     /// `StandingCommitteeMeetingService.projectVote` (no game.rng), the
-    /// Chairman sponsoring and voting for. "If the projection has no
-    /// majority" (§2.7) is read as the projection itself: it backs the
-    /// concession only when `projectedPassed` is true, i.e. the likely votes
-    /// for outnumber the likely votes against plus every uncertain member;
-    /// a vote the uncertain members could still swing is no majority. With
-    /// no committee seated there is nobody to refuse.
+    /// Chairman sponsoring and voting for. Ruling R22: the night meeting
+    /// refuses only when its likely votes against are at least its likely
+    /// votes for; members still uncertain defer to the Chairman before
+    /// morning. (Read as "only a sure majority backs it", no opening
+    /// Committee ever did: two for, none against, five uncertain.) With no
+    /// committee seated there is nobody to refuse.
     private func committeeBacksConcession(game: Game) -> Bool {
         guard game.standingCommittee != nil else { return true }
         let item = CommitteeAgendaItem(
@@ -1386,7 +1401,7 @@ extension SocietyService {
             turnSubmitted: game.turnNumber
         )
         let projection = StandingCommitteeMeetingService.shared.projectVote(item: item, playerVote: .for, game: game)
-        return projection.projectedPassed == true
+        return projection.likelyFor > projection.likelyAgainst
     }
 
     private func adjustDisposition(ofHolder postId: String, by delta: Int, game: Game) {

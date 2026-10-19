@@ -726,6 +726,155 @@ final class SocietyServiceTests: XCTestCase {
                        "§2.7: answering with Concede ends the run of holds (holdsInRow \(truth(game).holdsInRow))")
     }
 
+    // MARK: - Ruling R22: Concede and Hold can end an uprising
+
+    /// A youth-led crowd in the capital: `level` % of Kestrane's youth out,
+    /// the rest of the capital in proportion (urbanMiddle 0.7, workers 0.35,
+    /// entrepreneurs 0.3, periphery 0.15, retirees and rural 0.1), half a
+    /// percent of every other cell. At the opening a level of 12 starts the
+    /// first step at about 18% of the capital, 16 at about 28%, 55 at about 59%.
+    private func setCapitalCrowd(_ game: Game, level: Double) {
+        let shape: [SegmentId: Double] = [.youth: 1, .urbanMiddle: 0.7, .workers: 0.35, .entrepreneurs: 0.3,
+                                          .retirees: 0.1, .rural: 0.1, .periphery: 0.15]
+        var state = truth(game)
+        for regionId in state.cells.keys.sorted() {
+            for segment in SegmentId.allCases {
+                state.cells[regionId]?[segment.rawValue] = regionId == capitalZone ? level * (shape[segment] ?? 0) : 0.5
+            }
+        }
+        society.save(state, in: game)
+    }
+
+    private let capitalZone = "zone_1"
+
+    private func capitalMobilization(_ game: Game) -> Double {
+        SocietyTruth.mobilization(truth(game), regionId: capitalZone, game: game)
+    }
+
+    /// Answer the waiting Square card as a player would: its own response
+    /// for `action`, through the event route.
+    private func answerSquare(_ card: DynamicEvent, _ action: String, game: Game) throws {
+        let response = try XCTUnwrap(card.responseOptions?.first { squareAction(of: $0) == action },
+                                     "the Square card must offer \(action)")
+        DynamicEventResponseService.shared.apply(response, game: game)
+    }
+
+    /// R22: a concession the Standing Committee backs ends the uprising. The
+    /// two segments with the most people out go home (their cells ×0.2,
+    /// every other cell ×0.5), the clock starts again, and the street is
+    /// below the uprising stage at the next step. Their lesson is theirs
+    /// alone (no shift on any other segment) and waits two turns: θ −3, an
+    /// anniversary's worth, from the turn after next, for four turns.
+    func testABackedConcessionSendsTheWinnersHomeAndStartsTheClockAgain() throws {
+        let game = try freshGame(tag: "r22_concede")
+        game.turnNumber = 11   // the answer lands on turn 12; its lesson runs 14–17
+        setCapitalCrowd(game, level: 16)
+        step(game)
+        XCTAssertEqual(truth(game).stage, .uprising, "R22: a 16-level capital crowd is an uprising after one step (capital \(capitalMobilization(game))%)")
+        let card = try XCTUnwrap(popSquareEvent(from: game), "R22: the uprising step queues the Square card")
+        let before = truth(game)
+        let answerTurn = game.turnNumber
+
+        try answerSquare(card, "square_concede", game: game)
+        let after = truth(game)
+        XCTAssertEqual(after.holdsInRow, 0,
+                       "R22: at the opening the Committee is two for, none against, so the concession is backed and not turned into a Hold (holdsInRow \(after.holdsInRow))")
+        XCTAssertEqual(after.uprisingTurns, 0, "R22: a backed concession starts the uprising clock again (uprisingTurns \(after.uprisingTurns))")
+
+        // Who went home: the ratio of each capital cell before and after.
+        var winners: Set<String> = []
+        for segment in SegmentId.allCases {
+            let was = before.cells[capitalZone]?[segment.rawValue] ?? 0
+            let now = after.cells[capitalZone]?[segment.rawValue] ?? 0
+            guard was > 0.01 else { continue }
+            let ratio = now / was
+            if abs(ratio - BalanceConfig.societySquareConcedeWinnersParticipation) < 1e-6 {
+                winners.insert(segment.rawValue)
+            } else {
+                XCTAssertEqual(ratio, BalanceConfig.societySquareConcedeParticipation, accuracy: 1e-6,
+                               "R22: every cell but the winners' halves (\(segment.rawValue): ×\(ratio))")
+            }
+        }
+        XCTAssertEqual(winners.count, 2, "R22: the two segments with the most people out go home, to a fifth (winners \(winners.sorted()))")
+
+        step(game)
+        let next = truth(game)
+        XCTAssertNotEqual(next.stage, .uprising,
+                          "R22: after a backed concession the street is below the uprising stage at the next step (capital \(capitalMobilization(game))%, stage \(next.stage.rawValue))")
+        XCTAssertLessThan(capitalMobilization(game), BalanceConfig.societyUprisingCapitalPct,
+                          "R22: the capital falls below its 15% route after the concession")
+        XCTAssertNil(game.variables["end_kind"], "R22: a concession is not a Square ending")
+
+        // The lesson: only the winners', capped at 3, from two turns after it landed.
+        let lessons = next.thresholdShifts.filter { $0.fromTurn != nil }
+        XCTAssertEqual(Set(lessons.compactMap(\.segment)), winners,
+                       "R22: the concession's lesson goes to the conceded segments only (lessons on \(lessons.compactMap(\.segment).sorted()), winners \(winners.sorted()))")
+        XCTAssertFalse(next.thresholdShifts.contains { $0.segment == nil && $0.amount < 0 },
+                       "R22: no concession lowers every segment's threshold any more")
+        for lesson in lessons {
+            XCTAssertEqual(lesson.amount, -3, accuracy: 1e-9, "R22: the Square's lesson is capped at an anniversary's worth, θ −3 (got \(lesson.amount))")
+            XCTAssertEqual(lesson.fromTurn, answerTurn + 2, "R22: the lesson waits two turns after the concession lands")
+            XCTAssertEqual(lesson.untilTurn, answerTurn + 5, "R22: the lesson then lasts four turns")
+            XCTAssertFalse(lesson.isLive(on: answerTurn + 1), "R22: the lesson is not in force while the crowd goes home")
+            XCTAssertTrue(lesson.isLive(on: answerTurn + 2), "R22: the lesson is in force from the turn after next")
+        }
+    }
+
+    /// R22: the curfew keeps part of the capital's own crowd at home. One
+    /// night breaks a crowd just over the capital's 15% route, which without
+    /// it grows on its own.
+    func testOneCurfewBreaksACrowdJustOverTheEdge() throws {
+        // The control: nobody answers, and the crowd grows.
+        let control = try freshGame(tag: "r22_hold_control")
+        control.turnNumber = 11
+        setCapitalCrowd(control, level: 12)
+        step(control)
+        XCTAssertEqual(truth(control).stage, .uprising, "R22: a 12-level capital crowd is an uprising after one step (capital \(capitalMobilization(control))%)")
+        let opening = capitalMobilization(control)
+        XCTAssertLessThan(opening, 25, "R22: the case is a crowd just over the edge (capital \(opening)%)")
+        _ = popSquareEvent(from: control)
+        step(control)
+        XCTAssertEqual(truth(control).stage, .uprising, "R22: unanswered, a crowd just over the edge stays out (capital \(capitalMobilization(control))%)")
+        XCTAssertGreaterThan(capitalMobilization(control), opening, "R22: unanswered, it grows")
+
+        // The same crowd, held for one night.
+        let game = try freshGame(tag: "r22_hold_one")
+        game.turnNumber = 11
+        setCapitalCrowd(game, level: 12)
+        step(game)
+        let card = try XCTUnwrap(popSquareEvent(from: game), "R22: the uprising step queues the Square card")
+        try answerSquare(card, "square_hold", game: game)
+        XCTAssertEqual(truth(game).holdsInRow, 1, "R22: the night is held")
+        for night in 1...2 {
+            step(game)
+            XCTAssertNotEqual(truth(game).stage, .uprising,
+                              "R22: one night of curfew breaks a crowd just over the edge (step \(night) after the hold: capital \(capitalMobilization(game))%, stage \(truth(game).stage.rawValue))")
+        }
+        XCTAssertEqual(truth(game).uprisingTurns, 0, "R22: a broken crowd stops the clock")
+        XCTAssertNil(game.variables["end_kind"])
+    }
+
+    /// R22: two nights of curfew thin a city that has come out, but do not
+    /// send it home: the third uprising step ends the regime in the streets.
+    func testTwoCurfewsDoNotBreakACityThatHasComeOut() throws {
+        let game = try freshGame(tag: "r22_hold_city")
+        game.turnNumber = 11
+        setCapitalCrowd(game, level: 55)
+        var mobilization: [Double] = []
+        for night in 1...2 {
+            step(game)
+            XCTAssertEqual(truth(game).stage, .uprising, "R22: the city is still out (step \(night): capital \(capitalMobilization(game))%)")
+            mobilization.append(capitalMobilization(game))
+            let card = try XCTUnwrap(popSquareEvent(from: game), "R22: an uprising step queues the Square card (step \(night))")
+            try answerSquare(card, "square_hold", game: game)
+        }
+        XCTAssertGreaterThan(mobilization[0], 45, "R22: the case is a city that has come out (capital \(mobilization[0])%)")
+        XCTAssertLessThan(mobilization[1], mobilization[0], "R22: the first night's curfew thins the crowd (\(mobilization))")
+        step(game)
+        XCTAssertEqual(game.variables["end_kind"], "square_streets",
+                       "R22: two nights do not send a city home; the third uprising step ends the regime in the streets (capital \(capitalMobilization(game))%, end_kind \(game.variables["end_kind"] ?? "nil"))")
+    }
+
     // MARK: - 11. The periphery (§2.10 case 11)
 
     /// The periphery's file meter fires and resets at cumulative intensity 5;

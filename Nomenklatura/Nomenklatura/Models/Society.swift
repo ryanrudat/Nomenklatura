@@ -234,12 +234,21 @@ struct SocietyBenefit: Codable, Equatable {
 }
 
 /// A threshold shift with an end date (§2.4's concessions, §2.7's
-/// anniversary, §2.9's reassessment).
+/// anniversary, §2.9's reassessment), and for a concession a start date:
+/// the lesson that pressure works takes hold once the crowd has gone home
+/// (ruling R22).
 struct ThresholdShift: Codable, Equatable {
     /// `SegmentId` raw value; nil shifts every segment.
     var segment: String?
     var amount: Double
     var untilTurn: Int
+    /// The first turn the shift is in force; nil from the turn it was written.
+    var fromTurn: Int? = nil
+
+    /// Whether the shift moves θ on `turn`.
+    func isLive(on turn: Int) -> Bool {
+        untilTurn >= turn && (fromTurn ?? turn) <= turn
+    }
 }
 
 // MARK: - The state (§8.1.1)

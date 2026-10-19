@@ -1371,7 +1371,9 @@ rule 1 covers both), 2, 4; Cascade 2b, 5's odds helper; Removals 2
   table; Ledgers 7, Removals 4); the public ledger folds and fades them.
 - Cascade 8's four rulings (Concede elite −8 in total, majority =
   `projectedPassed == true`, the clock-out step queues the card and writes
-  `end_kind`, the estimate's truth fallbacks) and Levers 13's three.
+  `end_kind`, the estimate's truth fallbacks) and Levers 13's three. The
+  majority reading is superseded by design ruling R22 (2026-10-19): the
+  night meeting refuses only when likely votes against ≥ likely votes for.
 - Open for the economy owner: the growth index has no equilibrium (the
   seeded gdpHistory ramp ages out within two turns, and the history gets two
   entries a turn: `processEconomy` and `recordAllStatHistory` both call
@@ -1517,4 +1519,4 @@ owner, with the growth-index item above.
 
 ## Post-merge balance (2026-10-18)
 
-Batch 1 of the post-merge balance plan: fear is renewed each turn by a frozen `SocietyInputs.fearRenewal` (§2.1's fearImpulse_s, derived from the new `societyFearEquilibrium` so §2.3's 32/29/28/28/29/36/37 hold at the opening floor (to within 0.3; the periphery settles lower, about 34.7, once its injustice reaches its memory floor), the outlook still unrenewed, and the target-4 fear-debt pin switched on) (fix 1); exits the censor cannot reach (withdrawal, capital flight, emigration) are never treated as censored, and withdrawal is never visible nor known to the regime, which settles the exit ruling left open above (Incidents 5a, Ledgers 6) (fix 2); the anniversary protest takes §2.6's preemption and visibility rolls (fix 3); seceded regions no longer count as in crisis or rebelling (fix 5); Greedy and Patronage answer the Square with an explicit Force while the runner logs the shown odds (fix 8); and `checkAllianceFormation` builds its rival sets once instead of per pair (fix D) — while fixes 4, 6 and 7 and the Concede/Hold ruling (plan C1) are deferred.
+Batch 1 of the post-merge balance plan: fear is renewed each turn by a frozen `SocietyInputs.fearRenewal` (§2.1's fearImpulse_s, derived from the new `societyFearEquilibrium` so §2.3's 32/29/28/28/29/36/37 hold at the opening floor (to within 0.3; the periphery settles lower, about 34.7, once its injustice reaches its memory floor), the outlook still unrenewed, and the target-4 fear-debt pin switched on) (fix 1); exits the censor cannot reach (withdrawal, capital flight, emigration) are never treated as censored, and withdrawal is never visible nor known to the regime, which settles the exit ruling left open above (Incidents 5a, Ledgers 6) (fix 2); the anniversary protest takes §2.6's preemption and visibility rolls (fix 3); seceded regions no longer count as in crisis or rebelling (fix 5); Greedy and Patronage answer the Square with an explicit Force while the runner logs the shown odds (fix 8); and `checkAllianceFormation` builds its rival sets once instead of per pair (fix D) — while fixes 4, 6 and 7 and the Concede/Hold ruling (plan C1) are deferred. Plan C1 is resolved by design ruling R22 (2026-10-19; §8.0's table): a backed Concede sends its two winners home and restarts the clock, every concession's lesson goes to the conceded segments only and starts two turns later (the Square's capped at θ −3), and Hold's curfew keeps 65% of the capital's crowd at home for the night.

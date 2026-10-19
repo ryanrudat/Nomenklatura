@@ -354,10 +354,23 @@ extension SocietyService {
         }
 
         // National terms.
-        if let c = effects["thresholdShift"], headline != 0 {
-            // Concessions teach that protest works: every threshold falls for 4 turns.
+        if let c = effects["thresholdShift"] {
+            // Concessions teach that protest works (ruling R22): each conceded
+            // segment's threshold falls by c·I_s for `thresholdTurns`, from
+            // `thresholdDelay` turns after the act lands, once the crowd it
+            // answered has gone home. The segments that won nothing learn nothing.
+            // A source's reaction row can cap the lesson (`thresholdCap`, in θ points).
             let turns = max(1, Int(effects["thresholdTurns"] ?? 4))
-            state.thresholdShifts.append(ThresholdShift(segment: nil, amount: c * headline, untilTurn: turn + turns - 1))
+            let from = turn + max(0, Int(effects["thresholdDelay"] ?? 0))
+            let cap = reaction["thresholdCap"].map(abs)
+            for segment in SegmentId.allCases {
+                guard let intensity = intensities[segment], intensity != 0 else { continue }
+                var amount = c * intensity
+                if let cap { amount = max(-cap, min(cap, amount)) }
+                state.thresholdShifts.append(ThresholdShift(segment: segment.rawValue, amount: amount,
+                                                            untilTurn: from + turns - 1,
+                                                            fromTurn: from > turn ? from : nil))
+            }
         }
         if let c = effects["eliteLoyalty"], headline != 0 {
             game.applyCarried(c * headline, to: "eliteLoyalty", carry: &state.statCarry)
