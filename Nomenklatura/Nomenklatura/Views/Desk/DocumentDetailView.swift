@@ -64,12 +64,12 @@ struct DocumentDetailView: View {
                     .padding(15)
                 }
                 .safeAreaInset(edge: .bottom) {
-                    Color.clear.frame(height: 120) // Space for tab bar
+                    Color.clear.frame(height: 16) // the tab bar hides while this is up (HidesBottomNavKey)
                 }
                 .background(theme.parchment)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .padding(.horizontal, 8)
-                .padding(.bottom, 80)
+                .padding(.bottom, 8)
             }
             .offset(y: dragOffset)
             .gesture(

@@ -267,6 +267,8 @@ struct DeskView: View {
                 )
             }
         }
+        .preference(key: HidesBottomNavKey.self,
+                    value: showFullNewspaper || showFullScenario || showDynamicEvent || showDocumentDetail)
         .task {
             if game.turnNumber > 1 && currentScenario == nil && currentNewspaper == nil {
                 isTransitioning = true

@@ -412,37 +412,37 @@ class ScenarioManager {
         switch game.playerFactionId {
         case "youth_league":
             factionContext = """
-            Your power base is the Youth League — you organized harvest campaigns, built networks in drafty provincial halls, and proved yourself through results, not connections. The Standing Committee chose you because you owe nothing to the old factions.
+            Your power base is the Youth League — you rose through it and the elite universities into the cadres who run the dashboards, and you proved yourself on the numbers, not on connections. The plenum chose you because you owe nothing to the old factions.
 
             "The Youth League cadres celebrate your election," Sasha notes. "The inner circles are less certain. They see an outsider in the General Secretary's chair."
             """
         case "princelings":
             factionContext = """
-            Your father fought alongside the revolution's founders. That name — your name — carried you through every committee and every vote. The Standing Committee chose you because your bloodline reassures the old guard.
+            Your grandfather commanded a division in the Frontier War, and your family sits on the boards of the state firms and the integrators. That name — your name — carried you through every committee and every vote. The plenum chose you because your bloodline reassures the old guard.
 
             "Your family's legacy won you this office," Sasha says carefully. "But some on the Committee resent a leader who inherited what others spent decades earning."
             """
         case "reformists":
             factionContext = """
-            You believe in progress — careful, measured change. The old ways built this state, but the world moves on. The Standing Committee chose you as a signal that reform is possible without chaos.
+            You made your name in Selveth, where the finance ministry and the platform founders meet. You believe in careful, measured change: the old ways built this state, but the world moves on. The plenum chose you as a signal that reform is possible without chaos.
 
             "The reformist faction believes their moment has come," Sasha observes. "The old guard voted for you because they think you can be controlled. Prove them wrong — or right."
             """
         case "old_guard":
             factionContext = """
-            You remember why the revolution was fought. While others chase economic miracles and foreign investment, you hold fast to the principles that built this state. The Standing Committee chose you to steady the ship.
+            You came up through the organs and the propaganda departments, and you remember why the revolution was fought. While others chase growth figures and foreign platforms, you hold fast to the principles that built this state. The plenum chose you to steady the ship.
 
             "The Party apparatus trusts you," Sasha notes. "But the younger members whisper that the old ways are a dead end. They will test your resolve."
             """
         case "regional":
             factionContext = """
-            You built your power base far from these marble halls — in provincial capitals where loyalty is simpler and networks run deeper. The Standing Committee chose you because the regions demanded representation at the top.
+            You built your power base far from these marble halls — in provincial committees where the local data bosses answer to you and loyalty is simpler. The plenum chose you because the regions demanded representation at the top.
 
             "Your regional allies secured the votes," Sasha advises. "But the capital factions view you as a temporary arrangement. They are already planning your succession."
             """
         default:
             factionContext = """
-            Your path here wound through every level of the Party — committees, departments, ministries. You survived purges that claimed better people. The Standing Committee chose you because you were the only candidate no faction could veto.
+            Your path here wound through every level of the Party — committees, departments, ministries. You survived purges that claimed better people. The plenum chose you because you were the only candidate no faction could veto.
 
             "A compromise candidate," Sasha observes quietly. "But every General Secretary in history was a compromise — until they weren't."
             """
@@ -466,10 +466,15 @@ class ScenarioManager {
             rivalLine = "Someone on the Committee believes the chair you now occupy was stolen — and is already counting allies."
         }
 
-        let customizedBriefing = """
-        The heavy oak doors of the General Secretary's office close behind you. The room is larger than you expected — mahogany desk, red curtains, a wall of secure lines connecting you to every ministry, every military district, every corner of the Republic.
+        // The predecessor is alive (the campaign: a stroke, then the Central
+        // Advisory Council), so the office still carries his portrait.
+        let predecessor = game.characters.first { $0.title?.contains("Central Advisory Council") == true }?.name
+            ?? "your predecessor"
 
-        The portrait of your predecessor has already been removed. The nail hole in the wall is the only trace that anyone sat in this chair before you.
+        let customizedBriefing = """
+        The heavy oak doors of the General Secretary's office close behind you. The room is larger than you expected — a long desk, red curtains, and a wall of screens: every ministry, every military district, every camera the Grid can reach.
+
+        \(predecessor)'s portrait still hangs behind the desk. He built the Grid. Since the stroke he watches from the Central Advisory Council's villa across the river, and half the Central Committee still owes him favors. Nobody has dared take the portrait down.
 
         \(factionContext)
 
@@ -477,7 +482,7 @@ class ScenarioManager {
 
         "\(patronLine) \(rivalLine)"
 
-        Sasha opens the portfolio. "The previous General Secretary left... suddenly. The Standing Committee is fractured. Three factions are already maneuvering. But you hold the seals of office, and for now, that is enough."
+        Sasha opens the portfolio. "The stroke emptied the chair, and the plenum filled it with you because no faction would accept another. The Standing Committee is fractured. Three factions are already maneuvering. But you hold the seals of office, and for now, that is enough."
 
         "How do you wish to begin your tenure as General Secretary, representing \(factionName)?"
         """
@@ -488,9 +493,30 @@ class ScenarioManager {
             briefing: customizedBriefing,
             presenterName: "Sasha",
             presenterTitle: "Chief of Staff",
-            options: introductionScenario.options,  // Reuse the existing options
+            options: introductionOptions(for: game),
             isFallback: true
         )
+    }
+
+    /// The introduction's options with the game's actual patron and rival in
+    /// place of the template's Valesk and Sulvar (the briefing already names
+    /// them from game state; the outcomes used to name someone else).
+    private func introductionOptions(for game: Game) -> [ScenarioOption] {
+        func surname(_ character: GameCharacter?) -> String? {
+            character?.name.split(separator: " ").last.map(String.init)
+        }
+        let patron = surname(game.patron)
+        let rival = surname(game.primaryRival)
+        return introductionScenario.options.map { option in
+            var option = option
+            for keyPath in [\ScenarioOption.shortDescription, \ScenarioOption.immediateOutcome] {
+                var text = option[keyPath: keyPath]
+                if let patron { text = text.replacingOccurrences(of: "Valesk", with: patron) }
+                if let rival { text = text.replacingOccurrences(of: "Sulvar", with: rival) }
+                option[keyPath: keyPath] = text
+            }
+            return option
+        }
     }
 
     /// Weighted category selection that avoids obvious patterns
@@ -1643,7 +1669,7 @@ class ScenarioManager {
                 immediateOutcome: """
                 Before the Standing Committee can settle into routine, you announce a directive: an immediate review of all ministerial appointments made in the last six months of your predecessor's tenure.
 
-                The room freezes. Sulvar's jaw tightens — several of those appointments were his allies. Valesk leans back, surprised but intrigued.
+                The room freezes. Sulvar's jaw tightens — several of those appointments were Sulvar's allies. Valesk leans back, surprised but intrigued.
 
                 "Comrade General Secretary," Sulvar begins carefully, "surely the wisdom of continuity—"
 

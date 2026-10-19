@@ -779,11 +779,19 @@ final class TurnCoordinator {
             game.applyStat("standing", change: BalanceConfig.unsignedScenarioStandingPenalty)
             game.applyStat("patronFavor", change: BalanceConfig.unsignedScenarioPatronFavorPenalty)
 
+            // Logged as a consequence, not a decision, so the overnight
+            // digest shows it with what it cost (core-loop redesign, step 0).
+            let changes = StatDescriptions.changeList([
+                "standing": BalanceConfig.unsignedScenarioStandingPenalty,
+                "patronFavor": BalanceConfig.unsignedScenarioPatronFavorPenalty,
+            ])
             let event = GameEvent(
                 turnNumber: game.turnNumber,
-                eventType: .decision,
-                summary: "Left unsigned: the matter raised by \(scenario.presenterName) went unanswered. The apparatus notes the Chairman's silence."
+                eventType: .narrative,
+                summary: "Because you left it unsigned: the matter raised by \(scenario.presenterName) went unanswered, and the apparatus noted the Chairman's silence (\(changes))."
             )
+            event.isConsequence = true
+            event.consequenceNote = "Left unsigned"
             event.importance = 5
             event.game = game
             game.events.append(event)
@@ -795,48 +803,64 @@ final class TurnCoordinator {
         // Mark document as expired/ignored
         document.status = DocumentStatus.expired.rawValue
 
-        // Apply stat penalties based on document urgency and type
+        // Apply stat penalties based on document urgency and type. Each
+        // change is also noted, so the log can say what the lapse cost.
+        var costs: [String: Int] = [:]
+        func charge(_ stat: String, _ change: Int) {
+            game.applyStat(stat, change: change)
+            costs[stat, default: 0] += change
+        }
         let penalty: Int
+        let importance: Int
         switch document.urgencyEnum {
         case .critical:
             penalty = BalanceConfig.criticalDocNeglectPenalty
-            game.applyStat("standing", change: BalanceConfig.criticalDocStandingPenalty)  // Standing hit for ignoring critical items
+            importance = 7
+            charge("standing", BalanceConfig.criticalDocStandingPenalty)  // Standing hit for ignoring critical items
         case .urgent:
             penalty = BalanceConfig.urgentDocNeglectPenalty
-            game.applyStat("standing", change: BalanceConfig.urgentDocStandingPenalty)
+            importance = 6
+            charge("standing", BalanceConfig.urgentDocStandingPenalty)
         case .priority:
             penalty = BalanceConfig.priorityDocNeglectPenalty
+            importance = 5
         case .routine:
             penalty = -1
+            importance = 4
         }
 
         // Apply the penalty to relevant stats based on document category
         switch document.categoryEnum {
         case .political:
-            game.applyStat("eliteLoyalty", change: penalty)
+            charge("eliteLoyalty", penalty)
         case .economic:
-            game.applyStat("treasury", change: penalty * BalanceConfig.docPenaltyToTreasuryMultiplier)
+            charge("treasury", penalty * BalanceConfig.docPenaltyToTreasuryMultiplier)
         case .security:
-            game.applyStat("stability", change: penalty)
+            charge("stability", penalty)
         case .diplomatic:
-            game.applyStat("internationalStanding", change: penalty)
+            charge("internationalStanding", penalty)
         case .military:
-            game.applyStat("militaryLoyalty", change: penalty)
+            charge("militaryLoyalty", penalty)
         case .personnel:
-            game.applyStat("network", change: penalty / 2)
+            charge("network", penalty / 2)
         case .crisis:
-            game.applyStat("stability", change: penalty)
-            game.applyStat("standing", change: BalanceConfig.crisisDocNeglectStandingPenalty)  // Crisis neglect hurts standing
+            charge("stability", penalty)
+            charge("standing", BalanceConfig.crisisDocNeglectStandingPenalty)  // Crisis neglect hurts standing
         case .personal:
-            game.applyStat("patronFavor", change: penalty)
+            charge("patronFavor", penalty)
         }
 
-        // Log the consequence
+        // Log it as a consequence with its cause and cost, so the overnight
+        // digest shows it (it used to be a .decision, which the digest hides).
+        let changes = StatDescriptions.changeList(costs)
         let event = GameEvent(
             turnNumber: game.turnNumber,
-            eventType: .decision,
-            summary: "Failed to act on: \(document.title)"
+            eventType: .narrative,
+            summary: "Because you let “\(document.title)” lapse unanswered" + (changes.isEmpty ? "." : ": \(changes).")
         )
+        event.isConsequence = true
+        event.consequenceNote = "Left unanswered"
+        event.importance = importance
         event.game = game
         game.events.append(event)
     }

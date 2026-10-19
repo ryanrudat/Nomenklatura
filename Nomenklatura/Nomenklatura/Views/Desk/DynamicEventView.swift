@@ -51,14 +51,14 @@ struct DynamicEventView: View {
                     .padding(24)
                 }
                 .safeAreaInset(edge: .bottom) {
-                    Color.clear.frame(height: 80) // Space for tab bar
+                    Color.clear.frame(height: 16) // the tab bar hides while this is up (HidesBottomNavKey)
                 }
             }
             .background(theme.parchment)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .shadow(color: .black.opacity(0.3), radius: 20, y: 10)
             .padding(.horizontal, 20)
-            .padding(.bottom, 100) // Ensure space above tab bar
+            .padding(.bottom, 24)
             .padding(.top, event.isUrgent ? 60 : 40)
             .opacity(showContent ? 1 : 0)
             .scaleEffect(showContent ? 1 : 0.9)

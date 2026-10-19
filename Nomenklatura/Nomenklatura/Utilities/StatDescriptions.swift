@@ -376,6 +376,28 @@ enum StatDescriptions {
         return nil
     }
 
+    /// The player-facing name of a stat key ("eliteLoyalty" → its card's
+    /// name), or the key split into words when no card describes it.
+    static func displayName(for key: String) -> String {
+        if let stat = description(for: key) { return stat.name }
+        var words = ""
+        for character in key {
+            if character.isUppercase, !words.isEmpty { words.append(" ") }
+            words.append(character)
+        }
+        return words.prefix(1).uppercased() + words.dropFirst().lowercased()
+    }
+
+    /// "Stability −3, Standing +2": signed stat changes in words, in key
+    /// order, zero changes left out.
+    static func changeList(_ effects: [String: Int]) -> String {
+        effects
+            .filter { $0.value != 0 }
+            .sorted { $0.key < $1.key }
+            .map { "\(displayName(for: $0.key)) \($0.value > 0 ? "+" : "−")\(abs($0.value))" }
+            .joined(separator: ", ")
+    }
+
     static var allStats: [StatDescription] {
         nationalStats + personalStats + reputationStats + gridStats
     }

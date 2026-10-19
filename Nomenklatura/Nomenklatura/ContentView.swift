@@ -226,6 +226,8 @@ struct GameView: View {
     // Guards against double-tapping the end-turn / pass buttons re-entering the
     // (async, multi-second) end-of-turn pipeline and processing the turn twice.
     @State private var isEndingTurn = false
+    /// A tab's full-screen overlay is up (HidesBottomNavKey): hide the bar.
+    @State private var tabOverlayHidesNav = false
     // Optional "retire with honor" (Survival victory) offer — surfaced once the
     // player has held power long enough, instead of force-ending the game.
     @State private var showRetirementOffer = false
@@ -291,10 +293,14 @@ struct GameView: View {
                         EconomicHubView(game: game)
                     }
                 }
+                .onPreferenceChange(HidesBottomNavKey.self) { hides in
+                    tabOverlayHidesNav = hides
+                }
 
                 // Bottom navigation (hidden during outcome and SC meeting phases for focus,
                 // and while a full-screen state event awaits ACKNOWLEDGE)
-                if game.currentPhase != .outcome && game.currentPhase != .standingCommittee && !game.hasPendingStateEvent {
+                if game.currentPhase != .outcome && game.currentPhase != .standingCommittee && !game.hasPendingStateEvent
+                    && !tabOverlayHidesNav {
                     VStack {
                         Spacer()
                         BottomNavBar(selectedTab: $selectedTab) {
@@ -316,24 +322,34 @@ struct GameView: View {
             }
         }
         .sheet(item: $activeSheet) { sheet in
+            // Every sheet but the heir handover (a decision the game waits
+            // on) gets a close bar; swiping down still works too.
             switch sheet {
             case .memorial:
                 MemorialSheetView(game: game)
+                    .sheetCloseBar { activeSheet = nil }
                     .presentationDetents([.large])
             case .world:
                 WorldTabView(game: game)
+                    .sheetCloseBar { activeSheet = nil }
             case .congress:
                 CongressTabView(game: game)
+                    .sheetCloseBar { activeSheet = nil }
             case .security:
                 SecurityPortalView(game: game)
+                    .sheetCloseBar { activeSheet = nil }
             case .economic:
                 EconomicHubView(game: game)
+                    .sheetCloseBar { activeSheet = nil }
             case .military:
                 MilitaryPortalView(game: game)
+                    .sheetCloseBar { activeSheet = nil }
             case .party:
                 PartyPortalView(game: game)
+                    .sheetCloseBar { activeSheet = nil }
             case .ministry:
                 StateMinistryPortalView(game: game)
+                    .sheetCloseBar { activeSheet = nil }
             case .heirHandover:
                 HeirHandoverSheet(game: game) { outcome in
                     activeSheet = nil

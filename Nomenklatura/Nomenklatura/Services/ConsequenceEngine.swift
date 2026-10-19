@@ -430,6 +430,7 @@ class ConsequenceEngine {
             // Apply the consequence
             let result = applyConsequence(consequence, law: law, game: game)
             processed.append(result)
+            logConsequence(result, game: game)
 
             // Mark as triggered
             law.markConsequenceTriggered(id: consequence.id)
@@ -441,6 +442,7 @@ class ConsequenceEngine {
         for consequence in dueDocConsequences {
             let result = applyDocumentConsequence(consequence, game: game)
             processed.append(result)
+            logConsequence(result, game: game)
 
             // Mark as triggered
             game.markDocumentConsequenceTriggered(id: consequence.id)
@@ -452,6 +454,44 @@ class ConsequenceEngine {
 
         game.updatedAt = Date()
         return processed
+    }
+
+    /// Make a fired consequence visible: a GameEvent that names its cause
+    /// and what it changed, linked to the decision that caused it, so the
+    /// overnight digest and the journal's decision card show it (core-loop
+    /// redesign, step 0: "you see the chain"). Before this, a consequence
+    /// moved stats and said nothing.
+    private func logConsequence(_ processed: ProcessedConsequence, game: Game) {
+        let consequence = processed.consequence
+        var decision: GameEvent?
+        let lead: String
+        if let law = processed.law {
+            lead = "Because of the change to \(law.name): "
+        } else if let documentId = consequence.relatedDocumentId,
+                  let source = game.events.last(where: {
+                      $0.currentEventType == .decision && $0.details["documentId"] == documentId
+                  }) {
+            // The description already names the document; say when.
+            decision = source
+            let quarters = max(1, game.turnNumber - source.turnNumber)
+            lead = (quarters == 1 ? "A quarter" : "\(quarters) quarters") + " after your decision: "
+        } else {
+            lead = "Because of an earlier decision: "
+        }
+
+        let changes = StatDescriptions.changeList(consequence.statEffects ?? [:])
+        let summary = lead + consequence.description + (changes.isEmpty ? "" : " (\(changes))")
+        let event = GameEvent(turnNumber: game.turnNumber, eventType: .narrative, summary: summary)
+        event.isConsequence = true
+        event.consequenceNote = consequence.type.displayName
+        event.importance = max(5, min(9, 4 + consequence.magnitude / 20))
+        event.details["consequenceType"] = consequence.type.rawValue
+        if let decision {
+            event.sourceDecisionId = decision.id.uuidString
+            decision.linkedEventIds.append(event.id.uuidString)
+        }
+        event.game = game
+        game.events.append(event)
     }
 
     /// Apply a document-originated consequence to the game

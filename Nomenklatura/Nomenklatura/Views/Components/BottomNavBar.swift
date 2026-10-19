@@ -7,6 +7,16 @@
 
 import SwiftUI
 
+/// Set by a tab's content while a full-screen overlay is up (a decision, an
+/// event, a document, the paper): the bar hides so it never covers the
+/// overlay's own buttons.
+struct HidesBottomNavKey: PreferenceKey {
+    static var defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
 enum NavTab: String, CaseIterable {
     case desk
     case ledger

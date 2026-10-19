@@ -335,6 +335,43 @@ final class PipelineIntegrationTests: XCTestCase {
                            "R6 / 8.2.6: the opening treasury path through the economy bracket must be today's within ±1 (turn \(turn + 1): pre-redesign \(then), now \(now)). Path now \(path), then \(Self.preRedesignEconomyPath)")
         }
     }
+
+    // MARK: - Consequences carry their cause (core-loop redesign, step 0)
+
+    /// A delayed document consequence used to move stats and say nothing.
+    /// It now logs a consequence event that says how long after which
+    /// decision it came and what it changed, linked to that decision so the
+    /// journal's decision card and the overnight digest can show it.
+    func testAFiredDocumentConsequenceNamesItsDecisionAndWhatItChanged() throws {
+        let game = try freshGame(tag: "consequence_cause")
+        game.turnNumber = 5
+        let documentId = UUID().uuidString
+        let decision = GameEvent(turnNumber: 3, eventType: .decision, summary: "Authorize the operation")
+        decision.decisionContext = "Border Sweep in the March"
+        decision.details["documentId"] = documentId
+        decision.game = game
+        game.events.append(decision)
+        game.scheduleDocumentConsequence(ScheduledConsequence(
+            triggerTurn: 5, type: .operationalSuccess, magnitude: 30,
+            description: "The operation authorized in 'Border Sweep in the March' has achieved its objectives.",
+            relatedDocumentId: documentId, relatedOptionId: "A",
+            statEffects: ["militaryLoyalty": 5, "stability": 3]
+        ))
+
+        let fired = ConsequenceEngine.shared.processConsequences(game: game)
+        XCTAssertEqual(fired.count, 1, "the scheduled consequence fires on its turn")
+        let logged = try XCTUnwrap(game.events.first { $0.isConsequence && $0.sourceDecisionId == decision.id.uuidString },
+                                   "a fired consequence logs an event linked to the decision that caused it")
+        XCTAssertTrue(logged.summary.hasPrefix("2 quarters after your decision: "),
+                      "the log says how long after the decision it came (got \(logged.summary))")
+        XCTAssertTrue(logged.summary.contains("Military Loyalty +5") || logged.summary.contains("Military loyalty +5"),
+                      "the log says what it changed, in words (got \(logged.summary))")
+        XCTAssertTrue(logged.summary.contains("Stability +3"), "every change is listed (got \(logged.summary))")
+        XCTAssertGreaterThanOrEqual(logged.importance, 5, "important enough for the overnight digest")
+        XCTAssertNotEqual(logged.currentEventType, .decision, "a consequence is not filtered out of the digest as one of the player's own actions")
+        XCTAssertTrue(decision.linkedEventIds.contains(logged.id.uuidString), "the decision lists its consequence")
+    }
+
 }
 
 private extension Array {

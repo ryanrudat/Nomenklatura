@@ -111,12 +111,20 @@ extension DeskView {
                     .padding(15)
                 }
                 .safeAreaInset(edge: .bottom) {
-                    Color.clear.frame(height: 100) // Space for tab bar
+                    // The tab bar hides while this is up (HidesBottomNavKey);
+                    // once an option is chosen its confirm button is pinned
+                    // here, so it never scrolls out of reach.
+                    if scenario.requiresDecision, selectedOptionId != nil {
+                        confirmDecisionButton
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 10)
+                            .background(theme.parchment.shadow(.drop(radius: 6)))
+                    }
                 }
                 .background(theme.parchment)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .padding(.horizontal, 8)
-                .padding(.bottom, 80)
+                .padding(.bottom, 8)
             }
             .offset(y: scenarioOverlayOffset)
             .gesture(
@@ -177,24 +185,25 @@ extension DeskView {
             }
         }
 
-        if selectedOptionId != nil {
-            Button {
-                confirmDecision()
-                showFullScenario = false
-            } label: {
-                Text("CONFIRM DECISION")
-                    .font(.system(size: 14, weight: .bold))
-                    .tracking(2)
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(RepublicTheme.shared.stampRed)
-                    .cornerRadius(4)
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 15)
-            .padding(.bottom, 20)
+        // The confirm button is pinned under the scroll view
+        // (fullScenarioOverlay's bottom inset), not placed here.
+    }
+
+    var confirmDecisionButton: some View {
+        Button {
+            confirmDecision()
+            showFullScenario = false
+        } label: {
+            Text("CONFIRM DECISION")
+                .font(.system(size: 14, weight: .bold))
+                .tracking(2)
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(RepublicTheme.shared.stampRed)
+                .cornerRadius(4)
         }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Dynamic Event Overlay

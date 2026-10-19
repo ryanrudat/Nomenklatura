@@ -3729,6 +3729,9 @@ class DocumentQueueService: ObservableObject {
         )
         event.decisionContext = document.title
         event.optionChosen = option.shortDescription
+        // Its delayed consequences find this decision by the document's id,
+        // so the journal and the digest can say what caused them.
+        event.details["documentId"] = document.id.uuidString
         event.game = game
         game.events.append(event)
 
