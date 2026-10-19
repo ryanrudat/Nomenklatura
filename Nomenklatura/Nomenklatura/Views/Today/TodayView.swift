@@ -4,10 +4,21 @@
 //
 //  Core-loop redesign, step 1: the day on one screen (CORE_LOOP_REDESIGN.md
 //  §2): the five pressures, the Morning, the Agenda, the Moves, End Turn.
-//  Owned by lane D. Skeleton: a placeholder with End Turn, so the loop runs.
+//  Owned by lane D.
+//
+//  Top to bottom: the status bar (date, Congress, World, TURN, settings),
+//  the fronts strip, "Since last quarter", the Agenda, the Moves (Hours,
+//  the rival's open moves with their counters, threat cards with the moves
+//  on each person), END TURN. An Agenda issue opens over the screen with
+//  its CONFIRM pinned at the bottom; the day's one dynamic event opens the
+//  way the Desk opens it. Full-screen overlays hide the tab bar.
+//
+//  Every day action goes through TodayService, the harness's entry point
+//  too. Nothing here draws RNG.
 //
 
 import SwiftUI
+import SwiftData
 
 struct TodayView: View {
     @Bindable var game: Game
@@ -17,19 +28,598 @@ struct TodayView: View {
     var onRestart: (() -> Void)? = nil
     var onMainMenu: (() -> Void)? = nil
     var onDeleteAllData: (() -> Void)? = nil
+    /// Opens the People tab (the integrator wires it from ContentView).
+    var onPeopleTap: (() -> Void)? = nil
+
+    @Environment(\.theme) var theme
+    @Environment(\.modelContext) private var modelContext
+
+    @State private var openIssueId: String?
+    @State private var selectedFront: FrontReading?
+    @State private var showSettings = false
+    @State private var showMemoPanel = false
+    @State private var showEndTurnConfirm = false
+    @State private var presentedCounter: RivalCounterPresentation?
+
+    private var service: TodayService { TodayService.shared }
+
+    var body: some View {
+        let fronts = service.fronts(game: game)
+        let morning = service.morning(game: game)
+        let agenda = service.agenda(game: game)
+        let answered = service.answered(game: game)
+        let event = service.pendingEvent(game: game)
+        let openIssue = openIssueId.flatMap { id in agenda.first { $0.id == id } }
+
+        ZStack {
+            theme.parchment.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                StitchStatusBar(
+                    date: RevolutionaryCalendar.formatTurnWithQuarter(game.turnNumber),
+                    turnNumber: game.turnNumber,
+                    hasNotifications: game.unreadJournalCount > 0,
+                    onCongressTap: onCongressTap,
+                    onWorldTap: onWorldTap,
+                    onTurnTap: { requestEndDay(openCount: agenda.count) },
+                    onSettingsTap: { showSettings = true },
+                    onNotificationsTap: { withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showMemoPanel = true } }
+                )
+
+                FrontsStrip(game: game, fronts: fronts) { selectedFront = $0 }
+
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 22) {
+                            MorningSection(game: game, cards: morning)
+                                .id("todayTop")
+
+                            AgendaSection(
+                                game: game,
+                                issues: agenda,
+                                answered: answered,
+                                isLoading: service.isScenarioPending(game: game),
+                                onOpen: { issue in
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { openIssueId = issue.id }
+                                }
+                            )
+
+                            movesSection
+
+                            endTurnButton(openCount: agenda.count)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 14)
+                        .padding(.bottom, 120)
+                    }
+                    .onChange(of: game.turnNumber) { _, _ in
+                        withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("todayTop", anchor: .top) }
+                    }
+                }
+            }
+
+            if let issue = openIssue {
+                AgendaIssueSheet(
+                    game: game,
+                    issue: issue,
+                    onConfirm: { optionId in
+                        _ = service.answer(issueId: issue.id, optionId: optionId, game: game, context: modelContext)
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { openIssueId = nil }
+                    },
+                    onClose: {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { openIssueId = nil }
+                    }
+                )
+                .id(issue.id)
+                .transition(.opacity)
+                .zIndex(2)
+            }
+
+            if let event {
+                eventOverlay(event)
+                    .zIndex(3)
+            }
+
+            if service.isDayClosed(game: game) {
+                nightOverlay(running: GameEngine.shared.hasInterruptedTurnPipeline(game: game))
+                    .zIndex(5)
+            }
+
+            if showMemoPanel {
+                MemoSlideOutPanel(
+                    game: game,
+                    isOpen: showMemoPanel,
+                    onClose: { withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showMemoPanel = false } },
+                    onViewAll: {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showMemoPanel = false }
+                        onPeopleTap?()
+                    }
+                )
+                .zIndex(4)
+            }
+        }
+        .preference(key: HidesBottomNavKey.self, value: openIssue != nil || event != nil)
+        .task(id: game.turnNumber) {
+            openIssueId = nil
+            service.startDay(game: game)
+            await service.loadScenario(game: game)
+        }
+        .sheet(item: $selectedFront) { reading in
+            FrontBreakdownSheet(game: game, reading: reading)
+                .sheetCloseBar { selectedFront = nil }
+                .presentationDetents([.medium, .large])
+        }
+        .sheet(item: $presentedCounter) { context in
+            RivalMoveCounterSheet(game: game, move: context.move, option: context.option,
+                                  onDismiss: { presentedCounter = nil })
+                .presentationDetents([.large])
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsView(onRestart: onRestart, onMainMenu: onMainMenu, onDeleteAllData: onDeleteAllData)
+        }
+        .alert("End the day?", isPresented: $showEndTurnConfirm) {
+            Button("End the day", role: .destructive) { onEndDay() }
+            Button("Back to the Agenda", role: .cancel) {}
+        } message: {
+            let open = service.openIssueCount(game: game)
+            Text("\(open) decision\(open == 1 ? " is" : "s are") still open. A matter left unanswered costs you, and the apparatus notices.")
+        }
+    }
+
+    // MARK: - End of the day
+
+    /// The day is closed and the night runs: nothing on the page can be
+    /// touched. If the night never started (the app was stopped between the
+    /// two), the button starts it.
+    private func nightOverlay(running: Bool) -> some View {
+        ZStack {
+            Color.black.opacity(0.45).ignoresSafeArea()
+            VStack(spacing: 14) {
+                Text("NIGHT")
+                    .font(.system(size: 22, weight: .black, design: .monospaced))
+                    .tracking(6)
+                    .foregroundColor(theme.stampRed)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .overlay(RoundedRectangle(cornerRadius: 3).stroke(theme.stampRed, lineWidth: 2))
+                    .rotationEffect(.degrees(-4))
+                Text("The apparatus works through the night. The Morning will report what it did.")
+                    .font(.system(size: 13, design: .serif))
+                    .foregroundColor(theme.inkBlack)
+                    .multilineTextAlignment(.center)
+                if running {
+                    ProgressView()
+                } else {
+                    Button(action: onEndDay) {
+                        Text("CONTINUE TO THE NIGHT")
+                            .font(.system(size: 12, weight: .heavy, design: .monospaced))
+                            .tracking(1.5)
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .background(RoundedRectangle(cornerRadius: 4).fill(theme.stampRed))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: 320)
+            .background(TodayPaper())
+        }
+        .transition(.opacity)
+    }
+
+    private func requestEndDay(openCount: Int) {
+        if openCount > 0 {
+            showEndTurnConfirm = true
+        } else {
+            onEndDay()
+        }
+    }
+
+    private func endTurnButton(openCount: Int) -> some View {
+        Button {
+            requestEndDay(openCount: openCount)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "moon.stars.fill")
+                    .font(.system(size: 14))
+                Text("END TURN")
+                    .font(.system(size: 14, weight: .heavy, design: .monospaced))
+                    .tracking(2)
+            }
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background(RoundedRectangle(cornerRadius: 4).fill(theme.stampRed))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(openCount > 0 ? "\(openCount) decisions are still open" : "Ends the day")
+    }
+
+    // MARK: - Moves
+
+    private var pendingRivalMoves: [RivalMove] {
+        game.activeRivalMoves
+            .filter { !$0.resolution.isResolved }
+            .sorted { lhs, rhs in
+                if lhs.deadlineTurn != rhs.deadlineTurn { return lhs.deadlineTurn < rhs.deadlineTurn }
+                return lhs.createdTurn < rhs.createdTurn
+            }
+    }
+
+    /// The people the day's threats run through: the rival, then whoever
+    /// the storyline says is being courted (once the storyline can say).
+    private var threatPeople: [GameCharacter] {
+        var people: [GameCharacter] = []
+        if let rival = game.primaryRival, rival.isAlive, rival.isActive { people.append(rival) }
+        return people
+    }
+
+    private var movesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TodaySectionHeader(title: "MOVES",
+                               trailing: "HOURS: \(game.actionPoints) OF \(TodayLoop.hoursPerTurn)")
+
+            ForEach(pendingRivalMoves) { move in
+                RivalMoveCard(
+                    game: game,
+                    move: move,
+                    onSelectCounter: { option in
+                        presentedCounter = RivalCounterPresentation(move: move, option: option)
+                    },
+                    onTakeNoAction: { service.ignoreRivalMove(move, game: game) }
+                )
+            }
+
+            ForEach(threatPeople, id: \.id) { person in
+                TodayThreatCard(game: game, character: person,
+                                role: person.isRival ? "Your rival" : "Being courted")
+            }
+
+            Button {
+                onPeopleTap?()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "person.2.fill")
+                        .font(.system(size: 11))
+                    Text("Everyone else: open their file in People.")
+                        .font(.system(size: 12, weight: .medium))
+                    Spacer()
+                    if onPeopleTap != nil {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                }
+                .foregroundColor(theme.inkGray)
+                .padding(.vertical, 6)
+            }
+            .buttonStyle(.plain)
+            .disabled(onPeopleTap == nil)
+        }
+    }
+
+    // MARK: - The day's event
+
+    @ViewBuilder
+    private func eventOverlay(_ event: DynamicEvent) -> some View {
+        if event.eventType == .ambientTension {
+            VStack {
+                AmbientTensionView(event: event, game: game) {
+                    service.resolveEvent(nil, game: game)
+                }
+                .padding(.top, 100)
+                Spacer()
+            }
+        } else if event.eventType == .characterSummons || event.priority >= .urgent {
+            SummonsOverlayView(event: event, game: game) {
+                // One button: a climax's default answer, else the first option.
+                service.resolveEvent(DynamicEventResponseService.shared.defaultResponse(for: event) ?? event.responseOptions?.first,
+                                     game: game)
+            }
+        } else {
+            DynamicEventView(event: event, game: game) { response in
+                service.resolveEvent(response, game: game)
+            }
+        }
+    }
+}
+
+// MARK: - Threat card
+
+/// A person a threat runs through, with the moves the Chairman can make on them.
+struct TodayThreatCard: View {
+    @Bindable var game: Game
+    let character: GameCharacter
+    let role: String
     @Environment(\.theme) var theme
 
     var body: some View {
-        VStack(spacing: 16) {
-            Text("TODAY")
-                .font(.system(size: 22, weight: .black))
-                .tracking(3)
-            Text(RevolutionaryCalendar.formatTurnWithQuarter(game.turnNumber))
-            Button("END TURN", action: onEndDay)
-                .buttonStyle(.borderedProminent)
+        let score = NomenklaturaService.shared.board(in: game).map {
+            NomenklaturaService.shared.stanceScore(of: character, board: $0, game: game)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(theme.parchment)
-        .onAppear { TodayService.shared.startDay(game: game) }
+        let hasMoves = !MoveService.shared.options(for: character, game: game).isEmpty
+
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                TodayFaceBadge(game: game, characterId: character.templateId, label: character.name, size: 38)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(role.uppercased())
+                        .font(.system(size: 9, weight: .heavy, design: .monospaced))
+                        .tracking(1.5)
+                        .foregroundColor(theme.stampRed)
+                    Text(character.name)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(theme.inkBlack)
+                    if let title = character.title {
+                        Text(title)
+                            .font(.system(size: 11))
+                            .foregroundColor(theme.inkGray)
+                            .lineLimit(2)
+                    }
+                }
+                Spacer()
+                if let score {
+                    VStack(spacing: 1) {
+                        Text("\(score)")
+                            .font(.system(size: 18, weight: .bold, design: .monospaced))
+                            .foregroundColor(TodayPalette.bandColor(OpinionBand(score: score), theme: theme))
+                        Text(OpinionBand(score: score).label.uppercased())
+                            .font(.system(size: 7, weight: .bold, design: .monospaced))
+                            .foregroundColor(theme.inkGray)
+                    }
+                }
+            }
+
+            if hasMoves {
+                MoveListView(game: game, character: character)
+            } else {
+                Text("No move on \(character.name) is open now.")
+                    .font(.system(size: 11))
+                    .italic()
+                    .foregroundColor(theme.inkGray)
+            }
+        }
+        .padding(12)
+        .background(TodayPaper())
+    }
+}
+
+// MARK: - Shared pieces
+
+/// Colors the Today screen shares.
+enum TodayPalette {
+    static func dangerColor(_ danger: Int, theme: CampaignTheme) -> Color {
+        if danger >= 65 { return theme.stampRed }
+        if danger >= 35 { return theme.warningAmber }
+        return theme.approvedGreen
+    }
+
+    static func deltaColor(stat: String, value: Int, theme: CampaignTheme) -> Color {
+        guard value != 0 else { return theme.inkGray }
+        return StakeholderTable.isCost(stat: stat, delta: value) ? theme.urgentRed : theme.approvedGreen
+    }
+
+    static func stanceColor(_ value: Int, theme: CampaignTheme) -> Color {
+        if value > 0 { return theme.approvedGreen }
+        if value < 0 { return theme.urgentRed }
+        return theme.inkGray
+    }
+
+    static func bandColor(_ band: OpinionBand, theme: CampaignTheme) -> Color {
+        switch band {
+        case .with: return theme.approvedGreen
+        case .undecided: return theme.bronzeGold
+        case .against: return theme.urgentRed
+        }
+    }
+
+    static func signed(_ value: Int) -> String {
+        value > 0 ? "+\(value)" : value < 0 ? "−\(abs(value))" : "0"
+    }
+
+    /// Character templateIds in the cast's order (never templateId order).
+    @MainActor
+    static func castOrdered(_ ids: [String], game: Game) -> [String] {
+        let order = NomenklaturaService.shared.castOrder(game)
+        func rank(_ id: String) -> Int {
+            game.characters.first { $0.templateId == id }.flatMap { order[$0.id] } ?? .max
+        }
+        return ids.enumerated()
+            .sorted { lhs, rhs in
+                let left = rank(lhs.element), right = rank(rhs.element)
+                if left != right { return left < right }
+                return lhs.offset < rhs.offset
+            }
+            .map(\.element)
+    }
+}
+
+/// A card's paper: aged stock with a thin ink rule.
+struct TodayPaper: View {
+    var accent: Color? = nil
+    @Environment(\.theme) var theme
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 4)
+            .fill(theme.agedPaper)
+            .overlay(
+                RoundedRectangle(cornerRadius: 4)
+                    .stroke((accent ?? theme.leatherBrown).opacity(accent == nil ? 0.22 : 0.6), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.06), radius: 2, x: 0, y: 1)
+    }
+}
+
+/// A section's header: a stamped label, a rule, and an optional count.
+struct TodaySectionHeader: View {
+    let title: String
+    var trailing: String? = nil
+    @Environment(\.theme) var theme
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                .tracking(2)
+                .foregroundColor(theme.stampRed)
+            Rectangle()
+                .fill(theme.stampRed.opacity(0.35))
+                .frame(height: 1)
+            if let trailing {
+                Text(trailing)
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(1)
+                    .foregroundColor(theme.inkBlack)
+                    .fixedSize()
+            }
+        }
+    }
+}
+
+/// A face: the character's initials on a seal, or a group's.
+struct TodayFaceBadge: View {
+    let game: Game
+    let characterId: String?
+    let label: String
+    var symbol: String? = nil
+    var size: CGFloat = 30
+    @Environment(\.theme) var theme
+
+    private var character: GameCharacter? {
+        characterId.flatMap { id in game.characters.first { $0.templateId == id } }
+    }
+
+    static func initials(_ name: String) -> String {
+        let words = name.split(separator: " ").filter { $0.lowercased() != "the" }
+        guard let first = words.first?.first else { return "?" }
+        if words.count > 1, let last = words.last?.first {
+            return String(first).uppercased() + String(last).uppercased()
+        }
+        return String(first).uppercased()
+    }
+
+    var body: some View {
+        let isCharacter = character != nil
+        ZStack {
+            Circle()
+                .fill(isCharacter ? theme.manillaFolder : theme.cardstock)
+            Circle()
+                .stroke(theme.leatherBrown.opacity(0.45), lineWidth: 1)
+            if !isCharacter, let symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.42, weight: .semibold))
+                    .foregroundColor(theme.leatherBrown)
+            } else {
+                Text(Self.initials(character?.name ?? label))
+                    .font(.system(size: size * 0.38, weight: .bold, design: .serif))
+                    .foregroundColor(theme.inkBlack)
+                    .minimumScaleFactor(0.6)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityLabel(character?.name ?? label)
+    }
+}
+
+/// A stat change as a chip ("Treasury −3"), red when it costs you.
+struct TodayStatChip: View {
+    let stat: String
+    let value: Int
+    @Environment(\.theme) var theme
+
+    var body: some View {
+        let color = TodayPalette.deltaColor(stat: stat, value: value, theme: theme)
+        Text("\(StatDescriptions.displayName(for: stat)) \(TodayPalette.signed(value))")
+            .font(.system(size: 10, weight: .bold, design: .monospaced))
+            .foregroundColor(color)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 3).fill(color.opacity(0.1)))
+            .overlay(RoundedRectangle(cornerRadius: 3).stroke(color.opacity(0.35), lineWidth: 0.5))
+    }
+}
+
+/// A row of stat chips that wraps.
+struct TodayStatChips: View {
+    let changes: [String: Int]
+
+    var body: some View {
+        let keys = changes.keys.sorted().filter { changes[$0] != 0 }
+        if !keys.isEmpty {
+            TodayFlowLayout(spacing: 4) {
+                ForEach(keys, id: \.self) { key in
+                    TodayStatChip(stat: key, value: changes[key] ?? 0)
+                }
+            }
+        }
+    }
+}
+
+/// A person's opinion change: face, name, ±n.
+struct TodayStanceChip: View {
+    let game: Game
+    let characterId: String
+    let delta: Int
+    var note: String? = nil
+    @Environment(\.theme) var theme
+
+    var body: some View {
+        let character = game.characters.first { $0.templateId == characterId }
+        let color = TodayPalette.stanceColor(delta, theme: theme)
+        HStack(spacing: 5) {
+            TodayFaceBadge(game: game, characterId: characterId, label: character?.name ?? "?", size: 20)
+            Text(character?.name ?? "Unknown")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(theme.inkBlack)
+                .lineLimit(1)
+            Text(TodayPalette.signed(delta))
+                .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                .foregroundColor(color)
+        }
+        .padding(.leading, 2)
+        .padding(.trailing, 7)
+        .padding(.vertical, 2)
+        .background(Capsule().fill(color.opacity(0.09)))
+        .overlay(Capsule().stroke(color.opacity(0.35), lineWidth: 0.5))
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(note ?? "")
+    }
+}
+
+/// Lays children out in rows, wrapping at the container's width.
+struct TodayFlowLayout: Layout {
+    var spacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, maxX: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            x += size.width + spacing
+            maxX = max(maxX, x - spacing)
+            rowHeight = max(rowHeight, size.height)
+        }
+        return CGSize(width: min(maxX, width), height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
     }
 }

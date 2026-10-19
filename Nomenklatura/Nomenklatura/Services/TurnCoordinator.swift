@@ -275,7 +275,7 @@ final class TurnCoordinator {
         }
     }
 
-    private func calculateDispositionChange(option: ScenarioOption, character: GameCharacter) -> Int {
+    func calculateDispositionChange(option: ScenarioOption, character: GameCharacter) -> Int {
         var change = 0
 
         switch option.archetype {
