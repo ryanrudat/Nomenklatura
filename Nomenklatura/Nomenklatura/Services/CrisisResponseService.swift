@@ -179,6 +179,10 @@ final class CrisisResponseService {
             )
         }
 
+        // Recorded under the answer: "You answered the crisis: <crisis>" (Cause.swift).
+        game.pushCause(.crisisResponse(option, game: game))
+        defer { game.popCause() }
+
         // 2. Pay costs.
         game.actionPoints -= option.costAP
         if option.costTreasury > 0 {

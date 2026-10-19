@@ -402,6 +402,10 @@ final class StandingCommitteeMeetingService {
     /// Record the meeting results and update committee state
     func completeMeeting(results: [SCMeetingVoteResult], game: Game) {
         guard let committee = game.standingCommittee else { return }
+        // Recorded under the meeting, and each item under its own title:
+        // "The Standing Committee: <item>" (Cause.swift).
+        game.pushCause(.committeeMeeting(game: game))
+        defer { game.popCause() }
 
         // Record the meeting
         let atmosphere = determineAtmosphere(results: results, game: game)
@@ -438,6 +442,8 @@ final class StandingCommitteeMeetingService {
 
         // Apply effects of passed items
         for result in results where result.passed {
+            game.pushCause(.committeeItem(result.item, game: game))
+            defer { game.popCause() }
             applyItemEffects(item: result.item, game: game)
             StandingCommitteeService.shared.resolveLawChangeIfNeeded(item: result.item, passed: true, game: game)
         }
@@ -451,6 +457,8 @@ final class StandingCommitteeMeetingService {
         // reassessment) resolve through SocietyService's registered owner.
         SocietyService.ensureRegistered()
         for result in results {
+            game.pushCause(.committeeItem(result.item, game: game))
+            defer { game.popCause() }
             let leverIds = [result.item.relatedLeverId, result.item.id].compactMap { $0 }
             if let leverId = leverIds.first(where: { LeverAgendaId.parse($0) != nil }) {
                 guard let owner = BureauActionRegistry.owner(forAgendaItemId: leverId) else {

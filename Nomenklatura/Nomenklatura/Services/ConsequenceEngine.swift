@@ -427,6 +427,10 @@ class ConsequenceEngine {
         let dueConsequences = game.consequencesDueThisTurn()
 
         for (law, consequence) in dueConsequences {
+            // Recorded under the change that caused it (Cause.swift).
+            game.pushCause(.consequence(consequence, law: law, game: game))
+            defer { game.popCause() }
+
             // Apply the consequence
             let result = applyConsequence(consequence, law: law, game: game)
             processed.append(result)
@@ -440,6 +444,10 @@ class ConsequenceEngine {
         let dueDocConsequences = game.documentConsequencesDueThisTurn()
 
         for consequence in dueDocConsequences {
+            // Recorded under the decision that caused it (Cause.swift).
+            game.pushCause(.consequence(consequence, law: nil, game: game))
+            defer { game.popCause() }
+
             let result = applyDocumentConsequence(consequence, game: game)
             processed.append(result)
             logConsequence(result, game: game)

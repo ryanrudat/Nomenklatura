@@ -192,6 +192,12 @@ final class DynamicEventResponseService {
     /// Apply the player's chosen response: its routed consequences (or its
     /// flat card effects) and its flags.
     func apply(_ response: EventResponse, game: Game) {
+        // Recorded under the answer (Cause.swift), unless the caller already
+        // opened a cause naming it (an event's title, an Agenda issue, a move).
+        let named = game.currentCause.map { $0.kind != .night } ?? false
+        if !named { game.pushCause(.eventAnswer(response, game: game)) }
+        defer { if !named { game.popCause() } }
+
         let route = EventResponseRoute(responseId: response.id)
         switch route {
         case .regional(let action, let regionId)?:
@@ -266,7 +272,10 @@ final class DynamicEventResponseService {
     @discardableResult
     func applyDefaultResponse(for event: DynamicEvent, game: Game) -> EventResponse? {
         guard let response = defaultResponse(for: event) else { return nil }
-        TurnCoordinator.shared.applyDynamicEventResponse(response, game: game)
+        // Recorded as "Left unanswered: <event title>" (Cause.swift).
+        game.withCause(.eventDefault(event, response: response, game: game)) {
+            TurnCoordinator.shared.applyDynamicEventResponse(response, game: game)
+        }
         return response
     }
 
