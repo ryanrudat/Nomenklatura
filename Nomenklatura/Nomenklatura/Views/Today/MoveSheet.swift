@@ -88,8 +88,8 @@ struct MoveSheet: View {
             if let organ = move.organ {
                 field("CARRIED OUT BY", value: move.organHeadName(in: game).map { "\(organ) · \($0)" } ?? organ)
             }
-            if let odds = move.oddsText {
-                field(move.kind == .watch ? "CHANCE" : "ODDS", value: odds)
+            if let odds = move.odds {
+                field(move.kind == .watch ? "UNNOTICED" : "ODDS", value: "\(odds)%")
             }
             field("COST", value: [move.hoursText, move.treasuryText].compactMap { $0 }.joined(separator: "  "))
             field("YOU HAVE", value: MoveOption.hoursLeftText(game.actionPoints))

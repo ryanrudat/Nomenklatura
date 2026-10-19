@@ -93,3 +93,17 @@ MoveSheet(game: Game, character: GameCharacter, option: MoveOption, onResult: ((
 8. **Integrator, for later: a successful Expose** sets `underInvestigation` and `statusChangedTurn`, as the old dossier did.
    - Nothing in the new loop resolves that status afterwards. The target stays suspended: their post shows as suspended on the board, and they no longer count as the primary rival.
    - That fits the slice's "exposed" ending. Step 2 may want Expose to open a prosecution lane (`ProsecutionPipelineService`).
+9. **Lane B: PersonFileView needs bottom room for the floating tab bar.**
+   - In the simulator, the skeleton's PersonFileView puts its last move card (Expose) under the custom tab bar.
+   - A non-rival's six cards fit the screen, so the ScrollView has nothing to scroll and the card cannot be reached.
+   - A bottom `safeAreaInset`, or padding about the tab bar's height, on the host ScrollView fixes it. MoveListView is a plain stack and adds no inset of its own.
+
+## Checked in the simulator
+
+On iPhone 17 Pro (the `s1-C` clone), with a new game, People, and Vessa Kirane's file:
+- The cards show the organ, the head, the odds and the cost.
+- Expose is greyed, because the target heads the Discipline Commission: −25.
+- Pull their file opens the sheet, then:
+  1. Spend 1 Hour.
+  2. The result reads "FAILED: Vessa Kirane noticed the request", with "Opinion of you 79 → 74".
+  3. The header and the list both update to "1 Hour left".

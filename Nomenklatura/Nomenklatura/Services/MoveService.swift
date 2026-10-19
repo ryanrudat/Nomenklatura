@@ -486,6 +486,7 @@ final class MoveService {
             lines.append("\(name)'s want and scheme are now on file.")
         } else if result.alertedTarget {
             headline = "\(name) noticed the request."
+            lines.append("Word reached \(name) that someone asked for the file.")
             lines.append(opinionLine(before, opinion(of: character, game: game)))
         } else {
             headline = "The file came back thin."
