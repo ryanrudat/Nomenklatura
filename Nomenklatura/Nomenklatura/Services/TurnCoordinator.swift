@@ -382,7 +382,8 @@ final class TurnCoordinator {
         // Advance turn
         game.phase = GamePhase.briefing.rawValue
         game.turnNumber += 1
-        game.actionPoints = BalanceConfig.actionPointsPerTurn  // Reset AP for next turn
+        // Reset AP for next turn: two Hours in the new loop (TurnLoop.swift).
+        game.actionPoints = game.isTodayLoop ? TodayLoop.hoursPerTurn : BalanceConfig.actionPointsPerTurn
         game.usedActionsThisTurn = []  // Clear used actions for new turn
 
         // Turn fully advanced — clear the interruption sentinel so a later

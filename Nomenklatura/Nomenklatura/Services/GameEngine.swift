@@ -1253,6 +1253,13 @@ class GameEngine {
             ConspiracyService.shared.processTurn(game: game)
         }
 
+        // The new loop's storylines (core-loop redesign, step 1): the rival's
+        // challenge takes its night's beat after the board and the plot have
+        // moved. Nothing in the classic loop. Inserted by layout "4".
+        runStep("advanceStorylines") {
+            StorylineService.shared.advanceNight(game: game)
+        }
+
         // Show trials — advance any in-flight trials through their phases so a
         // launched trial actually reaches verdict instead of stalling forever.
         runStep("advanceShowTrials") {
@@ -1403,14 +1410,16 @@ class GameEngine {
     /// Resume counts are positional, so a save interrupted mid-turn on an
     /// older pipeline layout must be re-aligned around inserted stages.
     /// Layout 2 inserted `processNomenklatura` after `processCommitteeRoster`;
-    /// layout 3 inserted the seven control-state steps (design §8.2.2).
-    private static let pipelineLayoutVersion = "3"
+    /// layout 3 inserted the seven control-state steps (design §8.2.2);
+    /// layout 4 inserted the new loop's storyline step (core-loop redesign).
+    private static let pipelineLayoutVersion = "4"
     /// The steps each layout inserted. A resume from an older layout skips
     /// every step inserted since, because the saved count never included it.
     private static let insertedSteps: [String: [String]] = [
         "2": ["processNomenklatura"],
         "3": ["processSurveillance", "processThoughtWork", "processSocialCredit", "processTechFirms",
               "processControlTech", "processSociety", "generateGridTexture"],
+        "4": ["advanceStorylines"],
     ]
     private var skippedInsertedSteps: Set<String> = []
 
@@ -1465,7 +1474,13 @@ class GameEngine {
             return
         }
         if pipelineStepCounter <= pipelineSkipThrough { return }
-        body()
+        // Every change the step makes is recorded under it ("The economy",
+        // "Society"); the new loop's Morning reads them (Cause.swift).
+        if let game = activePipelineGame {
+            game.withCause(StepCauseLabels.cause(forStep: name, game: game)) { body() }
+        } else {
+            body()
+        }
         activePipelineGame?.setIntVariable("pipeline_completed_steps", pipelineStepCounter)
     }
 
@@ -1473,7 +1488,13 @@ class GameEngine {
         guard activePipelineGame != nil else { await body(); return }
         pipelineStepCounter += 1
         if pipelineStepCounter <= pipelineSkipThrough { return }
-        await body()
+        if let game = activePipelineGame {
+            game.pushCause(StepCauseLabels.cause(forStep: name, game: game))
+            await body()
+            game.popCause()
+        } else {
+            await body()
+        }
         activePipelineGame?.setIntVariable("pipeline_completed_steps", pipelineStepCounter)
     }
 
@@ -1607,6 +1628,8 @@ class GameEngine {
         // Resolve multi-turn bureau operations first so diplomatic action
         // results are visible to turn processing (e.g. world event generation).
         beginTurnPipeline(game: game)
+        // One ledger write for the whole night, not one per step.
+        game.beginCauseBatch()
 
         runStep("processBureauOperations") {
             processBureauOperations(game: game, context: context)
@@ -1633,6 +1656,7 @@ class GameEngine {
             game.recordAllStatHistory()
         }
 
+        game.endCauseBatch()
         gameLogger.info("End-of-turn processing complete.")
     }
 

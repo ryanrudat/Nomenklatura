@@ -1125,7 +1125,8 @@ final class SimulationRunner {
     ]
 
     private let container: ModelContainer
-    private let context: ModelContext
+    /// Internal so the new loop's runner (SimulationHarness+Today.swift) can use it.
+    let context: ModelContext
 
     init() throws {
         container = try SimulationFixtures.makeContainer()
@@ -1172,6 +1173,16 @@ final class SimulationRunner {
         )
         let ladder = CampaignLoader.shared.currentCampaign().ladder
         setup?(game)
+
+        // A strategy that plays the new loop takes its own runner, which drives
+        // the day through TodayService exactly as the Today screen does (core-
+        // loop redesign, step 1). Every other strategy plays the classic loop
+        // the balance windows were measured on.
+        if let todayStrategy = strategy as? TodayStrategy {
+            game.setTurnLoop(.today)
+            return await runTodayLoop(game: game, ladder: ladder, strategy: todayStrategy, seed: seed,
+                                      maxTurns: maxTurns, trace: trace, observe: observe)
+        }
 
         defer {
             // Never leave a dangling pipeline sentinel to poison the next run.

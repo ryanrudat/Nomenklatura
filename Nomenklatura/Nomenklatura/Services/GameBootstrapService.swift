@@ -24,7 +24,8 @@ final class GameBootstrapService {
         factionId: String,
         modelContext: ModelContext,
         generateCodexWelcome: Bool = true,
-        rngSeed: UInt64? = nil
+        rngSeed: UInt64? = nil,
+        turnLoop: TurnLoop = .classic
     ) -> Game {
         // The six bureau services register as `BureauActionOwner` in their
         // singletons' init; touch them so the registry is populated before
@@ -47,6 +48,9 @@ final class GameBootstrapService {
         // Every path that creates a game, the harness included, records the
         // content edition; ContentView resumes only games of this edition.
         newGame.variables[RepublicContent.versionKey] = RepublicContent.version
+        // The turn loop, written explicitly (TurnLoop.swift): the app passes
+        // the new loop; tests and the classic harness keep the default.
+        newGame.variables[TodayLoop.variableKey] = turnLoop.rawValue
 
         // Pin the RNG stream before any seeding draws so a caller-supplied
         // seed makes the entire bootstrap (and the run after it) reproducible.
@@ -297,6 +301,11 @@ final class GameBootstrapService {
 
         // Generate Turn 0 economic report so the economy view has data from game start
         EconomyService.shared.snapshotEconomicReport(game: newGame)
+
+        // The new loop opens the first day with its two Hours.
+        if turnLoop == .today {
+            newGame.setTurnLoop(.today)
+        }
 
         // Generate initial Codex messages (welcome message from patron)
         if generateCodexWelcome {

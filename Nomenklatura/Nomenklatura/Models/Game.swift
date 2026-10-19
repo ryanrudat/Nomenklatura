@@ -30,6 +30,24 @@ final class Game {
     @Transient private var _activePlotThreadsCache: [PlotThread]?
     @Transient private var _resolvedPlotThreadsCache: [PlotThread]?
     @Transient private var _aggregatedPolicyEffectsCache: PolicyEffects?
+
+    // Core-loop redesign, step 1 (TurnLoop.swift, Cause.swift, Opinion.swift).
+    // Transient: rebuilt from `variables` on load, never part of the schema.
+    /// The decoded `turn_loop` (read on every stat change).
+    @Transient var turnLoopCache: TurnLoop?
+    /// Open cause frames, innermost last.
+    @Transient var causeStack: [Cause] = []
+    /// Nesting depth of `beginCauseBatch` (the night holds flushes).
+    @Transient var causeBatchDepth: Int = 0
+    /// Stat changes not yet written to `variables["causal_ledger"]`.
+    @Transient var causalBuffer: [CausalEntry] = []
+    /// The decoded ledger as last written.
+    @Transient var causalLedgerCache: CausalLedger?
+    /// The opinion recorder's per-frame snapshots (characterId → feeling
+    /// term), innermost last; owned by `OpinionRecorder`.
+    @Transient var opinionFrameStack: [[String: Double]] = []
+    /// Opinion memories recorded but not yet written; owned by `OpinionRecorder`.
+    @Transient var opinionBuffer: [OpinionMemory] = []
     @Transient private var _patronCache: GameCharacter?
     @Transient private var _rivalCache: GameCharacter?
     @Attribute(.unique) var id: UUID
@@ -1480,6 +1498,11 @@ extension Game {
             oldValue = 0
             newValue = 0
         }
+
+        // The causal ledger (new loop only): the clamped change, under the
+        // canonical key, against the innermost open cause (Cause.swift).
+        recordStatChange(stat: key == "reputation" ? "internationalStanding" : key,
+                         delta: newValue - oldValue)
 
         // Check for critical stat levels and notify
         checkStatCritical(key: key, oldValue: oldValue, newValue: newValue)

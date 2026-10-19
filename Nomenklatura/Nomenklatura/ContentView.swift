@@ -167,7 +167,8 @@ struct ContentView: View {
         GameBootstrapService.shared.createNewGame(
             campaignId: campaignId,
             factionId: factionId,
-            modelContext: modelContext
+            modelContext: modelContext,
+            turnLoop: .today
         )
 
         // Note: setupState is managed by GamePreparationView now - don't set .playing here
@@ -257,6 +258,11 @@ struct GameView: View {
                     switch selectedTab {
                     case .desk:
                         deskTabContent
+                    case .ledger where game.isTodayLoop:
+                        // Country: the Grid and the Plan under one tab.
+                        CountryView(game: game,
+                                    onWorldTap: { activeSheet = .world },
+                                    onCongressTap: { activeSheet = .congress })
                     case .ledger:
                         // The Grid replaces the Ledger (design §7.1.1, §9.1 #4);
                         // NavTab.ledger keeps its case as the logic key.
@@ -270,6 +276,9 @@ struct GameView: View {
                             onPartyTap: { activeSheet = .party },
                             onMinistryTap: { activeSheet = .ministry }
                         )
+                    case .dossier where game.isTodayLoop:
+                        // The new loop's People (core-loop redesign, step 1).
+                        PeopleView(game: game, onFallenTap: { activeSheet = .memorial })
                     case .dossier:
                         DossierView(
                             game: game,
@@ -303,9 +312,9 @@ struct GameView: View {
                     && !tabOverlayHidesNav {
                     VStack {
                         Spacer()
-                        BottomNavBar(selectedTab: $selectedTab) {
-                            activeSheet = .memorial
-                        }
+                        BottomNavBar(selectedTab: $selectedTab,
+                                     onMenuTap: game.isTodayLoop ? nil : { activeSheet = .memorial },
+                                     isTodayLoop: game.isTodayLoop)
                     }
                 }
             }
@@ -448,6 +457,70 @@ struct GameView: View {
 
     @ViewBuilder
     private var deskTabContent: some View {
+        if game.isTodayLoop {
+            todayTabContent
+        } else {
+            classicDeskTabContent
+        }
+    }
+
+    // MARK: - The new loop (core-loop redesign, step 1)
+
+    /// The day is one screen (TodayView). The Standing Committee keeps its
+    /// own screen; after it, the night. The classic phases are never shown.
+    @ViewBuilder
+    private var todayTabContent: some View {
+        if game.currentPhase == .standingCommittee {
+            SCMeetingView(game: game) {
+                if game.hasStagedRemoval {
+                    let endCheck = GameEngine.shared.checkGameEndConditions(game: game, ladder: campaignConfig.ladder)
+                    if endCheck.gameOver {
+                        if trySuccessionRecovery(from: endCheck, requiresEndTurnProcessing: true) { return }
+                        endGame(result: endCheck.result ?? .lost, reason: endCheck.reason ?? "Your journey has ended.", victoryType: endCheck.victoryType)
+                        return
+                    }
+                }
+                game.phase = GamePhase.briefing.rawValue
+                runNight()
+            }
+        } else {
+            TodayView(
+                game: game,
+                onEndDay: { endTodayDay() },
+                onWorldTap: { activeSheet = .world },
+                onCongressTap: { activeSheet = .congress },
+                onRestart: { startNewGame() },
+                onMainMenu: { onReturnToMenu() },
+                onDeleteAllData: onDeleteAllData
+            )
+        }
+    }
+
+    /// End the day: a loss, the Committee if due, else the night.
+    private func endTodayDay() {
+        guard !isEndingTurn else { return }
+        let advance = withAnimation(.easeInOut(duration: 0.3)) {
+            TurnCoordinator.shared.endDay(game: game, ladder: campaignConfig.ladder)
+        }
+        switch advance {
+        case .gameEnded(let endCheck):
+            if trySuccessionRecovery(from: endCheck, requiresEndTurnProcessing: true) { return }
+            endGame(result: endCheck.result ?? .lost, reason: endCheck.reason ?? "Your journey has ended.", victoryType: endCheck.victoryType)
+        case .enteredStandingCommittee:
+            break
+        case .readyForNight:
+            runNight()
+        }
+    }
+
+    /// The night: the existing end-of-turn path (re-entrancy guard, recovery,
+    /// loss and heir checks, the next turn).
+    private func runNight() {
+        completePersonalAction()
+    }
+
+    @ViewBuilder
+    private var classicDeskTabContent: some View {
         switch game.currentPhase {
         case .briefing, .decision:
             // Show the desk with briefing

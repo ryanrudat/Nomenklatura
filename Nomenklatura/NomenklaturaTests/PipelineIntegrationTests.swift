@@ -132,9 +132,12 @@ final class PipelineIntegrationTests: XCTestCase {
         }
 
         // The layout table names the same steps.
-        XCTAssertEqual(GameEngine.stepsInserted(after: "2"), Set(Self.controlSteps + [Self.textureStep]),
+        XCTAssertEqual(GameEngine.stepsInserted(after: "2").subtracting(GameEngine.stepsInserted(after: "3")),
+                       Set(Self.controlSteps + [Self.textureStep]),
                        "8.2.2: layout \"3\" inserted exactly the seven control-state steps")
-        XCTAssertTrue(GameEngine.stepsInserted(after: "3").isEmpty, "8.2.2: nothing is inserted after layout \"3\"")
+        XCTAssertEqual(GameEngine.stepsInserted(after: "3"), ["advanceStorylines"],
+                       "core-loop step 1: layout \"4\" inserted exactly the storyline step")
+        XCTAssertTrue(GameEngine.stepsInserted(after: "4").isEmpty, "nothing is inserted after layout \"4\"")
         XCTAssertTrue(GameEngine.stepsInserted(after: nil).isSuperset(of: Set(Self.controlSteps + [Self.textureStep, "processNomenklatura"])),
                       "8.2.2: a save from the first layout skips every inserted step")
     }
@@ -169,7 +172,7 @@ final class PipelineIntegrationTests: XCTestCase {
             ? 0 : SocietyService.shared.state(in: resumed).realHistory.count
         XCTAssertEqual(resumedHistory, 0,
                        "8.2.2: a layout-\"2\" resume past the bracket must skip processSociety (an inserted step at a position the saved count already passed); society recorded \(resumedHistory) step(s)")
-        XCTAssertEqual(resumed.variables["pipeline_layout"], "3", "8.2.2: the resumed save carries the current layout")
+        XCTAssertEqual(resumed.variables["pipeline_layout"], "4", "8.2.2: the resumed save carries the current layout")
 
         // Control: the same bare game run from the start reaches processSociety.
         let fresh = bareGame(seed: 5, in: context)

@@ -34,6 +34,21 @@ enum NavTab: String, CaseIterable {
         }
     }
 
+    /// The tabs the new loop shows, in order: Today, People, Country, Codex
+    /// (core-loop redesign §7; the Plan lives inside Country).
+    static let todayTabs: [NavTab] = [.desk, .dossier, .ledger, .codex]
+
+    /// The tab's label in the new loop.
+    var todayTitle: String {
+        switch self {
+        case .desk: return "Today"
+        case .dossier: return "People"
+        case .ledger: return "Country"
+        case .codex: return "Codex"
+        case .economy: return "Plan"
+        }
+    }
+
     /// Maps each tab to a politically-charged SovietIcon kind.
     /// Falls back to SF Symbol via SovietIcon when the icon system can't render.
     var sovietIconKind: SovietIcon.Kind {
@@ -61,14 +76,17 @@ enum NavTab: String, CaseIterable {
 struct BottomNavBar: View {
     @Binding var selectedTab: NavTab
     var onMenuTap: (() -> Void)? = nil
+    /// The new loop's four tabs and labels (TurnLoop.swift).
+    var isTodayLoop: Bool = false
     var notificationService: NotificationService = NotificationService.shared
     @Environment(\.theme) var theme
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(NavTab.allCases, id: \.self) { tab in
+            ForEach(isTodayLoop ? NavTab.todayTabs : NavTab.allCases, id: \.self) { tab in
                 NavBarItem(
                     tab: tab,
+                    title: isTodayLoop ? tab.todayTitle : tab.title,
                     isSelected: selectedTab == tab,
                     hasNotification: notificationService.hasUnread(for: tab.gameTab)
                 ) {
@@ -113,6 +131,7 @@ struct BottomNavBar: View {
 
 struct NavBarItem: View {
     let tab: NavTab
+    var title: String? = nil
     let isSelected: Bool
     var hasNotification: Bool = false
     let action: () -> Void
@@ -137,7 +156,7 @@ struct NavBarItem: View {
                     }
                 }
 
-                Text(tab.title.uppercased())
+                Text((title ?? tab.title).uppercased())
                     .font(theme.tagFont)
                     .tracking(1)
             }
