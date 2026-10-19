@@ -322,15 +322,10 @@ final class GameBootstrapService {
 
     /// Apply faction stat modifiers to the new game
     private func applyFactionModifiers(to game: Game, faction: PlayerFactionConfig) {
-        // Apply bonuses
-        for (stat, bonus) in faction.statBonuses {
-            game.applyStat(stat, change: bonus)
-        }
-
-        // Apply penalties
-        for (stat, penalty) in faction.statPenalties {
-            game.applyStat(stat, change: penalty)
-        }
+        // Apply bonuses, then penalties, each in sorted key order so a clamp
+        // resolves the same way on every launch.
+        game.applyStatEffects(faction.statBonuses)
+        game.applyStatEffects(faction.statPenalties)
 
         // Add faction-specific event targeting tags as flags
         for tag in faction.eventTargetingTags {

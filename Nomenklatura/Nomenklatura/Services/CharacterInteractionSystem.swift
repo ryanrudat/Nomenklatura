@@ -2271,10 +2271,8 @@ class CharacterInteractionSystem {
         let targetName = character.name
 
         // Pay path costs (these are paid whether attempt succeeds or fails — you committed to the play)
-        let costs = path.cost
-        for (key, value) in costs {
-            game.applyStat(key, change: value)
-        }
+        // Sorted key order: a clamp resolves the same way on every launch.
+        game.applyStatEffects(path.cost)
 
         // Roll for success. Paranoid targets are harder to flip — they
         // smell the bribe coming, distrust the safety guarantee, doubt the
