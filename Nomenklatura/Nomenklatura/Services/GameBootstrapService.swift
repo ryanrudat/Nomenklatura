@@ -302,9 +302,12 @@ final class GameBootstrapService {
         // Generate Turn 0 economic report so the economy view has data from game start
         EconomyService.shared.snapshotEconomicReport(game: newGame)
 
-        // The new loop opens the first day with its two Hours.
+        // The new loop opens the first day with its two Hours, and with an
+        // empty causal ledger: the bootstrap's own setup changes are not
+        // something the player did or saw (lane A's request).
         if turnLoop == .today {
             newGame.setTurnLoop(.today)
+            newGame.discardCausalLedger()
         }
 
         // Generate initial Codex messages (welcome message from patron)

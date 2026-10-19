@@ -68,7 +68,19 @@ final class TurnCoordinator {
     /// nomenklatura board's plenum answers spend action points now, while
     /// you still have them). DeskView and the simulation harness both call
     /// this; their own bookkeeping (journal, cooldowns) stays with them.
-    func applyDynamicEventResponse(_ response: EventResponse, game: Game) {
+    func applyDynamicEventResponse(_ response: EventResponse, event: DynamicEvent? = nil, game: Game) {
+        // The new loop records the answer under the event's own title
+        // ("You answered: <event>") when the caller passes the event.
+        if let event, game.isTodayLoop {
+            game.withCause(Cause.eventAnswer(event, response: response, game: game)) {
+                applyDynamicEventResponseEffects(response, game: game)
+            }
+        } else {
+            applyDynamicEventResponseEffects(response, game: game)
+        }
+    }
+
+    private func applyDynamicEventResponseEffects(_ response: EventResponse, game: Game) {
         // Effects and flags — routed to the region or country the event is
         // about when the response names one, and to the registered owner of
         // a control-state route (society:, srv:, firm:, abroad:, tw_) through
