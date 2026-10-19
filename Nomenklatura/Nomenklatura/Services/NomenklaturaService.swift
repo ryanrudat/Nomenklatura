@@ -847,6 +847,9 @@ final class NomenklaturaService {
     /// Appoint a candidate to a vacant, suspended or acting-held post.
     @discardableResult
     func appoint(_ character: GameCharacter, to postId: String, game: Game) -> NomenklaturaMoveResult {
+        // Recorded under the move: "You appointed <name> to <post>" (Cause.swift).
+        game.pushCause(.boardMove(.appoint, character, postTitle: NomenklaturaCatalog.post(postId)?.title, game: game))
+        defer { game.popCause() }
         guard var board = ensureBoard(game: game), let post = NomenklaturaCatalog.post(postId) else {
             return NomenklaturaMoveResult(success: false, message: "The board is not in session.")
         }
@@ -912,6 +915,9 @@ final class NomenklaturaService {
     /// Move a holder from their post to another vacant, vote-bearing post.
     @discardableResult
     func rotate(_ character: GameCharacter, to postId: String, game: Game) -> NomenklaturaMoveResult {
+        // Recorded under the move: "You moved <name> to <post>" (Cause.swift).
+        game.pushCause(.boardMove(.rotate, character, postTitle: NomenklaturaCatalog.post(postId)?.title, game: game))
+        defer { game.popCause() }
         guard var board = ensureBoard(game: game),
               let target = NomenklaturaCatalog.post(postId),
               let currentId = self.postId(heldBy: character, board: board, game: game),
@@ -964,6 +970,9 @@ final class NomenklaturaService {
     /// without a purge.
     @discardableResult
     func kickUpstairs(_ character: GameCharacter, to postId: String, game: Game) -> NomenklaturaMoveResult {
+        // Recorded under the move: "You sidelined <name>" (Cause.swift).
+        game.pushCause(.boardMove(.sideline, character, postTitle: NomenklaturaCatalog.post(postId)?.title, game: game))
+        defer { game.popCause() }
         guard var board = ensureBoard(game: game),
               let target = NomenklaturaCatalog.post(postId),
               let currentId = self.postId(heldBy: character, board: board, game: game),
@@ -1008,6 +1017,9 @@ final class NomenklaturaService {
     /// remember it.
     @discardableResult
     func dismiss(_ character: GameCharacter, game: Game) -> NomenklaturaMoveResult {
+        // Recorded under the move: "You dismissed <name>" (Cause.swift).
+        game.pushCause(.boardMove(.dismiss, character, postTitle: nil, game: game))
+        defer { game.popCause() }
         guard var board = ensureBoard(game: game),
               let currentId = self.postId(heldBy: character, board: board, game: game),
               let current = NomenklaturaCatalog.post(currentId) else {

@@ -252,6 +252,9 @@ final class RivalMoveGenerator {
     /// Caller is responsible for marking the move's resolution to
     /// `.expired` / `.ignored` and persisting the updated list.
     func applyExpiredMove(_ move: RivalMove, to game: Game, multiplier: Double = 1.0) {
+        // Recorded under the rival's move: "Kirane's whisper campaign".
+        game.pushCause(.rivalMove(move, game: game))
+        defer { game.popCause() }
         // applyStat takes an Int; round half-away-from-zero.
         let scaled = move.pendingEffect.magnitude * multiplier
         let change = Int(scaled.rounded())
@@ -273,9 +276,13 @@ final class RivalMoveGenerator {
         let success = roll < option.outcome.successChance
         let deltas = success ? option.outcome.onSuccess : option.outcome.onFailure
 
-        for delta in deltas {
-            let change = Int(delta.delta.rounded())
-            game.applyStat(delta.stat, change: change)
+        // Recorded under the counter: "You countered Kirane", or "Your
+        // counter to Kirane failed".
+        game.withCause(.rivalCounter(move, succeeded: success, game: game)) {
+            for delta in deltas {
+                let change = Int(delta.delta.rounded())
+                game.applyStat(delta.stat, change: change)
+            }
         }
 
         // Mark the move resolved in the persisted list (if present).
