@@ -142,6 +142,7 @@ extension Game {
         OpinionRecorder.endFrame(game: self, cause: cause)
         if causeStack.isEmpty && causeBatchDepth == 0 {
             flushCausalLedger()
+            OpinionRecorder.flush(game: self)
         }
     }
 
@@ -152,10 +153,12 @@ extension Game {
     }
 
     /// End a batch; the outermost end flushes.
+    @MainActor
     func endCauseBatch() {
         causeBatchDepth = max(0, causeBatchDepth - 1)
         if causeBatchDepth == 0 && causeStack.isEmpty {
             flushCausalLedger()
+            if isTodayLoop { OpinionRecorder.flush(game: self) }
         }
     }
 

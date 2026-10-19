@@ -91,6 +91,12 @@ enum OpinionRecorder {
         // Lane B implements.
     }
 
+    /// Write the recorded memories to `variables` (called wherever the
+    /// causal ledger flushes: the outermost frame closing, a batch ending).
+    static func flush(game: Game) {
+        // Lane B implements.
+    }
+
     /// The part of stanceScore that feelings move:
     /// F = (disposition − 50)/2 + gratitude/2 + fear/4 − grudge/3, where
     /// grudge is `grudgeMagnitude`.
