@@ -325,7 +325,13 @@ Your playtests are the judge. The harness tracks these as signals, not gates:
      - Today is the state's own channel ("Channel 1 · The Party speaks"): near-black crimson ground, neon red signage, Party gold, heavy condensed display type (Big Shoulders Display) over a squared techno sans (Oxanium).
      - A two-line **chyron at the top** of Today: a red LIVE line with the lead story, and a gold crawl that mixes the turn's news with Party slogans.
      - The lead threat is a BREAKING banner over the city skyline; the Morning is "Tonight's bulletin"; the Agenda is "On your desk".
-     - People get portraits drawn in code (a generator seeded per character, so guests get one too); set pieces may get illustrations.
+     - **Portraits (decided 2026-10-20).** The code-drawn sample was rejected.
+       - Every main character gets a **propaganda-lithograph portrait**, generated ahead of time with one shared style description: the ten principals, Sasha, the outsider voice, and guests who rise into the core.
+       - Optionally, each also gets a **surveillance-still** version shown while that person is under watch.
+       - **Residents and passing citizens** share a pool of about 40–60 generated camera stills, picked by seed. The surveillance markings (brackets, match percentage, camera, time, name) are drawn in code over the still, and so are mirroring, cropping, tint and blur.
+       - How sharp a citizen's still looks follows the state's surveillance coverage: from "face not on file" or blurred, up to a clear, identified frame.
+       - Nothing is generated while the game runs.
+       - Before release, check the image generator's terms for commercial use.
      - Mockups: the "Nomenklatura: three looks for Today" canvas, board F.
 
 **Still open:**
