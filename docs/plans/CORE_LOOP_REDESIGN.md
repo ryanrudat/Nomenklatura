@@ -321,7 +321,12 @@ Your playtests are the judge. The harness tracks these as signals, not gates:
    - The Grid's terminals, feeds and camera tiles are the everyday texture: the Morning is a feed, a person's file is a dossier on a terminal, the fronts are readouts.
    - Paper stays only where the old apparatus still speaks on paper: decrees, the Party press, the archive.
    - It is a restyle of the step 1 screens, not another restructure.
-   - The exact direction is chosen from mockups of the Today screen before any screen is restyled.
+   - **Chosen (2026-10-20): "Megacity broadcast."** The first round (ministry terminal, Constructivist poster, concrete and cameras) read as too close to the old look. The user asked for dystopian-futuristic, close to cyberpunk, and picked F from the second round:
+     - Today is the state's own channel ("Channel 1 · The Party speaks"): near-black crimson ground, neon red signage, Party gold, heavy condensed display type (Big Shoulders Display) over a squared techno sans (Oxanium).
+     - A two-line **chyron at the top** of Today: a red LIVE line with the lead story, and a gold crawl that mixes the turn's news with Party slogans.
+     - The lead threat is a BREAKING banner over the city skyline; the Morning is "Tonight's bulletin"; the Agenda is "On your desk".
+     - People get portraits drawn in code (a generator seeded per character, so guests get one too); set pieces may get illustrations.
+     - Mockups: the "Nomenklatura: three looks for Today" canvas, board F.
 
 **Still open:**
 5. **Currency and Agenda.** Both were proposed, and neither was questioned at the review:
