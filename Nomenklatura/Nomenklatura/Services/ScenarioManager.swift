@@ -1627,7 +1627,7 @@ class ScenarioManager {
                 immediateOutcome: """
                 The safe behind the portrait contains decades of secrets. Dossiers on every Standing Committee member. Financial records. Intelligence assessments. Personal correspondence that would destroy careers.
 
-                Your predecessor knew everything about everyone. And someone — or something — still killed the old General Secretary.
+                Your predecessor knew everything about everyone, and still does, from the Central Advisory Council's villa across the river. The stroke spared that memory. Yet someone arranged the plenum that retired the old General Secretary "for reasons of health," and none of these files says who.
 
                 A web of relationships emerges. Valesk's shadow network. Sulvar's foreign contacts. The Defense Minister's secret meetings with regional commanders.
 
@@ -1637,7 +1637,7 @@ class ScenarioManager {
                 """,
                 statEffects: [:],
                 personalEffects: ["network": 8, "reputationCompetent": 5],
-                followUpHook: "The secrets of the dead carry a weight of their own...",
+                followUpHook: "The old General Secretary still remembers every page of those files...",
                 isLocked: false,
                 lockReason: nil
             ),
@@ -1820,7 +1820,7 @@ class ScenarioManager {
             templateId: "moment_photograph_removed",
             category: .characterMoment,
             format: .interlude,
-            briefing: "You notice that the official portrait gallery in the main corridor has been updated. Your predecessor's photograph — the man whose death put you in this chair — has been replaced with yours.\n\nThe painter made you look sterner than you feel. But perhaps that's the point.",
+            briefing: "You notice that the official portrait gallery in the main corridor has been updated. Your predecessor's photograph — the old General Secretary, retired by the plenum after the stroke and still watching from the Central Advisory Council — has been replaced with yours.\n\nThe painter made you look sterner than you feel. But perhaps that's the point.",
             presenterName: "",
             presenterTitle: nil,
             options: [],
