@@ -46,6 +46,11 @@ final class StorylineService: AgendaIssueProvider {
         static let blocToCall = 2
         /// Called on night 5, the vote lands on night 7.
         static let voteLeadTurns = 2
+        /// The rival takes the case to the hall when the plenum is called:
+        /// every Central Committee holder not with the player loses this much
+        /// disposition toward the player (stance −6), remembered under the
+        /// rival's cause and answered by lobbying, meetings and rewards.
+        static let hallCaseDisposition = 12
         /// A member at this stance toward the player is not courted, and a
         /// bloc member who reaches it leaves the bloc.
         static let loyalStance = 60
@@ -523,6 +528,7 @@ final class StorylineService: AgendaIssueProvider {
             // The rival's own gambit got there first: adopt it, in the open.
             var plan = existing
             plan.leaked = true
+            plan.storylineCalled = true
             nomenklatura.scheduledPlenum = plan
             boardService.save(nomenklatura, in: game)
             state.plenumCalledTurn = plan.calledTurn
@@ -535,15 +541,18 @@ final class StorylineService: AgendaIssueProvider {
                 convenesTurn: turn + Tuning.voteLeadTurns,
                 opening: Content.plenumOpening,
                 projectedAgainst: against,
-                leaked: true
+                leaked: true,
+                storylineCalled: true
             )
             boardService.save(nomenklatura, in: game)
             state.plenumCalledTurn = turn
             state.plenumConvenesTurn = turn + Tuning.voteLeadTurns
         }
         state.act = .plenumCalled
+        let heard = takeCaseToTheHall(rival: rival, bloc: bloc, turn: turn, game: game)
 
         var values = names(state: state, rival: rival, game: game)
+        values["heard"] = "\(heard)"
         values["names"] = Content.list(bloc.map(\.name))
         values["turn"] = "\(state.plenumConvenesTurn ?? turn)"
         values["against"] = "\(boardService.scheduledPlenumCount(game: game) ?? 0)"
@@ -590,6 +599,29 @@ final class StorylineService: AgendaIssueProvider {
             end(&state, .sustained, headline: Content.sustainedLapsedHeadline, detail: Content.sustainedLapsedDetail,
                 rival: rival, turn: turn, game: game)
         }
+    }
+
+    /// The rival puts the case to the Central Committee: every holder of a
+    /// delegation who is not with the player (and is not the patron, the
+    /// rival or the bloc) hears it. Returns how many heard it.
+    private func takeCaseToTheHall(rival: GameCharacter, bloc: [GameCharacter], turn: Int, game: Game) -> Int {
+        let skip = Set(bloc.map(\.templateId) + [rival.templateId] + [game.patron?.templateId].compactMap { $0 })
+        let cause = Cause(kind: .storyline, id: "rival_challenge.hall:t\(turn)",
+                          label: "\(rival.name) took the case to the hall", actorId: rival.templateId, turn: turn)
+        var seen = Set<String>()
+        var heard = 0
+        game.withCause(cause) {
+            for post in NomenklaturaCatalog.posts where post.ccVotes > 0 {
+                guard let holder = boardService.holder(of: post.id, in: game),
+                      holder.isAlive, holder.isActive,
+                      !skip.contains(holder.templateId), !seen.contains(holder.templateId) else { continue }
+                seen.insert(holder.templateId)
+                guard stance(of: holder, game: game) < 55 else { continue }
+                holder.disposition = max(-100, holder.disposition - Tuning.hallCaseDisposition)
+                heard += 1
+            }
+        }
+        return heard
     }
 
     /// Bound or exposed: the rival's plenum, if still called, is off.

@@ -24,7 +24,7 @@ final class RivalStorylineTests: XCTestCase {
     /// Integrator: set true once lanes B, C and D are merged (Morning cards,
     /// 2–4 Agenda issues through TodayService, moves). Until then the
     /// assertions that need them are skipped.
-    private static let todayLanesIntegrated = false
+    private static let todayLanesIntegrated = true
 
     private let storyline = StorylineService.shared
     private let board = NomenklaturaService.shared
@@ -745,7 +745,10 @@ final class RivalStorylineTests: XCTestCase {
                     XCTAssertTrue(turn.everyOptionHasACost, "\(label) t\(turn.turn): every option has a loser or a cost")
                     XCTAssertFalse(turn.usedStorylineFallback, "\(label) t\(turn.turn): TodayService carries the storyline's issues")
                     if strategy is TodayGreedyStrategy {
-                        XCTAssertFalse(turn.moves.isEmpty, "\(label) t\(turn.turn): the greedy player spends Hours")
+                        // Hours go to moves, to rival-move counters, or to
+                        // lobbying the plenum; the greedy player spends them.
+                        XCTAssertLessThan(turn.minHours, turn.hoursAtStart,
+                                          "\(label) t\(turn.turn): the greedy player spends Hours (moves \(turn.moves), counters \(turn.counters))")
                     }
                 }
             }

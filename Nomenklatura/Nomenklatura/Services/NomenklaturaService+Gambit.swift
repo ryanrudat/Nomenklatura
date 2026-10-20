@@ -580,8 +580,11 @@ extension NomenklaturaService {
         let leadKey = lead.id.uuidString
         let motion = removalMotion(organizers: organizers)
 
-        // On the day the organizers recount; short of a majority, they let it lapse.
-        if NomenklaturaCatalog.totalVotes - projectedVotes(on: motion, board: board, game: game) < NomenklaturaCatalog.majority {
+        // On the day the organizers recount; short of a majority, they let it
+        // lapse. A storyline's plenum goes to the vote regardless: the rival
+        // has staked the challenge on it.
+        if plan.storylineCalled != true,
+           NomenklaturaCatalog.totalVotes - projectedVotes(on: motion, board: board, game: game) < NomenklaturaCatalog.majority {
             board.gambitCooldowns[leadKey] = game.turnNumber + BalanceConfig.gambitWithdrawCooldownTurns
             save(board, in: game)
             if plan.leaked {

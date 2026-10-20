@@ -351,6 +351,8 @@ final class MoveService {
     /// Make a move: spend its Hour, run it inside its cause, return what
     /// happened. Nil when the move is refused (no Hours, or not available).
     func perform(_ option: MoveOption, game: Game, context: ModelContext?) -> MoveResult? {
+        // Once the day is closed for the night, the Hours are spent (lane D's request).
+        guard !TodayService.shared.isDayClosed(game: game) else { return nil }
         guard let character = target(option.targetId, in: game),
               let plan = plan(option.kind, for: character, game: game),
               plan.option.isAvailable else { return nil }

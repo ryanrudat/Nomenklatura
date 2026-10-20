@@ -200,7 +200,7 @@ struct PersonFileView: View {
 
     private var movesSection: some View {
         section("YOUR MOVES", trailing: "HOURS LEFT: \(max(0, game.actionPoints))") {
-            MoveListView(game: game, character: character)
+            MoveListView(game: game, character: character, showsHeader: false)
         }
     }
 

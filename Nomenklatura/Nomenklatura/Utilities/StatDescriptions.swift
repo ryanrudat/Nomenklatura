@@ -380,13 +380,20 @@ enum StatDescriptions {
     /// name), or the key split into words when no card describes it.
     static func displayName(for key: String) -> String {
         if let stat = description(for: key) { return stat.name }
+        if let name = undescribedNames[key] { return name }
+        // Title Case, like the described stats ("Food Supply").
         var words = ""
         for character in key {
             if character.isUppercase, !words.isEmpty { words.append(" ") }
             words.append(character)
         }
-        return words.prefix(1).uppercased() + words.dropFirst().lowercased()
+        return words.capitalized
     }
+
+    /// Names for stats without a description whose key reads badly split.
+    private static let undescribedNames: [String: String] = [
+        "gdpIndex": "Output Index"
+    ]
 
     /// "Stability −3, Standing +2": signed stat changes in words, in key
     /// order, zero changes left out.

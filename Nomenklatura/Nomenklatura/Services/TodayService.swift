@@ -117,8 +117,14 @@ final class TodayService {
         // Desk; running it again would age projects and documents twice.
         let migratedMidTurn = previous == nil && turn > 1
         if turn > 1 && !migratedMidTurn {
-            TurnCoordinator.shared.startTurn(game: game)
+            // The morning's upkeep (projects, documents) under its own cause.
+            game.withCause(StepCauseLabels.cause(forStep: "startDay", game: game)) {
+                TurnCoordinator.shared.startTurn(game: game)
+            }
         }
+
+        // The storyline's day: it opens before the Agenda is read.
+        StorylineService.shared.beginDay(game: game)
 
         game.actionPoints = max(0, min(game.actionPoints, TodayLoop.hoursPerTurn))
 
@@ -183,7 +189,25 @@ final class TodayService {
     /// Choose the day's documents once a turn (no RNG: the desk's order).
     private func planDocuments(game: Game) {
         if let plan = documentPlan(game: game), plan.turn == game.turnNumber { return }
-        let ids = AgendaBuilder.documentCandidates(game: game).prefix(2).map { $0.id.uuidString }
+        // The day holds at least two decisions (CORE_LOOP_REDESIGN §2): the
+        // storyline's and the scenario's count, documents make up the rest
+        // (at least one a day), and a dry desk is topped up.
+        var others = StorylineService.shared.agendaIssues(game: game).count
+        if isScenarioPending(game: game) {
+            others += 1
+        } else if let record = scenarioRecord(game: game), AgendaBuilder.scenarioIssue(record, game: game) != nil {
+            others += 1
+        }
+        // One document a day from turn 2 (turn 1 is the introduction and the
+        // rival's first move), never past the Agenda's four.
+        let floor = game.turnNumber == 1 ? 0 : 1
+        let wanted = max(0, min(AgendaBuilder.maxIssues - others, max(floor, AgendaBuilder.minIssues - others)))
+        var candidates = AgendaBuilder.documentCandidates(game: game)
+        if candidates.count < wanted {
+            DocumentQueueService.shared.topUpDecisionDocuments(game: game, count: wanted - candidates.count)
+            candidates = AgendaBuilder.documentCandidates(game: game)
+        }
+        let ids = candidates.prefix(wanted).map { $0.id.uuidString }
         TodayStore.save(TodayDocumentPlan(turn: game.turnNumber, documentIds: Array(ids)), Self.documentsKey, game: game)
     }
 
@@ -237,11 +261,14 @@ final class TodayService {
               let issue = agenda(game: game).first(where: { $0.id == issueId }),
               let option = issue.options.first(where: { $0.id == optionId }) else { return nil }
 
-        let cause = Cause(kind: .decision,
-                          id: "decision:\(issueId):\(optionId)",
-                          label: "You chose: \(Self.shortLabel(option.label))",
-                          actorId: issue.presenterId,
-                          turn: game.turnNumber)
+        // A storyline issue carries its own label ("You defended Stennar").
+        let storylineCause = issue.source == .storyline
+            ? StorylineService.shared.answerCause(issue: issue, option: option, game: game) : nil
+        let cause = storylineCause ?? Cause(kind: .decision,
+                                            id: "decision:\(issueId):\(optionId)",
+                                            label: "You chose: \(Self.shortLabel(option.label))",
+                                            actorId: issue.presenterId,
+                                            turn: game.turnNumber)
         let before = Self.ledgerTotals(game: game)
         var outcome = ""
 
@@ -393,7 +420,7 @@ final class TodayService {
         guard !isDayClosed(game: game), let event = pendingEvent(game: game) else { return }
         let response = response ?? DynamicEventResponseService.shared.defaultResponse(for: event)
         let cause = Cause(kind: .event,
-                          id: "event:\(game.turnNumber):\(event.id.uuidString)",
+                          id: "event:\(game.turnNumber):\(event.title)",
                           label: response == nil ? event.title : "You answered: \(event.title)",
                           actorId: event.initiatingCharacterId.flatMap { id in
                               game.characters.first { $0.id == id }?.templateId
@@ -442,7 +469,7 @@ final class TodayService {
     func ignoreRivalMove(_ move: RivalMove, game: Game) {
         guard !isDayClosed(game: game) else { return }
         let actor = game.characters.first { $0.id == move.rivalCharacterId }?.templateId
-        let cause = Cause(kind: .rivalMove, id: "rivalmove:\(move.id.uuidString):ignored",
+        let cause = Cause(kind: .rivalMove, id: "rivalmove:\(actor ?? "~"):\(move.createdTurn):ignored",
                           label: "You let \(move.rivalName)'s move stand", actorId: actor, turn: game.turnNumber)
         game.withCause(cause) {
             RivalMoveGenerator.shared.applyExpiredMove(move, to: game, multiplier: 1.0)
@@ -495,7 +522,7 @@ final class TodayService {
         for document in shown { document.file() }
         for (document, status) in held {
             document.status = status
-            let cause = Cause(kind: .consequence, id: "neglect:document:\(document.id.uuidString)",
+            let cause = Cause(kind: .consequence, id: "neglect:document:\(AgendaBuilder.stableDocumentKey(document))",
                               label: "You let “\(document.title)” lapse",
                               actorId: AgendaBuilder.documentPresenter(document, game: game)?.templateId,
                               turn: game.turnNumber)

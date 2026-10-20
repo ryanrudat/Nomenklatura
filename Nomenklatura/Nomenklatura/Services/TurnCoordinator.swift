@@ -110,14 +110,11 @@ final class TurnCoordinator {
             scenarioId: scenario.templateId
         )
 
-        for (key, value) in option.statEffects {
-            game.applyStat(key, change: value)
-        }
-
+        // Sorted key order: a clamp resolves the same way on every launch, and
+        // the new loop's ledger records the same changes in the same order.
+        game.applyStatEffects(option.statEffects)
         if let personalEffects = option.personalEffects {
-            for (key, value) in personalEffects {
-                game.applyStat(key, change: value)
-            }
+            game.applyStatEffects(personalEffects)
         }
 
         let event = GameEvent(

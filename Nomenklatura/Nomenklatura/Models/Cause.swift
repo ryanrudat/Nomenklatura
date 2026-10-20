@@ -225,7 +225,10 @@ extension Game {
         ledger.add(contentsOf: causalBuffer)
         causalBuffer.removeAll()
         ledger.prune(currentTurn: turnNumber)
-        if let data = try? JSONEncoder().encode(ledger), let json = String(data: data, encoding: .utf8) {
+        // Sorted keys: the same ledger is always saved as the same bytes.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        if let data = try? encoder.encode(ledger), let json = String(data: data, encoding: .utf8) {
             variables[Self.causalLedgerKey] = json
         }
         causalLedgerCache = ledger

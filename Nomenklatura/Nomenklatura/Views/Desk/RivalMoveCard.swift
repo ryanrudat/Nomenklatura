@@ -308,9 +308,9 @@ struct RivalMoveCard: View {
 
     private func formatCost(_ cost: CounterCost) -> String {
         var parts: [String] = []
-        if cost.actionPoints > 0 { parts.append("\(cost.actionPoints) AP") }
-        if cost.network > 0      { parts.append("\(cost.network) net") }
-        if cost.treasury > 0     { parts.append("\(cost.treasury) treas") }
+        if cost.actionPoints > 0 { parts.append("\(cost.actionPoints) \(cost.actionPoints == 1 ? "Hour" : "Hours")") }
+        if cost.network > 0      { parts.append("\(cost.network) Network") }
+        if cost.treasury > 0     { parts.append("\(cost.treasury) Treasury") }
         if parts.isEmpty { return "free" }
         return parts.joined(separator: " · ")
     }

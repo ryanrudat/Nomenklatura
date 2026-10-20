@@ -6,10 +6,14 @@
 //  adapted Agenda answer (CORE_LOOP_REDESIGN.md §1 pillar 2, "every choice
 //  has a named cost").
 //
-//  The archetype → faction table is the one ReactionsSection's
-//  `getAffectedFactions` used for its reaction cards, moved here so the
-//  Agenda can price an answer before it is given. Every archetype now has a
-//  loser; where the old table had none, one was added (see `factions`).
+//  An answer's stakeholders follow what it does: each faction has
+//  interests (weights on stats), the faction the answer serves most
+//  approves and the one it hurts most objects (`factions(forEffects:)`).
+//  An answer that touches no faction's interests falls back to the
+//  archetype → faction table, the one ReactionsSection's
+//  `getAffectedFactions` used, with a loser for every archetype (see
+//  `factions(for:)`). Archetypes describe an answer's manner ("appease the
+//  general"), not whose side it takes, so they come second.
 //
 //  A listed faction is represented by its most senior principal
 //  (`Game.todayPrincipals`): the people People lists and the opinion
@@ -70,6 +74,79 @@ enum StakeholderTable {
     /// The principal who loses when nobody else does (no pure upside).
     static let fallbackLoserStance = -2
 
+    // MARK: Interests
+
+    /// What each faction wants, as weights on stat changes: a rise in the
+    /// stat pleases a faction with a positive weight, displeases one with a
+    /// negative weight. From the factions' own descriptions: the Old Guard
+    /// keeps order and the line, the Reform Circle wants growth and the
+    /// world's good opinion, the Red Families' firms build arms and run the
+    /// state plants, the Provincials answer to their regions, the League
+    /// to the dashboards.
+    static let interests: [String: [String: Int]] = [
+        "old_guard": ["stability": 2, "eliteLoyalty": 1, "reputationLoyal": 2, "reputationRuthless": 1,
+                      "internationalStanding": -1],
+        "reformists": ["gdpIndex": 2, "industrialOutput": 1, "internationalStanding": 2, "treasury": 1,
+                       "worldTension": -1, "reputationRuthless": -1],
+        "princelings": ["militaryLoyalty": 2, "militaryReadiness": 1, "industrialOutput": 1],
+        "regional": ["popularSupport": 2, "foodSupply": 2],
+        "youth_league": ["reputationCompetent": 2, "gdpIndex": 1],
+    ]
+
+    /// The factions in a fixed order, for ties (never dictionary order).
+    static let factionOrder = ["old_guard", "reformists", "princelings", "regional", "youth_league"]
+
+    /// Interest scores: approve at or above this.
+    static let interestApprove = 5
+    /// Object at or below this; between it and `interestUneasy`, uneasy.
+    static let interestObject = -10
+    static let interestUneasy = -3
+
+    /// One faction's take on an answer, with the stat that decided it.
+    struct InterestStance {
+        let factionId: String
+        let stance: StakeholderStance
+        let reason: String
+    }
+
+    /// The factions an answer moves by what it does: the one it serves most
+    /// approves, the one it hurts most objects (uneasy, for a small loss).
+    /// Nil when it touches no faction's interests enough to matter.
+    static func factions(forEffects effects: [String: Int]) -> [InterestStance]? {
+        let keys = effects.keys.sorted()
+        let scored = factionOrder.map { faction -> (faction: String, score: Int, reason: String) in
+            let weights = interests[faction] ?? [:]
+            let parts = keys.compactMap { key -> (key: String, value: Int)? in
+                guard let weight = weights[key], let delta = effects[key], delta != 0 else { return nil }
+                return (key, weight * delta)
+            }
+            let score = parts.reduce(0) { $0 + $1.value }
+            // The reason: the change that pulled hardest the way the score went.
+            let lead = parts
+                .filter { score >= 0 ? $0.value > 0 : $0.value < 0 }
+                .max { abs($0.value) < abs($1.value) }
+            let reason = lead.map { StatDescriptions.changeList([$0.key: effects[$0.key] ?? 0]) } ?? ""
+            return (faction, score, reason)
+        }
+        var result: [InterestStance] = []
+        if let best = scored.filter({ $0.score >= interestApprove }).max(by: { lhs, rhs in
+            lhs.score < rhs.score || (lhs.score == rhs.score && order(lhs.faction) > order(rhs.faction))
+        }) {
+            result.append(InterestStance(factionId: best.faction, stance: .approve, reason: best.reason))
+        }
+        if let worst = scored.filter({ $0.score <= interestUneasy }).min(by: { lhs, rhs in
+            lhs.score < rhs.score || (lhs.score == rhs.score && order(lhs.faction) < order(rhs.faction))
+        }) {
+            let stance: StakeholderStance = worst.score <= interestObject ? .disapprove : .concerned
+            result.append(InterestStance(factionId: worst.faction, stance: stance, reason: worst.reason))
+        }
+        return result.isEmpty ? nil : result
+    }
+
+    private static func order(_ faction: String) -> Int {
+        factionOrder.firstIndex(of: faction) ?? factionOrder.count
+    }
+
     // MARK: The table
 
     /// The factions an answer of this archetype moves, and how. The old
@@ -78,12 +155,18 @@ enum StakeholderTable {
     /// - personnel: the League gains, the Red Families lose their claim on posts;
     /// - production: the Plan's Old Guard approves, the Provincials carry the quota;
     /// - trade: the Reform Circle approves, the Old Guard objects;
-    /// - allocate: the Provincials gain, the Red Families' state firms lose their share.
+    /// - allocate: the Provincials gain, the Red Families' state firms lose their share;
+    /// - investigate: the Old Guard approves, the Red Families fear for their networks;
+    /// - surveil: the League's watchers approve, the Reform Circle is uneasy.
     /// Neutral entries are left out: they move nobody.
     static func factions(for archetype: OptionArchetype) -> [(factionId: String, stance: StakeholderStance)] {
         switch archetype {
-        case .repress, .investigate, .surveil:
+        case .repress:
             return [("old_guard", .approve), ("reformists", .disapprove)]
+        case .investigate:
+            return [("old_guard", .approve), ("princelings", .concerned)]
+        case .surveil:
+            return [("youth_league", .approve), ("reformists", .concerned)]
         case .reform, .appease:
             return [("reformists", .approve), ("old_guard", .disapprove)]
         case .military, .mobilize, .attack:
@@ -139,7 +222,7 @@ enum StakeholderTable {
     /// as the engine's own interactions do (`calculateDispositionChange`).
     static func tableShares(archetype: OptionArchetype, presenter: GameCharacter?,
                             statEffects: [String: Int] = [:], game: Game) -> [StakeholderShare] {
-        var shares = factionShares(archetype: archetype, presenter: presenter, game: game)
+        var shares = factionShares(archetype: archetype, presenter: presenter, statEffects: statEffects, game: game)
         if let favor = statEffects["patronFavor"], favor != 0,
            let patron = game.patron, patron.isAlive, patron.isActive {
             let stance = favor / patronFavorPerStance != 0 ? favor / patronFavorPerStance : (favor > 0 ? 1 : -1)
@@ -158,7 +241,8 @@ enum StakeholderTable {
     /// disposition by favor/2, which is favor/4 in stance.
     static let patronFavorPerStance = 4
 
-    private static func factionShares(archetype: OptionArchetype, presenter: GameCharacter?, game: Game) -> [StakeholderShare] {
+    private static func factionShares(archetype: OptionArchetype, presenter: GameCharacter?,
+                                      statEffects: [String: Int], game: Game) -> [StakeholderShare] {
         let principals = game.todayPrincipals()
         var shares: [StakeholderShare] = []
 
@@ -171,9 +255,14 @@ enum StakeholderTable {
             }
         }
 
-        for (factionId, stance) in factions(for: archetype) {
-            guard let principal = seniorPrincipal(of: factionId, principals: principals, game: game) else { continue }
-            add(principal, stance.stanceDelta, note(for: stance, factionId: factionId))
+        let byInterest = factions(forEffects: statEffects)
+        let stances = byInterest ?? factions(for: archetype).map {
+            InterestStance(factionId: $0.factionId, stance: $0.stance, reason: "")
+        }
+        for entry in stances {
+            guard let principal = seniorPrincipal(of: entry.factionId, principals: principals, game: game) else { continue }
+            let base = note(for: entry.stance, factionId: entry.factionId)
+            add(principal, entry.stance.stanceDelta, entry.reason.isEmpty ? base : "\(base) (\(entry.reason))")
         }
 
         if let presenter, presenter.isAlive, presenter.isActive {

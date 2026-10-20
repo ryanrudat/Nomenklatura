@@ -167,9 +167,8 @@ final class TodayLoopTests: XCTestCase {
     func testAgendaHasTwoToFourIssuesWithTheStoryline() async throws {
         let game = makeGame()
         TodayService.shared.startDay(game: game)
-        guard !StorylineService.shared.agendaIssues(game: game).isEmpty else {
-            throw XCTSkip("Needs lane E: the storyline brings turn 1's second issue (StorylineService.agendaIssues is a stub).")
-        }
+        XCTAssertFalse(StorylineService.shared.agendaIssues(game: game).isEmpty,
+                       "the storyline brings turn 1's second issue")
         for turn in 1...3 {
             TodayService.shared.startDay(game: game)
             let count = TodayService.shared.agenda(game: game).count
@@ -252,13 +251,13 @@ final class TodayLoopTests: XCTestCase {
         let issue = try XCTUnwrap(TodayService.shared.agenda(game: game).first { $0.source == .scenario })
         let option = try XCTUnwrap(issue.options.first)
         let answer = try XCTUnwrap(TodayService.shared.answer(issueId: issue.id, optionId: option.id, game: game, context: context))
-        guard !answer.stanceChanges.isEmpty else {
-            throw XCTSkip("Needs lane B: OpinionService.stanceChanges(cause:game:) is a stub.")
-        }
-        let principals = Set(game.todayPrincipals().map(\.templateId))
-        for stakeholder in option.stakeholders where principals.contains(stakeholder.characterId) {
-            XCTAssertEqual(answer.stanceChanges[stakeholder.characterId], stakeholder.stanceDelta,
-                           "\(stakeholder.characterId): recorded \(answer.stanceChanges[stakeholder.characterId] ?? 0)")
+        XCTAssertFalse(option.stakeholders.isEmpty, "the option names who gains and who loses")
+        // Every stakeholder, the presenter included (the recorder also watches
+        // the cause's own character): what the Agenda predicted is what was
+        // remembered. A missing key is a change of 0.
+        for stakeholder in option.stakeholders {
+            XCTAssertEqual(answer.stanceChanges[stakeholder.characterId] ?? 0, stakeholder.stanceDelta,
+                           "\(stakeholder.characterId): predicted \(stakeholder.stanceDelta), recorded \(answer.stanceChanges[stakeholder.characterId] ?? 0)")
         }
     }
 
@@ -300,7 +299,8 @@ final class TodayLoopTests: XCTestCase {
         for document in late { XCTAssertEqual(document.statusEnum, .filed) }
         // Shown and left unanswered: the Desk's neglect penalty, under its cause.
         XCTAssertEqual(shown.statusEnum, .expired)
-        let neglect = game.causalLedger.entries(turn: game.turnNumber).filter { $0.cause.id == "neglect:document:\(shown.id.uuidString)" }
+        let neglect = game.causalLedger.entries(turn: game.turnNumber)
+            .filter { $0.cause.id == "neglect:document:\(AgendaBuilder.stableDocumentKey(shown))" }
         XCTAssertFalse(neglect.isEmpty, "The neglect penalty landed without its cause")
         XCTAssertTrue(game.events.contains { $0.isConsequence && $0.summary.contains(shown.title) })
         XCTAssertTrue(DocumentQueueService.shared.getActiveDocuments(for: game).isEmpty)
@@ -401,6 +401,40 @@ final class TodayLoopTests: XCTestCase {
         let first = await play()
         let second = await play()
         XCTAssertEqual(first, second)
+    }
+
+    // MARK: - Stakeholders follow what an answer does
+
+    /// The general's budget request: granting it pleases the arms makers and
+    /// costs the reformers' treasury; denying it pleases the Old Guard and
+    /// angers the Red Families, whatever the options' archetypes say.
+    func testStakeholdersFollowTheAnswersEffects() {
+        let grant = StakeholderTable.factions(forEffects:
+            ["industrialOutput": -10, "militaryLoyalty": 20, "standing": 5, "treasury": -25])
+        XCTAssertEqual(grant?.map(\.factionId), ["princelings", "reformists"])
+        XCTAssertEqual(grant?.map(\.stance), [.approve, .disapprove])
+        XCTAssertEqual(grant?.first?.reason, "Military Loyalty +20")
+
+        let deny = StakeholderTable.factions(forEffects:
+            ["eliteLoyalty": 5, "militaryLoyalty": -20, "reputationRuthless": 5, "rivalThreat": 15, "treasury": 10])
+        XCTAssertEqual(deny?.map(\.factionId), ["old_guard", "princelings"])
+        XCTAssertEqual(deny?.map(\.stance), [.approve, .disapprove])
+
+        XCTAssertNil(StakeholderTable.factions(forEffects: ["network": -5]),
+                     "an answer that touches no faction's interests falls back to its archetype")
+        XCTAssertEqual(StakeholderTable.factions(forEffects: ["treasury": -4])?.map(\.stance), [.concerned])
+    }
+
+    /// "Do not pursue" shelves the matter even when its author tagged it as
+    /// surveillance; "Profile" and "stable" are not "file" and "table".
+    func testInactionAnswersShelveTheMatter() {
+        func option(_ id: String, _ text: String) -> DocumentOption {
+            DocumentOption(id: id, text: text, shortDescription: text, effects: [:], archetype: .surveil)
+        }
+        XCTAssertTrue(AgendaBuilder.isInaction(option("maintain", "MAINTAIN COVER - Do not pursue")))
+        XCTAssertTrue(AgendaBuilder.isInaction(option("file", "FILE - Note for records")))
+        XCTAssertFalse(AgendaBuilder.isInaction(option("profile", "PROFILE - Keep the region stable")))
+        XCTAssertFalse(AgendaBuilder.isInaction(option("pursue", "AUTHORIZE - Pursue the lead")))
     }
 
     // MARK: - Helpers

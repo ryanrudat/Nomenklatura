@@ -159,7 +159,7 @@ struct RivalMoveCounterSheet: View {
 
             VStack(spacing: 4) {
                 if option.cost.actionPoints > 0 {
-                    costRow(label: "ACTION POINTS",
+                    costRow(label: "HOURS",
                             need: option.cost.actionPoints,
                             have: game.actionPoints)
                 }

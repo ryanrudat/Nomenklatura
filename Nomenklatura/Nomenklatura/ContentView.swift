@@ -491,7 +491,8 @@ struct GameView: View {
                 onCongressTap: { activeSheet = .congress },
                 onRestart: { startNewGame() },
                 onMainMenu: { onReturnToMenu() },
-                onDeleteAllData: onDeleteAllData
+                onDeleteAllData: onDeleteAllData,
+                onPeopleTap: { selectedTab = .dossier }
             )
         }
     }

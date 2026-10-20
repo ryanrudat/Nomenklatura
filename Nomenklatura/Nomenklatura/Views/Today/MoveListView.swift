@@ -25,6 +25,10 @@ struct MoveListView: View {
     var showsHeader: Bool = true
     /// Called after a move is made, with what happened.
     var onMove: ((MoveResult) -> Void)? = nil
+    /// When set, a tapped move is handed to the host, which presents the
+    /// confirm sheet itself (a screen that already presents several sheets,
+    /// like Today, cannot present one from inside its scroll view).
+    var onSelect: ((MoveOption) -> Void)? = nil
 
     @State private var selected: MoveOption?
     @Environment(\.theme) var theme
@@ -48,7 +52,7 @@ struct MoveListView: View {
             }
             ForEach(options) { option in
                 Button {
-                    selected = option
+                    if let onSelect { onSelect(option) } else { selected = option }
                 } label: {
                     MoveCard(option: option, headName: option.organHeadName(in: game))
                 }

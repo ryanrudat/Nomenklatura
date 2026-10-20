@@ -445,6 +445,27 @@ class DocumentQueueService: ObservableObject {
         templateLastFiredTurn[key] = turn
     }
 
+    /// The new loop's top-up (core-loop redesign, step 1): the day's Agenda
+    /// holds at least two decisions, so when the desk is short the day draws
+    /// up to `count` more documents that need a decision, with the turn's
+    /// usual title rule. Draws through game.rng like every generator here.
+    func topUpDecisionDocuments(game: Game, count: Int) {
+        guard count > 0 else { return }
+        var titles = Set(getActiveDocuments(for: game).map(\.title))
+        var added = 0
+        var attempts = 0
+        while added < count && attempts < count * 6 {
+            attempts += 1
+            guard let document = generateDocument(for: game),
+                  document.requiresDecision, !document.options.isEmpty,
+                  !titles.contains(document.title) else { continue }
+            titles.insert(document.title)
+            document.game = game
+            game.deskDocuments.append(document)
+            added += 1
+        }
+    }
+
     /// Generate a single document appropriate for the game state
     private func generateDocument(for game: Game) -> DeskDocument? {
         // Determine document category based on weights

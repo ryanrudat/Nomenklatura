@@ -79,12 +79,9 @@ final class OpinionService {
                 }
             }
         }
-        if let faction = character.factionId {
-            if faction == game.playerFactionId {
-                add("faction", "Same faction", BalanceConfig.ccSameFactionBonus, .structural)
-            } else {
-                add("faction", "Different faction", 0, .structural, keepZero: true)
-            }
+        // Another faction costs nothing, so only your own faction gets a line.
+        if let faction = character.factionId, faction == game.playerFactionId {
+            add("faction", "Same faction", BalanceConfig.ccSameFactionBonus, .structural)
         }
         add("loyalty", "Loyal by nature", Double(character.personalityLoyal - 50) / 5, .structural, absorbs: true)
         if character.personalityAmbitious > 70 && (character.positionIndex ?? 0) >= 6 {

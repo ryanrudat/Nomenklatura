@@ -40,6 +40,8 @@ struct TodayView: View {
     @State private var showMemoPanel = false
     @State private var showEndTurnConfirm = false
     @State private var presentedCounter: RivalCounterPresentation?
+    /// The move chosen on a threat card, confirmed in the sheet this screen presents.
+    @State private var selectedMove: MoveOption?
 
     private var service: TodayService { TodayService.shared }
 
@@ -157,6 +159,11 @@ struct TodayView: View {
         .sheet(isPresented: $showSettings) {
             SettingsView(onRestart: onRestart, onMainMenu: onMainMenu, onDeleteAllData: onDeleteAllData)
         }
+        .sheet(item: $selectedMove) { option in
+            if let character = game.characters.first(where: { $0.templateId == option.targetId }) {
+                MoveSheet(game: game, character: character, option: option, onResult: nil)
+            }
+        }
         .alert("End the day?", isPresented: $showEndTurnConfirm) {
             Button("End the day", role: .destructive) { onEndDay() }
             Button("Back to the Agenda", role: .cancel) {}
@@ -248,6 +255,17 @@ struct TodayView: View {
             }
     }
 
+    /// Rival moves answered today, with the counter chosen and how it went:
+    /// the answer shows on the spot, as an Agenda answer does.
+    private var counteredToday: [(move: RivalMove, option: RivalCounterOption, success: Bool)] {
+        game.activeRivalMoves.compactMap { move in
+            guard case .countered(let optionId, let success, let turn) = move.resolution,
+                  turn == game.turnNumber,
+                  let option = move.counterOptions.first(where: { $0.id == optionId }) else { return nil }
+            return (move, option, success)
+        }
+    }
+
     /// The people the day's threats run through: the rival, then whoever
     /// the storyline says is being courted (once the storyline can say).
     private var threatPeople: [GameCharacter] {
@@ -260,6 +278,10 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 12) {
             TodaySectionHeader(title: "MOVES",
                                trailing: "HOURS: \(game.actionPoints) OF \(TodayLoop.hoursPerTurn)")
+
+            ForEach(counteredToday, id: \.move.id) { answered in
+                RivalCounterAnsweredCard(move: answered.move, option: answered.option, success: answered.success)
+            }
 
             ForEach(pendingRivalMoves) { move in
                 RivalMoveCard(
@@ -274,7 +296,8 @@ struct TodayView: View {
 
             ForEach(threatPeople, id: \.id) { person in
                 TodayThreatCard(game: game, character: person,
-                                role: person.isRival ? "Your rival" : "Being courted")
+                                role: person.isRival ? "Your rival" : "Being courted",
+                                onSelectMove: { selectedMove = $0 })
             }
 
             Button {
@@ -332,6 +355,8 @@ struct TodayThreatCard: View {
     @Bindable var game: Game
     let character: GameCharacter
     let role: String
+    /// Hands a tapped move to TodayView, which presents the confirm sheet.
+    var onSelectMove: ((MoveOption) -> Void)? = nil
     @Environment(\.theme) var theme
 
     var body: some View {
@@ -372,7 +397,7 @@ struct TodayThreatCard: View {
             }
 
             if hasMoves {
-                MoveListView(game: game, character: character)
+                MoveListView(game: game, character: character, onSelect: onSelectMove)
             } else {
                 Text("No move on \(character.name) is open now.")
                     .font(.system(size: 11))
@@ -541,6 +566,62 @@ struct TodayStatChip: View {
 }
 
 /// A row of stat chips that wraps.
+/// A rival move answered today: the counter you chose, whether it held,
+/// and what it changed.
+struct RivalCounterAnsweredCard: View {
+    let move: RivalMove
+    let option: RivalCounterOption
+    let success: Bool
+    @Environment(\.theme) var theme
+
+    var body: some View {
+        let accent = success ? theme.approvedGreen : theme.stampRed
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(move.headline)
+                        .font(.system(size: 13, weight: .bold, design: .serif))
+                        .foregroundColor(theme.inkBlack)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("You answered: \(Self.plainLabel(option.label))")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(theme.leatherBrown)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Text(success ? "SUCCEEDED" : "FAILED")
+                    .font(.system(size: 9, weight: .black, design: .monospaced))
+                    .tracking(1.5)
+                    .foregroundColor(accent)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .overlay(RoundedRectangle(cornerRadius: 2).stroke(accent, lineWidth: 1.5))
+                    .rotationEffect(.degrees(-4))
+            }
+            TodayStatChips(changes: changes)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(TodayPaper(accent: accent))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// What the counter changed, under canonical stat keys.
+    private var changes: [String: Int] {
+        var result: [String: Int] = [:]
+        for delta in success ? option.outcome.onSuccess : option.outcome.onFailure {
+            result[StakeholderTable.canonical(delta.stat), default: 0] += Int(delta.delta.rounded())
+        }
+        return result
+    }
+
+    /// "[LET EDRIK VALESK SPEAK]" as "Let Edrik Valesk Speak" (Title Case
+    /// keeps the names right).
+    static func plainLabel(_ label: String) -> String {
+        label.trimmingCharacters(in: CharacterSet(charactersIn: "[] ")).lowercased().capitalized
+    }
+}
+
 struct TodayStatChips: View {
     let changes: [String: Int]
 
@@ -590,13 +671,17 @@ struct TodayStanceChip: View {
 /// Lays children out in rows, wrapping at the container's width.
 struct TodayFlowLayout: Layout {
     var spacing: CGFloat = 4
+    /// Measuring and placing must wrap alike: the bounds a row was measured
+    /// for can come back a fraction of a point narrower after pixel rounding,
+    /// and a chip wrapped only when placed overlaps whatever comes next.
+    private let tolerance: CGFloat = 1
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, maxX: CGFloat = 0
         for subview in subviews {
             let size = subview.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > width {
+            if x > 0, x + size.width > width + tolerance {
                 x = 0
                 y += rowHeight + spacing
                 rowHeight = 0
@@ -612,7 +697,7 @@ struct TodayFlowLayout: Layout {
         var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
         for subview in subviews {
             let size = subview.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + size.width > bounds.maxX {
+            if x > bounds.minX, x + size.width > bounds.maxX + tolerance {
                 x = bounds.minX
                 y += rowHeight + spacing
                 rowHeight = 0

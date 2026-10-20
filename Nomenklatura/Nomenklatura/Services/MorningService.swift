@@ -121,7 +121,7 @@ enum MorningService {
                 id: "ledger:\(turn):\(group.label)",
                 faceId: actorSet.count == 1 ? actorSet.first : nil,
                 faceLabel: group.label,
-                headline: "\(group.label): \(StatDescriptions.changeList(group.changes))",
+                headline: StatDescriptions.changeList(group.changes),
                 because: because(label: group.label, kind: kinds[group.label] ?? .night),
                 changes: group.changes,
                 importance: max(2, min(8, 2 + group.size / 2)),
@@ -130,12 +130,19 @@ enum MorningService {
         }
     }
 
-    /// The because line of a ledger card.
+    /// The because line of a ledger card. The card's kicker already names the
+    /// cause, so this line says when and whose doing it was.
     static func because(label: String, kind: CauseKind) -> String {
-        let subject = label.hasPrefix("The ") ? "the " + label.dropFirst(4) : label
+        if label.hasPrefix("You ") { return "Your decision, last quarter." }
         switch kind {
-        case .night: return "Because of \(subject), overnight."
-        default: return "Because of \(subject)."
+        case .night:
+            // Night labels are step names ("The economy", "Rivals and plots",
+            // "The Grid"): lower the first word only.
+            let subject = label.hasPrefix("The ") ? "the " + label.dropFirst(4)
+                : label.prefix(1).lowercased() + label.dropFirst()
+            return "Because of \(subject), overnight."
+        default:
+            return "Because of \(label)."
         }
     }
 

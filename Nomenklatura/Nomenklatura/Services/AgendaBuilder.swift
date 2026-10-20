@@ -54,11 +54,11 @@ enum AgendaBuilder {
             guard active.contains(document.id) else { return nil }
             return documentIssue(document, game: game)
         }
-        let primary = documentIssues.first ?? nil
-        let planned = open.count + answered.count + (scenarioPending ? 1 : 0) + (primary == nil ? 0 : 1)
-        if let primary { open.append(primary) }
-        if planned < minIssues, documentIssues.count > 1, let filler = documentIssues[1] {
-            open.append(filler)
+        // The day's plan was sized at the start of the day (TodayService.
+        // planDocuments): every planned document still open joins, so
+        // answering never conjures a new one.
+        for issue in documentIssues.compactMap({ $0 }) where !answeredIds.contains(issue.id) {
+            open.append(issue)
         }
 
         return Array(open.prefix(maxIssues))
@@ -84,8 +84,16 @@ enum AgendaBuilder {
             .map(\.element)
     }
 
+    /// The document's issue id. Keyed on what the seeded generator decides
+    /// (arrival turn and title), never the document's random UUID, so the
+    /// decision's cause id is the same on every run of a seed.
     static func documentIssueId(_ document: DeskDocument) -> String {
-        "document:\(document.id.uuidString)"
+        "document:\(stableDocumentKey(document))"
+    }
+
+    /// A document's run-stable key: its arrival turn and title.
+    static func stableDocumentKey(_ document: DeskDocument) -> String {
+        "\(document.turnReceived):\(document.title)"
     }
 
     static func documentIssue(_ document: DeskDocument, game: Game) -> AgendaIssue? {
@@ -159,7 +167,7 @@ enum AgendaBuilder {
     static func documentShares(_ option: DocumentOption, document: DeskDocument, presenter: GameCharacter?,
                                statEffects: [String: Int]? = nil, game: Game) -> [StakeholderShare] {
         let effects = statEffects ?? StakeholderTable.canonicalEffects(option.effects)
-        let archetype = option.archetype ?? inferredArchetype(option, document: document)
+        let archetype = isInaction(option) ? .delay : (option.archetype ?? inferredArchetype(option, document: document))
         var engine: [UUID: Int] = [:]
         if let reaction = option.characterReaction, let character = reactionCharacter(reaction, game: game) {
             engine[character.id, default: 0] += reaction.dispositionChange
@@ -180,13 +188,22 @@ enum AgendaBuilder {
         return game.characters.first { $0.name.lowercased().contains(lowered) }
     }
 
-    /// An option without an archetype: putting it off reads as delay;
-    /// otherwise the document's category decides.
-    static func inferredArchetype(_ option: DocumentOption, document: DeskDocument) -> OptionArchetype {
-        let words = (option.id + " " + option.shortDescription).lowercased()
-        for key in ["ignore", "defer", "delay", "postpone", "file", "table"] where words.contains(key) {
-            return .delay
+    /// An answer that puts the matter off ("Do not pursue", "File - Note for
+    /// records", "Ignore") shelves it, whatever its career archetype: for
+    /// who wins and who loses it is a delay. Whole words only.
+    static func isInaction(_ option: DocumentOption) -> Bool {
+        let text = (option.id + " " + option.text + " " + option.shortDescription).lowercased()
+        let words = text.split { !$0.isLetter }.map(String.init)
+        let phrase = " " + words.joined(separator: " ") + " "
+        if words.contains(where: { ["ignore", "ignored", "defer", "deferred", "delay", "delayed",
+                                     "postpone", "postponed", "file", "filed", "shelve", "shelved"].contains($0) }) {
+            return true
         }
+        return [" do not ", " no action ", " take no ", " wait and "].contains { phrase.contains($0) }
+    }
+
+    /// An option without an archetype: the document's category decides.
+    static func inferredArchetype(_ option: DocumentOption, document: DeskDocument) -> OptionArchetype {
         switch document.categoryEnum {
         case .security: return .investigate
         case .military: return .military
@@ -219,7 +236,7 @@ enum AgendaBuilder {
             presenterName: scenario.presenterName,
             presenterTitle: scenario.presenterTitle ?? presenter?.title,
             title: scenarioTitle(scenario),
-            body: scenario.briefing,
+            body: scenarioBody(scenario),
             options: options.map { adaptScenarioOption($0, scenario: scenario, presenter: presenter, game: game) },
             followUpTo: nil
         )
@@ -235,6 +252,18 @@ enum AgendaBuilder {
     static func scenarioTitle(_ scenario: Scenario) -> String {
         if scenario.category == .introduction { return "Your first morning briefing" }
         return firstSentence(scenario.briefing, limit: 72)
+    }
+
+    /// The briefing without the sentence the title already shows.
+    static func scenarioBody(_ scenario: Scenario) -> String {
+        let briefing = scenario.briefing.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard scenario.category != .introduction else { return briefing }
+        let title = scenarioTitle(scenario)
+        guard !title.hasSuffix("…") else { return briefing }
+        // A briefing that opens inside a quote keeps it whole.
+        guard briefing.hasPrefix(title) else { return briefing }
+        let rest = briefing.dropFirst(title.count).trimmingCharacters(in: .whitespacesAndNewlines)
+        return rest.isEmpty ? briefing : rest
     }
 
     static func adaptScenarioOption(_ option: ScenarioOption, scenario: Scenario, presenter: GameCharacter?, game: Game) -> AgendaOption {
@@ -303,13 +332,20 @@ enum AgendaBuilder {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let firstLine = trimmed.components(separatedBy: "\n").first ?? trimmed
         var sentence = firstLine
+        // A briefing that opens on a quote is titled by the quote.
+        if let open = sentence.first, "\"“".contains(open) {
+            let inner = sentence.dropFirst()
+            if let close = inner.firstIndex(where: { "\"”".contains($0) }) {
+                sentence = String(inner[..<close])
+            }
+        }
         // A sentence ends at its stop, or after the quote that closes on it.
         for terminator in [". ", "? ", "! ", ".\" ", "?\" ", "!\" ", ".” ", "?” ", "!” "] {
             if let range = sentence.range(of: terminator) {
                 sentence = String(sentence[..<range.lowerBound]) + terminator.trimmingCharacters(in: .whitespaces)
             }
         }
-        sentence = sentence.trimmingCharacters(in: CharacterSet(charactersIn: "\"“” "))
+        sentence = sentence.trimmingCharacters(in: CharacterSet(charactersIn: "\"“” ,;:"))
         guard sentence.count > limit else { return sentence }
         let cut = sentence.prefix(limit)
         if let space = cut.lastIndex(of: " ") {

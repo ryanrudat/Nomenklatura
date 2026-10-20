@@ -95,6 +95,10 @@ struct PlenumGambit: Codable, Equatable {
     var lobbied: Bool = false
     /// The leak warning was offered again after a postponement.
     var reoffered: Bool = false
+    /// Called by a storyline (the new loop's rival's challenge): the hall
+    /// votes even if the organizers' eve-of-plenum recount comes up short.
+    /// Optional so older saves decode.
+    var storylineCalled: Bool? = nil
 }
 
 struct NomenklaturaBoard: Codable, Equatable {

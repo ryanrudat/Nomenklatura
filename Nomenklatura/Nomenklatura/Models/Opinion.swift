@@ -130,7 +130,15 @@ enum OpinionRecorder {
         var snapshot: [String: Double] = [:]
         var baselines = storedBaselines(game)
         var sawNew = false
-        for character in watched(game) where snapshot[character.templateId] == nil {
+        // The principals, plus the character the cause concerns (an Agenda
+        // presenter outside the ten), so every predicted stakeholder change
+        // is also remembered.
+        var subjects = watched(game)
+        if let actorId = cause.actorId, !subjects.contains(where: { $0.templateId == actorId }),
+           let actor = game.characters.first(where: { $0.templateId == actorId && $0.isAlive }) {
+            subjects.append(actor)
+        }
+        for character in subjects where snapshot[character.templateId] == nil {
             let feeling = feelingTerm(of: character)
             snapshot[character.templateId] = feeling
             if baselines[character.templateId] == nil {
