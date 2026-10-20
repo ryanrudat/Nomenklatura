@@ -315,8 +315,15 @@ Your playtests are the judge. The harness tracks these as signals, not gates:
 2. **Hours.** Two moves a turn.
 3. **Length.** 20-turn terms, each ending at a Party Congress, with a two-term convention the player can break at a lasting cost. At most 60 turns.
 
+4. **Look.** Communist, dystopian and futuristic-adjacent (the user's direction, 2026-10-19). This replaces the recommendation to keep the paper-and-stamp look:
+   - The screens read as the state's own interface in Year 104, not as a desk of paper.
+   - Party red and black, with Constructivist type and diagonals for the big moments: the plenum, a vote, an ending.
+   - The Grid's terminals, feeds and camera tiles are the everyday texture: the Morning is a feed, a person's file is a dossier on a terminal, the fronts are readouts.
+   - Paper stays only where the old apparatus still speaks on paper: decrees, the Party press, the archive.
+   - It is a restyle of the step 1 screens, not another restructure.
+   - The exact direction is chosen from mockups of the Today screen before any screen is restyled.
+
 **Still open:**
-4. **Look.** Keep the paper-and-stamp look, with the Grid's screens and feeds layered on it? I recommend yes; the problem is structure, not style.
 5. **Currency and Agenda.** Both were proposed, and neither was questioned at the review:
    - one move currency (Hours) plus the treasury;
    - the Agenda replacing the document pile.
