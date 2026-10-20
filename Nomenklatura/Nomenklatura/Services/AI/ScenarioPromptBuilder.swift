@@ -1278,6 +1278,8 @@ struct ScenarioPromptBuilder {
     NAMES you invent follow these cultures: Republic (surnames end -ane, -esk, -ar, -eth or -ul by province); Varesh \
     (given name + mother's house, -orra/-ell/-ine); Concord (Calder Thornmere); Lakeland (-maar, -hollt); Zimograd \
     (-at, -ok); the South (-endi, -elo); Marzovia (-ovar); Korvath (-khal, -ovan).
+    PEOPLE: never refer to anyone, named or unnamed, with a gendered pronoun. Name them by name or title \
+    ("Marshal Andresk", "the Minister"), or use they and their.
     TONE: grounded near future (cameras, real-name accounts, super-apps, travel codes, frozen accounts, grid wardens, \
     ranked feeds, data centers) and still paper files. Currency: the vel. A model worker is a "Pacesetter".
     """

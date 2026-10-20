@@ -210,7 +210,7 @@ enum NomenklaturaCatalog {
     private static let force: [PostDefinition] = [
         PostDefinition(id: "first_deputy_protection", title: "Director of the Central Data Administration", group: .force,
                        track: "securityServices", rank: 4, ccVotes: 3, regionId: nil, powers: [.coercion],
-                       summary: "Fusion and the files. The guardian: the more you rely on the Grid, the more you rely on him."),
+                       summary: "Fusion and the files. The guardian: the more you rely on the Grid, the more you rely on the Director."),
         PostDefinition(id: "capital_district", title: "Commander of the Capital Garrison", group: .force,
                        track: "militaryPolitical", rank: 4, ccVotes: 3, regionId: nil, powers: [.capitalGarrison],
                        summary: "The garrison nearest Founders' Square. It sealed it once."),

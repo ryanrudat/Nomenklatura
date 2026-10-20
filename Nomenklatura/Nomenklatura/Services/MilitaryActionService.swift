@@ -1457,7 +1457,7 @@ final class MilitaryActionService: BureauActionOwner {
                 informational: "None.",
                 agent: "The officer's resentment: disposition −15, grudge −5.",
                 backlash: "Failure costs the army's loyalty and your standing.",
-                overused: "Two orders on one officer within eight quarters put him at −20, where his stance turns and a plot can recruit him.")
+                overused: "Two orders on one officer within eight quarters put the officer at −20, where their stance turns and a plot can recruit them.")
         case "recommend_promotion":
             return FourCosts(
                 fiscal: "None.",
@@ -1482,15 +1482,15 @@ final class MilitaryActionService: BureauActionOwner {
         case "political_vetting":
             return FourCosts(
                 fiscal: "Treasury 1.",
-                informational: "The hold reads the Data Administration's file on him; a hostile Director's clients come back clean.",
+                informational: "The hold reads the Data Administration's file on the target; a hostile Director's clients come back clean.",
                 agent: "Reliance on the Director +2; the Joint Staff −3; princelings −3 for one of their own.",
-                backlash: "The target's grudge, and his disposition even when the hold fails.",
+                backlash: "The target's grudge, and their disposition even when the hold fails.",
                 overused: "Holds drain the pool; below three candidates the board seats whoever is left, usually the Organization Department's client.")
         case "purge_officer":
             return FourCosts(
                 fiscal: "Treasury 1 (the tribunal).",
-                informational: "IQ −1: his staff stop reporting bad news.",
-                agent: "Princelings −5, his patron's grudge −10, the Joint Staff −3. A vacant Force post invites the Chair's demand.",
+                informational: "IQ −1: the officer's staff stop reporting bad news.",
+                agent: "Princelings −5, the patron's grudge −10, the Joint Staff −3. A vacant Force post invites the Chair's demand.",
                 backlash: "Elite −8, stability −5, board fear, and a one-in-five embittered return.",
                 overused: "A second removal within eight quarters costs the army's loyalty −2 more; a vacant Capital Garrison weakens Force at the Square.")
         case "frontier_exercise":
@@ -1532,7 +1532,7 @@ final class MilitaryActionService: BureauActionOwner {
             case "purge_officer":
                 return "\(targetName) is expelled by the unit Party committee and held by the army's tribunal. The command stands vacant."
             case "political_vetting":
-                return "Clearance withheld. \(targetName) cannot be seated in an army command for \(BalanceConfig.milVettingHoldTurns) quarters; the Department's note is on his file."
+                return "Clearance withheld. \(targetName) cannot be seated in an army command for \(BalanceConfig.milVettingHoldTurns) quarters; the Department's note is on the file."
             case "investigate_corruption":
                 return "Investigation concluded. The corruption dossier on \(targetName) is forwarded to the procuracy — prosecution proceedings open."
             case "launch_ideological_campaign":
@@ -1547,7 +1547,7 @@ final class MilitaryActionService: BureauActionOwner {
         } else {
             switch action.id {
             case "purge_officer":
-                return "The committee would not expel \(targetName). He keeps his command and remembers who tried."
+                return "The committee would not expel \(targetName), who keeps the command and remembers who tried."
             case "political_vetting":
                 return "The clearance stands. \(targetName) heard about the attempt."
             case "frontier_exercise":

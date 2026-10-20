@@ -192,11 +192,11 @@ struct RevolutionaryCalendar {
             case .revolution:
                 return "The Torvesk and Selveth general strikes became the Rising and the March on Aurovel. The ninety-day Siege of Torvesk, the Teshar Decimation and the Fall of Aurovel ended the Regency."
             case .founding:
-                return "The 1st Congress, nationalization and the first Five-Year Plan. Chairman Kest died at his desk in Year 9 and Aurovel took his name. Taddek Morrith built the security organ and the habit of the file."
+                return "The 1st Congress, nationalization and the first Five-Year Plan. Chairman Kest died at the desk in Year 9 and Aurovel took Kest's name. Taddek Morrith built the security organ and the habit of the file."
             case .greatBreak:
                 return "Collectivization of the Dalmar Interior. Residence registration bound families to the new collectives, and in the Hungry Years it kept them from fleeing."
             case .purgeYears:
-                return "Show trials. The Trial of the Thirty-Six killed the army's command; the Intellectuals' Purge followed. The Ulmark camps filled. Morrith himself was purged in Year 29."
+                return "Show trials. The Trial of the Thirty-Six killed the army's command; the Intellectuals' Purge followed. The Ulmark camps filled. Even Morrith was purged in Year 29."
             case .frontierWar:
                 return "War with Korvath partitioned the Varesh homeland. The Removal of Year 35 deported a third of the Varesh to Ulmark; the Year 40 settlement promised the March an autonomy it never kept."
             case .highPlan:

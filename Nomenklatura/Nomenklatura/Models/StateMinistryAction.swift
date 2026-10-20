@@ -500,7 +500,7 @@ struct StateMinistryAction: Identifiable, Codable {
             return FourCosts(
                 fiscal: "Six treasury over three installments, and the province's borrowing lands in the credit bubble.",
                 informational: "Two points of padded growth that the regional reports and the governors' reviews read as real.",
-                agent: "Construction answers to the premier: his corruption rises with every project.",
+                agent: "Construction answers to the premier: the premier's corruption rises with every project.",
                 backlash: "Land is requisitioned. Rural grievance in the zone, and in the March the periphery's as well.",
                 overused: "Every flagship adds to the bubble. A run of them drives it past 60 and into a credit crash that falls on savers."
             )
@@ -516,7 +516,7 @@ struct StateMinistryAction: Identifiable, Codable {
             return FourCosts(
                 fiscal: "Ten treasury: the center takes the counties' financing-vehicle bonds onto its own books.",
                 informational: "The counties book the relief as growth and learn that the center pays: a point of distortion in every zone, and padding for eight turns.",
-                agent: "The Finance holder places the bonds with the savings banks; his corruption rises.",
+                agent: "The Finance holder places the bonds with the savings banks; their corruption rises.",
                 backlash: "The savings banks pay with lower deposit rates: retirees and the urban middle class notice.",
                 overused: "Moral hazard. For sixteen turns every flagship borrows half again as much, and a second swap within twenty-four turns relieves only half."
             )
@@ -524,7 +524,7 @@ struct StateMinistryAction: Identifiable, Codable {
             return FourCosts(
                 fiscal: "Four treasury for the Chamber, plus the restated output and the revenue that was never there.",
                 informational: "The other four ministries hurry their books: padding +5 for eight turns, +8 if the audit is buried.",
-                agent: "The Chamber reports to the premier. He shields his clients, and auditing his own ministries costs his goodwill.",
+                agent: "The Chamber reports to the premier. The premier shields their clients, and auditing their own ministries costs their goodwill.",
                 backlash: "A published figure, a minister's grudge and a sector's lost output.",
                 overused: "Audit one ministry and the rest pad faster. Rotate through all five and the premier, who compiles every audit, becomes the bottleneck."
             )
@@ -532,7 +532,7 @@ struct StateMinistryAction: Identifiable, Codable {
             return FourCosts(
                 fiscal: "None. The cooldown is the only limit.",
                 informational: "Every ministry prepares a dashboard, and the figures read aloud are padded: padding +2 for four turns.",
-                agent: "The General Secretary takes the premier's chair. His disposition falls with every session.",
+                agent: "The General Secretary takes the premier's chair. The premier's disposition falls with every session.",
                 backlash: "None outside the room.",
                 overused: "Session after session turns the premier against you."
             )

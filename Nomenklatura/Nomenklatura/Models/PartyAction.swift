@@ -240,7 +240,7 @@ extension PartyAction {
             fourCosts: FourCosts(
                 fiscal: "1 treasury for the seats, then stipends each turn for every council that sits",
                 informational: "The councils perform: the community's public voice reads warmer than its private one",
-                agent: "The channel's holder seats his own clients, and his faction gains power",
+                agent: "The channel's holder seats their own clients, and the holder's faction gains power",
                 backlash: "Bought voices are heard as bought: credibility slips a little each time",
                 overused: "When the councils lapse, the members have learned to organize through them, and a repeat within twelve turns returns organization with interest"
             )
@@ -270,9 +270,9 @@ extension PartyAction {
             fourCosts: FourCosts(
                 fiscal: "1 treasury for the team",
                 informational: "False positives look exactly like real findings",
-                agent: "Every check deepens your reliance on the Commission's Secretary, and she spares her patron's clients",
+                agent: "Every check deepens your reliance on the Commission's Secretary, and the Secretary spares their patron's clients",
                 backlash: "Every holder feels the chill, and the checked faction's standing with you falls for good",
-                overused: "Checking every cooldown is the fastest way to arm the third guardian: her files grow until they walk"
+                overused: "Checking every cooldown is the fastest way to arm the third guardian: the guardian's files grow until they walk"
             )
         ),
 
@@ -330,8 +330,8 @@ extension PartyAction {
             fourCosts: FourCosts(
                 fiscal: "1 treasury",
                 informational: "The Department withholds its appraisals of unposted cadres for four turns: you appoint blind",
-                agent: "The vetter's own bias replaces the compiler's; a hostile vetter favors his patron's clients",
-                backlash: "The Organization Department's head and his faction take it personally, for good",
+                agent: "The vetter's own bias replaces the compiler's; a hostile vetter favors their patron's clients",
+                backlash: "The Organization Department's head and that head's faction take it personally, for good",
                 overused: "Vetted twice running, the next unvetted review runs the compiler's bias harder and withholds for longer"
             )
         ),

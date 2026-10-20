@@ -129,7 +129,7 @@ struct PersistentStatBar: View {
     /// The nearest personal loss, in plain words, when one is close; nil otherwise.
     private var lossWarning: String? {
         if game.patronFavor <= BalanceConfig.patronPurgeLossThreshold + 10 {
-            return "Your patron's favor is \(game.patronFavor). Below \(BalanceConfig.patronPurgeLossThreshold), he turns on you."
+            return "Your patron's favor is \(game.patronFavor). Below \(BalanceConfig.patronPurgeLossThreshold), the patron turns on you."
         }
         if game.standing <= BalanceConfig.standingDismissalThreshold + 10 {
             return "Your standing is \(game.standing). Below \(BalanceConfig.standingDismissalThreshold), you are quietly removed."

@@ -282,7 +282,7 @@ private enum SamizdatColors {
             characterTitle: "Ministry of Heavy Industry",
             fateType: .disappeared,
             euphemism: "The truth behind the official story",
-            fullReport: "Kovarn did not simply 'retire for health reasons' as state media claims. Sources report he was taken from his home by State Security Commission agents. His current whereabouts remain unknown.",
+            fullReport: "Kovarn did not simply 'retire for health reasons' as state media claims. Sources report Kovarn was taken from home by State Security Commission agents. Current whereabouts remain unknown.",
             isRehabilitating: false
         ),
         propagandaPiece: "DESTROY AFTER READING. Possession of this document is a crime against the state."

@@ -3054,11 +3054,11 @@ enum AssassinationMethod: String, CaseIterable {
             let variants = [
                 (
                     "Attack Survived",
-                    "The shot misses by inches. Your security detail tackles the assailant, but he takes a cyanide pill before he can be questioned.\n\nProfessional work. State-trained, by the look of it. This attack has official fingerprints."
+                    "The shot misses by inches. Your security detail tackles the assailant, who takes a cyanide pill before questioning can begin.\n\nProfessional work. State-trained, by the look of it. This attack has official fingerprints."
                 ),
                 (
                     "The Missed Shot",
-                    "Glass shatters. Your bodyguard throws himself in front of you as you're bundled into the car. He'll live - barely.\n\nThe shooter had a clear line of sight. Someone told them where you'd be."
+                    "Glass shatters. Your bodyguard dives in front of you as you're bundled into the car. The bodyguard will live - barely.\n\nThe shooter had a clear line of sight. Someone told them where you'd be."
                 )
             ]
             return variants.randomElement(using: &rng)!
@@ -3072,7 +3072,7 @@ enum AssassinationMethod: String, CaseIterable {
         case .windowFall:
             return (
                 "The Ledge",
-                "Strong hands seize you from behind. For one terrible moment you teeter on the balcony edge, five floors above the courtyard.\n\nYour own training saves you - an elbow strike, a twist. The would-be killer falls instead. His body makes no sound that reaches your ears."
+                "Strong hands seize you from behind. For one terrible moment you teeter on the balcony edge, five floors above the courtyard.\n\nYour own training saves you - an elbow strike, a twist. The would-be killer falls instead. The body makes no sound that reaches your ears."
             )
 
         case .foodPoisoning:
@@ -3093,7 +3093,7 @@ enum AssassinationMethod: String, CaseIterable {
                 ),
                 (
                     "The Last Drink",
-                    "Your hand trembles as you set down the glass. The numbness starts in your fingers, spreads to your arms, your chest.\n\nThe last face you see is your aide's - expressionless, watching. Waiting. He's been one of them all along."
+                    "Your hand trembles as you set down the glass. The numbness starts in your fingers, spreads to your arms, your chest.\n\nThe last face you see is your aide's - expressionless, watching. Waiting. The aide has been one of them all along."
                 )
             ]
             return variants.randomElement(using: &rng)!
@@ -3127,7 +3127,7 @@ enum AssassinationMethod: String, CaseIterable {
         case .medicatedSleep:
             return (
                 "The Endless Sleep",
-                "You drift off in your study, tired from another long session. The injected sedative ensures you don't feel the cardiac medication stopping your heart.\n\n\"Died peacefully in his sleep,\" they will say. \"The strain of office.\""
+                "You drift off in your study, tired from another long session. The injected sedative ensures you don't feel the cardiac medication stopping your heart.\n\n\"Died peacefully in their sleep,\" they will say. \"The strain of office.\""
             )
 
         case .windowFall:
@@ -3179,12 +3179,12 @@ extension GameEngine {
             ),
             (
                 "The Reluctant Taster",
-                "Your food taster has requested transfer to another position. When pressed, he refuses to explain.\n\n\"Some things, Comrade, it is better not to know,\" he says, and will say no more.",
+                "Your food taster has requested transfer to another position. When pressed, they refuse to explain.\n\n\"Some things, Comrade, it is better not to know,\" the taster says, and will say no more.",
                 ["network": -5]
             ),
             (
                 "Change in the Guard",
-                "Several members of your security detail have been suddenly reassigned without your approval. The replacements are unknown to you.\n\nYour patron claims it's routine rotation. His eyes suggest otherwise.",
+                "Several members of your security detail have been suddenly reassigned without your approval. The replacements are unknown to you.\n\nYour patron claims it's routine rotation. The patron's eyes suggest otherwise.",
                 ["patronFavor": -5]
             )
         ]

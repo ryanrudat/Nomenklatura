@@ -79,13 +79,13 @@ final class HistoricalSessionGenerator {
         case (1, _):
             return "The 1st Congress met in the Assembly Hall of Aurovel a year after the Regency fell. Delegates still carried the Siege of Torvesk in their faces. Chairman Lorin Kest's report, \"The Republic We Must Build\", nationalized the banks and the mills and founded the Party Daily."
         case (2, _):
-            return "Kest did not live to open the 2nd Congress; he had died at his desk the year before, and Aurovel already bore his name. The delegates ratified the second Five-Year Plan and stood for a minute for the Chairman. Nobody said aloud what the minute was for."
+            return "Kest did not live to open the 2nd Congress; the Chairman had died at the desk the year before, and Aurovel already bore Kest's name. The delegates ratified the second Five-Year Plan and stood for a minute for the Chairman. Nobody said aloud what the minute was for."
         case (_, .founding):
             return "The Congress reported the first Plan fulfilled and the second begun. Taddek Morrith's organ delivered its first report on \"hostile remnants\". The habit of the file was formed in these sessions."
         case (_, .greatBreak):
             return "The Congress endorsed the collectivization of the Dalmar Interior and the residence registry that bound families to the new collectives. Grain figures were read into the record. The Hungry Years were not mentioned by that name, or by any."
         case (_, .purgeYears):
-            return "The Congress met with seats empty. Those who remained competed to denounce wreckers and double-dealers in ever more extravagant terms. Morrith, who had filled the Ulmark camps, was himself absent; the record calls him a hostile element."
+            return "The Congress met with seats empty. Those who remained competed to denounce wreckers and double-dealers in ever more extravagant terms. Morrith, who had filled the Ulmark camps, was now absent too; the record calls Morrith a hostile element."
         case (_, .frontierWar):
             return "The Congress honored the dead of the Frontier War and the memory of Commissar Hollen Brekund. The Removal of the Varesh was recorded as a resettlement. The Year 40 settlement promised the March autonomy, and the delegates applauded."
         case (_, .highPlan):
@@ -95,11 +95,11 @@ final class HistoricalSessionGenerator {
         case (_, .survival):
             return "The League had collapsed and the Northern Union broken up. The Congress heard the lesson drawn from it: regimes fall when the top splits. It marketized faster, founded the Fraternal Compact, and closed ranks."
         case (19, _):
-            return "The 19th Congress elected Teodar Brennane General Secretary. His report promised a Republic that could see itself: real-name accounts, digital payments, a firewall worthy of the name. The delegates did not yet call it the Grid."
+            return "The 19th Congress elected Teodar Brennane General Secretary. The new leader's report promised a Republic that could see itself: real-name accounts, digital payments, a firewall worthy of the name. The delegates did not yet call it the Grid."
         case (_, .digitalTurn):
             return "The Congress of the Digital Turn. Platforms were growing in Selveth, the Real-Name Law was in force, and the fabs in the Torvesk Belt were the Plan's new pride. The Concord's components were taken for granted."
         case (21, _):
-            return "The 21st Congress met in the shadow of the Red Pass Spring and in the glow of the Grid. Brennane's report declared the Three Lines fulfilled and the Attention List complete. Five months later he had the stroke."
+            return "The 21st Congress met in the shadow of the Red Pass Spring and in the glow of the Grid. Brennane's report declared the Three Lines fulfilled and the Attention List complete. Five months later Brennane had the stroke."
         case (_, .greatStability):
             return "The Congress endorsed Brennane's Three Lines and the paid grid wardens. Every incident, it ruled, was a veto item for the cadre who let it happen. The delegates voted to know the key persons."
         default:
@@ -285,7 +285,7 @@ final class HistoricalSessionGenerator {
         default:
             summaries = [
                 "The Committee debated the Kestrane Joint Center and who would hold its keys. Caution prevailed; the data stayed where it was.",
-                "Personnel matters and the March's further stages were reviewed. The General Secretary deferred the memos. His physician was present."
+                "Personnel matters and the March's further stages were reviewed. The General Secretary deferred the memos. The physician was present."
             ]
         }
         return summaries.randomElement(using: &rng)!
@@ -323,7 +323,7 @@ final class HistoricalSessionGenerator {
             (99, "Plenum on the Events in Kestrane",
              "Meeting after the square was cleared, the Committee endorsed the Garrison's conduct and the identification of every participant by their records. The depositors' claim was settled at sixty percent. The word \"massacre\" appears nowhere; there was none."),
             (103, "The Succession Plenum",
-             "After the General Secretary's stroke, the Committee accepted his retirement for reasons of health and elected a compromise candidate in his place. Brennane was made Chair of the Central Advisory Council. The vote was unanimous, and nobody in the hall believed it.")
+             "After the General Secretary's stroke, the Committee accepted the retirement for reasons of health and elected a compromise candidate in Brennane's place. Brennane was made Chair of the Central Advisory Council. The vote was unanimous, and nobody in the hall believed it.")
         ]
 
         for (year, title, summary) in significantPlenums {

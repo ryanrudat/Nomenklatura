@@ -253,7 +253,7 @@ enum RegionCatalog {
             secret: "the archive's full list of the Year 99 visits, and the three hundred still held",
             underground: "university reading circles; couriers' channels that change app weekly",
             grievances: "none on the record",
-            figure: "Joren Marrar, a courier who marched in Year 99, still on the exit-ban list and unable to rent a flat in his own name"
+            figure: "Joren Marrar, a courier who marched in Year 99, still on the exit-ban list and unable to rent a flat in their own name"
         ),
         description: """
         Kestrane is a megacity of twenty-five million on the river Vell: the ministries, the state banks, \
@@ -299,7 +299,7 @@ enum RegionCatalog {
             secret: "yields padded since Year 90",
             underground: "wage petitions; depositor groups that never disbanded",
             grievances: "the deposit freeze; the Year 99 visits",
-            figure: "a retired welder who got sixty percent of his savings back and a warning letter"
+            figure: "a retired welder who got sixty percent of their savings back and a warning letter"
         ),
         description: """
         The Revolution began in the Belt's rolling mills, and the mills became fabs. Torvesk makes mature \
@@ -354,7 +354,7 @@ enum RegionCatalog {
         real-name travel codes.
 
         The grid warden here is a village clerk with a new title and a quota of ten visits a week. Most of \
-        what he files is noise. The agri-conglomerates hold the best land now, and petitioners who ride to \
+        what the clerk files is noise. The agri-conglomerates hold the best land now, and petitioners who ride to \
         Kestrane are met at the station and sent home.
 
         The Party presence is thin and knows it. People mind their own business and expect the state to do \

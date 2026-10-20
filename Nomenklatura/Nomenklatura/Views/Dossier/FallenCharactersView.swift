@@ -330,7 +330,7 @@ private struct CharacterStatusBadge: View {
             c.status = CharacterStatus.disappeared.rawValue
             c.statusChangedTurn = 12
             c.statusDetails = "Last seen entering Central Committee building"
-            c.fateNarrative = "Chairman Valesk failed to appear at the morning briefing. His office was found empty, personal effects removed. No official statement has been issued."
+            c.fateNarrative = "Chairman Valesk failed to appear at the morning briefing. The office was found empty, personal effects removed. No official statement has been issued."
             c.canReturnFlag = true
             c.returnProbability = 30
             c.remainingInfluence = 40
@@ -349,7 +349,7 @@ private struct CharacterStatusBadge: View {
             c.status = CharacterStatus.imprisoned.rawValue
             c.statusChangedTurn = 15
             c.statusDetails = "Sentenced to 15 years reform through labor"
-            c.fateNarrative = "Comrade Petresk was found to have maintained improper contacts with revisionist elements. He has been sent to contribute to the development of the eastern regions."
+            c.fateNarrative = "Comrade Petresk was found to have maintained improper contacts with revisionist elements. Petresk has been sent to contribute to the development of the eastern regions."
             c.canReturnFlag = true
             c.returnProbability = 20
             c.remainingInfluence = 15

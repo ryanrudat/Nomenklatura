@@ -160,12 +160,12 @@ final class ChairmanHealthService {
         if health < BalanceConfig.healthNoticeThresholdMild && !game.flags.contains(Self.notice70Flag) {
             game.flags.append(Self.notice70Flag)
             logEvent(game, importance: 6,
-                     "Your personal physician lingers after the examination. \"Comrade Chairman, the body keeps its own ledger. It is beginning to call in debts.\" He recommends rest you both know you will not take.")
+                     "Your personal physician lingers after the examination. \"Comrade Chairman, the body keeps its own ledger. It is beginning to call in debts.\" The physician recommends rest you both know you will not take.")
         }
         if health < BalanceConfig.healthNoticeThresholdSerious && !game.flags.contains(Self.notice40Flag) {
             game.flags.append(Self.notice40Flag)
             logEvent(game, importance: 7,
-                     "The mornings are gray now regardless of weather. Stairs are planned in advance. Your physician no longer recommends — he warns.")
+                     "The mornings are gray now regardless of weather. Stairs are planned in advance. Your physician no longer recommends — only warns.")
         }
         if health < BalanceConfig.healthNoticeThresholdTerminal && !game.flags.contains(Self.notice15Flag) {
             game.flags.append(Self.notice15Flag)
@@ -223,7 +223,7 @@ final class ChairmanHealthService {
         if alreadyPublic {
             briefText = "It happens at your desk this time: the room tilting, your secretary's voice arriving from a great distance. The physicians are summoned through the corridors in daylight, where everyone can count them.\n\nThe illness is already public. The only question left is how the Chairman carries it."
         } else {
-            briefText = "It happens between one sentence and the next: the pen suddenly heavy, the room too bright, your own heartbeat loud and wrong. Your physician's face, when he arrives, is carefully blank.\n\n\"An episode,\" he says. \"There will be others.\"\n\nOnly three people know. What the Chairman does in the next hour decides how long that stays true."
+            briefText = "It happens between one sentence and the next: the pen suddenly heavy, the room too bright, your own heartbeat loud and wrong. Your physician's face, on arrival, is carefully blank.\n\n\"An episode,\" the physician says. \"There will be others.\"\n\nOnly three people know. What the Chairman does in the next hour decides how long that stays true."
         }
 
         let event = DynamicEvent(

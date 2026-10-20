@@ -171,7 +171,7 @@ class DynamicEventTriggerService {
         let texts = [
             "\(patron.name) requests a private meeting.\n\n\"Comrade General Secretary, I've identified an opportunity. The foreign affairs portfolio needs restructuring. With your support, I can ensure loyal personnel fill the vacancies.\"",
             "A message from \(patron.name): \"The Standing Committee session went well. Several members have signaled support for your economic program. I've been consolidating votes.\"",
-            "\(patron.name) catches you after the morning briefing.\n\n\"Director Kovarn is retiring. I can ensure his replacement is someone loyal to us. The Security Directorate is too important to leave to chance.\""
+            "\(patron.name) catches you after the morning briefing.\n\n\"Director Kovarn is retiring. I can ensure the replacement is someone loyal to us. The Security Directorate is too important to leave to chance.\""
         ]
 
         return DynamicEvent(
@@ -650,7 +650,7 @@ class DynamicEventTriggerService {
         let responses = [
             EventResponse(
                 id: "honor_promise",
-                text: "A man's word is his bond. Fulfill the commitment.",
+                text: "Your word is your bond. Fulfill the commitment.",
                 shortText: "Honor Promise",
                 effects: ["reputationLoyal": 10, "treasury": -10, "popularSupport": 5],
                 setsFlag: callbackFlag

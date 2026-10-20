@@ -417,7 +417,7 @@ final class RivalMoveGenerator {
             return [
                 (
                     "\(rivalName) is scheduling private meetings.",
-                    "Three senior Politburo members are listed on his calendar tonight. The agenda is unstated. If the meeting goes unanswered, members of the apparatus will begin to wonder which way the wind blows."
+                    "Three senior Politburo members are listed on \(rivalName)'s calendar tonight. The agenda is unstated. If the meeting goes unanswered, members of the apparatus will begin to wonder which way the wind blows."
                 ),
                 (
                     "A whispering campaign has begun in the corridors.",
@@ -447,11 +447,11 @@ final class RivalMoveGenerator {
             return [
                 (
                     "\(rivalName) is preparing a public address.",
-                    "The text, smuggled out of his secretariat, contains a coded critique of recent decrees. Phrased carefully — nothing actionable — but the working class will hear it clearly enough."
+                    "The text, smuggled out of \(rivalName)'s secretariat, contains a coded critique of recent decrees. Phrased carefully — nothing actionable — but the working class will hear it clearly enough."
                 ),
                 (
                     "A subordinate of \(rivalName) has been talking to the press.",
-                    "Two articles in the regional papers carry the unmistakable rhythm of his speeches. The Chairman is not named. The Chairman never is, in these things."
+                    "Two articles in the regional papers carry the unmistakable rhythm of \(rivalName)'s speeches. The Chairman is not named. The Chairman never is, in these things."
                 ),
                 (
                     "Posters have appeared on the factory walls.",
@@ -462,7 +462,7 @@ final class RivalMoveGenerator {
             return [
                 (
                     "\(rivalName) was seen at the foreign embassy reception.",
-                    "Longer conversations than protocol required. The Concord ambassador is a careful reader of internal politics. He left with an impression, and that impression will travel."
+                    "Longer conversations than protocol required. The Concord ambassador is a careful reader of internal politics. The ambassador left with an impression, and that impression will travel."
                 ),
                 (
                     "A back-channel has opened to a neighbouring capital.",
@@ -485,14 +485,14 @@ final class RivalMoveGenerator {
                 ),
                 (
                     "\(rivalName) is offering to brief your patron in your stead.",
-                    "An efficiency, he calls it. The Chairman is so busy — let me handle the routine matters. A pleasant offer with a knife inside it."
+                    "An efficiency, \(rivalName) calls it. The Chairman is so busy — let me handle the routine matters. A pleasant offer with a knife inside it."
                 )
             ]
         case .rivalConsolidation:
             return [
                 (
                     "\(rivalName) is moving openly to consolidate.",
-                    "Two of his deputies have been promoted into key vacancies this week. The patronage tree is growing in earnest. Each branch will support the trunk when the time comes."
+                    "Two of \(rivalName)'s deputies have been promoted into key vacancies this week. The patronage tree is growing in earnest. Each branch will support the trunk when the time comes."
                 ),
                 (
                     "\(rivalName) has begun granting favors.",
@@ -531,7 +531,7 @@ final class RivalMoveGenerator {
             return [
                 RivalCounterOption(
                     label: "[SURVEIL]",
-                    description: "Have State Security shadow him. If we catch a misstep it's leverage; if not we have a paper trail.",
+                    description: "Have State Security shadow \(rival.name). If we catch a misstep it's leverage; if not we have a paper trail.",
                     cost: CounterCost(actionPoints: 1, network: 15, treasury: 0),
                     outcome: CounterOutcome(
                         successChance: 0.65,
@@ -541,7 +541,7 @@ final class RivalMoveGenerator {
                 ),
                 RivalCounterOption(
                     label: "[CONFRONT]",
-                    description: "Summon him publicly. Name the campaign out loud and let the Politburo see it.",
+                    description: "Summon \(rival.name) publicly. Name the campaign out loud and let the Politburo see it.",
                     cost: CounterCost(actionPoints: 1, network: 5, treasury: 0),
                     outcome: CounterOutcome(
                         successChance: 0.45,
@@ -551,7 +551,7 @@ final class RivalMoveGenerator {
                 ),
                 RivalCounterOption(
                     label: "[OUT-MEET]",
-                    description: "Schedule your own quiet dinners with the same three members. Match him move for move.",
+                    description: "Schedule your own quiet dinners with the same three members. Match \(rival.name) move for move.",
                     cost: CounterCost(actionPoints: 1, network: 10, treasury: 3),
                     outcome: CounterOutcome(
                         successChance: 0.70,
@@ -619,7 +619,7 @@ final class RivalMoveGenerator {
                 ),
                 RivalCounterOption(
                     label: "[CO-OPT]",
-                    description: "Announce a popular gesture before he can — bread subsidy, holiday bonus, public works.",
+                    description: "Announce a popular gesture before your rival can — bread subsidy, holiday bonus, public works.",
                     cost: CounterCost(actionPoints: 1, network: 0, treasury: 5),
                     outcome: CounterOutcome(
                         successChance: 0.80,

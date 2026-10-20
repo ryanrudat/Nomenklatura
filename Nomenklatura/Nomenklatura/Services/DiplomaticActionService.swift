@@ -333,7 +333,7 @@ final class DiplomaticActionService: BureauActionOwner {
         "recommend_protest": FourCosts(
             fiscal: "Nothing at the briefing. The retaliation it invites costs treasury −3…−8 within three turns.",
             informational: "The spokesperson's line becomes the Ministry's reading of the partner.",
-            agent: "The Minister signs a rebuke he did not choose.",
+            agent: "The Minister signs a rebuke they did not choose.",
             backlash: "Hostile: the partner retaliates in proportion, and a bordering state's frontier zone hardens.",
             overused: "Every two turns the rebuke is routine. The partner stops hearing it and the retaliations stack."
         ),
@@ -354,7 +354,7 @@ final class DiplomaticActionService: BureauActionOwner {
         "authorize_backchannel": FourCosts(
             fiscal: "None.",
             informational: "A channel the Ministry does not run: what passes through it reaches you as the Chair reports it.",
-            agent: "Reliance on the Chair +1; the channel is his people.",
+            agent: "Reliance on the Chair +1; the channel is the Chair's people.",
             backlash: "Exposed, it costs relations −10 and tension +10, and the partner's bloc learns you deal in secret.",
             overused: "Every five turns. A partner approached too often stops treating the channel as discreet."
         ),
@@ -382,7 +382,7 @@ final class DiplomaticActionService: BureauActionOwner {
         "summit_diplomacy": FourCosts(
             fiscal: "Nothing at the announcement.",
             informational: "While you are abroad the plenum's plotters have the capital to themselves.",
-            agent: "The General Office arranges the trip; the Minister is a passenger at his own summit.",
+            agent: "The General Office arranges the trip; the Minister is a passenger at their own summit.",
             backlash: "A failed summit costs relations −15, tension +10 and standing −10.",
             overused: "Twenty turns between summits; the one way back from the superpower-crisis line is spent on small partners."
         ),

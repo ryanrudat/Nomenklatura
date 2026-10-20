@@ -24,7 +24,7 @@ extension CodexDatabase {
             term: "The League",
             shortDescription: "The Technocrats: Youth League alumni who run the dashboards",
             fullDescription: """
-            The League is the faction of the Youth League's alumni and the elite universities: the cadres who built the study app, the cadre dashboards and the feed-ranking rules, and who believe a Republic that can be measured can be run. Brennane rose through it, and it filled the Secretariat under him.
+            The League is the faction of the Youth League's alumni and the elite universities: the cadres who built the study app, the cadre dashboards and the feed-ranking rules, and who believe a Republic that can be measured can be run. Brennane rose through it, and it filled Brennane's Secretariat.
 
             Its stance on the Grid is integration and measurable targets. Every incident should be a number; every number should reach the center. The Provincials call this an audit; the Old Guard calls it faith in machines.
 
@@ -129,7 +129,7 @@ extension CodexDatabase {
             fullDescription: """
             The General Secretary of the Central Committee is the supreme office of the Republic: head of the Party, chair of the Standing Committee, and the one desk every dashboard reaches. The office is as strong as the board that elected it.
 
-            Brennane held it from Year 93 to Year 103 and built the Grid with it. The plenum that retired him elected a compromise candidate: the player. The new General Secretary inherits his Central Committee, his half-built Grid, his Attention List, and a society that tells the state what it wants to hear.
+            Brennane held it from Year 93 to Year 103 and built the Grid with it. The plenum that retired Brennane elected a compromise candidate: the player. The new General Secretary inherits that Central Committee, that half-built Grid, that Attention List, and a society that tells the state what it wants to hear.
 
             In narration the office is addressed as "Comrade Chairman". The title is older than the Grid, and will outlast it.
             """,
@@ -141,11 +141,11 @@ extension CodexDatabase {
             term: "The State Security Commission",
             shortDescription: "The secret police, the Year 99 files and the operations abroad",
             fullDescription: """
-            The State Security Commission is the Republic's secret police. Founded by Taddek Morrith in the Founding years and purged with him in Year 29, it has outlived every leader since. It runs the investigations, the Attention List's referrals, the listening station in Velmora and the reach into the diaspora.
+            The State Security Commission is the Republic's secret police. Founded by Taddek Morrith in the Founding years and purged with its founder in Year 29, it has outlived every leader since. It runs the investigations, the Attention List's referrals, the listening station in Velmora and the reach into the diaspora.
 
             It does not run the files; the Central Data Administration does, and the two organs hoard against each other. It does not run the police; the Ministry of Public Security does, and the wardens report to the county first. The Commission is the organ that turns a flag into a case and a case into a visit.
 
-            Its Chair is guardian number one. The more a General Secretary relies on the Commission, the more the Chair knows, and the more he is owed.
+            Its Chair is guardian number one. The more a General Secretary relies on the Commission, the more the Chair knows, and the more the Chair is owed.
             """,
             category: .institutions,
             relatedEntries: ["wallace", "purge", "red_pass_spring", "the_grid"]
@@ -204,7 +204,7 @@ extension CodexDatabase {
             fullDescription: """
             The nomenklatura is the list of every post the Party appoints and every cadre eligible to hold one. In Year 104 it is a database with a dashboard, maintained by the Organization Department and scored by the Second Secretary's metrics, and it is still, underneath, a list of names and the favors between them.
 
-            To be on the list is to be watched, scored and promotable. To be struck from it is to lose the flat, the car, the travel code and the children's school in the same week. The player's game is the list: who is seated, who is owed, who is rotated before his file matures.
+            To be on the list is to be watched, scored and promotable. To be struck from it is to lose the flat, the car, the travel code and the children's school in the same week. The player's game is the list: who is seated, who is owed, who is rotated before their file matures.
 
             The reserve waits below the board for a vacancy. The Discipline Commission makes vacancies.
             """,
@@ -277,7 +277,7 @@ extension CodexDatabase {
             term: "The Frontier War",
             shortDescription: "Years 33–36: the war with Korvath that partitioned the Varesh homeland",
             fullDescription: """
-            The Frontier War with Korvath lasted from Year 33 to Year 36 and ended with the Varesh homeland cut in two. The ancestral valleys stayed on the Korvath side; the March stayed on the Republic's. Commissar Hollen Brekund died holding the line in Year 34, and the Red Families date their claim from his grave.
+            The Frontier War with Korvath lasted from Year 33 to Year 36 and ended with the Varesh homeland cut in two. The ancestral valleys stayed on the Korvath side; the March stayed on the Republic's. Commissar Hollen Brekund died holding the line in Year 34, and the Red Families date their claim from Brekund's grave.
 
             The Removal of Year 35 deported a third of the Varesh to Ulmark as a wartime measure. The Year 40 settlement promised the March an autonomy that was never funded. Korvath has held the valleys since, and the lineages walk toward them each spring.
 
@@ -291,9 +291,9 @@ extension CodexDatabase {
             term: "Chairman Lorin Kest",
             shortDescription: "First General Secretary; the founder whose name the capital carries",
             fullDescription: """
-            Lorin Kest led the Rising, chaired the 1st Congress and died at his desk in Year 9. He used one name, as the founders did. Aurovel became Kestrane the same year, and the cult of the Chairman has outlived every attempt to retire it.
+            Lorin Kest led the Rising, chaired the 1st Congress and died at the desk in Year 9. Kest used one name, as the founders did. Aurovel became Kestrane the same year, and the cult of the Chairman has outlived every attempt to retire it.
 
-            He nationalized the banks and the mills, founded the Party Daily and the first Plan, and let Taddek Morrith build the security organ that would later kill his comrades. Everyone who rose in the Founding owed Kest their position, and everyone who survived the Purge Years learned not to say so.
+            The Chairman nationalized the banks and the mills, founded the Party Daily and the first Plan, and let Taddek Morrith build the security organ that would later kill Kest's comrades. Everyone who rose in the Founding owed Kest their position, and everyone who survived the Purge Years learned not to say so.
 
             "The Chairman's heart gave out. The Party mourns. There is nothing more to say." The Kest Question says otherwise.
             """,
@@ -305,11 +305,11 @@ extension CodexDatabase {
             term: "General Gavrel Stavrane",
             shortDescription: "Hero of Torvesk, killed in the Trial of the Thirty-Six (Year 27)",
             fullDescription: """
-            Gavrel Stavrane commanded the defense of Torvesk through the ninety-day siege of Year 1 and the army that took Aurovel in Year 2. He was the Republic's most popular soldier, which was the charge against him.
+            Gavrel Stavrane commanded the defense of Torvesk through the ninety-day siege of Year 1 and the army that took Aurovel in Year 2. Stavrane was the Republic's most popular soldier, which was the charge against the General.
 
-            In Year 27 the Trial of the Thirty-Six convicted him and the army's command of a conspiracy with Korvath. The evidence was fabricated by the security organ; the confession was read for him. He was shot with thirty-five officers, and the army went into the Frontier War six years later without the men who had won the last one.
+            In Year 27 the Trial of the Thirty-Six convicted Stavrane and the army's command of a conspiracy with Korvath. The evidence was fabricated by the security organ; the confession was read for the accused. The General was shot with thirty-five officers, and the army went into the Frontier War six years later without the men who had won the last one.
 
-            Rehabilitated in the Opening, quietly. The Joint Staff's war college carries his name; the file on who fabricated the evidence does not.
+            Rehabilitated in the Opening, quietly. The Joint Staff's war college carries Stavrane's name; the file on who fabricated the evidence does not.
             """,
             category: .history,
             relatedEntries: ["battle_stahlgrad", "trial_thirtysix", "peoples_army"]
@@ -319,11 +319,11 @@ extension CodexDatabase {
             term: "Commissar Hollen Brekund",
             shortDescription: "Father of the Red Families, fell holding the line in Year 34",
             fullDescription: """
-            Hollen Brekund was a mill committee chairman at Torvesk, a commissar at the Teshar Decimation and, in the Frontier War, the political officer of the division that held the March. He died at the line in Year 34, and the Party made him the model of the political officer.
+            Hollen Brekund was a mill committee chairman at Torvesk, a commissar at the Teshar Decimation and, in the Frontier War, the political officer of the division that held the March. The commissar died at the line in Year 34, and the Party made Brekund the model of the political officer.
 
-            His children and grandchildren became the Red Families: the Brekund line sits on the Defense Industry Commission, the integrators' boards and the Joint Staff. His name is on a school in every zone and on the regiment that garrisons Kestmark.
+            Brekund's children and grandchildren became the Red Families: the Brekund line sits on the Defense Industry Commission, the integrators' boards and the Joint Staff. The commissar's name is on a school in every zone and on the regiment that garrisons Kestmark.
 
-            What he did at the Decimation is in the archive. The Red Families have never asked to see it.
+            What Brekund did at the Decimation is in the archive. The Red Families have never asked to see it.
             """,
             category: .history,
             relatedEntries: ["gornoye_decimation", "princelings", "great_war"]
@@ -333,11 +333,11 @@ extension CodexDatabase {
             term: "Dr. Mirela Tavarn",
             shortDescription: "The Revolution's conscience, shot in the Purge Years",
             fullDescription: """
-            Mirela Tavarn was the physician of the Siege of Torvesk and the Republic's first Minister of Health. She argued against the Decimation, against the camps and against the file, and she was right each time in writing.
+            Mirela Tavarn was the physician of the Siege of Torvesk and the Republic's first Minister of Health. Tavarn argued against the Decimation, against the camps and against the file, and was right each time in writing.
 
-            The Intellectuals' Purge of Year 28 took her with the universities. She was shot in Ulmark; her writings were burned; her name was not spoken for thirty years. The Opening rehabilitated her as "a comrade who erred in good faith", which is what the Party says when it means the opposite.
+            The Intellectuals' Purge of Year 28 took the doctor with the universities. Tavarn was shot in Ulmark; the writings were burned; the name was not spoken for thirty years. The Opening rehabilitated the Minister as "a comrade who erred in good faith", which is what the Party says when it means the opposite.
 
-            Her argument against the file is the one the Grid has still not answered.
+            Tavarn's argument against the file is the one the Grid has still not answered.
             """,
             category: .history,
             relatedEntries: ["purge", "intellectuals_purge"]
@@ -405,7 +405,7 @@ extension CodexDatabase {
             fullDescription: """
             Aurovel fell in the autumn of Year 2 after the Decimation fed the army and the Battle of Torvesk broke the Regency's. The figurehead king left by river; the landlords and bankers of the Regency did not. The Party proclaimed the People's Socialist Republic from the Assembly Hall.
 
-            The royal city kept its name for seven years, until the Chairman died and it took his. The Assembly Hall is the People's Congress's chamber now, and the Regency's palace is the General Office.
+            The royal city kept its name for seven years, until the Chairman died and it took the founder's. The Assembly Hall is the People's Congress's chamber now, and the Regency's palace is the General Office.
 
             The archive on the northern data campus began as the Regency's police files. The Party kept them.
             """,
@@ -445,11 +445,11 @@ extension CodexDatabase {
             term: "Taddek Morrith",
             shortDescription: "First chief of the security organ, purged in Year 29",
             fullDescription: """
-            Taddek Morrith built the security organ in the Founding years from the Regency's police files and his own. He invented the file as the Republic keeps it: a card for every cadre, a note for every remark, a list for every anniversary. He ran the show trials of the Purge Years and filled the Ulmark camps.
+            Taddek Morrith built the security organ in the Founding years from the Regency's police files and Morrith's own. The first chief invented the file as the Republic keeps it: a card for every cadre, a note for every remark, a list for every anniversary. Morrith ran the show trials of the Purge Years and filled the Ulmark camps.
 
-            In Year 29 the organ he had built declared him a hostile element, and he was shot in the courtyard of his own headquarters. The histories call this the Purge consuming itself. The organ calls it a personnel matter.
+            In Year 29 the organ Morrith had built declared its founder a hostile element, and Morrith was shot in the courtyard of the organ's own headquarters. The histories call this the Purge consuming itself. The organ calls it a personnel matter.
 
-            The State Security Commission does not display his portrait. It keeps his method.
+            The State Security Commission does not display Morrith's portrait. It keeps the method.
             """,
             category: .history,
             relatedEntries: ["purge", "state_protection", "trial_thirtysix"]
@@ -459,11 +459,11 @@ extension CodexDatabase {
             term: "Ruta \"Red Ruta\" Selmeth",
             shortDescription: "The voice of the Selveth strike they could not silence",
             fullDescription: """
-            Ruta Selmeth led the Selveth dock strike of Year 0 that became half of the Rising, and she argued with the Chairman in public until Year 22. The Purge Years recorded her execution in Year 24.
+            Ruta Selmeth led the Selveth dock strike of Year 0 that became half of the Rising, and argued with the Chairman in public until Year 22. The Purge Years recorded Selmeth's execution in Year 24.
 
-            The official record says she was shot. The archive says she was sent to the Highlands under a false name, and that a woman of her description kept a shrine in a Cascade village until Year 61. The Opening did not rehabilitate her, because no one could agree what she had died of.
+            The official record says Selmeth was shot. The archive says the strike leader was sent to the Highlands under a false name, and that a woman of that description kept a shrine in a Cascade village until Year 61. The Opening did not rehabilitate Selmeth, because no one could agree on the cause of death.
 
-            The coast remembers her. The underground feeds have used her name as a channel handle since Year 99.
+            The coast remembers Red Ruta. The underground feeds have used the name as a channel handle since Year 99.
             """,
             category: .history,
             relatedEntries: ["purge", "region_mountain", "region_coastal"],
@@ -474,7 +474,7 @@ extension CodexDatabase {
             term: "The Kest Question",
             shortDescription: "What really happened to the Chairman in Year 9?",
             fullDescription: """
-            In Year 9 Chairman Lorin Kest collapsed at his desk. The official cause was his heart. He was in apparent good health, the medical records were sealed, and the men who had risen under him spent the next twenty years wondering which of them had done it.
+            In Year 9 Chairman Lorin Kest collapsed at the desk. The official cause was the Chairman's heart. Kest was in apparent good health, the medical records were sealed, and the men who had risen under Kest spent the next twenty years wondering which of them had done it.
 
             Some say Morrith, removing a founder who might have reined in the organ. Some say the Plan's directors, whom Kest had begun to audit. A few say the heart.
 
@@ -531,7 +531,7 @@ extension CodexDatabase {
             term: "The Great Stability",
             shortDescription: "Years 95–103: Brennane's Three Lines, the Grid, and the Red Pass Spring",
             fullDescription: """
-            The Great Stability is the Party's name for Brennane's decade. In Year 95 he set the Three Lines: no organized force outside the Party; every incident a veto item for the cadre who let it happen; know the key persons. In Year 96 the grid wardens were paid in the priority zones; in Year 97 the Frontier Tranquility Program put checkpoints on every road in the March.
+            The Great Stability is the Party's name for Brennane's decade. In Year 95 the General Secretary set the Three Lines: no organized force outside the Party; every incident a veto item for the cadre who let it happen; know the key persons. In Year 96 the grid wardens were paid in the priority zones; in Year 97 the Frontier Tranquility Program put checkpoints on every road in the March.
 
             In Year 99 the Red Pass Spring tested the Lines, and the Grid broke it without a shot. The 21st Congress of Year 103 declared the Lines fulfilled. Five months later Brennane had the stroke, and the plenum chose a compromise.
 

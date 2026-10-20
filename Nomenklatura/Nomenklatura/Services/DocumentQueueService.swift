@@ -1616,7 +1616,7 @@ class DocumentQueueService: ObservableObject {
             .withUrgency(.priority)
             .inCategory(.military)
             .withBody(body)
-            .withFootnote("The handwritten note is personal - he didn't have to add it.")
+            .withFootnote("The handwritten note is personal - the commander didn't have to add it.")
             .requiresDecision(true)
             .addOption(
                 id: "approve_full",
@@ -1732,9 +1732,9 @@ class DocumentQueueService: ObservableObject {
         UNIT: 12th Infantry Battalion
         CHARGE: Dereliction of duty; conduct unbecoming
 
-        SUMMARY: Lt. Renesk was found intoxicated while on duty during nighttime watch. When confronted, he allegedly stated: "What's the point? We're all just waiting to die in a war nobody wants."
+        SUMMARY: Lt. Renesk was found intoxicated while on duty during nighttime watch. When confronted, the lieutenant allegedly stated: "What's the point? We're all just waiting to die in a war nobody wants."
 
-        ACCUSED'S STATEMENT: "I take full responsibility. I ask only that my family not suffer for my weakness. My father served 30 years. My brother died at Antietam. I have shamed them."
+        ACCUSED'S STATEMENT: "I take full responsibility. I ask only that my family not suffer for my weakness. My father served 30 years. My brother died on border duty in the March. I have shamed them."
 
         COMMANDING OFFICER: Recommends execution or hard labor.
         POLITICAL OFFICER: Recommends re-education.
@@ -2173,7 +2173,7 @@ class DocumentQueueService: ObservableObject {
 
         I am begging you - reduce our quota, or approve emergency funds, or tell me what I should do.
 
-        I have a wife and two daughters. They are 10 and 14. The older one wants to be an engineer like her father.
+        I have a wife and two daughters. They are 10 and 14. The older one wants to be an engineer like me.
 
         With desperate hope,
         Director Eugene Marrane
@@ -2188,7 +2188,7 @@ class DocumentQueueService: ObservableObject {
             .withUrgency(.routine)
             .inCategory(.economic)
             .withBody(body)
-            .withFootnote("He put himself at risk writing this. Not through channels. To you personally.")
+            .withFootnote("Marrane took a real risk writing this. Not through channels. To you personally.")
             .requiresDecision(true)
             .addOption(
                 id: "reduce_quota",
@@ -2229,7 +2229,7 @@ class DocumentQueueService: ObservableObject {
                 archetype: .governance
             )
             .withConsequenceIfIgnored(
-                "Director Marrane was arrested three months later. His daughters are now in a state orphanage.",
+                "Director Marrane was arrested three months later. The two daughters are now in a state orphanage.",
                 effects: ["stability": -5]
             )
             .build()
@@ -2399,7 +2399,7 @@ class DocumentQueueService: ObservableObject {
 
         Effective immediately, all educational materials must reflect the following corrections:
 
-        1. References to General Kadesk are to be REMOVED. His contributions are to be attributed to the collective leadership.
+        1. References to General Kadesk are to be REMOVED. Kadesk's contributions are to be attributed to the collective leadership.
 
         2. Production figures for Year 42 are to be REVISED UPWARD per attached guidelines.
 
@@ -3130,7 +3130,7 @@ class DocumentQueueService: ObservableObject {
 
         Qualifications: Top of class, excellent performance reviews, speaks three languages.
 
-        Notes: Captain Valesk is the niece of General Valesk. The General has made no formal request but has "mentioned" her talents in conversation.
+        Notes: Captain Valesk is the niece of General Valesk. The General has made no formal request but has "mentioned" the Captain's talents in conversation.
 
         Your recommendation will be given significant weight.
 
@@ -3147,11 +3147,11 @@ class DocumentQueueService: ObservableObject {
             .inCategory(.personnel)
             .classified(as: "CONFIDENTIAL")
             .withBody(body)
-            .withFootnote("The General has never asked directly. But he knows this is on your desk.")
+            .withFootnote("The General has never asked directly, but knows this is on your desk.")
             .requiresDecision(true)
             .addOption(
                 id: "approve",
-                text: "APPROVE - She's qualified",
+                text: "APPROVE - The Captain is qualified",
                 shortDescription: "Approved transfer",
                 effects: ["patronFavor": 10],
                 archetype: .personnel
@@ -3574,7 +3574,7 @@ class DocumentQueueService: ObservableObject {
 
         We've never spoken, but I've watched your career. You seem... different from the others. More thoughtful.
 
-        I have information. About the Minister. Things he's done. Things that would interest certain people.
+        I have information. About the Minister. Things they've done. Things that would interest certain people.
 
         I'm not asking for money. I'm asking for protection. For my family.
 

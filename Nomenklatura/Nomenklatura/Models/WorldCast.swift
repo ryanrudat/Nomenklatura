@@ -273,7 +273,7 @@ enum WorldCast {
         leaderName: "First Minister Calder Thornmere",
         description: "A constitutional monarchy of banks and broadcasters. Port Aubric holds the accounts of half the Selveth committee and the studios of every exile channel the firewall blocks. Its intelligence service is old, patient and well read in Varesh.",
         history: "The Islands made their money insuring the Union's trade and their reputation sheltering whoever the Mainland expelled. They opened their banks to the Republic's new rich in the Opening and their courts to the Republic's exiles after Year 99. Both doors are still open.",
-        relationship: "Cool. The Islands freeze an official's wealth whenever a rights report names him, and unfreeze it when the lawyers settle. Their broadcasters publish the Year 99 list a name at a time. Their diplomats are charming and their visas are slow.",
+        relationship: "Cool. The Islands freeze an official's wealth whenever a rights report names them, and unfreeze it when the lawyers settle. Their broadcasters publish the Year 99 list a name at a time. Their diplomats are charming and their visas are slow.",
         importance: "Where the money and the leaks go. A board member's personal wealth lives in Port Aubric until a freeze order finds it; a defector's first interview is recorded there.",
         relatedEntries: ["concord", "atlantic_union", "underground_feed"]
     )
@@ -477,7 +477,7 @@ enum WorldCast {
         function: "Sells energy, buys components, holds the Varesh ancestral valleys; an army across the line",
         strategicResources: ["Gas and pipelines", "An army", "The ancestral valleys", "Components demand"],
         leaderName: "Protector Vashtar Orrenkhal",
-        description: "A nationalist great power of a hundred and fifty million under a Protector and his Renewal Movement. Korvath sells the Republic gas through the March pipelines, buys its mature chips, and keeps three divisions across the line from Orreval. It holds the Varesh ancestral valleys and knows what that is worth.",
+        description: "A nationalist great power of a hundred and fifty million under a Protector and the Protector's Renewal Movement. Korvath sells the Republic gas through the March pipelines, buys its mature chips, and keeps three divisions across the line from Orreval. It holds the Varesh ancestral valleys and knows what that is worth.",
         history: "The Frontier War of Years 33–36 ended with the Varesh homeland partitioned and Korvath holding the valleys. The Year 40 settlement froze the line. Korvath spent the Old Bloc's collapse growing rich and the Digital Turn building its own vendors, which now compete with the Republic's for every Unaligned contract.",
         relationship: "Strained and intimate. The Frontier Energy Accord keeps the fabs warm and gives Varhal a valve it can turn. Border incidents in the March are weekly; a Korvathi crisis can cut the Accord's imports. Varhal shelters Varesh exiles when it is useful and returns them when it is not.",
         importance: "The one neighbor who can hurt the Republic by land. Energy partner, component customer, rival vendor, and the power that holds the valleys the lineages walk toward each spring.",

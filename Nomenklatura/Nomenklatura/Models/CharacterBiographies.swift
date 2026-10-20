@@ -218,7 +218,7 @@ class CharacterBiographyProvider {
                     relation: "Wife",
                     status: "Deceased",
                     occupation: "Party Organizer",
-                    notes: "Committed suicide after learning Haldor had signed death warrants for her cousins during the Purges. Official cause: 'illness.'",
+                    notes: "Committed suicide after learning Haldor had signed death warrants for Eleanor's cousins during the Purges. Official cause: 'illness.'",
                     isSecret: true
                 ),
                 children: [
@@ -248,8 +248,8 @@ class CharacterBiographyProvider {
                 virtues: ["Tireless work ethic", "Genuine care for workers", "Strategic patience"],
                 fears: ["Exposure of wife's suicide", "Being seen as weak", "Kest's ghost"],
                 desires: ["Historical vindication", "Son's reconciliation", "Peaceful death in bed"],
-                habits: ["Reads reports until 2am", "Takes long walks alone", "Writes letters he never sends"],
-                beliefs: ["Socialism was worth the cost", "The ends justify the means", "He had no choice"]
+                habits: ["Reads reports until 2am", "Takes long walks alone", "Writes letters never sent"],
+                beliefs: ["Socialism was worth the cost", "The ends justify the means", "There was no choice"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "during the Hungry Years",
@@ -260,19 +260,19 @@ class CharacterBiographyProvider {
                     HistoricalMoment(
                         era: "during the Revolution",
                         event: "The March on Kestrane",
-                        impact: "Led the Torvesk column. Kest trusted him with the rear guard.",
+                        impact: "Led the Torvesk column. Kest trusted Brennane with the rear guard.",
                         witnesses: ["ozols", "wallace", "kadaris"]
                     ),
                     HistoricalMoment(
                         era: "during the Purges",
                         event: "The Kovarn Warrants",
-                        impact: "Signed death warrants for the Kovarn cousins (his wife's family) to prove loyalty during the Purges.",
+                        impact: "Signed death warrants for the Kovarn cousins (their wife's family) to prove loyalty during the Purges.",
                         witnesses: ["wallace"]
                     ),
                     HistoricalMoment(
                         era: "years later",
                         event: "Kest's Death",
-                        impact: "Was with Kest the night he died. Official story: heart attack. Some whisper poison.",
+                        impact: "Was with Kest the night Kest died. Official story: heart attack. Some whisper poison.",
                         witnesses: ["wallace"]
                     )
                 ]
@@ -281,20 +281,20 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "mitchell_wife_suicide",
                     title: "Eleanor's Suicide",
-                    fullContent: "Eleanor Brennane did not die of 'illness' during the Purges. She hanged herself in their apartment after discovering that Haldor had personally signed the death warrants for her cousins, the Kovarn family members accused in the the Dalmar Interior Conspiracy. She left a note that Valesk confiscated. The note is in Valesk's private files. Haldor found her body. He has never forgiven himself, but he has never stopped signing warrants either.",
+                    fullContent: "Eleanor Brennane did not die of 'illness' during the Purges. Eleanor died by hanging in their apartment, a suicide, after discovering that Haldor had personally signed the death warrants for Eleanor's own cousins, the Kovarn family members accused in the the Dalmar Interior Conspiracy. Eleanor left a note that Valesk confiscated. The note is in Valesk's private files. Haldor found the body. Brennane has never forgiven themselves, but has never stopped signing warrants either.",
                     discoveryDifficulty: 8,
                     evidenceLocations: ["Valesk's private vault", "Dr. Petrane's medical records (sealed)", "The apartment building superintendent's memory"],
-                    potentialConsequences: "If exposed, would shatter Brennane's image as the 'Gray Man' who does what's necessary without emotion. His son would have confirmation of his suspicions. Political rivals could use it to paint him as unstable.",
+                    potentialConsequences: "If exposed, would shatter Brennane's image as the 'Gray Man' who does what's necessary without emotion. Brennane's son would see long-held suspicions confirmed. Political rivals could use it to paint Brennane as unstable.",
                     whoKnows: ["wallace"],
                     canBeUsedFor: ["blackmail", "alliance (if approached sympathetically)", "exposure"]
                 ),
                 DarkSecret(
                     id: "mitchell_fitzgerald",
                     title: "The Night Kest Died",
-                    fullContent: "Brennane was with Kest the night of the night Kest died. They were alone in Kest's study, drinking whiskey, discussing the future. Kest was ill—genuinely ill—but not dying. He was planning reforms that would have weakened the security apparatus. Valesk had asked Brennane to 'make sure the Chairman gets his medicine.' Brennane gave him the pills. Kest never woke up. Brennane tells himself it was mercy. He knows it was murder.",
+                    fullContent: "Brennane was with Kest the night of the night Kest died. They were alone in Kest's study, drinking whiskey, discussing the future. Kest was ill—genuinely ill—but not dying. Kest was planning reforms that would have weakened the security apparatus. Valesk had asked Brennane to 'make sure the Chairman gets the medicine.' Brennane gave Kest the pills. Kest never woke up. Brennane calls it mercy in private. Brennane knows it was murder.",
                     discoveryDifficulty: 10,
                     evidenceLocations: ["Valesk's memory", "The pharmacist who filled the prescription (deceased)", "Brennane's own conscience"],
-                    potentialConsequences: "Absolute destruction. The murder of the Revolution's father would delegitimize the entire current government. Brennane would be executed. Valesk would fall with him.",
+                    potentialConsequences: "Absolute destruction. The murder of the Revolution's father would delegitimize the entire current government. Brennane would be executed. Valesk would fall with Brennane.",
                     whoKnows: ["wallace"],
                     canBeUsedFor: ["blackmail (if discovered)", "leverage over Valesk (mutual destruction)"]
                 )
@@ -313,14 +313,14 @@ class CharacterBiographyProvider {
                     isPublic: true
                 ),
                 CharacterQuote(
-                    quote: "Eleanor understood. At the end, she understood everything. That's why she couldn't live with it.",
-                    context: "Whispered to himself, drunk, alone",
+                    quote: "Eleanor understood. At the end, everything was clear. That's why living with it was impossible.",
+                    context: "Whispered to no one, drunk, alone",
                     era: nil,
                     isPublic: false
                 )
             ],
-            physicalDescription: "Tall and gaunt, with gray hair that was once black. Deep-set eyes that have seen too much. Moves slowly, deliberately—conserving energy for the work. Wears plain gray suits. Hands are surprisingly rough—he still remembers the factory floor. A face that might have been handsome once, now carved by exhaustion and grief into something more severe.",
-            psychologicalProfile: "Brennane is a man divided against himself. He genuinely believes in the Revolution and its goals—workers' liberation, equality, the end of exploitation. He also knows the terrible price that has been paid, and he has paid more of it than most. His wife's suicide haunts him, but he has not changed his methods because he cannot admit they were wrong. He works twenty-hour days partly from dedication, partly from fear of being alone with his thoughts. He trusts Valesk because they are bound by shared guilt. He fears his son because James represents the judgment he deserves. He leads the Republic because no one else can, and because stopping would mean facing what he has become."
+            physicalDescription: "Tall and gaunt, with gray hair that was once black. Deep-set eyes that have seen too much. Moves slowly, deliberately—conserving energy for the work. Wears plain gray suits. Hands are surprisingly rough—they still remember the factory floor. A face that might have been handsome once, now carved by exhaustion and grief into something more severe.",
+            psychologicalProfile: "Brennane is a man divided within. Brennane genuinely believes in the Revolution and its goals—workers' liberation, equality, the end of exploitation. They also know the terrible price that has been paid, and they have paid more of it than most. Their wife's suicide haunts them, but they have not changed their methods because they cannot admit the methods were wrong. They work twenty-hour days partly from dedication, partly from fear of being alone with their thoughts. They trust Valesk because the two are bound by shared guilt. They fear their son because James represents the judgment Brennane deserves. They lead the Republic because no one else can, and because stopping would mean facing what they have become."
         )
     }
 
@@ -354,7 +354,7 @@ class CharacterBiographyProvider {
                 BiographyCareerEvent(era: "during the Hungry Years", position: "Revolutionary Intelligence", location: "Nationwide", significance: "Built the first revolutionary spy networks"),
                 BiographyCareerEvent(era: "during the Revolution", position: "Security Chief, Revolutionary Forces", location: "Mobile", significance: "Ran counter-intelligence during Rising"),
                 BiographyCareerEvent(era: "at the Revolution's end", position: "Deputy Director, State Security Commission", location: "Kestrane", significance: "Second to Morrith"),
-                BiographyCareerEvent(era: "during the Purges", position: "Director, State Security Commission", location: "Kestrane", significance: "Succeeded Morrith (whom he destroyed)")
+                BiographyCareerEvent(era: "during the Purges", position: "Director, State Security Commission", location: "Kestrane", significance: "Succeeded Morrith (whom Valesk destroyed)")
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
@@ -378,7 +378,7 @@ class CharacterBiographyProvider {
                     relation: "Wife",
                     status: "Deceased",
                     occupation: "Teacher",
-                    notes: "Died of cancer. The only person Valesk ever truly loved. He visits her grave weekly.",
+                    notes: "Died of cancer. The only person Valesk ever truly loved. Valesk visits the grave weekly.",
                     isSecret: false
                 ),
                 children: [
@@ -387,7 +387,7 @@ class CharacterBiographyProvider {
                         relation: "Son",
                         status: "Deceased",
                         occupation: "Soldier",
-                        notes: "Killed in the Border War, fighting foreign forces in the Varesh March. His death broke something in Valesk.",
+                        notes: "Killed in the Border War, fighting foreign forces in the Varesh March. David's death broke something in Valesk.",
                         isSecret: false
                     )
                 ],
@@ -397,7 +397,7 @@ class CharacterBiographyProvider {
                         relation: "Sister",
                         status: "Alive",
                         occupation: "School Administrator",
-                        notes: "Lives in the Torvesk Belt. They exchange letters on holidays. She is the only family he has left.",
+                        notes: "Lives in the Torvesk Belt. They exchange letters on holidays. Ruth is the only family Valesk has left.",
                         isSecret: false
                     )
                 ],
@@ -405,17 +405,17 @@ class CharacterBiographyProvider {
             ),
             personalTraits: PersonalTraits(
                 vices: ["Chess (obsessive)", "Collecting secrets", "Inability to trust"],
-                virtues: ["Absolute loyalty to chosen causes", "Never forgets a kindness", "Protects his people"],
+                virtues: ["Absolute loyalty to chosen causes", "Never forgets a kindness", "Protects their people"],
                 fears: ["Dying alone", "Being forgotten", "Making the same mistakes as Morrith"],
-                desires: ["A worthy successor", "Vindication of his methods", "To see his son's grave one more time"],
-                habits: ["Keeps files on everyone", "Speaks softly", "Never raises his voice—he doesn't need to", "Visits his wife's grave on Sundays"],
+                desires: ["A worthy successor", "Vindication of their methods", "To see their son's grave one more time"],
+                habits: ["Keeps files on everyone", "Speaks softly", "Never raises their voice—there's no need to", "Visits their wife's grave on Sundays"],
                 beliefs: ["Trust no one completely", "The state must be protected from its enemies", "The ends justify the means—but only if you win"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "during the Hungry Years",
                 recruitedBy: "Underground party organizers",
                 civilWarRole: "Built and ran the revolutionary intelligence apparatus. Identified and neutralized government infiltrators. Saved the Revolution through information warfare.",
-                purgeExperience: "Ran the Purges under Morrith, then destroyed Morrith and took his place. Has personally overseen thousands of interrogations. Has never tortured anyone himself—he has people for that.",
+                purgeExperience: "Ran the Purges under Morrith, then destroyed Morrith and took over the post. Has personally overseen thousands of interrogations. Has never personally tortured anyone—there are people for that.",
                 keyMoments: [
                     HistoricalMoment(
                         era: "during the Revolution",
@@ -426,13 +426,13 @@ class CharacterBiographyProvider {
                     HistoricalMoment(
                         era: "during the Purges",
                         event: "The Fall of Morrith",
-                        impact: "Exposed Morrith's fabrications (selectively). Took his position. Inherited his files.",
+                        impact: "Exposed Morrith's fabrications (selectively). Took the position. Inherited the files.",
                         witnesses: ["brenner", "edwards"]
                     ),
                     HistoricalMoment(
                         era: "during the Purges",
                         event: "The Stavrane Interrogation",
-                        impact: "Personally oversaw the interrogation of General Stavrane. Never broke him. Signed the death warrant anyway.",
+                        impact: "Personally oversaw the interrogation of General Stavrane. Never broke Stavrane. Signed the death warrant anyway.",
                         witnesses: ["edwards", "ozols"]
                     )
                 ]
@@ -441,7 +441,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "wallace_blackwood_murder",
                     title: "Morrith's End",
-                    fullContent: "Director Samel Morrith did not die in an 'accident' during the Purges. Valesk arranged his death to look like a car crash. Morrith knew too much and was becoming erratic—he might have exposed the fabricated nature of many Purge trials. Valesk removed him surgically. He inherited Morrith's files, his methods, and his guilt. He tells himself he was better than Morrith. He hopes it's true.",
+                    fullContent: "Director Samel Morrith did not die in an 'accident' during the Purges. Valesk arranged the death to look like a car crash. Morrith knew too much and was becoming erratic—and might have exposed the fabricated nature of many Purge trials. Valesk removed Morrith surgically. Valesk inherited Morrith's files, methods, and guilt. Valesk tells themselves they were better than Morrith. Valesk hopes it's true.",
                     discoveryDifficulty: 9,
                     evidenceLocations: ["The mechanic who 'serviced' Morrith's car (deceased)", "Valesk's private journals (if they exist)", "Morrith's hidden papers (location unknown)"],
                     potentialConsequences: "Would prove the security apparatus has been run by murderers and liars from the beginning. Would delegitimize the entire Purge apparatus.",
@@ -451,10 +451,10 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "wallace_son_sacrifice",
                     title: "David's Assignment",
-                    fullContent: "Valesk's son David was assigned to a suicide mission in the Varesh March—an assault on a fortified position that command knew was hopeless. Valesk could have intervened. He had the power. He chose not to, because pulling his son from danger would have looked like favoritism. David died, and Valesk has never forgiven himself. He keeps his son's last letter in his desk drawer.",
+                    fullContent: "Valesk's son David was assigned to a suicide mission in the Varesh March—an assault on a fortified position that command knew was hopeless. Valesk could have intervened. They had the power. They chose not to, because pulling their son from danger would have looked like favoritism. David died, and Valesk has never forgiven themselves. Valesk keeps David's last letter in a desk drawer.",
                     discoveryDifficulty: 6,
                     evidenceLocations: ["Military records (classified)", "David's letters (in Valesk's possession)", "The surviving members of David's unit"],
-                    potentialConsequences: "Humanizing. Would make Valesk vulnerable if used against him. Could also create sympathy if revealed carefully.",
+                    potentialConsequences: "Humanizing. Would make Valesk vulnerable if used against them. Could also create sympathy if revealed carefully.",
                     whoKnows: [],
                     canBeUsedFor: ["leverage", "building alliance through shared grief"]
                 )
@@ -474,13 +474,13 @@ class CharacterBiographyProvider {
                 ),
                 CharacterQuote(
                     quote: "My son died believing in something. That's more than most people get.",
-                    context: "To himself, at David's grave, annually",
+                    context: "Alone, at David's grave, annually",
                     era: nil,
                     isPublic: false
                 )
             ],
-            physicalDescription: "Small and unremarkable—deliberately so. Gray hair, gray suit, gray demeanor. Spectacles that he peers over when making a point. Moves quietly; appears in rooms without warning. Hands that never shake. Eyes that miss nothing. The kind of man you wouldn't look at twice, which is exactly how he wants it.",
-            psychologicalProfile: "Valesk is the most dangerous man in the Republic, and he knows it. He has survived longer than anyone in the security apparatus because he understands the system perfectly. He believes absolutely in the necessity of his work—the Revolution has enemies, and someone must protect it. He also believes he is damned for what he has done. He lost his son to the cause and his soul to the methods. He is looking for a successor who can do the job without becoming what he has become. Edrane is the obvious choice, but Valesk isn't sure Edrane can carry the weight. He maintains Brennane in power because Brennane is useful and because they are bound by shared guilt. He keeps files on everyone because knowledge is power and trust is weakness. He is not evil—he genuinely believes in what he does—but he is not good either. He is necessary, and he hates himself for it."
+            physicalDescription: "Small and unremarkable—deliberately so. Gray hair, gray suit, gray demeanor. Spectacles to peer over when making a point. Moves quietly; appears in rooms without warning. Hands that never shake. Eyes that miss nothing. The kind of man you wouldn't look at twice, which is exactly how Valesk wants it.",
+            psychologicalProfile: "Valesk is the most dangerous man in the Republic, and knows it. Valesk has survived longer than anyone in the security apparatus by understanding the system perfectly. They believe absolutely in the necessity of their work—the Revolution has enemies, and someone must protect it. They also believe they are damned for what they have done. They lost their son to the cause and their soul to the methods. They are looking for a successor who can do the job without becoming what Valesk has become. Edrane is the obvious choice, but Valesk isn't sure Edrane can carry the weight. Valesk maintains Brennane in power because Brennane is useful and because the two are bound by shared guilt. Valesk keeps files on everyone because knowledge is power and trust is weakness. Valesk is not evil—they genuinely believe in what they do—but they are not good either. They are necessary, and they hate themselves for it."
         )
     }
 
@@ -509,7 +509,7 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "before the Revolution", position: "Farm Laborer", location: "the Dalmar Interior", significance: "Worked the fields until he was 18"),
+                BiographyCareerEvent(era: "before the Revolution", position: "Farm Laborer", location: "the Dalmar Interior", significance: "Worked the fields until age 18"),
                 BiographyCareerEvent(era: "during the Hungry Years", position: "Railroad Worker", location: "Torvesk", significance: "Migrated to the industrial zone. Joined the Brotherhood."),
                 BiographyCareerEvent(era: "during the Hungry Years", position: "Labor Organizer", location: "Torvesk", significance: "Organized workers despite threats"),
                 BiographyCareerEvent(era: "during the Revolution", position: "Militia Commander", location: "Torvesk", significance: "Led workers' militia in the Battle of Torvesk"),
@@ -531,7 +531,7 @@ class CharacterBiographyProvider {
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Domestic Worker",
-                    notes: "Died of exhaustion and heartbreak after years of poverty. Raymond carries her photograph.",
+                    notes: "Died of exhaustion and heartbreak after years of poverty. Raymond carries their mother's photograph.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
@@ -548,7 +548,7 @@ class CharacterBiographyProvider {
                         relation: "Son",
                         status: "Alive",
                         occupation: "Army Colonel",
-                        notes: "Following in his father's footsteps. Raymond is proud and terrified for him.",
+                        notes: "Following in their father's footsteps. Raymond is proud and terrified for Mattis.",
                         isSecret: false
                     ),
                     FamilyMember(
@@ -566,7 +566,7 @@ class CharacterBiographyProvider {
                         relation: "Brother",
                         status: "Deceased",
                         occupation: "Worker",
-                        notes: "Killed at the Battle of Torvesk. Raymond held him as he died.",
+                        notes: "Killed at the Battle of Torvesk. Raymond held James until the end.",
                         isSecret: false
                     )
                 ],
@@ -574,40 +574,40 @@ class CharacterBiographyProvider {
             ),
             personalTraits: PersonalTraits(
                 vices: ["Bourbon (carefully hidden)", "Rage (suppressed)", "Pride"],
-                virtues: ["Loyalty to his troops", "Physical courage", "Honesty (unusual in leadership)"],
-                fears: ["Failing his soldiers again", "His son dying in war", "Being remembered as a politician rather than a soldier"],
-                desires: ["Peace (genuine)", "His son's safety", "To stop fighting someday"],
-                habits: ["Rises at 5am", "Exercises despite age", "Writes letters to his dead wife"],
-                beliefs: ["The Revolution liberated the workers", "Violence is sometimes necessary", "He has killed enough"]
+                virtues: ["Loyalty to their troops", "Physical courage", "Honesty (unusual in leadership)"],
+                fears: ["Failing their soldiers again", "Their son dying in war", "Being remembered as a politician rather than a soldier"],
+                desires: ["Peace (genuine)", "Their son's safety", "To stop fighting someday"],
+                habits: ["Rises at 5am", "Exercises despite age", "Writes letters to their dead wife"],
+                beliefs: ["The Revolution liberated the workers", "Violence is sometimes necessary", "There has been enough killing"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "during the Hungry Years",
                 recruitedBy: "Industrial union organizers",
                 civilWarRole: "Commander, Workers' Militia. Led the defense of Torvesk for 90 days. Won the battle that broke the old regime's forces in the industrial heartland.",
-                purgeExperience: "Testified at the Trial of the Thirty-Six—against General Stavrane, his former commander. He has never forgiven himself.",
+                purgeExperience: "Testified at the Trial of the Thirty-Six—against General Stavrane, their former commander. Ozvane has never forgiven themselves.",
                 keyMoments: [
                     HistoricalMoment(
                         era: "before the Revolution",
                         event: "Father's Murder",
-                        impact: "Made Raymond a revolutionary. He swore the system would pay.",
+                        impact: "Made Raymond a revolutionary. Raymond swore the system would pay.",
                         witnesses: []
                     ),
                     HistoricalMoment(
                         era: "during the Revolution",
                         event: "The Battle of Torvesk",
-                        impact: "90 days of street-to-street fighting. Lost his brother. Won the industrial zone. Became a legend.",
+                        impact: "90 days of street-to-street fighting. Lost their brother. Won the industrial zone. Became a legend.",
                         witnesses: ["fletcher", "thompson", "bodine"]
                     ),
                     HistoricalMoment(
                         era: "during the Revolution",
                         event: "The Retreat at Highland",
-                        impact: "Ordered retreating soldiers shot to prevent a rout. Saved the battle. Killed his own men.",
+                        impact: "Ordered retreating soldiers shot to prevent a rout. Saved the battle. Killed their own men.",
                         witnesses: ["fletcher"]
                     ),
                     HistoricalMoment(
                         era: "during the Purges",
                         event: "The Stavrane Trial",
-                        impact: "Testified against Stavrane—his commander, his mentor. The guilt has never faded.",
+                        impact: "Testified against Stavrane—their commander, their mentor. The guilt has never faded.",
                         witnesses: ["wallace", "fletcher", "brenner"]
                     )
                 ]
@@ -616,7 +616,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "carter_shooting_retreat",
                     title: "The Highland Decimation",
-                    fullContent: "During the Battle of Highland, Ozvane's forces were retreating in disorder. Enemy troops were pursuing. To stop the rout, Ozvane ordered his officers to shoot any man who ran. Seventeen soldiers died by their own side's bullets. The line held. The battle was won. Ozvane has never admitted this in public. The soldiers who witnessed it are mostly dead. Fessane knows. They never speak of it.",
+                    fullContent: "During the Battle of Highland, Ozvane's forces were retreating in disorder. Enemy troops were pursuing. To stop the rout, Ozvane ordered their officers to shoot any man who ran. Seventeen soldiers died by their own side's bullets. The line held. The battle was won. Ozvane has never admitted this in public. The soldiers who witnessed it are mostly dead. Fessane knows. They never speak of it.",
                     discoveryDifficulty: 7,
                     evidenceLocations: ["Fessane's memory", "Survivors from the Highland campaign", "Ozvane's unpublished memoirs (if they exist)"],
                     potentialConsequences: "Would complicate Ozvane's image as a beloved military leader. Some would understand; others would call it murder.",
@@ -626,10 +626,10 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "carter_steele_guilt",
                     title: "The Testimony",
-                    fullContent: "Ozvane testified against General Stavrane at the Trial of the Thirty-Six. He told partial truths—Stavrane had been critical of Party leadership, had questioned orders—and let the prosecutors fill in the fabrications. He was afraid of being purged himself. Stavrane was executed. Ozvane received a promotion. He keeps Stavrane's last letter—smuggled out of prison—in a locked box. It says: 'I forgive you. You had no choice. But we both know you did.'",
+                    fullContent: "Ozvane testified against General Stavrane at the Trial of the Thirty-Six. Ozvane told partial truths—Stavrane had been critical of Party leadership, had questioned orders—and let the prosecutors fill in the fabrications. Ozvane feared being purged as well. Stavrane was executed. Ozvane received a promotion. Ozvane keeps Stavrane's last letter—smuggled out of prison—in a locked box. It says: 'I forgive you. You had no choice. But we both know you did.'",
                     discoveryDifficulty: 6,
                     evidenceLocations: ["The letter in Ozvane's possession", "Trial transcripts (classified)", "Valesk's files on the Trial"],
-                    potentialConsequences: "Would reveal Ozvane as complicit in the Purges' injustice. Would connect him to Fessane's similar guilt.",
+                    potentialConsequences: "Would reveal Ozvane as complicit in the Purges' injustice. Would connect Ozvane to Fessane's similar guilt.",
                     whoKnows: ["wallace", "fletcher"],
                     canBeUsedFor: ["blackmail", "alliance through shared guilt", "exposure"]
                 )
@@ -654,8 +654,8 @@ class CharacterBiographyProvider {
                     isPublic: false
                 )
             ],
-            physicalDescription: "Tall and powerfully built despite his fifty-plus years. Weathered by campaigns and sun. Gray at the temples now, giving him a distinguished air. Scars on his hands and one on his cheek from Torvesk street fighting. Moves like a soldier still—purposeful, economical. Dress uniform immaculate; informal dress slightly rumpled. Eyes that have seen death and given it.",
-            psychologicalProfile: "Ozvane is a soldier who became a politician because the Revolution needed him. He is most comfortable with troops, least comfortable in the Standing Committee. He genuinely believes the Revolution liberated the workers from tyranny, and that belief justifies much—but not everything. The Highland shootings haunt him. The Stavrane testimony destroys his sleep. He leads because he must, not because he wants to. He respects Brennane as a necessary man. He fears Valesk because Valesk knows too much. He hopes his son will find a way to serve without becoming what he became. He is tired of war, tired of politics, tired of pretending the system is what they promised it would be. But he cannot stop serving—the Revolution made him, and he owes it everything."
+            physicalDescription: "Tall and powerfully built despite fifty-plus years. Weathered by campaigns and sun. Gray at the temples now, lending a distinguished air. Scars on both hands and one on the cheek from Torvesk street fighting. Moves like a soldier still—purposeful, economical. Dress uniform immaculate; informal dress slightly rumpled. Eyes that have seen death and given it.",
+            psychologicalProfile: "Ozvane is a soldier who became a politician because the Revolution required it. They are most comfortable with troops, least comfortable in the Standing Committee. They genuinely believe the Revolution liberated the workers from tyranny, and that belief justifies much—but not everything. The Highland shootings haunt them. The Stavrane testimony destroys their sleep. They lead because they must, not because they want to. They respect Brennane as a necessary man. They fear Valesk because Valesk knows too much. They hope their son will find a way to serve without becoming what Ozvane became. Ozvane is tired of war, tired of politics, tired of pretending the system is what they promised it would be. But Ozvane cannot stop serving—the Revolution made them, and they owe it everything."
         )
     }
 
@@ -680,7 +680,7 @@ class CharacterBiographyProvider {
                     institution: "Workers' Academy",
                     years: "pre-Revolution",
                     degree: "Certificate in Revolutionary Theory",
-                    notes: "Top of her class. Attracted Kest's attention."
+                    notes: "Top of the class. Attracted Kest's attention."
                 )
             ],
             careerTimeline: [
@@ -704,7 +704,7 @@ class CharacterBiographyProvider {
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Factory Worker",
-                    notes: "Died of heart failure. Eleanor was too busy to be at her bedside.",
+                    notes: "Died of heart failure. Eleanor was too busy to be at the bedside.",
                     isSecret: false
                 ),
                 spouse: nil,
@@ -725,20 +725,20 @@ class CharacterBiographyProvider {
                 vices: ["Poetry (secret)", "Wine (private)", "Perfectionism"],
                 virtues: ["Tireless work ethic", "Genuine belief in education", "Loyalty to mentors"],
                 fears: ["Brennan's children", "Being exposed as a fraud", "Dying alone"],
-                desires: ["Historical significance", "Genuine human connection", "To believe she was right"],
+                desires: ["Historical significance", "Genuine human connection", "To believe they were right"],
                 habits: ["Works until midnight", "Memorizes poetry", "Never speaks of personal life"],
-                beliefs: ["Education liberates the masses", "Personal sacrifice is necessary", "The Party is her family"]
+                beliefs: ["Education liberates the masses", "Personal sacrifice is necessary", "The Party is their family"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "during the Hungry Years",
                 recruitedBy: "Father Brennan (denounced during the Purges)",
                 civilWarRole: "Youth League organizer in Port Selveth. Kept the young people motivated during the siege.",
-                purgeExperience: "Denounced her mentor, Father Brennan, to survive. His children were sent to orphanages. She has never seen them again.",
+                purgeExperience: "Denounced their mentor, Father Brennan, to survive. Brennan's children were sent to orphanages. Morvesk has never seen them again.",
                 keyMoments: [
                     HistoricalMoment(
                         era: "during the Purges",
                         event: "The Brennan Denunciation",
-                        impact: "Testified that Father Brennan was a foreign spy. He wasn't. His execution saved her career.",
+                        impact: "Testified that Father Brennan was a foreign spy. Brennan wasn't. The execution saved Morvesk's career.",
                         witnesses: ["wallace"]
                     ),
                     HistoricalMoment(
@@ -753,10 +753,10 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "patterson_brennan",
                     title: "The Brennan Lie",
-                    fullContent: "Father Michael Brennan was a priest who secretly joined the revolutionary movement. He recruited young Ilka Morvesk, taught her to read revolutionary theory, gave her purpose. During the Religious Roundup during the Purges, Eleanor was pressured to denounce him as a foreign agent. She did. She testified to conversations that never happened, meetings that never occurred. Brennan was executed. His three children—Ilse, Michael Jr., and Thomas—were sent to state orphanages. Eleanor never learned what happened to them. She has spent ten years trying not to find out. She collects poetry because Brennan taught her to love it. She never reads religious poetry—it hurts too much.",
+                    fullContent: "Father Michael Brennan was a priest who secretly joined the revolutionary movement. Brennan recruited a young Ilka Morvesk, taught them to read revolutionary theory, gave them purpose. During the Religious Roundup during the Purges, Eleanor was pressured to denounce Brennan as a foreign agent. Eleanor did, testifying to conversations that never happened, meetings that never occurred. Brennan was executed. Brennan's three children—Ilse, Michael Jr., and Thomas—were sent to state orphanages. Eleanor never learned what happened to them, and has spent ten years trying not to find out. Eleanor collects poetry because Brennan taught Eleanor to love it. Eleanor never reads religious poetry—it hurts too much.",
                     discoveryDifficulty: 7,
                     evidenceLocations: ["Valesk's files on the Brennan case", "The orphanage records", "Surviving parishioners from Brennan's church"],
-                    potentialConsequences: "Would expose Morvesk as someone who destroyed an innocent man to save herself. The Brennan children, if found, could testify to their father's character.",
+                    potentialConsequences: "Would expose Morvesk as someone who destroyed an innocent man to save themselves. The Brennan children, if found, could testify to their father's character.",
                     whoKnows: ["wallace"],
                     canBeUsedFor: ["blackmail", "leverage", "exposure"]
                 )
@@ -764,7 +764,7 @@ class CharacterBiographyProvider {
             quotations: [
                 CharacterQuote(
                     quote: "We are married to the Party, comrade. It is a demanding spouse.",
-                    context: "To a colleague asking about her personal life",
+                    context: "To a colleague asking about Morvesk's personal life",
                     era: "in recent years",
                     isPublic: false
                 ),
@@ -775,14 +775,14 @@ class CharacterBiographyProvider {
                     isPublic: true
                 ),
                 CharacterQuote(
-                    quote: "I still remember his face when I testified. He looked at me like he understood. I think that was worse.",
+                    quote: "I still remember Brennan's face when I testified. Brennan looked at me with understanding. I think that was worse.",
                     context: "Private journal, never shown to anyone",
                     era: nil,
                     isPublic: false
                 )
             ],
-            physicalDescription: "A striking woman in her forties, with auburn hair now streaked with gray. Sharp features that might be called severe if they ever relaxed. Dress is professional, almost severe—dark suits, minimal jewelry. Moves with precision and purpose. Eyes that could be warm but usually aren't. The face of someone who has learned to control every emotion.",
-            psychologicalProfile: "Morvesk is the most ideologically committed member of the leadership, which is why she had to commit the greatest sin to survive. She genuinely believes in revolutionary education, in building a new generation of socialist citizens. She also knows she sacrificed an innocent man to maintain her position to do that work. She resolves the contradiction by working harder, achieving more, never resting. If she stops, she might have to think about Brennan. She might have to wonder what happened to his children. She collects poetry in secret because it was Brennan who taught her to love it, and poetry is the only way she allows herself to feel. She trusts Brennane because he understands necessary crimes. She serves Valesk because Valesk knows her worst secret and has never used it. She grooms Kirane because Kirane is what Morvesk could have been without the compromises. She is terrified of dying alone, which is exactly what she will do."
+            physicalDescription: "A striking woman of forty-odd years, with auburn hair now streaked with gray. Sharp features that might be called severe if they ever relaxed. Dress is professional, almost severe—dark suits, minimal jewelry. Moves with precision and purpose. Eyes that could be warm but usually aren't. The face of someone who has learned to control every emotion.",
+            psychologicalProfile: "Morvesk is the most ideologically committed member of the leadership, which is why Morvesk had to commit the greatest sin to survive. They genuinely believe in revolutionary education, in building a new generation of socialist citizens. They also know they sacrificed an innocent man to maintain their position to do that work. They resolve the contradiction by working harder, achieving more, never resting. If they stop, they might have to think about Brennan. They might have to wonder what happened to Brennan's children. They collect poetry in secret because it was Brennan who taught them to love it, and poetry is the only way they allow themselves to feel. They trust Brennane because Brennane understands necessary crimes. They serve Valesk because Valesk knows their worst secret and has never used it. They groom Kirane because Kirane is what Morvesk could have been without the compromises. Morvesk is terrified of dying alone, which is exactly what will happen."
         )
     }
 
@@ -823,7 +823,7 @@ class CharacterBiographyProvider {
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Fab Worker",
-                    notes: "Died in a mill accident. Stefan was fifteen. Swore never to work with his hands.",
+                    notes: "Died in a mill accident. Stefan was fifteen. Swore never to work with their hands.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
@@ -839,7 +839,7 @@ class CharacterBiographyProvider {
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Party Hostess",
-                    notes: "Political marriage to a Brekund family member. Loveless but functional. She takes lovers; he pretends not to notice.",
+                    notes: "Political marriage to a Brekund family member. Loveless but functional. Anna takes lovers; Stefan pretends not to notice.",
                     isSecret: false
                 ),
                 children: [
@@ -848,7 +848,7 @@ class CharacterBiographyProvider {
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Student",
-                        notes: "At the Vanguard Institute in Kestrane. Stefan loves her genuinely—perhaps the only person he does.",
+                        notes: "At the Vanguard Institute in Kestrane. Stefan loves Katya genuinely—perhaps the only person Stefan does.",
                         isSecret: false
                     )
                 ],
@@ -857,9 +857,9 @@ class CharacterBiographyProvider {
             ),
             personalTraits: PersonalTraits(
                 vices: ["Expensive tastes", "Embezzlement", "Vanity"],
-                virtues: ["Genuine mathematical talent", "Loves his daughter", "Can be charming"],
+                virtues: ["Genuine mathematical talent", "Loves their daughter", "Can be charming"],
                 fears: ["Exposure", "Valesk", "Karpane's silent judgment", "Poverty"],
-                desires: ["Wealth", "Security", "Katya's success", "Respect he doesn't deserve"],
+                desires: ["Wealth", "Security", "Katya's success", "Undeserved respect"],
                 habits: ["Checks accounts obsessively", "Wears expensive suits", "Produces statistics on demand"],
                 beliefs: ["The system is a game", "Everyone cheats", "Only fools believe the numbers"]
             ),
@@ -867,12 +867,12 @@ class CharacterBiographyProvider {
                 joinedMovement: "before the Revolution",
                 recruitedBy: "No one—joined for career advancement",
                 civilWarRole: "Statistical support for revolutionary logistics. Genuinely useful work.",
-                purgeExperience: "Survived by producing the statistics the Party wanted. If they needed 30% growth, he calculated 30% growth. Whether it was true was irrelevant.",
+                purgeExperience: "Survived by producing the statistics the Party wanted. If they needed 30% growth, Kovarn calculated 30% growth. Whether it was true was irrelevant.",
                 keyMoments: [
                     HistoricalMoment(
                         era: "during the Purges",
                         event: "The the Dalmar Interior Famine Statistics",
-                        impact: "Produced numbers showing no famine in the Dalmar Interior. People were dying; his reports showed bumper harvests. He knew.",
+                        impact: "Produced numbers showing no famine in the Dalmar Interior. People were dying; Kovarn's reports showed bumper harvests. Kovarn knew.",
                         witnesses: ["erickson", "carpenter"]
                     )
                 ]
@@ -881,10 +881,10 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "kowalski_famine",
                     title: "The the Dalmar Interior Numbers",
-                    fullContent: "During the the Dalmar Interior Famine during the Purges, Kovarn's office produced agricultural statistics showing record grain production in the Agricultural Zone. In reality, collectivization quotas were killing people. Thousands died while his reports showed success. He knew. He produced the numbers anyway because the alternative was being accused of 'spreading defeatism.' Liesa Erarn's brother was one of those who died. If she ever sees the original data Kovarn suppressed, she will know he helped kill her family.",
+                    fullContent: "During the the Dalmar Interior Famine during the Purges, Kovarn's office produced agricultural statistics showing record grain production in the Agricultural Zone. In reality, collectivization quotas were killing people. Thousands died while Kovarn's reports showed success. Kovarn knew, and produced the numbers anyway because the alternative was being accused of 'spreading defeatism.' Liesa Erarn's brother was one of those who died. If Erarn ever sees the original data Kovarn suppressed, the truth will be clear: Kovarn helped kill Erarn's family.",
                     discoveryDifficulty: 6,
                     evidenceLocations: ["Original data files (if they still exist)", "Erarn's private research", "Surviving witnesses from the Dalmar Interior"],
-                    potentialConsequences: "Would expose Kovarn as complicit in mass death. Would make him an enemy of Erarn and anyone who lost family in the famine.",
+                    potentialConsequences: "Would expose Kovarn as complicit in mass death. Would make Kovarn an enemy of Erarn and anyone who lost family in the famine.",
                     whoKnows: ["carpenter"],
                     canBeUsedFor: ["blackmail", "alliance with those seeking justice", "destruction"]
                 )
@@ -903,8 +903,8 @@ class CharacterBiographyProvider {
                     isPublic: false
                 )
             ],
-            physicalDescription: "A soft man who has never worked with his hands. Well-dressed—too well for his official salary. Smooth features, manicured nails, an easy smile that doesn't reach his eyes. The body of someone who eats well and exercises never. Moves with the confidence of someone who has never faced real consequences.",
-            psychologicalProfile: "Kovarn is the most corrupt senior official in the Republic, and he knows he doesn't deserve his position. He rose by telling people what they wanted to hear, producing statistics that supported political goals regardless of reality. He skims from the Treasury because he's terrified of returning to poverty—his father died in the mills, and Stefan swore he would never be poor. He married for connections, and the marriage is a hollow performance. His daughter Katya is the only thing he genuinely loves; he hopes she never learns what kind of man her father really is. He despises Karpane because Karpane is everything he isn't—brilliant, honest, principled. He fears Valesk because Valesk knows about the embezzlement. He survives because he's useful, and because the system he helped build protects people like him."
+            physicalDescription: "A soft man who has never done manual work. Well-dressed—too well for an official salary. Smooth features, manicured nails, an easy smile that doesn't reach the eyes. The body of someone who eats well and exercises never. Moves with the confidence of someone who has never faced real consequences.",
+            psychologicalProfile: "Kovarn is the most corrupt senior official in the Republic, and knows the position is undeserved. Kovarn rose by telling people what they wanted to hear, producing statistics that supported political goals regardless of reality. They skim from the Treasury because they're terrified of returning to poverty—their father died in the mills, and Stefan swore never to be poor. They married for connections, and the marriage is a hollow performance. Their daughter Katya is the only thing they genuinely love; they hope Katya never learns what kind of man Stefan really is. They despise Karpane because Karpane is everything Kovarn isn't—brilliant, honest, principled. They fear Valesk because Valesk knows about the embezzlement. They survive because they're useful, and because the system Kovarn helped build protects people like Kovarn."
         )
     }
 
@@ -945,7 +945,7 @@ class CharacterBiographyProvider {
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Retired Teacher",
-                    notes: "Married 30 years. She keeps him grounded.",
+                    notes: "Married 30 years. Dorothy keeps Kadesk grounded.",
                     isSecret: false
                 ),
                 children: [
@@ -954,7 +954,7 @@ class CharacterBiographyProvider {
                         relation: "Son",
                         status: "Alive",
                         occupation: "Factory Manager",
-                        notes: "Doesn't share his father's idealism.",
+                        notes: "Doesn't share their father's idealism.",
                         isSecret: false
                     )
                 ],
@@ -964,7 +964,7 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Naivety", "Stubbornness"],
                 virtues: ["Genuine idealism", "Honesty", "Tireless advocacy"],
-                fears: ["That the Revolution failed its promises", "That he's been a fool"],
+                fears: ["That the Revolution failed its promises", "That they've been a fool"],
                 desires: ["A society that matches the rhetoric", "Workers' genuine liberation"],
                 habits: ["Visits factories personally", "Reads workers' letters", "Argues with anyone"],
                 beliefs: ["The Revolution was good", "The system can be reformed", "Workers deserve better"]
@@ -973,17 +973,17 @@ class CharacterBiographyProvider {
                 joinedMovement: "during the Hungry Years",
                 recruitedBy: "Union organizers",
                 civilWarRole: "Organized supply lines and worker support in the agricultural region",
-                purgeExperience: "Survived by being too useful and too genuinely beloved. Even Valesk hesitated to touch him.",
+                purgeExperience: "Survived by being too useful and too genuinely beloved. Even Valesk hesitated to touch Kadesk.",
                 keyMoments: []
             ),
             darkSecrets: [
                 DarkSecret(
                     id: "henderson_knowledge",
-                    title: "He Knows",
-                    fullContent: "Kadesk knows the system is corrupt. He knows the quotas are impossible. He knows people have died because of policies he implemented. He continues because he believes working within the system is better than abandoning it. But lately, he's not sure.",
+                    title: "Kadesk Knows",
+                    fullContent: "Kadesk knows the system is corrupt. They know the quotas are impossible. They know people have died because of policies Kadesk implemented. They continue because they believe working within the system is better than abandoning it. But lately, they're not sure.",
                     discoveryDifficulty: 4,
-                    evidenceLocations: ["His own conscience"],
-                    potentialConsequences: "If Kadesk ever fully accepts what the system has become, he might break—or rebel.",
+                    evidenceLocations: ["Kadesk's own conscience"],
+                    potentialConsequences: "If Kadesk ever fully accepts what the system has become, they might break—or rebel.",
                     whoKnows: [],
                     canBeUsedFor: ["recruitment to reform", "crisis of conscience"]
                 )
@@ -996,8 +996,8 @@ class CharacterBiographyProvider {
                     isPublic: false
                 )
             ],
-            physicalDescription: "A weathered man in his forties, with hands that remember manual labor. Plain suits, plain speech, plain manner. The face of someone who has spent his life fighting for others.",
-            psychologicalProfile: "Kadesk is what the Revolution was supposed to produce: a genuine advocate for workers who believes in the cause. The tragedy is that he works for a system that has betrayed everything he believes in. He continues because the alternative is despair."
+            physicalDescription: "A weathered man of forty-odd years, with hands that remember manual labor. Plain suits, plain speech, plain manner. The face of someone who has spent a lifetime fighting for others.",
+            psychologicalProfile: "Kadesk is what the Revolution was supposed to produce: a genuine advocate for workers who believes in the cause. The tragedy is that Kadesk works for a system that has betrayed everything they believe in. They continue because the alternative is despair."
         )
     }
 
@@ -1031,7 +1031,7 @@ class CharacterBiographyProvider {
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Dockworker",
-                    notes: "Drank himself to death after mother died.",
+                    notes: "Drank themselves to death after mother died.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
@@ -1050,7 +1050,7 @@ class CharacterBiographyProvider {
                         relation: "Sister",
                         status: "Alive",
                         occupation: "Unknown",
-                        notes: "Lives in the Torvesk Belt under a different name. Edrane has not contacted her in 15 years.",
+                        notes: "Lives in the Torvesk Belt under a different name. Edrane has not made contact in 15 years.",
                         isSecret: true
                     )
                 ],
@@ -1058,9 +1058,9 @@ class CharacterBiographyProvider {
             ),
             personalTraits: PersonalTraits(
                 vices: ["Isolation", "Paranoia", "Inability to trust"],
-                virtues: ["Loyalty to Valesk", "Competence", "Honesty with himself"],
+                virtues: ["Loyalty to Valesk", "Competence", "Self-honesty"],
                 fears: ["Becoming like Morrith", "Being alone forever", "The weight of succession"],
-                desires: ["Escape", "His sister's safety", "To stop carrying secrets"],
+                desires: ["Escape", "Their sister's safety", "To stop carrying secrets"],
                 habits: ["Never sits with back to door", "Eyes sweep every room", "Silence is natural state"],
                 beliefs: ["The work is necessary", "Trust no one completely", "Valesk knows best"]
             ),
@@ -1073,13 +1073,13 @@ class CharacterBiographyProvider {
                     HistoricalMoment(
                         era: "during the Revolution",
                         event: "The Cell Executions",
-                        impact: "Executed three members of his own cell on Valesk's orders. One was probably innocent. Changed his name afterward.",
+                        impact: "Executed three members of their own cell on Valesk's orders. One was probably innocent. Changed their name afterward.",
                         witnesses: ["wallace"]
                     ),
                     HistoricalMoment(
                         era: "during the Purges",
                         event: "The Stavrane Interrogation",
-                        impact: "Witnessed and participated in Stavrane's interrogation. Never broke him. Signed the warrant anyway.",
+                        impact: "Witnessed and participated in Stavrane's interrogation. Never broke Stavrane. Signed the warrant anyway.",
                         witnesses: ["wallace"]
                     )
                 ]
@@ -1088,17 +1088,17 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "edwards_sister",
                     title: "The Hidden Sister",
-                    fullContent: "Edrane has a sister, Sarah, living under an assumed name in the Torvesk Belt. He has not contacted her in 15 years to protect her from his work. If enemies discovered her location, she could be used as leverage—or eliminated as a message. He would do almost anything to keep her safe.",
+                    fullContent: "Edrane has a sister, Sarah, living under an assumed name in the Torvesk Belt. Edrane has not contacted Sarah in 15 years, to protect Sarah from the work. If enemies discovered that location, Sarah could be used as leverage—or eliminated as a message. Edrane would do almost anything to keep Sarah safe.",
                     discoveryDifficulty: 8,
                     evidenceLocations: ["Pre-revolution Harbor records", "Edrane' personal effects (hidden photograph)", "the Torvesk Belt identity registries"],
-                    potentialConsequences: "Could be used to blackmail Edrane or force his compliance. If exposed, his sister's life would be in danger.",
+                    potentialConsequences: "Could be used to blackmail Edrane or force their compliance. If exposed, the sister's life would be in danger.",
                     whoKnows: ["wallace"],
                     canBeUsedFor: ["blackmail", "leverage", "alliance"]
                 ),
                 DarkSecret(
                     id: "edwards_cell_executions",
                     title: "The Cell Executions",
-                    fullContent: "During the Revolution, Edrane executed three members of his own cell on Valesk's orders. One was almost certainly innocent—the real informer was discovered later, already dead. Edrane changed his name afterward. He still sees the innocent man's face in his dreams.",
+                    fullContent: "During the Revolution, Edrane executed three members of their own cell on Valesk's orders. One was almost certainly innocent—the real informer was discovered later, already dead. Edrane changed their name afterward. They still see the innocent man's face in their dreams.",
                     discoveryDifficulty: 7,
                     evidenceLocations: ["Valesk's personal records", "Harbor underground archives (if they survived)", "Edrane' pre-revolution identity documents"],
                     potentialConsequences: "Would undermine Edrane' reputation for precision and judgment. Could be used to question Valesk's leadership if framed as an innocent man's murder.",
@@ -1115,7 +1115,7 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Average height, average build, average face. Forgettable by design. Moves like a predator—quiet, economical, dangerous. Eyes that never stop watching. Hands steady as stone.",
-            psychologicalProfile: "Edrane is Valesk's creation: competent, loyal, ruthless. He is also Valesk's successor, whether he wants to be or not. He carries the weight of his work—the executions, the interrogations, the name he abandoned—but he continues because Valesk asks it and because someone has to do the job. He is not sure he can carry what Valesk carries. He is not sure anyone can."
+            psychologicalProfile: "Edrane is Valesk's creation: competent, loyal, ruthless. Edrane is also Valesk's successor, whether they want to be or not. They carry the weight of their work—the executions, the interrogations, the name they abandoned—but they continue because Valesk asks it and because someone has to do the job. Edrane is not sure they can carry what Valesk carries. Edrane is not sure anyone can."
         )
     }
 
@@ -1134,7 +1134,7 @@ class CharacterBiographyProvider {
                     institution: "Torvesk Public Schools",
                     years: "pre-Revolution",
                     degree: nil,
-                    notes: "Middle-class education—not working-class as he claims"
+                    notes: "Middle-class education—not working-class as Fessane claims"
                 )
             ],
             careerTimeline: [
@@ -1174,7 +1174,7 @@ class CharacterBiographyProvider {
                         relation: "Son",
                         status: "Alive",
                         occupation: "Political Officer",
-                        notes: "Serves in the Political Directorate under his father.",
+                        notes: "Serves in the Political Directorate under their father.",
                         isSecret: false
                     )
                 ],
@@ -1185,35 +1185,35 @@ class CharacterBiographyProvider {
                 vices: ["Pride", "Self-deception", "Political calculation"],
                 virtues: ["Genuine leadership ability", "Courage under fire", "Loyalty to family"],
                 fears: ["Exposure of false background", "Stavrane's ghost", "Being seen as a fraud"],
-                desires: ["Historical vindication", "Family legacy", "Belief in his own story"],
+                desires: ["Historical vindication", "Family legacy", "Belief in their own story"],
                 habits: ["Tells war stories with political morals", "Commands rooms through will", "Never admits doubt"],
-                beliefs: ["The Revolution required sacrifice", "He made the right choices", "History will vindicate him"]
+                beliefs: ["The Revolution required sacrifice", "The right choices were made", "History will vindicate Fessane"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "before the Revolution",
                 recruitedBy: "Ideological conversion (not hardship)",
                 civilWarRole: "Political commissar at Torvesk. Held the line when others wavered.",
-                purgeExperience: "Testified against Stavrane. His mentor. His friend. His guilt.",
+                purgeExperience: "Testified against Stavrane. Their mentor. Their friend. Their guilt.",
                 keyMoments: []
             ),
             darkSecrets: [
                 DarkSecret(
                     id: "fletcher_false_origins",
                     title: "The Middle-Class Commissar",
-                    fullContent: "Fessane claims working-class origins—a railroad worker's son who knew hardship. The truth is his father was a railroad supervisor, his mother a schoolteacher. The family had a piano. He learned revolutionary theory from books, not from hunger. His entire political identity is built on a fabricated biography.",
+                    fullContent: "Fessane claims working-class origins—a railroad worker's son who knew hardship. The truth is their father was a railroad supervisor, their mother a schoolteacher. The family had a piano. Fessane learned revolutionary theory from books, not from hunger. Their entire political identity is built on a fabricated biography.",
                     discoveryDifficulty: 6,
                     evidenceLocations: ["Torvesk public records", "the Torvesk Belt school archives", "Railroad company employment records", "Fessane family property deeds"],
-                    potentialConsequences: "Would destroy Fessane's credibility as a 'true worker' and undermine his authority in the Political Directorate. His rivals would use this to paint him as a fraud and class traitor.",
+                    potentialConsequences: "Would destroy Fessane's credibility as a 'true worker' and undermine their authority in the Political Directorate. Their rivals would use this to paint Fessane as a fraud and class traitor.",
                     whoKnows: [],
                     canBeUsedFor: ["exposure", "blackmail", "discrediting", "political destruction"]
                 ),
                 DarkSecret(
                     id: "fletcher_steele_betrayal",
                     title: "The Mentor's Blood",
-                    fullContent: "Fessane testified against General Stavrane during the Purges—the man who had been his mentor, his friend, the leader who made him. Fessane's testimony sealed Stavrane's fate. He tells himself it was necessary, that Stavrane had become a danger. But late at night, he knows the truth: he testified to save himself, and he let them execute the best man he ever knew.",
+                    fullContent: "Fessane testified against General Stavrane during the Purges—the man who had been their mentor, their friend, the leader who made them. Fessane's testimony sealed Stavrane's fate. Fessane tells themselves it was necessary, that Stavrane had become a danger. But late at night, the truth is plain: Fessane testified to save themselves, and let the tribunal execute the best man Fessane ever knew.",
                     discoveryDifficulty: 4,
                     evidenceLocations: ["Purge tribunal transcripts (classified)", "Valesk's personal files", "Stavrane's case file"],
-                    potentialConsequences: "Many veterans remember Stavrane fondly. If the details of Fessane's testimony became known—especially if it was self-serving rather than principled—his reputation for loyalty would be shattered.",
+                    potentialConsequences: "Many veterans remember Stavrane fondly. If the details of Fessane's testimony became known—especially if it was self-serving rather than principled—Fessane's reputation for loyalty would be shattered.",
                     whoKnows: ["wallace", "brenner"],
                     canBeUsedFor: ["leverage", "alliance", "exposure"]
                 )
@@ -1226,8 +1226,8 @@ class CharacterBiographyProvider {
                     isPublic: true
                 )
             ],
-            physicalDescription: "A commanding presence in his fifties. Military bearing despite being a political officer. Gray hair, strong features, the body of a man who kept fit through discipline. Commands attention in any room. Speaks with absolute certainty.",
-            psychologicalProfile: "Fessane is a man who has built his entire identity on a foundation of lies. He claims working-class origins he doesn't have. He betrayed his mentor to survive. He tells himself stories to justify what he did. He is genuinely capable—a leader men follow—but he knows, deep down, that his career is built on betrayal and deception. He passes this legacy to his son, hoping the next generation will be cleaner than he was."
+            physicalDescription: "A commanding presence, fifty-something. Military bearing despite being a political officer. Gray hair, strong features, the body of a man who kept fit through discipline. Commands attention in any room. Speaks with absolute certainty.",
+            psychologicalProfile: "Fessane is a man who has built an entire identity on a foundation of lies. They claim working-class origins they don't have. They betrayed their mentor to survive. They tell themselves stories to justify what they did. They are genuinely capable—a leader men follow—but they know, deep down, that their career is built on betrayal and deception. They pass this legacy to their son, hoping the next generation will be cleaner than Fessane was."
         )
     }
 
@@ -1274,7 +1274,7 @@ class CharacterBiographyProvider {
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Music Teacher",
-                    notes: "Sent to labor camp after husband's execution. Died within a year. Mattis was told she 'abandoned' him.",
+                    notes: "Sent to labor camp after husband's execution. Died within a year. Mattis was told of being 'abandoned' by Anna.",
                     isSecret: true
                 ),
                 spouse: nil,
@@ -1284,8 +1284,8 @@ class CharacterBiographyProvider {
             ),
             personalTraits: PersonalTraits(
                 vices: ["Cruelty", "Obsessive record-keeping", "Voyeuristic tendencies"],
-                virtues: ["Loyalty to Valesk", "Thoroughness", "Never lies about his work"],
-                fears: ["Being seen as weak", "The orphanage", "Learning the truth about his parents"],
+                virtues: ["Loyalty to Valesk", "Thoroughness", "Never lies about the work"],
+                fears: ["Being seen as weak", "The orphanage", "Learning the truth about their parents"],
                 desires: ["Power", "Respect", "To never be helpless again"],
                 habits: ["Catalogues interrogation notes obsessively", "Never eats with others", "Watches people without speaking"],
                 beliefs: ["Everyone is guilty of something", "The strong survive", "Mercy is weakness"]
@@ -1294,17 +1294,17 @@ class CharacterBiographyProvider {
                 joinedMovement: "after the Revolution",
                 recruitedBy: "State orphanage system",
                 civilWarRole: "Too young to serve",
-                purgeExperience: "Product of the Purges—made what he is by the system",
+                purgeExperience: "Product of the Purges—made what they are by the system",
                 keyMoments: []
             ),
             darkSecrets: [
                 DarkSecret(
                     id: "strickland_parents",
                     title: "The Purged Parents",
-                    fullContent: "Strellar's parents were purged when he was six. His father was a factory manager—enough to make him a 'class enemy' when the quotas demanded victims. His mother died in the camps. Strellar was told they abandoned him. If he ever learned the truth, it might break something—or make him infinitely worse.",
+                    fullContent: "Strellar's parents were purged when Strellar was six. The father was a factory manager—enough to brand the man a 'class enemy' when the quotas demanded victims. The mother died in the camps. Strellar was told they abandoned their child. If Strellar ever learned the truth, it might break something—or make Strellar infinitely worse.",
                     discoveryDifficulty: 7,
                     evidenceLocations: ["Orphanage records (sealed)", "Valesk's files on all agents", "Ulmark purge documentation"],
-                    potentialConsequences: "Could shatter Strellar's worldview or turn him against the system that made him",
+                    potentialConsequences: "Could shatter Strellar's worldview or turn them against the system that made them",
                     whoKnows: ["wallace"],
                     canBeUsedFor: ["leverage", "manipulation", "psychological destruction"]
                 )
@@ -1318,7 +1318,7 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Hard eyes in a face that never learned to smile naturally. Athletic build maintained through rigid discipline. Moves like a predator assessing prey. Hands that never tremble.",
-            psychologicalProfile: "Strellar is what the state creates when it raises children without love. The orphanage taught him that strength is the only virtue and weakness is death. He found purpose in State Security—a place where his talents for observation and control were valued. He enjoys his work, which disturbs even Valesk. He believes everyone is guilty because believing otherwise would mean his parents were innocent, and that truth might destroy him."
+            psychologicalProfile: "Strellar is what the state creates when it raises children without love. The orphanage taught Strellar that strength is the only virtue and weakness is death. They found purpose in State Security—a place where their talents for observation and control were valued. They enjoy their work, which disturbs even Valesk. Strellar believes everyone is guilty because believing otherwise would mean their parents were innocent, and that truth might destroy them."
         )
     }
 
@@ -1378,10 +1378,10 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "reynolds_isolation",
                     title: "The Chosen Solitude",
-                    fullContent: "Renesk has no family because she chose to have none. She witnessed what the system does to families—how loved ones become leverage, how children become hostages, how spouses become informants. She cut every tie to anyone who might be used against her. She tells herself it's freedom. It's actually a prison.",
+                    fullContent: "Renesk has no family because they chose to have none. They witnessed what the system does to families—how loved ones become leverage, how children become hostages, how spouses become informants. They cut every tie to anyone who might be used against them. They tell themselves it's freedom. It's actually a prison.",
                     discoveryDifficulty: 5,
-                    evidenceLocations: ["Renesk' past in Port Selveth", "Patterns of her behavior"],
-                    potentialConsequences: "Could be seen as suspicious isolation—why does she trust no one?",
+                    evidenceLocations: ["Renesk' past in Port Selveth", "Patterns of Renesk's behavior"],
+                    potentialConsequences: "Could be seen as suspicious isolation—why does Renesk trust no one?",
                     whoKnows: [],
                     canBeUsedFor: ["character understanding"]
                 )
@@ -1389,13 +1389,13 @@ class CharacterBiographyProvider {
             quotations: [
                 CharacterQuote(
                     quote: "I prefer the equipment to the people. Equipment doesn't lie.",
-                    context: "To a colleague asking about her work",
+                    context: "To a colleague asking about the work",
                     era: nil,
                     isPublic: false
                 )
             ],
-            physicalDescription: "Forgettable by design. Medium height, medium build, medium features. The kind of person your eyes slide past in a crowd. Exactly as she intends.",
-            psychologicalProfile: "Renesk is the State Security's invisible woman—technically brilliant, utterly alone. She chose her isolation deliberately, watching what families meant in a system that uses love as a weapon. She respects Edrane because he understands the weight of the work. She avoids Strellar because she sees what he enjoys. She serves the state because it's all she has left."
+            physicalDescription: "Forgettable by design. Medium height, medium build, medium features. The kind of person your eyes slide past in a crowd. Exactly as intended.",
+            psychologicalProfile: "Renesk is the State Security's invisible woman—technically brilliant, utterly alone. They chose their isolation deliberately, watching what families meant in a system that uses love as a weapon. They respect Edrane because Edrane understands the weight of the work. They avoid Strellar because they see what Strellar enjoys. Renesk serves the state because it's all they have left."
         )
     }
 
@@ -1442,7 +1442,7 @@ class CharacterBiographyProvider {
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Bookkeeper",
-                    notes: "Kept meticulous household accounts. Where Walter learned his love of records.",
+                    notes: "Kept meticulous household accounts. Where Walter learned a love of records.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
@@ -1450,7 +1450,7 @@ class CharacterBiographyProvider {
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Party Archivist",
-                    notes: "Political marriage arranged by the Party. Neither pretends affection. She has her work; he has his.",
+                    notes: "Political marriage arranged by the Party. Neither pretends affection. Each has their own work.",
                     isSecret: false
                 ),
                 children: [],
@@ -1461,9 +1461,9 @@ class CharacterBiographyProvider {
                 vices: ["Obsessive record-keeping", "Bitter jealousy", "Hidden life"],
                 virtues: ["Tireless organization", "Total reliability", "Knows where everything is"],
                 fears: ["Exposure", "Morvesk's success", "Being forgotten"],
-                desires: ["Recognition he was denied", "The Second Secretary position", "Security"],
+                desires: ["Denied recognition", "The Second Secretary position", "Security"],
                 habits: ["Straightens papers compulsively", "Never jokes", "Keeps detailed files on everyone"],
-                beliefs: ["Order must be maintained", "Merit should be rewarded", "The system failed him"]
+                beliefs: ["Order must be maintained", "Merit should be rewarded", "The system failed Stennar"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "during the Revolution",
@@ -1476,9 +1476,9 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "hoffman_secret_life",
                     title: "The Hidden Encounters",
-                    fullContent: "Stennar has had discreet encounters with men in carefully chosen locations—always outside Kestrane, always anonymous. In the PSR, homosexuality is officially 'bourgeois deviation.' Discovery would mean career destruction or worse. He lives in constant fear of exposure, which explains his obsessive secrecy and his loveless political marriage.",
+                    fullContent: "Stennar has had discreet encounters with men in carefully chosen locations—always outside Kestrane, always anonymous. In the PSR, homosexuality is officially 'bourgeois deviation.' Discovery would mean career destruction or worse. Stennar lives in constant fear of exposure, which explains the obsessive secrecy and the loveless political marriage.",
                     discoveryDifficulty: 7,
-                    evidenceLocations: ["Provincial hotel registries", "Surveillance reports (if anyone is watching)", "Pattern analysis of his travels"],
+                    evidenceLocations: ["Provincial hotel registries", "Surveillance reports (if anyone is watching)", "Pattern analysis of Stennar's travels"],
                     potentialConsequences: "Career destruction, possible imprisonment, personal devastation",
                     whoKnows: [],
                     canBeUsedFor: ["blackmail", "leverage"]
@@ -1492,8 +1492,8 @@ class CharacterBiographyProvider {
                     isPublic: false
                 )
             ],
-            physicalDescription: "Thin and precise in every movement. Interior accent he's never lost. Always perfectly groomed, never a hair out of place. Straightens things compulsively—papers, pencils, anything not aligned.",
-            psychologicalProfile: "Stennar is what happens when the system fails to reward its faithful servants. He did everything right—perfect records, perfect attendance, perfect reliability. He should have been Second Secretary. Morvesk won instead. The bitterness has curdled into something darker. His private files are his insurance. His hidden life is his only freedom. His marriage is his cover. He serves the system that betrayed him because he knows nothing else."
+            physicalDescription: "Thin and precise in every movement. Interior accent never lost. Always perfectly groomed, never a hair out of place. Straightens things compulsively—papers, pencils, anything not aligned.",
+            psychologicalProfile: "Stennar is what happens when the system fails to reward its faithful servants. Stennar did everything right—perfect records, perfect attendance, perfect reliability. They should have been Second Secretary. Morvesk won instead. The bitterness has curdled into something darker. Stennar's private files are their insurance. Their hidden life is their only freedom. Their marriage is their cover. They serve the system that betrayed them because they know nothing else."
         )
     }
 
@@ -1574,9 +1574,9 @@ class CharacterBiographyProvider {
             ),
             personalTraits: PersonalTraits(
                 vices: ["Obstruction as art", "Information trading", "Calculated inoffensiveness"],
-                virtues: ["Never forgets a favor", "Reliable for allies", "Protects his own"],
-                fears: ["Exposure of his methods", "Being noticed", "Direct confrontation"],
-                desires: ["Security for his family", "Continued relevance", "Comfortable retirement"],
+                virtues: ["Never forgets a favor", "Reliable for allies", "Protects their own"],
+                fears: ["Exposure of their methods", "Being noticed", "Direct confrontation"],
+                desires: ["Security for their family", "Continued relevance", "Comfortable retirement"],
                 habits: ["Speaks in euphemisms", "Always has a procedure to cite", "Never commits in writing"],
                 beliefs: ["Procedure is power", "Systems survive, individuals don't", "Neutrality is the safest position"]
             ),
@@ -1591,9 +1591,9 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "rawlings_obstruction",
                     title: "The Buried Careers",
-                    fullContent: "Polvane has destroyed careers through pure bureaucracy—lost paperwork, delayed approvals, misrouted documents. No violence, no denunciations, just procedures. At least a dozen officials owe their downfall to his 'clerical errors.' Proving it would require reconstructing years of administrative decisions.",
+                    fullContent: "Polvane has destroyed careers through pure bureaucracy—lost paperwork, delayed approvals, misrouted documents. No violence, no denunciations, just procedures. At least a dozen officials owe their downfall to Polvane's 'clerical errors.' Proving it would require reconstructing years of administrative decisions.",
                     discoveryDifficulty: 8,
-                    evidenceLocations: ["Pattern analysis of his department's 'errors'", "Testimony of fallen officials", "The paperwork itself—if anyone kept copies"],
+                    evidenceLocations: ["Pattern analysis of the department's 'errors'", "Testimony of fallen officials", "The paperwork itself—if anyone kept copies"],
                     potentialConsequences: "Would expose the quiet machinery of bureaucratic murder",
                     whoKnows: [],
                     canBeUsedFor: ["leverage", "understanding the system"]
@@ -1608,7 +1608,7 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Perfectly average in every way. The kind of face you forget immediately. Wears slightly rumpled suits that suggest harmlessness. Nods sympathetically while planning your downfall.",
-            psychologicalProfile: "Polvane learned from his parents that bureaucracy is immortal. Regimes change, but paperwork survives. He serves the system because the system serves him—he has carved out a comfortable niche where he controls access to power without holding power himself. His alliance with Morvesk is pure pragmatism. His family is his dynasty. He will never be purged because he is too useful and too invisible to notice."
+            psychologicalProfile: "Polvane learned from their parents that bureaucracy is immortal. Regimes change, but paperwork survives. They serve the system because the system serves them—they have carved out a comfortable niche where they control access to power without holding power themselves. Their alliance with Morvesk is pure pragmatism. Polvane's family is their dynasty. They will never be purged because they are too useful and too invisible to notice."
         )
     }
 
@@ -1647,7 +1647,7 @@ class CharacterBiographyProvider {
                     relation: "Father",
                     status: "Alive",
                     occupation: "Retired Dockworker",
-                    notes: "Still lives in Port Selveth. Proud of his daughter but doesn't understand her world.",
+                    notes: "Still lives in Port Selveth. Proud of their daughter but doesn't understand that world.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
@@ -1673,12 +1673,12 @@ class CharacterBiographyProvider {
                 extendedFamily: []
             ),
             personalTraits: PersonalTraits(
-                vices: ["Ambition", "Naivety about her patron", "Overwork"],
+                vices: ["Ambition", "Naivety about their patron", "Overwork"],
                 virtues: ["Genuine competence", "Hard work", "Honesty"],
-                fears: ["Becoming like Morvesk", "Betraying her family", "The cost of success"],
-                desires: ["To do good work", "To make her parents proud", "To matter"],
+                fears: ["Becoming like Morvesk", "Betraying their family", "The cost of success"],
+                desires: ["To do good work", "To make their parents proud", "To matter"],
                 habits: ["Works long hours", "Speaks efficiently", "Actually reads the reports"],
-                beliefs: ["Competence should be rewarded", "The system can be made to work", "Her parents' sacrifice meant something"]
+                beliefs: ["Competence should be rewarded", "The system can be made to work", "Their parents' sacrifice meant something"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "after the Revolution",
@@ -1691,9 +1691,9 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "donovan_awareness",
                     title: "The Protégé's Files",
-                    fullContent: "Clara suspects Morvesk is grooming her as a potential scapegoat—someone to take the blame if Morvesk's past catches up. She has begun quietly documenting Morvesk's orders, just in case. This insurance policy could save her or destroy her, depending on who finds it.",
+                    fullContent: "Clara suspects being groomed by Morvesk as a potential scapegoat—someone to take the blame if Morvesk's past catches up. Clara has begun quietly documenting Morvesk's orders, just in case. This insurance policy could save or destroy Clara, depending on who finds it.",
                     discoveryDifficulty: 6,
-                    evidenceLocations: ["Clara's private files", "Her apartment in Kestrane"],
+                    evidenceLocations: ["Clara's private files", "Clara's apartment in Kestrane"],
                     potentialConsequences: "Could be seen as disloyalty—or as prudent self-preservation",
                     whoKnows: [],
                     canBeUsedFor: ["alliance", "leverage", "warning"]
@@ -1707,8 +1707,8 @@ class CharacterBiographyProvider {
                     isPublic: false
                 )
             ],
-            physicalDescription: "Young and sharp-eyed. Still has calluses on her hands from the docks—she hasn't lost touch with where she came from. Dresses professionally but not expensively. Moves quickly, speaks quickly, thinks quickly.",
-            psychologicalProfile: "Kirane is what the Revolution was supposed to produce—a working-class woman risen through merit, genuinely competent, actually believes in doing good work. She is grateful to Morvesk but increasingly suspicious of her patron's motives. She documents everything because she has seen what happens to people who trust completely. She visits her parents in Port Selveth when she can, which is not often enough. She is caught between two worlds—the docks where she began and Kestrane where she might end."
+            physicalDescription: "Young and sharp-eyed. Still has calluses on both hands from the docks—hasn't lost touch with where they came from. Dresses professionally but not expensively. Moves quickly, speaks quickly, thinks quickly.",
+            psychologicalProfile: "Kirane is what the Revolution was supposed to produce—a working-class woman risen through merit, genuinely competent, actually believes in doing good work. Kirane is grateful to Morvesk but increasingly suspicious of the patron's motives. Kirane documents everything because they have seen what happens to people who trust completely. They visit their parents in Port Selveth when they can, which is not often enough. They are caught between two worlds—the docks where they began and Kestrane where they might end."
         )
     }
 
@@ -1753,7 +1753,7 @@ class CharacterBiographyProvider {
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Merchant (Pre-Revolution)",
-                    notes: "Founded Corveth Trading Company. Died of heart attack in the Revolution—officially. Some whisper he was shot in his warehouse.",
+                    notes: "Founded Corveth Trading Company. Died of heart attack in the Revolution—officially. Some whisper Edward was shot in the warehouse.",
                     isSecret: true
                 ),
                 mother: FamilyMember(
@@ -1761,7 +1761,7 @@ class CharacterBiographyProvider {
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Socialite (Pre-Revolution)",
-                    notes: "Died in a refugee camp fleeing the Revolution. Albert never found her grave.",
+                    notes: "Died in a refugee camp fleeing the Revolution. Albert never found the grave.",
                     isSecret: true
                 ),
                 spouse: FamilyMember(
@@ -1769,7 +1769,7 @@ class CharacterBiographyProvider {
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Housewife (former professor)",
-                    notes: "Former economics professor, purged from teaching for 'bourgeois methodology.' They married after she lost her position. She provides intellectual partnership.",
+                    notes: "Former economics professor, purged from teaching for 'bourgeois methodology.' They married after Helen lost that position. Helen provides intellectual partnership.",
                     isSecret: false
                 ),
                 children: [
@@ -1778,7 +1778,7 @@ class CharacterBiographyProvider {
                         relation: "Son",
                         status: "Alive",
                         occupation: "Student",
-                        notes: "Attends Party Youth Academy. Believes fully in the Revolution. Doesn't know his grandfather was a capitalist.",
+                        notes: "Attends Party Youth Academy. Believes fully in the Revolution. Doesn't know their grandfather was a capitalist.",
                         isSecret: false
                     )
                 ],
@@ -1797,26 +1797,26 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Pragmatism above principle", "Hidden contempt for ideologues", "Bourgeois tastes"],
                 virtues: ["Actual competence", "Economic understanding", "Gets things done"],
-                fears: ["Exposure of his origins", "His wife's continued vulnerability", "His son learning the truth"],
-                desires: ["Functional economy", "Security for his family", "Quiet respect"],
-                habits: ["Checks his watch frequently", "Speaks in practical terms", "Avoids ideology"],
+                fears: ["Exposure of their origins", "Their wife's continued vulnerability", "Their son learning the truth"],
+                desires: ["Functional economy", "Security for their family", "Quiet respect"],
+                habits: ["Checks their watch frequently", "Speaks in practical terms", "Avoids ideology"],
                 beliefs: ["Results matter, rhetoric doesn't", "The economy doesn't care about politics", "Survival requires adaptation"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "after the Revolution",
                 recruitedBy: "Necessity—offered expertise to survive",
-                civilWarRole: "None—hiding his background",
-                purgeExperience: "Kept his head down, produced results, survived",
+                civilWarRole: "None—hiding their background",
+                purgeExperience: "Kept their head down, produced results, survived",
                 keyMoments: []
             ),
             darkSecrets: [
                 DarkSecret(
                     id: "crawford_origins",
                     title: "The Bourgeois Past",
-                    fullContent: "Corveth's family were capitalists—factory owners, merchants, investors. His father founded a trading company that was nationalized. His mother died fleeing the Revolution. He destroyed most records, but some documentation survives in Selveth archives. If revealed, his 'class background' could be used against him despite decades of service.",
+                    fullContent: "Corveth's family were capitalists—factory owners, merchants, investors. Corveth's father founded a trading company that was nationalized. Their mother died fleeing the Revolution. Corveth destroyed most records, but some documentation survives in Selveth archives. If revealed, their 'class background' could be used against them despite decades of service.",
                     discoveryDifficulty: 6,
                     evidenceLocations: ["Port Selveth municipal archives", "Pre-revolutionary business registries", "Corveth family property records"],
-                    potentialConsequences: "Would expose him as a class enemy who infiltrated the apparatus",
+                    potentialConsequences: "Would expose Corveth as a class enemy who infiltrated the apparatus",
                     whoKnows: [],
                     canBeUsedFor: ["blackmail", "exposure", "leverage"]
                 )
@@ -1829,8 +1829,8 @@ class CharacterBiographyProvider {
                     isPublic: false
                 )
             ],
-            physicalDescription: "Well-groomed in a way that suggests education and means. Checks his watch frequently. Speaks with the brisk confidence of a man who knows how things work. Expensive tastes carefully concealed behind standard-issue suits.",
-            psychologicalProfile: "Corveth is the system's guilty secret—a bourgeois expert kept on because the Revolution needs people who can actually run an economy. He has adapted completely, married into respectability, produced a son who believes in socialism. But he knows what he is, and he knows they might remember someday. His competition with Kovarn is ideological as well as personal—Corveth has competence, Kovarn has political cover. Corveth's wife Helen provides intellectual partnership and shared vulnerability. His son must never know where the family came from."
+            physicalDescription: "Well-groomed in a way that suggests education and means. Checks their watch frequently. Speaks with the brisk confidence of a man who knows how things work. Expensive tastes carefully concealed behind standard-issue suits.",
+            psychologicalProfile: "Corveth is the system's guilty secret—a bourgeois expert kept on because the Revolution needs people who can actually run an economy. Corveth has adapted completely, married into respectability, produced a son who believes in socialism. But Corveth knows what they are, and knows others might remember someday. Their competition with Kovarn is ideological as well as personal—Corveth has competence, Kovarn has political cover. Corveth's wife Helen provides intellectual partnership and shared vulnerability. Their son must never know where the family came from."
         )
     }
 
@@ -1863,7 +1863,7 @@ class CharacterBiographyProvider {
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Office Clerk",
-                    notes: "Worked municipal offices his whole life. Taught Gregory to keep his head down.",
+                    notes: "Worked municipal offices for a lifetime. Taught Gregory to keep their head down.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
@@ -1871,7 +1871,7 @@ class CharacterBiographyProvider {
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Schoolteacher",
-                    notes: "Gentle woman who died of influenza. Gregory rarely speaks of her.",
+                    notes: "Gentle woman who died of influenza. Gregory rarely speaks of their mother.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
@@ -1930,10 +1930,10 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "mason_guilt",
                     title: "The Survivor's Silence",
-                    fullContent: "Marvane watched colleagues fall during every purge—some he could have defended with a word, some he could have warned with a gesture. He did nothing. He wasn't a denouncer, but his silence was enough. The faces of the fallen visit him at night. His stamp collection is how he doesn't think about them.",
+                    fullContent: "Marvane watched colleagues fall during every purge—some Marvane could have defended with a word, some warned with a gesture. Marvane did nothing. They weren't a denouncer, but their silence was enough. The faces of the fallen visit Marvane at night. The stamp collection is how they don't think about them.",
                     discoveryDifficulty: 3,
-                    evidenceLocations: ["His own conscience", "The memories of survivors"],
-                    potentialConsequences: "More psychological than political—he already judges himself",
+                    evidenceLocations: ["Marvane's own conscience", "The memories of survivors"],
+                    potentialConsequences: "More psychological than political—Marvane already judges themselves",
                     whoKnows: [],
                     canBeUsedFor: ["understanding", "manipulation through guilt"]
                 )
@@ -1946,8 +1946,8 @@ class CharacterBiographyProvider {
                     isPublic: false
                 )
             ],
-            physicalDescription: "Sweaty, anxious, always looking for the safe position. Rumpled suits, nervous hands. The face of a man who has spent his life being afraid.",
-            psychologicalProfile: "Marvane's greatest achievement is survival. He has outlasted purges, waves, campaigns, and movements by being utterly unremarkable. He never takes positions, never makes enemies, never stands out. His family is kept deliberately separate from his work—they are hostages to fortune he cannot afford to risk. His stamp collection is his only passion. He will retire someday and no one will remember he existed, which is exactly his goal."
+            physicalDescription: "Sweaty, anxious, always looking for the safe position. Rumpled suits, nervous hands. The face of a man who has spent a lifetime being afraid.",
+            psychologicalProfile: "Marvane's greatest achievement is survival. Marvane has outlasted purges, waves, campaigns, and movements by being utterly unremarkable. They never take positions, never make enemies, never stand out. Their family is kept deliberately separate from their work—hostages to fortune Marvane cannot afford to risk. The stamp collection is their only passion. Marvane will retire someday and no one will remember they existed, which is exactly the goal."
         )
     }
 
@@ -1994,7 +1994,7 @@ class CharacterBiographyProvider {
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Mill Worker",
-                    notes: "Larrith strike organizer. Died before the Revolution. Irene keeps her union card.",
+                    notes: "Larrith strike organizer. Died before the Revolution. Irene keeps the union card.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
@@ -2002,7 +2002,7 @@ class CharacterBiographyProvider {
                     relation: "Husband",
                     status: "Alive",
                     occupation: "Factory Manager",
-                    notes: "They met on the factory floor. He runs a textile plant now. They understand each other.",
+                    notes: "They met on the factory floor. James runs a textile plant now. They understand each other.",
                     isSecret: false
                 ),
                 children: [
@@ -2038,9 +2038,9 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Stubbornness", "Impatience with politicians", "Occasional sardonic humor"],
                 virtues: ["Genuine care for workers", "Practical competence", "Visits factories personally"],
-                fears: ["Failing the workers", "Becoming like the bosses", "Her grandmother's fate repeating"],
+                fears: ["Failing the workers", "Becoming like the bosses", "Their grandmother's fate repeating"],
                 desires: ["Consumer goods people can actually use", "Realistic quotas", "Worker dignity"],
-                habits: ["Visits factories regularly", "Defends her ministry fiercely", "Keeps her mother's union card"],
+                habits: ["Visits factories regularly", "Defends the ministry fiercely", "Keeps their mother's union card"],
                 beliefs: ["The Revolution was for the workers", "Quotas should be achievable", "Someone has to care about the details"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
@@ -2054,9 +2054,9 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "sullivan_quotas",
                     title: "The Adjusted Reports",
-                    fullContent: "Sulvar has quietly adjusted production reports to protect factory managers who couldn't meet impossible quotas. If discovered, this 'falsification' could be construed as sabotage—a capital offense. She does it because someone has to keep the workers alive while the planners play with numbers.",
+                    fullContent: "Sulvar has quietly adjusted production reports to protect factory managers who couldn't meet impossible quotas. If discovered, this 'falsification' could be construed as sabotage—a capital offense. Sulvar does it because someone has to keep the workers alive while the planners play with numbers.",
                     discoveryDifficulty: 5,
-                    evidenceLocations: ["Ministry records", "Factory-level reports", "The managers she protected"],
+                    evidenceLocations: ["Ministry records", "Factory-level reports", "The managers Sulvar protected"],
                     potentialConsequences: "Could be charged with sabotage for protecting workers from impossible demands",
                     whoKnows: ["thompson"],
                     canBeUsedFor: ["alliance", "blackmail", "understanding"]
@@ -2070,8 +2070,8 @@ class CharacterBiographyProvider {
                     isPublic: false
                 )
             ],
-            physicalDescription: "Working-class woman who carries herself with earned authority. Hands that remember the looms. Practical clothes, sensible shoes. The face of someone who has spent her life getting things done.",
-            psychologicalProfile: "Sulvar is what the Revolution was supposed to produce—a worker risen to lead workers, still connected to the factory floor. She fights daily against impossible quotas because she remembers her grandmother dying in a fire caused by locked doors and profit. Her husband understands her world. Her children carry the family tradition. She bends the rules when she has to because someone has to keep the workers alive while the ideologues argue about numbers."
+            physicalDescription: "Working-class woman with the bearing of earned authority. Hands that remember the looms. Practical clothes, sensible shoes. The face of someone who has spent a lifetime getting things done.",
+            psychologicalProfile: "Sulvar is what the Revolution was supposed to produce—a worker risen to lead workers, still connected to the factory floor. Sulvar fights daily against impossible quotas because they remember their grandmother dying in a fire caused by locked doors and profit. Their husband understands their world. Their children carry the family tradition. They bend the rules when they have to because someone has to keep the workers alive while the ideologues argue about numbers."
         )
     }
 
@@ -2130,7 +2130,7 @@ class CharacterBiographyProvider {
                         relation: "Son",
                         status: "Alive",
                         occupation: "Ministry Official",
-                        notes: "Works in Heavy Industry Ministry. Peter is proud but worried for him.",
+                        notes: "Works in Heavy Industry Ministry. Peter is proud but worried for their son.",
                         isSecret: false
                     )
                 ],
@@ -2149,8 +2149,8 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Drinking (hidden)", "Nostalgia", "Rough language"],
                 virtues: ["Genuine knowledge of industry", "Worker solidarity", "Honest about limitations"],
-                fears: ["His son following his path", "Losing touch with the workers", "Drinking becoming visible"],
-                desires: ["Functional factories", "His son's safety", "Honest retirement"],
+                fears: ["Their son following the same path", "Losing touch with the workers", "Drinking becoming visible"],
+                desires: ["Functional factories", "Their son's safety", "Honest retirement"],
                 habits: ["Calls everyone 'brother'", "Still has calloused hands", "Hidden bottles in office"],
                 beliefs: ["Workers built this country", "Machines don't care about politics", "The Revolution was worth it—once"]
             ),
@@ -2165,9 +2165,9 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "collins_drinking",
                     title: "The Hidden Bottles",
-                    fullContent: "Kolvesk drinks more than anyone knows—hidden bottles in his office, vodka in his tea. He functions, but barely. A medical examination would reveal liver damage. He drinks to forget the gap between what he believed the Revolution would build and what it actually became. Ellen's death broke something in him that vodka can't fix.",
+                    fullContent: "Kolvesk drinks more than anyone knows—hidden bottles in the office, vodka in the tea. Kolvesk functions, but barely. A medical examination would reveal liver damage. They drink to forget the gap between what they believed the Revolution would build and what it actually became. Ellen's death broke something in Kolvesk that vodka can't fix.",
                     discoveryDifficulty: 4,
-                    evidenceLocations: ["His office", "Sympathetic subordinates who cover for him", "Medical records if examined"],
+                    evidenceLocations: ["Kolvesk's office", "Sympathetic subordinates who cover for Kolvesk", "Medical records if examined"],
                     potentialConsequences: "Could be removed for medical reasons if discovered formally",
                     whoKnows: [],
                     canBeUsedFor: ["leverage", "sympathy"]
@@ -2176,13 +2176,13 @@ class CharacterBiographyProvider {
             quotations: [
                 CharacterQuote(
                     quote: "I know machines, brother. I know what they can do.",
-                    context: "Standard defense of his authority",
+                    context: "Standard defense of their authority",
                     era: nil,
                     isPublic: false
                 )
             ],
             physicalDescription: "Hands still calloused from the mills. Bluff, confident manner of a man who rose from the floor. Slightly red-faced—the drinking shows to those who know. Dresses like a worker who was handed a suit.",
-            psychologicalProfile: "Kolvesk is what happens when the Revolution keeps its promises and breaks them at the same time. He rose from the factory floor to the ministry, just as the ideology promised. But Ellen died, the quotas became impossible, and the gap between revolutionary rhetoric and industrial reality grew too wide to bridge. He drinks to forget. He works to remember why he believed. His son carries his hopes now—and his fears."
+            psychologicalProfile: "Kolvesk is what happens when the Revolution keeps its promises and breaks them at the same time. Kolvesk rose from the factory floor to the ministry, just as the ideology promised. But Ellen died, the quotas became impossible, and the gap between revolutionary rhetoric and industrial reality grew too wide to bridge. Kolvesk drinks to forget. They work to remember why they believed. Their son carries their hopes now—and their fears."
         )
     }
 
@@ -2256,7 +2256,7 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Impatience with stupidity", "Cold manner", "Visible contempt for Kovarn"],
                 virtues: ["Genuine expertise", "Honesty about data", "Actually reads the reports"],
-                fears: ["The falsified data will cause collapse", "Being blamed for Kovarn's failures", "Her son following technical path into danger"],
+                fears: ["The falsified data will cause collapse", "Being blamed for Kovarn's failures", "Their son following technical path into danger"],
                 desires: ["Accurate statistics", "Rational planning", "Professional respect"],
                 habits: ["Corrects errors publicly", "Keeps backup calculations", "Silent contempt for political appointees"],
                 beliefs: ["Numbers don't lie, people do", "Technical expertise should be valued", "Reality will assert itself eventually"]
@@ -2272,9 +2272,9 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "carpenter_knowledge",
                     title: "The Real Numbers",
-                    fullContent: "Karpane knows the production statistics are fabricated—she's done the real calculations. She knows Kovarn's reports are fiction. She has kept her own records, hidden carefully. If revealed, they would expose the planning system as a fantasy built on lies. She keeps them as insurance—and because someone should know the truth.",
+                    fullContent: "Karpane knows the production statistics are fabricated—they've done the real calculations. They know Kovarn's reports are fiction. They have kept their own records, hidden carefully. If revealed, the records would expose the planning system as a fantasy built on lies. Karpane keeps them as insurance—and because someone should know the truth.",
                     discoveryDifficulty: 6,
-                    evidenceLocations: ["Her private office files", "Home safe", "Her husband (if he knows)"],
+                    evidenceLocations: ["Karpane's private office files", "Home safe", "Karpane's husband (if aware)"],
                     potentialConsequences: "Could expose the entire planning apparatus as fraud",
                     whoKnows: [],
                     canBeUsedFor: ["leverage", "truth-telling", "alliance"]
@@ -2288,8 +2288,8 @@ class CharacterBiographyProvider {
                     isPublic: false
                 )
             ],
-            physicalDescription: "Sharp-featured woman with the bearing of an academic. Glasses perched on her nose. The look of someone who is always calculating something.",
-            psychologicalProfile: "Karpane is what survives of the technical class—an expert who has made herself indispensable by being genuinely competent. She despises Kovarn's fabrications because she knows the real numbers. She keeps her own records because someone should know the truth. Her family carries the engineering tradition. She serves the system not from belief but from professionalism—the work is the work, regardless of who signs the orders."
+            physicalDescription: "Sharp-featured woman with the bearing of an academic. Glasses perched on the nose. The look of someone who is always calculating something.",
+            psychologicalProfile: "Karpane is what survives of the technical class—an expert made indispensable by being genuinely competent. Karpane despises Kovarn's fabrications because Karpane knows the real numbers. They keep their own records because someone should know the truth. Their family carries the engineering tradition. They serve the system not from belief but from professionalism—the work is the work, regardless of who signs the orders."
         )
     }
 
@@ -2336,7 +2336,7 @@ class CharacterBiographyProvider {
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Farm Wife",
-                    notes: "Died in the the Dalmar Interior famine. Laura was in Kestrane, organizing the collectivization that killed her.",
+                    notes: "Died in the the Dalmar Interior famine. Laura was in Kestrane, organizing the collectivization that killed their mother.",
                     isSecret: false
                 ),
                 spouse: nil,
@@ -2347,7 +2347,7 @@ class CharacterBiographyProvider {
                         relation: "Brother",
                         status: "Deceased",
                         occupation: "Farmer",
-                        notes: "Died in the the Dalmar Interior famine. His children were taken to state orphanages.",
+                        notes: "Died in the the Dalmar Interior famine. Karl's children were taken to state orphanages.",
                         isSecret: false
                     )
                 ],
@@ -2356,26 +2356,26 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Guilt", "Overwork", "Inability to connect"],
                 virtues: ["Understanding of agriculture", "Genuine knowledge", "Tireless advocacy for realistic quotas"],
-                fears: ["Another famine", "The truth about her role", "Dying alone"],
-                desires: ["Achievable harvests", "Peace with her past", "Her brother's children"],
+                fears: ["Another famine", "The truth about their role", "Dying alone"],
+                desires: ["Achievable harvests", "Peace with the past", "Their brother's children"],
                 habits: ["Works constantly", "Eats sparingly", "Avoids personal relationships"],
-                beliefs: ["The land doesn't lie", "Quotas must be realistic", "She can never make amends"]
+                beliefs: ["The land doesn't lie", "Quotas must be realistic", "Amends can never be made"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "during the Revolution",
                 recruitedBy: "Rural organizing committee",
                 civilWarRole: "Collectivization organizer in the Dalmar Interior",
-                purgeExperience: "Survived because she was in Kestrane while her family starved in the zone she helped collectivize",
+                purgeExperience: "Survived by being in Kestrane while their family starved in the zone they helped collectivize",
                 keyMoments: []
             ),
             darkSecrets: [
                 DarkSecret(
                     id: "erickson_famine",
                     title: "The the Dalmar Interior Guilt",
-                    fullContent: "Laura was in Kestrane organizing collectivization quotas when the the Dalmar Interior famine struck. Her parents starved. Her brother died. His children were taken to orphanages. She has never found them. The policies she helped implement killed her own family. She has never recovered. She will never marry, never have children, never allow herself happiness. Her work on realistic quotas is her penance.",
+                    fullContent: "Laura was in Kestrane organizing collectivization quotas when the the Dalmar Interior famine struck. Their parents starved. Their brother died. Karl's children were taken to orphanages. Laura has never found them. The policies they helped implement killed their own family. They have never recovered. They will never marry, never have children, never allow themselves happiness. Their work on realistic quotas is their penance.",
                     discoveryDifficulty: 4,
-                    evidenceLocations: ["the Dalmar Interior famine records", "Her own personnel file", "Anyone who knew the Erarn family"],
-                    potentialConsequences: "Already known—the tragedy is her perpetual sentence",
+                    evidenceLocations: ["the Dalmar Interior famine records", "Erarn's own personnel file", "Anyone who knew the Erarn family"],
+                    potentialConsequences: "Already known—the tragedy is Erarn's perpetual sentence",
                     whoKnows: ["kowalski"],
                     canBeUsedFor: ["understanding", "cruelty"]
                 )
@@ -2388,8 +2388,8 @@ class CharacterBiographyProvider {
                     isPublic: false
                 )
             ],
-            physicalDescription: "Thin, worn, older than her years. The body of someone who forgets to eat. Eyes that have seen too much. The permanent sadness of someone who can never make amends.",
-            psychologicalProfile: "Erarn is living penance. She helped organize the collectivization that created the the Dalmar Interior famine. Her family died while she sat in Kestrane counting quotas. She has no family because she does not deserve one. She works on realistic harvest targets because she knows what happens when the numbers lie. Kovarn knows her brother died in the famine—he uses it to keep her in line. She serves because service is all she has left."
+            physicalDescription: "Thin, worn, older than their years. The body of someone who forgets to eat. Eyes that have seen too much. The permanent sadness of someone who can never make amends.",
+            psychologicalProfile: "Erarn is living penance. They helped organize the collectivization that created the the Dalmar Interior famine. Their family died while they sat in Kestrane counting quotas. They have no family because they do not deserve one. They work on realistic harvest targets because they know what happens when the numbers lie. Kovarn knows Erarn's brother died in the famine—and uses it to keep Erarn in line. Erarn serves because service is all they have left."
         )
     }
 
@@ -2414,7 +2414,7 @@ class CharacterBiographyProvider {
                     institution: "Military-Political Academy",
                     years: "after the Revolution",
                     degree: "Commissar Certificate",
-                    notes: "Top of his class in ideological instruction"
+                    notes: "Top of the class in ideological instruction"
                 )
             ],
             careerTimeline: [
@@ -2428,7 +2428,7 @@ class CharacterBiographyProvider {
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Railway Worker",
-                    notes: "Died in the Revolution—genuine martyr. His sacrifice gave Thomas purpose.",
+                    notes: "Died in the Revolution—genuine martyr. Andrew's sacrifice gave Thomas purpose.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
@@ -2436,7 +2436,7 @@ class CharacterBiographyProvider {
                     relation: "Mother",
                     status: "Alive",
                     occupation: "Party Teacher",
-                    notes: "Teaches revolutionary history. Still believes completely. Thomas gets his faith from her.",
+                    notes: "Teaches revolutionary history. Still believes completely. Thomas gets that faith from Helen.",
                     isSecret: false
                 ),
                 spouse: nil,
@@ -2456,10 +2456,10 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Naivety", "Idealism bordering on blindness", "Quick temper"],
                 virtues: ["Genuine courage", "True belief", "Loyalty to troops"],
-                fears: ["Losing faith", "Becoming like the cynics", "Dishonoring his father"],
-                desires: ["A revolution that matches the rhetoric", "To serve honorably", "His mother's pride"],
+                fears: ["Losing faith", "Becoming like the cynics", "Dishonoring their father"],
+                desires: ["A revolution that matches the rhetoric", "To serve honorably", "Their mother's pride"],
                 habits: ["Quotes revolutionary texts", "Exercises intensely", "Writes letters home"],
-                beliefs: ["The Revolution was good", "Service is honor", "His father died for something real"]
+                beliefs: ["The Revolution was good", "Service is honor", "Their father died for something real"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "after the Revolution",
@@ -2472,10 +2472,10 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "spencer_doubt",
                     title: "The Growing Questions",
-                    fullContent: "Spaneth still believes, but questions are starting. He's seen commissars who don't believe. He's heard stories about what really happened in the Purges. His father died a martyr—but for what exactly? He pushes the doubts down, but they're growing. If his faith breaks, he doesn't know what he'll become.",
+                    fullContent: "Spaneth still believes, but questions are starting. They've seen commissars who don't believe. They've heard stories about what really happened in the Purges. Their father died a martyr—but for what exactly? Spaneth pushes the doubts down, but they're growing. If Spaneth's faith breaks, they don't know what they'll become.",
                     discoveryDifficulty: 4,
-                    evidenceLocations: ["His own behavior", "Private journal if he keeps one"],
-                    potentialConsequences: "Crisis of faith could turn him reformer or cynic",
+                    evidenceLocations: ["Spaneth's own behavior", "Private journal if one exists"],
+                    potentialConsequences: "Crisis of faith could turn Spaneth reformer or cynic",
                     whoKnows: [],
                     canBeUsedFor: ["mentorship", "manipulation", "recruitment"]
                 )
@@ -2489,7 +2489,7 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Young, fit, eager. The face of someone who hasn't been broken yet. Clean uniform, straight posture, earnest eyes.",
-            psychologicalProfile: "Spaneth is the true believer the Revolution was supposed to produce—raised in the faith, shaped by his father's martyrdom, genuinely committed to the cause. Ozvane sees his younger self in Spaneth and worries for him. Fessane sees useful idealism. Spaneth himself is starting to notice the gap between rhetoric and reality, but he's not ready to admit it. His mother's faith sustains him. His father's memory drives him. The system will either break him or change him."
+            psychologicalProfile: "Spaneth is the true believer the Revolution was supposed to produce—raised in the faith, shaped by their father's martyrdom, genuinely committed to the cause. Ozvane sees a younger self in Spaneth and worries for the Major. Fessane sees useful idealism. Spaneth is starting to notice the gap between rhetoric and reality, but isn't ready to admit it. Their mother's faith sustains them. Their father's memory drives them. The system will either break or change Spaneth."
         )
     }
 
@@ -2513,7 +2513,7 @@ class CharacterBiographyProvider {
             ],
             careerTimeline: [
                 BiographyCareerEvent(era: "during the Revolution", position: "Militia Officer", location: "Torvesk", significance: "Street fighting during the battle"),
-                BiographyCareerEvent(era: "after the Revolution", position: "Battalion Commander", location: "Various", significance: "Proved himself in small unit actions"),
+                BiographyCareerEvent(era: "after the Revolution", position: "Battalion Commander", location: "Various", significance: "Proved their worth in small unit actions"),
                 BiographyCareerEvent(era: "present day", position: "Deputy Head of Military Political Directorate", location: "Kestrane", significance: "Fessane's trusted subordinate")
             ],
             familyTree: FamilyTree(
@@ -2538,7 +2538,7 @@ class CharacterBiographyProvider {
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Military Hospital Administrator",
-                    notes: "Met during the Rising. She ran the field hospital.",
+                    notes: "Met during the Rising. Sarah ran the field hospital.",
                     isSecret: false
                 ),
                 children: [
@@ -2555,7 +2555,7 @@ class CharacterBiographyProvider {
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Military Nurse",
-                        notes: "Follows her mother's path.",
+                        notes: "Follows their mother's path.",
                         isSecret: false
                     )
                 ],
@@ -2565,26 +2565,26 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Simplicity", "Loyalty over judgment", "Soldier's habits"],
                 virtues: ["Physical courage", "Troop loyalty", "Honest about limitations"],
-                fears: ["His son dying in war", "Failing his troops", "Political complexity"],
-                desires: ["Soldiers treated fairly", "His children's safety", "Clear orders"],
-                habits: ["Speaks plainly", "Checks on his men", "Uncomfortable in meetings"],
+                fears: ["Their son dying in war", "Failing their troops", "Political complexity"],
+                desires: ["Soldiers treated fairly", "Their children's safety", "Clear orders"],
+                habits: ["Speaks plainly", "Checks on their men", "Uncomfortable in meetings"],
                 beliefs: ["Soldiers deserve respect", "Orders should be clear", "The simple virtues matter"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "during the Revolution",
-                recruitedBy: "Followed his father's lead",
+                recruitedBy: "Followed their father's lead",
                 civilWarRole: "Street fighting commander in Battle of Torvesk",
-                purgeExperience: "Kept his head down, focused on his unit",
+                purgeExperience: "Kept their head down, focused on their unit",
                 keyMoments: []
             ),
             darkSecrets: [
                 DarkSecret(
                     id: "bodine_loyalty",
                     title: "The Switched Allegiance",
-                    fullContent: "Bodeth's father was a career NCO in the old regime's army. He switched sides during the Revolution when it was clear who would win. Robert was old enough to understand—they survived by betrayal. The family never speaks of it. Robert's Revolutionary credentials rest on violence in Torvesk, not on original belief.",
+                    fullContent: "Bodeth's father was a career NCO in the old regime's army. The elder Bodeth switched sides during the Revolution when it was clear who would win. Robert was old enough to understand—they survived by betrayal. The family never speaks of it. Robert's Revolutionary credentials rest on violence in Torvesk, not on original belief.",
                     discoveryDifficulty: 5,
-                    evidenceLocations: ["Old army records", "His father's personnel file", "Torvesk veterans who remember"],
-                    potentialConsequences: "Could undermine his Revolutionary authenticity",
+                    evidenceLocations: ["Old army records", "Their father's personnel file", "Torvesk veterans who remember"],
+                    potentialConsequences: "Could undermine their Revolutionary authenticity",
                     whoKnows: [],
                     canBeUsedFor: ["leverage", "understanding"]
                 )
@@ -2592,13 +2592,13 @@ class CharacterBiographyProvider {
             quotations: [
                 CharacterQuote(
                     quote: "My job is simple: keep the soldiers believing. The rest is politics.",
-                    context: "To a colleague asking about his work",
+                    context: "To a colleague asking about the work",
                     era: nil,
                     isPublic: false
                 )
             ],
-            physicalDescription: "Bull-necked and powerful despite his age. Soldier's bearing, soldier's hands. The kind of man troops follow into fire.",
-            psychologicalProfile: "Bodeth is the simple soldier the political apparatus needs—loyal, brave, not given to questions. He doesn't understand politics and doesn't want to. His family is military going back generations—his father switched sides, his son now serves. He follows Fessane because Fessane gives clear orders. He worries for his son because he knows what war costs. He is valuable precisely because he doesn't think too much."
+            physicalDescription: "Bull-necked and powerful despite advancing age. Soldier's bearing, soldier's hands. The kind of man troops follow into fire.",
+            psychologicalProfile: "Bodeth is the simple soldier the political apparatus needs—loyal, brave, not given to questions. Bodeth doesn't understand politics and doesn't want to. Their family is military going back generations—their father switched sides, their son now serves. They follow Fessane because Fessane gives clear orders. Bodeth worries for their son because they know what war costs. They are valuable precisely because they don't think too much."
         )
     }
 
@@ -2645,7 +2645,7 @@ class CharacterBiographyProvider {
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Laundress",
-                    notes: "Raised Wesley and three siblings alone. Died of exhaustion before she saw the Revolution.",
+                    notes: "Raised Wesley and three siblings alone. Died of exhaustion before seeing the Revolution.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
@@ -2653,7 +2653,7 @@ class CharacterBiographyProvider {
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Factory Floor Supervisor",
-                    notes: "Met on the factory floor. She still works—won't take a desk job.",
+                    notes: "Met on the factory floor. Dorothy still works—won't take a desk job.",
                     isSecret: false
                 ),
                 children: [
@@ -2689,15 +2689,15 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Stubbornness", "Distrust of intellectuals", "Occasional temper"],
                 virtues: ["Genuine worker solidarity", "Practical knowledge", "Loyalty to old comrades"],
-                fears: ["Betraying worker interests", "His children forgetting where they came from", "Becoming what they fought"],
-                desires: ["Workers respected", "Fair conditions", "His father's death meaning something"],
+                fears: ["Betraying worker interests", "Their children forgetting where they came from", "Becoming what they fought"],
+                desires: ["Workers respected", "Fair conditions", "Their father's death meaning something"],
                 habits: ["Still visits factories", "Keeps union card", "Drinks with old comrades"],
                 beliefs: ["Workers built this country", "The Revolution was for them", "Someone has to remember"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "before the Revolution",
                 recruitedBy: "Union organizers",
-                civilWarRole: "Street fighting in Battle of Torvesk—lost his brother",
+                civilWarRole: "Street fighting in Battle of Torvesk—lost their brother",
                 purgeExperience: "Survived through worker support and Ozvane's protection",
                 keyMoments: [
                     HistoricalMoment(
@@ -2712,7 +2712,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "thompson_covering",
                     title: "The Adjusted Reports",
-                    fullContent: "Tolund has covered for Sulvar's quota adjustments—he knows she fudges the numbers to protect factory managers from impossible demands. He does the same in Heavy Industry. If exposed, both could face charges of sabotage. They do it because someone has to keep the workers alive.",
+                    fullContent: "Tolund has covered for Sulvar's quota adjustments—knowing Sulvar fudges the numbers to protect factory managers from impossible demands. Tolund does the same in Heavy Industry. If exposed, both could face charges of sabotage. They do it because someone has to keep the workers alive.",
                     discoveryDifficulty: 5,
                     evidenceLocations: ["Ministry records", "Factory-level reports", "Managers who know"],
                     potentialConsequences: "Could be charged with sabotage alongside Sulvar",
@@ -2723,13 +2723,13 @@ class CharacterBiographyProvider {
             quotations: [
                 CharacterQuote(
                     quote: "My father died in that factory. My brother died for the Revolution. Don't tell me about sacrifice.",
-                    context: "To an ideologue questioning his commitment",
+                    context: "To an ideologue questioning Tolund's commitment",
                     era: nil,
                     isPublic: false
                 )
             ],
             physicalDescription: "Scarred hands from factory work. Solid build of a man who learned work young. Face weathered by decades of industrial labor and political struggle.",
-            psychologicalProfile: "Tolund is the authentic worker voice the Revolution needs to claim legitimacy—and he knows it. He rose from the factory floor through the Battle of Torvesk, lost his brother in the fighting, and earned his position in blood. He covers for Sulvar because they share the same mission: keeping workers alive while the planners play with quotas. Ozvane trusts him because they fought together. He visits factories because he refuses to forget where he came from. His children have the education he never got, but he worries they'll forget the struggle."
+            psychologicalProfile: "Tolund is the authentic worker voice the Revolution needs to claim legitimacy—and knows it. Tolund rose from the factory floor through the Battle of Torvesk, lost their brother in the fighting, and earned their position in blood. They cover for Sulvar because the two share the same mission: keeping workers alive while the planners play with quotas. Ozvane trusts Tolund because they fought together. Tolund visits factories because they refuse to forget where they came from. Their children have the education Tolund never got, but Tolund worries they'll forget the struggle."
         )
     }
 }

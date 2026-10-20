@@ -21,7 +21,7 @@ class NetworkContactSystem {
                 titlePool: ["Records Clerk, Central Committee Secretariat", "Secure line Exchange Supervisor", "Motor-Pool Dispatcher, Government Quarter"],
                 role: .informant,
                 personalityPreset: .nervous,
-                flavorText: "He hears everything and is believed by no one — the perfect source."
+                flavorText: "They hear everything and are believed by no one — the perfect source."
             ),
             ContactTemplate(
                 namePool: ["Victor Halloway", "Stanley Groves", "Rupert Ashford"],
@@ -37,14 +37,14 @@ class NetworkContactSystem {
                 titlePool: ["Junior Clerk, State Security", "Filing Clerk, Second Directorate", "Records Assistant, Bureau of Internal Affairs"],
                 role: .informant,
                 personalityPreset: .nervous,
-                flavorText: "A mousy man who startles at loud noises but remembers everything he sees."
+                flavorText: "A mousy man who startles at loud noises but remembers every last detail."
             ),
             ContactTemplate(
                 namePool: ["Bernard Wilson", "Gregory Chapman", "Arthur Franklin"],
                 titlePool: ["Archive Supervisor", "Night Shift Duty Officer", "Communications Room Technician"],
                 role: .informant,
                 personalityPreset: .opportunist,
-                flavorText: "He has expensive tastes that his salary cannot support."
+                flavorText: "They have expensive tastes that their salary cannot support."
             )
         ],
         "cultivate_military": [
@@ -60,7 +60,7 @@ class NetworkContactSystem {
                 titlePool: ["Inspector General", "Chief of Artillery", "Political Officer, Tank Corps"],
                 role: .ally,
                 personalityPreset: .ambitious,
-                flavorText: "He sees which way the wind blows and positions himself accordingly."
+                flavorText: "They see which way the wind blows and position themselves accordingly."
             )
         ],
         "gather_intel_rival": [
@@ -280,15 +280,15 @@ class CharacterDeathSystem {
                 "\(character.name) Receives Final Performance Review"
             ]
             let details = [
-                "The firing squad noted his punctuality, even at the end.",
-                "His last words were reportedly about meeting quotas. Some habits die hard.",
-                "The paperwork was filed correctly, which he would have appreciated."
+                "The firing squad noted \(character.name)'s punctuality, even at the end.",
+                "The last words were reportedly about meeting quotas. Some habits die hard.",
+                "The paperwork was filed correctly, which the deceased would have appreciated."
             ]
             return (headlines.randomElement(using: &rng)!, details.randomElement(using: &rng)!)
 
         case .ironic:
             return (
-                "\(character.name) Meets Fate He Often Prescribed for Others",
+                "\(character.name) Meets Fate Personally Prescribed for Others",
                 "Those who live by the denunciation often die by it. The irony was not lost on observers."
             )
 
@@ -301,7 +301,7 @@ class CharacterDeathSystem {
         case .bureaucratic:
             return (
                 "\(character.name): Status Updated to 'Deceased'",
-                "The relevant forms have been filed. His office has been reassigned."
+                "The relevant forms have been filed. The office has been reassigned."
             )
 
         case .absurd:
@@ -342,7 +342,7 @@ class CharacterDeathSystem {
         case .absurd:
             return (
                 "\(character.name) Chooses Worst Possible Moment to Die",
-                "His timing, as always, was impeccable."
+                "The timing, as always, was impeccable."
             )
         }
     }
@@ -383,18 +383,18 @@ class CharacterDeathSystem {
             if character.personalityCorrupt > 70 {
                 return (
                     "\(character.name) Discovers Corruption Is Only Acceptable at Higher Levels",
-                    "His mistake was not being corrupt—it was being caught."
+                    "The mistake was not being corrupt—it was being caught."
                 )
             }
             return (
-                "\(character.name) Arrested on Charges He Himself Once Leveled at Others",
+                "\(character.name) Arrested on Charges Once Personally Leveled at Others",
                 "The wheel turns."
             )
 
         case .bureaucratic:
             return (
                 "\(character.name) Detained Pending Investigation",
-                "State Security has taken custody. His calendar has been cleared indefinitely."
+                "State Security has taken custody. The detainee's calendar has been cleared indefinitely."
             )
 
         default:
@@ -410,19 +410,19 @@ class CharacterDeathSystem {
         case .darklyComic:
             return (
                 "\(character.name) Takes Unexpected Leave of Absence",
-                "His desk has been cleaned out. No one remembers who he was or that he ever existed."
+                "The desk has been cleaned out. No one remembers who they were or that they ever existed."
             )
 
         case .absurd:
             return (
                 "\(character.name) Reportedly 'On Vacation'",
-                "He has been on vacation for six months. His family has also gone on vacation. No one has their address."
+                "\(character.name) has been on vacation for six months. The family has also gone on vacation. No one has their address."
             )
 
         default:
             return (
                 "\(character.name): Whereabouts Unknown",
-                "He was last seen entering a black car. Inquiries are not encouraged."
+                "\(character.name) was last seen entering a black car. Inquiries are not encouraged."
             )
         }
     }
@@ -435,19 +435,19 @@ class CharacterDeathSystem {
         case .darklyComic:
             return (
                 "\(character.name) Volunteered for Important Work in \(destination.capitalized)",
-                "He seemed surprised by his own enthusiasm for the transfer."
+                "\(character.name) seemed surprised by their own enthusiasm for the transfer."
             )
 
         case .ironic:
             return (
                 "\(character.name) Discovers the Joys of Regional Administration",
-                "His new posting in \(destination) comes with fewer responsibilities. And guards."
+                "The new posting in \(destination) comes with fewer responsibilities. And guards."
             )
 
         default:
             return (
                 "\(character.name) Reassigned to \(destination.capitalized)",
-                "The Party has found a more suitable position for his talents."
+                "The Party has found a more suitable position for \(character.name)'s talents."
             )
         }
     }

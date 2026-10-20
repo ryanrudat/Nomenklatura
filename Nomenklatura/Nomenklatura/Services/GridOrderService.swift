@@ -596,7 +596,7 @@ enum GridSocietyLevers {
             return FourCosts(
                 fiscal: "None beyond the Administration's own upkeep.",
                 informational: "Shaded by the Director's agenda: an ambitious one inflates the threat.",
-                agent: "The Director's reliance +8: he learns you cannot see without him.",
+                agent: "The Director's reliance +8: the Director learns you cannot see without them.",
                 backlash: "Inflated threat reports push the apparatus toward repression.",
                 overused: "Every request deepens the guardian's leverage over you."
             )
@@ -645,7 +645,7 @@ enum GridSocietyLevers {
     static let reassessmentFourCosts = FourCosts(
         fiscal: "Compensation to the families: 2 treasury a turn for 4 turns.",
         informational: "Information quality +5 as people talk; the survey's fear noise halves for 8 turns.",
-        agent: "The Predecessor −30 and his faction −10 disposition; the Deputy General Secretary who cleared the square −20; elite loyalty −10.",
+        agent: "The Predecessor −30 and their faction −10 disposition; the Deputy General Secretary who cleared the square −20; elite loyalty −10.",
         backlash: "Injustice −10 for youth, the urban middle class and workers, and their Year 99 memory floors lift; private support +3; thresholds −5 for 6 turns.",
         overused: "Once only. Opened during unrest, the reassessment can become the cascade."
     )
@@ -760,7 +760,7 @@ enum GridRegionInterventions {
         return FourCosts(
             fiscal: "Treasury \(costs["treasury"] ?? -20).",
             informational: "Grid zone coverage halves while the movement order lasts (with the surveillance phase).",
-            agent: "The warden pads his returns +2 a turn (with the surveillance phase).",
+            agent: "The warden pads their returns +2 a turn (with the surveillance phase).",
             backlash: "Stability \(costs["stability"] ?? -5), world tension +\(costs["worldTension"] ?? 10), international standing \(costs["internationalStanding"] ?? -15); a visible-repression impulse of intensity \(intensity) every turn it lasts.",
             overused: "It lifts by itself once secession reaches zero for long enough; the grievance stays."
         )

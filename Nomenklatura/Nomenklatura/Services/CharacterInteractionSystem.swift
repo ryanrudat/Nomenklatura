@@ -75,7 +75,7 @@ class CharacterInteractionSystem {
             effects: ["patronFavor": Int.random(in: -3...5, using: &rng)],
             successNarratives: [
                 "\(character.name) grants you a brief meeting. 'What is it, Comrade?'",
-                "Your patron receives you in his office. The conversation is... productive.",
+                "Your patron receives you in a private office. The conversation is... productive.",
                 "\(character.name) listens to your concerns with apparent interest."
             ],
             failureNarratives: [
@@ -114,7 +114,7 @@ class CharacterInteractionSystem {
             successNarratives: [
                 "\(character.name) nods gravely. 'I appreciate your vigilance, Comrade.'",
                 "'Interesting,' your ally murmurs, making a note. 'Very interesting.'",
-                "Your warning is received well. \(character.name) values those who watch his back."
+                "Your warning is received well. \(character.name) values those who watch their back."
             ],
             failureNarratives: [
                 "'You waste my time with rumors?' \(character.name)'s displeasure is evident.",
@@ -876,7 +876,7 @@ class CharacterInteractionSystem {
                 effects: [:],
                 successNarratives: [
                     "State Security agrees to monitor \(character.name). Phone calls will be recorded, mail will be read.",
-                    "'We already have a file on this one,' the officer says with a knowing smile. He shares the contents.",
+                    "'We already have a file on this one,' the officer says with a knowing smile, and shares the contents.",
                     "Surveillance is approved. Within days, you have transcripts of \(character.name)'s private conversations.",
                     "The surveillance report arrives: \(character.name) has been meeting with some... unexpected people."
                 ],

@@ -21,7 +21,7 @@ struct CampaignSelectView: View {
             id: RepublicContent.campaignId,
             name: "The Grid",
             era: "Year 104 of the Revolution",
-            description: "General Secretary Brennane built the Grid and broke the Red Pass Spring, then had a stroke. He is alive, watching from the Central Advisory Council, and owed favors by half the Central Committee. A plenum has chosen you — a compromise candidate — to lead the People's Socialist Republic. Keep power, run the machine, and decide what it is for.",
+            description: "General Secretary Brennane built the Grid and broke the Red Pass Spring, then had a stroke. Brennane is alive, watching from the Central Advisory Council, and owed favors by half the Central Committee. A plenum has chosen you — a compromise candidate — to lead the People's Socialist Republic. Keep power, run the machine, and decide what it is for.",
             startRole: "General Secretary",
             available: true
         )

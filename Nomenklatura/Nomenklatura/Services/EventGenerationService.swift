@@ -96,7 +96,7 @@ final class EventGenerationService {
             ),
             (
                 title: "Favorable News",
-                text: "\(patron.name) pulls you aside after the morning briefing.\n\n\"Director Kovarn is retiring. I can ensure his replacement is loyal to you, if you wish. The Security Directorate is too important to leave to chance.\"",
+                text: "\(patron.name) pulls you aside after the morning briefing.\n\n\"Director Kovarn is retiring. I can ensure the replacement is loyal to you, if you wish. The Security Directorate is too important to leave to chance.\"",
                 effects: ["standing": 6, "patronFavor": 4]
             ),
             (
@@ -415,7 +415,7 @@ final class EventGenerationService {
             ),
             (
                 title: "A Timely Warning",
-                text: "\(ally.name) pulls you aside with concern in their eyes.\n\n\"Be careful around Deputy Minister Valesk tomorrow. I've heard he's been asking questions about your department's budget. I thought you should have time to prepare.\"",
+                text: "\(ally.name) pulls you aside with concern in their eyes.\n\n\"Be careful around Deputy Minister Valesk tomorrow. I've heard Valesk has been asking questions about your department's budget. I thought you should have time to prepare.\"",
                 benefit: "warning"
             )
         ]

@@ -307,7 +307,7 @@ final class SecurityActionService {
                   fallbackHolder.isActive,
                   fallbackHolder.id != target.id,
                   (stance(of: fallbackHolder, game: game) ?? 50) >= BalanceConfig.secOperatorMinStance else {
-                return OperatorResolution(postId: primary, holder: holder, refusal: "His own people would run it", fellBack: false)
+                return OperatorResolution(postId: primary, holder: holder, refusal: "The target's own people would run it", fellBack: false)
             }
             // P2: §3.5's switch rolls (the target is being moved against); §5.9's files walk for the Secretary.
             return OperatorResolution(postId: fallback, holder: fallbackHolder, refusal: nil, fellBack: true)
@@ -1198,7 +1198,7 @@ final class SecurityActionService {
 
         let name = detentions[index].targetName
         let summary = fullPressure
-            ? "Full Pressure on \(name): the interrogators work through the night. The file thickens; the names it holds are not all his."
+            ? "Full Pressure on \(name): the interrogators work through the night. The file thickens; the names it holds are not all \(name)'s."
             : "The case against \(name) is pressed. The file thickens and the facility grows quieter."
         let event = GameEvent(turnNumber: game.turnNumber, eventType: .purge, summary: summary)
         event.importance = 5
@@ -1748,7 +1748,7 @@ final class SecurityActionService {
             let event = GameEvent(
                 turnNumber: game.turnNumber,
                 eventType: .crisis,
-                summary: "The source beside \(target.name) has been found out. The channel is burned, and \(target.name) now knows whose ears were in his office."
+                summary: "The source beside \(target.name) has been found out. The channel is burned, and \(target.name) now knows whose ears were in that office."
             )
             event.importance = 7
             event.game = game
@@ -1780,7 +1780,7 @@ final class SecurityActionService {
             } else {
                 rating = target.disposition >= 60 ? Self.sourceRatings[0] : (target.disposition <= 40 ? Self.sourceRatings[2] : Self.sourceRatings[1])
             }
-            let factionName = game.factions.first(where: { $0.factionId == target.factionId })?.name ?? "his faction's"
+            let factionName = game.factions.first(where: { $0.factionId == target.factionId })?.name ?? "their faction's"
 
             roster[index].lastReportTurn = game.turnNumber
             roster[index].lastReportInvented = invented
@@ -1792,7 +1792,7 @@ final class SecurityActionService {
             let event = GameEvent(
                 turnNumber: game.turnNumber,
                 eventType: .narrative,
-                summary: "SOURCE REPORT — \(target.name). \(text) The source rates him: \(rating)."
+                summary: "SOURCE REPORT — \(target.name). \(text) The source's rating: \(rating)."
             )
             event.importance = 5
             event.game = game
@@ -1806,12 +1806,12 @@ final class SecurityActionService {
     private static let sourceRatings = ["with you", "wary", "against you"]
 
     private static let sourceReportTemplates = [
-        "{name} dines with {faction} men twice a week now. He speaks well of you at the table and otherwise in the car.",
+        "{name} dines with {faction} men twice a week now, speaking well of you at the table and otherwise in the car.",
         "{name} has moved money. The driver saw a second ledger; the source could not read the figures.",
-        "{name} asked twice this quarter who else is being watched. The source said no one. He did not believe it.",
-        "{name} keeps a second phone in the glove box. It rings after midnight and he answers in a low voice.",
+        "{name} asked twice this quarter who else is being watched. The source said no one. {name} did not believe it.",
+        "{name} keeps a second phone in the glove box. It rings after midnight and is answered in a low voice.",
         "{name} spoke of the General Secretary's health at a private dinner, and of what a plenum might do about it.",
-        "{name} has stopped taking calls from his own clients. The source thinks he is choosing a side, not which one."
+        "{name} has stopped taking calls from their own clients. The source thinks {name} is choosing a side, not which one."
     ]
 
     // MARK: - Fabricated plots (Tier D)
@@ -2037,8 +2037,8 @@ final class SecurityActionService {
             turnNumber: game.turnNumber,
             eventType: .purge,
             summary: leaked
-                ? "\(target.name)'s exit papers are held. The Guard's commander has already sold him a way around it; the family knows that too."
-                : "\(target.name)'s exit papers are held, \"for safekeeping,\" and the family's accounts abroad are flagged. He stays."
+                ? "\(target.name)'s exit papers are held. The Guard's commander has already sold the official a way around it; the family knows that too."
+                : "\(target.name)'s exit papers are held, \"for safekeeping,\" and the family's accounts abroad are flagged. The official stays."
         )
         event.importance = 6
         event.game = game
@@ -2360,7 +2360,7 @@ extension SecurityActionService: BureauActionOwner {
         case "conduct_surveillance":
             return FourCosts(
                 fiscal: "0.5 treasury a trail",
-                informational: "A trail shows only what the subject does under watch; it misses the meetings he keeps off the grid",
+                informational: "A trail shows only what the subject does under watch; it misses the meetings kept off the grid",
                 agent: "The Data Administration's reliance +1; the keeper against you halves the yield",
                 backlash: "A paranoid target notices",
                 overused: "Every trail you pull is another file the keeper holds on how you work"
@@ -2369,14 +2369,14 @@ extension SecurityActionService: BureauActionOwner {
             return FourCosts(
                 fiscal: "The case team",
                 informational: "A false finding reads as a real one",
-                agent: "The Discipline Secretary's reliance +3 per case; under self-policing the Chair runs cases on his own men",
+                agent: "The Discipline Secretary's reliance +3 per case; under self-policing the Chair runs cases on their own men",
                 backlash: "Board fear on success; the exposure of a failure attaches to your office",
                 overused: "Rule by cases concentrates leverage in the office that keeps them"
             )
         case "recruit_informant":
             return FourCosts(
                 fiscal: "1 treasury, then 0.3 a turn per live source",
-                informational: "One report in five is invented, and a source hears only what his principal says aloud",
+                informational: "One report in five is invented, and a source hears only what the principal says aloud",
                 agent: "A hostile or incompetent General Office director burns sources",
                 backlash: "Each burn tells the board the General Secretary spies on it",
                 overused: "Three sources burn between them most years; rule by moles compounds the board's fear and resentment"
@@ -2401,14 +2401,14 @@ extension SecurityActionService: BureauActionOwner {
             return FourCosts(
                 fiscal: "1 treasury",
                 informational: "The forged chain misleads your own analysts: a false finding reads as real",
-                agent: "The keeper knows which files you forged (your file deepens); his reliance +1",
+                agent: "The keeper knows which files you forged (your file deepens); the keeper's reliance +1",
                 backlash: "Exposure on a breach: standing, the patron's grudge, credibility",
                 overused: "Forgeries accumulate as markers that any leak can light"
             )
         case "hold_passport":
             return FourCosts(
                 fiscal: "0.5 treasury, then 0.1 a turn (the watchers)",
-                informational: "The official routes decisions and money through proxies abroad; his assessment reads cleaner than it is",
+                informational: "The official routes decisions and money through proxies abroad; their assessment reads cleaner than it is",
                 agent: "A corrupt Border Guard commander sells exit permits, so the hold leaks",
                 backlash: "The family's grievance; the diaspora if a relative is already abroad",
                 overused: "Holding the board's exits turns every official into a hostage who wants out"
@@ -2417,7 +2417,7 @@ extension SecurityActionService: BureauActionOwner {
             return FourCosts(
                 fiscal: "The inspection teams, 2 a turn for five quarters",
                 informational: "False findings prosecuted as real; the campaign's cases cannot tell them apart",
-                agent: "The Discipline Secretary's reliance +4 and her leverage from every case",
+                agent: "The Discipline Secretary's reliance +4 and their leverage from every case",
                 backlash: "Visible repression on the urban middle class; partisanship against one patron's clients",
                 overused: "A faction under one purge at a time; the board learns the Commission is a weapon"
             )
@@ -2449,7 +2449,7 @@ extension SecurityActionService: BureauActionOwner {
             return FourCosts(
                 fiscal: "2 treasury",
                 informational: "A plot built on noise trains the Loom's plot detection on noise",
-                agent: "The Director's cooperation: with you +10, against you −20 and your file deepens; his reliance +1",
+                agent: "The Director's cooperation: with you +10, against you −20 and your file deepens; the Director's reliance +1",
                 backlash: "A breach exposes it: standing, the board, credibility; a foreign sponsor raises the alarm abroad",
                 overused: "One failure discharges the corruption inquiry at once"
             )

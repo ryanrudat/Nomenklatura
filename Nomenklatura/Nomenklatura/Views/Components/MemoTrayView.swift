@@ -289,7 +289,7 @@ struct MemoNoteRow: View {
                     turnDiscovered: 3,
                     category: .personalityReveal,
                     title: "Minister Valesk's Ambitions",
-                    content: "You've discovered that Valesk harbors ambitions beyond his station..."
+                    content: "You've discovered that Valesk harbors ambitions beyond their station..."
                 ))
                 g.addJournalEntry(JournalEntry(
                     turnDiscovered: 2,

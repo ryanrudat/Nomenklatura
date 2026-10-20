@@ -474,7 +474,7 @@ class ScenarioManager {
         let customizedBriefing = """
         The heavy oak doors of the General Secretary's office close behind you. The room is larger than you expected — a long desk, red curtains, and a wall of screens: every ministry, every military district, every camera the Grid can reach.
 
-        \(predecessor)'s portrait still hangs behind the desk. He built the Grid. Since the stroke he watches from the Central Advisory Council's villa across the river, and half the Central Committee still owes him favors. Nobody has dared take the portrait down.
+        \(predecessor)'s portrait still hangs behind the desk. The old General Secretary built the Grid. Since the stroke they watch from the Central Advisory Council's villa across the river, and half the Central Committee still owes them favors. Nobody has dared take the portrait down.
 
         \(factionContext)
 
@@ -838,7 +838,7 @@ class ScenarioManager {
                     id: "C",
                     archetype: .deflect,
                     shortDescription: "Quietly suggest the rector allowed this to fester...",
-                    immediateOutcome: "After the meeting, you linger near the General Secretary. \"A troubling situation, Comrade. One wonders how the rector allowed such activities under his own roof...\"\n\nThe old man's eyes narrow. He says nothing, but you can see the calculation behind them.\n\nThe rector will be reassigned within the month. But the students' grievances remain unaddressed.",
+                    immediateOutcome: "After the meeting, you linger near the General Secretary. \"A troubling situation, Comrade. One wonders how the rector allowed such activities under their own roof...\"\n\nThe old man's eyes narrow. The General Secretary says nothing, but you can see the calculation behind them.\n\nThe rector will be reassigned within the month. But the students' grievances remain unaddressed.",
                     statEffects: [:],
                     personalEffects: ["network": 5, "reputationCunning": 10],
                     followUpHook: "The new rector owes you a favor.",
@@ -853,7 +853,7 @@ class ScenarioManager {
         Scenario(
             templateId: "food_shortage",
             category: .crisis,
-            briefing: "\"The harvest reports are in, Comrade. They are... not encouraging.\" Director Marrane adjusts his glasses nervously. \"The agri-conglomerates in the eastern provinces have fallen forty percent short of projections. The cities have perhaps three weeks of grain reserves remaining.\"",
+            briefing: "\"The harvest reports are in, Comrade. They are... not encouraging.\" Director Marrane adjusts their glasses nervously. \"The agri-conglomerates in the eastern provinces have fallen forty percent short of projections. The cities have perhaps three weeks of grain reserves remaining.\"",
             presenterName: "Director Marrane",
             presenterTitle: "Agricultural Planning",
             options: [
@@ -883,7 +883,7 @@ class ScenarioManager {
                     id: "C",
                     archetype: .deflect,
                     shortDescription: "Blame saboteurs and demand an investigation into Agricultural Planning.",
-                    immediateOutcome: "\"Clearly, counter-revolutionary elements have infiltrated our agricultural apparatus,\" you declare. Director Marrane goes pale.\n\nThe investigation begins. Several mid-level officials are arrested. The food shortage continues, but now everyone is too afraid to report accurate numbers.\n\nMarrane is quietly reassigned. His replacement knows better than to bring bad news.",
+                    immediateOutcome: "\"Clearly, counter-revolutionary elements have infiltrated our agricultural apparatus,\" you declare. Director Marrane goes pale.\n\nThe investigation begins. Several mid-level officials are arrested. The food shortage continues, but now everyone is too afraid to report accurate numbers.\n\nMarrane is quietly reassigned. Marrane's replacement knows better than to bring bad news.",
                     statEffects: ["stability": 5, "foodSupply": -5],
                     personalEffects: ["reputationCunning": 8, "network": 5],
                     followUpHook: "The true harvest numbers remain hidden...",
@@ -898,7 +898,7 @@ class ScenarioManager {
         Scenario(
             templateId: "military_funding",
             category: .crisis,
-            briefing: "General Andresk stands at attention, his chest heavy with medals. \"The Maritime Union has deployed new missiles in the Lakelands. Our current defense budget is insufficient to respond. I am requesting a forty percent increase in military allocations.\"",
+            briefing: "General Andresk stands at attention, chest heavy with medals. \"The Maritime Union has deployed new missiles in the Lakelands. Our current defense budget is insufficient to respond. I am requesting a forty percent increase in military allocations.\"",
             presenterName: "General Andresk",
             presenterTitle: "Defense Minister",
             options: [
@@ -917,7 +917,7 @@ class ScenarioManager {
                     id: "B",
                     archetype: .negotiate,
                     shortDescription: "Approve a modest increase, but demand efficiency reforms.",
-                    immediateOutcome: "\"Twenty percent, Marshal. And I expect a full audit of current expenditures.\"\n\nAndresk's jaw tightens, but he nods. The military gets some of what it wants. The treasury survives.\n\nIn the barracks, officers grumble about civilian interference. But they cannot argue with the logic.",
+                    immediateOutcome: "\"Twenty percent, Marshal. And I expect a full audit of current expenditures.\"\n\nAndresk's jaw tightens, but the Marshal nods. The military gets some of what it wants. The treasury survives.\n\nIn the barracks, officers grumble about civilian interference. But they cannot argue with the logic.",
                     statEffects: ["militaryLoyalty": 5, "treasury": -10],
                     personalEffects: ["standing": 3, "reputationCompetent": 8],
                     followUpHook: "The military reform commission begins its work...",
@@ -988,7 +988,7 @@ class ScenarioManager {
         Scenario(
             templateId: "party_faction",
             category: .crisis,
-            briefing: "\"There is talk of a resolution at the next Party Congress.\" Comrade Petresk speaks quietly, glancing at the door. \"The reformists want to rehabilitate certain... former comrades. The conservatives are furious. The General Secretary has not indicated which way he will move.\"",
+            briefing: "\"There is talk of a resolution at the next Party Congress.\" Comrade Petresk speaks quietly, glancing at the door. \"The reformists want to rehabilitate certain... former comrades. The conservatives are furious. The General Secretary has not indicated which way to move.\"",
             presenterName: "Comrade Petresk",
             presenterTitle: "Secretary of Ideology",
             options: [
@@ -1045,7 +1045,7 @@ class ScenarioManager {
                     id: "A",
                     archetype: .appease,
                     shortDescription: "Prioritize military equipment upgrades.",
-                    immediateOutcome: "The generals receive their new equipment. General Andresk personally thanks you at the next Politburo meeting.\n\n\"Sound investment in our defense capabilities,\" he announces. The other ministers note your priorities.",
+                    immediateOutcome: "The generals receive their new equipment. General Andresk personally thanks you at the next Politburo meeting.\n\n\"Sound investment in our defense capabilities,\" the General announces. The other ministers note your priorities.",
                     statEffects: ["militaryLoyalty": 10, "treasury": -10],
                     personalEffects: ["standing": 3],
                     followUpHook: nil,
@@ -1112,7 +1112,7 @@ class ScenarioManager {
                     id: "C",
                     archetype: .repress,
                     shortDescription: "Decline. Socialist art needs no Concord validation.",
-                    immediateOutcome: "\"Our artists serve the people, not the bourgeois salons of Lindvaar,\" you declare.\n\nThe conservatives applaud. The opportunity for cultural diplomacy passes.\n\nSulvar hides his disappointment. In Concord capitals, they note the rejection.",
+                    immediateOutcome: "\"Our artists serve the people, not the bourgeois salons of Lindvaar,\" you declare.\n\nThe conservatives applaud. The opportunity for cultural diplomacy passes.\n\nSulvar hides their disappointment. In Concord capitals, they note the rejection.",
                     statEffects: ["internationalStanding": -5, "eliteLoyalty": 5],
                     personalEffects: ["reputationLoyal": 5],
                     followUpHook: nil,
@@ -1135,7 +1135,7 @@ class ScenarioManager {
                     id: "A",
                     archetype: .appease,
                     shortDescription: "Recommend Brennane. Experience matters.",
-                    immediateOutcome: "Brennane assumes the position. The old guard approves—one of their own elevated.\n\nThe province continues much as before. Stability maintained, if not progress.\n\nBrennane will remember who recommended him.",
+                    immediateOutcome: "Brennane assumes the position. The old guard approves—one of their own elevated.\n\nThe province continues much as before. Stability maintained, if not progress.\n\nBrennane will remember who recommended them.",
                     statEffects: ["eliteLoyalty": 5, "stability": 5],
                     personalEffects: ["network": 5],
                     followUpHook: nil,
@@ -1146,7 +1146,7 @@ class ScenarioManager {
                     id: "B",
                     archetype: .reform,
                     shortDescription: "Recommend Barnes. Fresh leadership is needed.",
-                    immediateOutcome: "Barnes's appointment surprises many. She immediately begins implementing new agricultural techniques.\n\nThe old guard mutters about 'inexperience.' The younger officials see a sign of opportunity.\n\nBarnes will remember who gave her this chance.",
+                    immediateOutcome: "Barnes's appointment surprises many. The new governor immediately begins implementing new agricultural techniques.\n\nThe old guard mutters about 'inexperience.' The younger officials see a sign of opportunity.\n\nBarnes will remember who gave them this chance.",
                     statEffects: ["eliteLoyalty": -5, "industrialOutput": 5],
                     personalEffects: ["standing": 5, "network": 3],
                     followUpHook: nil,
@@ -1180,7 +1180,7 @@ class ScenarioManager {
                     id: "A",
                     archetype: .repress,
                     shortDescription: "Fostane must face consequences. Standards must be maintained.",
-                    immediateOutcome: "Fostane is quietly recalled from his position. His career, which spanned decades, ends not with a bang but with a memo.\n\nThe diplomatic corps takes note. Future dinner conversations become more carefully scripted.\n\nFostane's friends remember your role in his downfall.",
+                    immediateOutcome: "Fostane is quietly recalled from the post. The Ambassador's career, which spanned decades, ends not with a bang but with a memo.\n\nThe diplomatic corps takes note. Future dinner conversations become more carefully scripted.\n\nFostane's friends remember your role in the downfall.",
                     statEffects: ["stability": 5],
                     personalEffects: ["network": -5, "reputationRuthless": 5],
                     followUpHook: nil,
@@ -1191,7 +1191,7 @@ class ScenarioManager {
                     id: "B",
                     archetype: .deflect,
                     shortDescription: "A private warning should suffice. No need for formal action.",
-                    immediateOutcome: "Fostane receives a quiet reprimand. He's more careful at the next dinner.\n\nThe complainers are not entirely satisfied, but the matter fades. Fostane remains at his post.\n\nHe catches your eye at the next reception. A small nod of gratitude.",
+                    immediateOutcome: "Fostane receives a quiet reprimand. The Ambassador is more careful at the next dinner.\n\nThe complainers are not entirely satisfied, but the matter fades. Fostane remains in post.\n\nThe Ambassador catches your eye at the next reception. A small nod of gratitude.",
                     statEffects: [:],
                     personalEffects: ["network": 3],
                     followUpHook: nil,
@@ -1266,7 +1266,7 @@ class ScenarioManager {
         Scenario(
             templateId: "patron_project",
             category: .opportunity,
-            briefing: "Chairman Valesk summons you privately. \"The General Secretary wants a new sports complex built for the Youth Games. He's mentioned it several times. I'm looking for someone to oversee the project. Successfully, of course.\"",
+            briefing: "Chairman Valesk summons you privately. \"The General Secretary wants a new sports complex built for the Youth Games. It's been mentioned several times. I'm looking for someone to oversee the project. Successfully, of course.\"",
             presenterName: "Chairman Valesk",
             presenterTitle: "Head of State Security",
             options: [
@@ -1285,7 +1285,7 @@ class ScenarioManager {
                     id: "B",
                     archetype: .negotiate,
                     shortDescription: "Accept, but request adequate resources and authority.",
-                    immediateOutcome: "\"I'll need real authority over contractors and materials allocation,\" you tell Valesk.\n\nHe nods. \"Reasonable. I'll arrange it.\"\n\nThe project proceeds with fewer obstacles. The complex opens successfully, though some resent your expanded powers.",
+                    immediateOutcome: "\"I'll need real authority over contractors and materials allocation,\" you tell Valesk.\n\nValesk nods. \"Reasonable. I'll arrange it.\"\n\nThe project proceeds with fewer obstacles. The complex opens successfully, though some resent your expanded powers.",
                     statEffects: ["treasury": -5],
                     personalEffects: ["patronFavor": 10, "standing": 5, "rivalThreat": 5],
                     followUpHook: nil,
@@ -1311,7 +1311,7 @@ class ScenarioManager {
         Scenario(
             templateId: "rival_stumble",
             category: .opportunity,
-            briefing: "Your aide Sasha speaks quietly. \"Comrade, I have news. Deputy Minister Gravane—the one who blocked your initiative last month—has made an error. His department's production figures were falsified. I have documentation. What would you like me to do with it?\"",
+            briefing: "Your aide Sasha speaks quietly. \"Comrade, I have news. Deputy Minister Gravane—the one who blocked your initiative last month—has made an error. The production figures from Gravane's department were falsified. I have documentation. What would you like me to do with it?\"",
             presenterName: "Sasha",
             presenterTitle: "Personal Aide",
             options: [
@@ -1319,7 +1319,7 @@ class ScenarioManager {
                     id: "A",
                     archetype: .attack,
                     shortDescription: "Forward the evidence to the appropriate authorities.",
-                    immediateOutcome: "The documentation reaches the Central Committee. An investigation follows. Gravane is removed from his position within weeks.\n\nHis allies know who provided the evidence. But they are scattered now, leaderless.\n\nYou've made enemies. But you've also removed one.",
+                    immediateOutcome: "The documentation reaches the Central Committee. An investigation follows. Gravane is removed from office within weeks.\n\nGravane's allies know who provided the evidence. But they are scattered now, leaderless.\n\nYou've made enemies. But you've also removed one.",
                     statEffects: ["stability": -5],
                     personalEffects: ["rivalThreat": -15, "reputationRuthless": 10, "network": -5],
                     followUpHook: "Gravane's allies remember...",
@@ -1329,8 +1329,8 @@ class ScenarioManager {
                 ScenarioOption(
                     id: "B",
                     archetype: .negotiate,
-                    shortDescription: "Approach Gravane privately. He now owes you.",
-                    immediateOutcome: "You request a private meeting. The documents are displayed. Gravane goes pale.\n\n\"I think we can come to an understanding, Comrade.\"\n\nHe nods slowly. A former enemy becomes a reluctant asset. The evidence remains in your safe.",
+                    shortDescription: "Approach Gravane privately. The Deputy Minister now owes you.",
+                    immediateOutcome: "You request a private meeting. The documents are displayed. Gravane goes pale.\n\n\"I think we can come to an understanding, Comrade.\"\n\nGravane nods slowly. A former enemy becomes a reluctant asset. The evidence remains in your safe.",
                     statEffects: [:],
                     personalEffects: ["network": 10, "reputationCunning": 10],
                     followUpHook: "Gravane is now in your debt...",
@@ -1341,7 +1341,7 @@ class ScenarioManager {
                     id: "C",
                     archetype: .delay,
                     shortDescription: "Hold the information for now. Timing is everything.",
-                    immediateOutcome: "\"Keep this safe, Sasha. We'll know when to use it.\"\n\nThe documentation goes into your private files. Gravane continues his career, unaware of the sword hanging over him.\n\nSomeday, the timing will be right.",
+                    immediateOutcome: "\"Keep this safe, Sasha. We'll know when to use it.\"\n\nThe documentation goes into your private files. Gravane carries on, unaware of the sword hanging overhead.\n\nSomeday, the timing will be right.",
                     statEffects: [:],
                     personalEffects: ["reputationCunning": 5],
                     followUpHook: "The evidence waits in your files...",
@@ -1356,7 +1356,7 @@ class ScenarioManager {
         Scenario(
             templateId: "committee_vacancy",
             category: .opportunity,
-            briefing: "\"Comrade Evesk has passed away.\" Secretary Nelsar adjusts his papers. \"His seat on the Economic Planning Committee is now vacant. Several names are being considered. Your name has been mentioned.\"",
+            briefing: "\"Comrade Evesk has passed away.\" Secretary Nelsar adjusts their papers. \"Evesk's seat on the Economic Planning Committee is now vacant. Several names are being considered. Your name has been mentioned.\"",
             presenterName: "Secretary Nelsar",
             presenterTitle: "Personnel Department",
             options: [
@@ -1386,7 +1386,7 @@ class ScenarioManager {
                     id: "C",
                     archetype: .deflect,
                     shortDescription: "Recommend a colleague instead—build goodwill.",
-                    immediateOutcome: "\"I'm not certain I'm ready, Comrade Nelsar. Perhaps Deputy Vaskar would serve better.\"\n\nVaskar receives the appointment. She's publicly grateful. A future ally, perhaps.\n\nThe General Secretary's office notes your recommendation. Selflessness—or strategy?",
+                    immediateOutcome: "\"I'm not certain I'm ready, Comrade Nelsar. Perhaps Deputy Vaskar would serve better.\"\n\nVaskar receives the appointment and is publicly grateful. A future ally, perhaps.\n\nThe General Secretary's office notes your recommendation. Selflessness—or strategy?",
                     statEffects: [:],
                     personalEffects: ["network": 8, "standing": -3],
                     followUpHook: "Vaskar remembers your generosity...",
@@ -1405,7 +1405,7 @@ class ScenarioManager {
         Scenario(
             templateId: "patron_test",
             category: .character,
-            briefing: "Chairman Valesk invites you to his country house for the weekend. \"Just a few close colleagues,\" he says. \"Informal. We'll discuss... various matters.\" His eyes hold yours a moment longer than necessary. This is more than a social invitation.",
+            briefing: "Chairman Valesk invites you to the country house for the weekend. \"Just a few close colleagues,\" the Chairman says. \"Informal. We'll discuss... various matters.\" Valesk's eyes hold yours a moment longer than necessary. This is more than a social invitation.",
             presenterName: "Chairman Valesk",
             presenterTitle: "Head of State Security",
             options: [
@@ -1413,7 +1413,7 @@ class ScenarioManager {
                     id: "A",
                     archetype: .appease,
                     shortDescription: "Accept immediately. A patron's invitation is a command.",
-                    immediateOutcome: "The weekend at Valesk's country house is tense beneath the surface pleasantries. He probes your loyalties, your ambitions, your weaknesses.\n\nBy Sunday, you've passed some unspoken test. \"I think we understand each other now,\" he says as you leave.\n\nYou are more deeply in his orbit than before.",
+                    immediateOutcome: "The weekend at Valesk's country house is tense beneath the surface pleasantries. The Chairman probes your loyalties, your ambitions, your weaknesses.\n\nBy Sunday, you've passed some unspoken test. \"I think we understand each other now,\" Valesk says as you leave.\n\nYou are more deeply in the Chairman's orbit than before.",
                     statEffects: [:],
                     personalEffects: ["patronFavor": 15, "network": 5],
                     followUpHook: "Valesk's trust brings expectations...",
@@ -1424,7 +1424,7 @@ class ScenarioManager {
                     id: "B",
                     archetype: .negotiate,
                     shortDescription: "Accept, but bring your spouse. Keep it social.",
-                    immediateOutcome: "You arrive with your spouse, deflecting the invitation's more intimate implications.\n\nValesk's expression flickers—surprise, then something like respect. \"A family man,\" he says. \"Good.\"\n\nThe weekend remains social. You've kept distance without giving offense.",
+                    immediateOutcome: "You arrive with your spouse, deflecting the invitation's more intimate implications.\n\nValesk's expression flickers—surprise, then something like respect. \"A family man,\" the Chairman says. \"Good.\"\n\nThe weekend remains social. You've kept distance without giving offense.",
                     statEffects: [:],
                     personalEffects: ["patronFavor": 5, "reputationCompetent": 5],
                     followUpHook: nil,
@@ -1435,7 +1435,7 @@ class ScenarioManager {
                     id: "C",
                     archetype: .delay,
                     shortDescription: "Decline politely—previous commitments.",
-                    immediateOutcome: "\"I regret I cannot attend, Comrade Minister. Family obligations.\"\n\nValesk's smile doesn't reach his eyes. \"Of course. Another time.\"\n\nBut there may not be another time. Some doors, once closed, stay closed.",
+                    immediateOutcome: "\"I regret I cannot attend, Comrade Minister. Family obligations.\"\n\nValesk's smile doesn't reach the eyes. \"Of course. Another time.\"\n\nBut there may not be another time. Some doors, once closed, stay closed.",
                     statEffects: [:],
                     personalEffects: ["patronFavor": -10, "standing": -5],
                     followUpHook: "Valesk's disappointment is noted...",
@@ -1450,15 +1450,15 @@ class ScenarioManager {
         Scenario(
             templateId: "rival_approach",
             category: .character,
-            briefing: "You find Deputy Gravane waiting in your office. He shouldn't be here. \"We need to talk,\" he says. \"Our... disagreements have been counterproductive. Perhaps we share more interests than you realize.\"",
+            briefing: "You find Deputy Gravane waiting in your office. Gravane shouldn't be here. \"We need to talk,\" the Deputy says. \"Our... disagreements have been counterproductive. Perhaps we share more interests than you realize.\"",
             presenterName: "Deputy Gravane",
             presenterTitle: "Your Known Rival",
             options: [
                 ScenarioOption(
                     id: "A",
                     archetype: .negotiate,
-                    shortDescription: "Hear him out. Even enemies can be useful.",
-                    immediateOutcome: "You listen. Gravane proposes a temporary alliance against a common threat—the rising influence of the reformists.\n\n\"We don't have to like each other,\" he says. \"Just recognize our mutual interests.\"\n\nAn uneasy truce begins. Trust remains scarce.",
+                    shortDescription: "Hear Gravane out. Even enemies can be useful.",
+                    immediateOutcome: "You listen. Gravane proposes a temporary alliance against a common threat—the rising influence of the reformists.\n\n\"We don't have to like each other,\" the Deputy says. \"Just recognize our mutual interests.\"\n\nAn uneasy truce begins. Trust remains scarce.",
                     statEffects: [:],
                     personalEffects: ["rivalThreat": -10, "reputationCunning": 5],
                     followUpHook: "The alliance with Gravane is fragile...",
@@ -1468,8 +1468,8 @@ class ScenarioManager {
                 ScenarioOption(
                     id: "B",
                     archetype: .attack,
-                    shortDescription: "Reject him coldly. He's desperate and dangerous.",
-                    immediateOutcome: "\"Get out of my office, Gravane.\"\n\nHis face hardens. \"You'll regret this.\"\n\nPerhaps. But better a known enemy than a treacherous ally. Gravane leaves, his desperation confirmed.",
+                    shortDescription: "Reject Gravane coldly. The Deputy is desperate and dangerous.",
+                    immediateOutcome: "\"Get out of my office, Gravane.\"\n\nGravane's face hardens. \"You'll regret this.\"\n\nPerhaps. But better a known enemy than a treacherous ally. Gravane leaves, desperation confirmed.",
                     statEffects: [:],
                     personalEffects: ["rivalThreat": 10, "reputationRuthless": 5],
                     followUpHook: "Gravane's enmity deepens...",
@@ -1480,7 +1480,7 @@ class ScenarioManager {
                     id: "C",
                     archetype: .deflect,
                     shortDescription: "Seem interested, but commit to nothing.",
-                    immediateOutcome: "You nod thoughtfully, ask questions, make vague agreements. Gravane leaves believing he's made progress.\n\nYou've learned his concerns without revealing yours. The information may prove useful.\n\nBut Gravane will eventually realize he's been played.",
+                    immediateOutcome: "You nod thoughtfully, ask questions, make vague agreements. Gravane leaves believing progress has been made.\n\nYou've learned the Deputy's concerns without revealing yours. The information may prove useful.\n\nBut Gravane will eventually realize they've been played.",
                     statEffects: [:],
                     personalEffects: ["reputationCunning": 10],
                     followUpHook: "Gravane will expect follow-through...",
@@ -1495,15 +1495,15 @@ class ScenarioManager {
         Scenario(
             templateId: "old_friend",
             category: .character,
-            briefing: "A letter arrives from David, your old university friend. He's been assigned to a remote posting—clearly a punishment. \"I made enemies,\" he writes. \"I need someone to speak for me. You're the only one who might help.\"",
+            briefing: "A letter arrives from David, your old university friend, now assigned to a remote posting—clearly a punishment. \"I made enemies,\" David writes. \"I need someone to speak for me. You're the only one who might help.\"",
             presenterName: "David",
             presenterTitle: "Old University Friend",
             options: [
                 ScenarioOption(
                     id: "A",
                     archetype: .negotiate,
-                    shortDescription: "Use your connections to help him. Friends matter.",
-                    immediateOutcome: "You make calls, call in favors. Within months, David receives a better posting.\n\nHe writes again—grateful, almost tearful. \"I won't forget this.\"\n\nSome colleagues notice your efforts. \"Loyal to his friends,\" they say. Is that admiration or warning?",
+                    shortDescription: "Use your connections to help David. Friends matter.",
+                    immediateOutcome: "You make calls, call in favors. Within months, David receives a better posting.\n\nAnother letter comes—grateful, almost tearful. \"I won't forget this.\"\n\nSome colleagues notice your efforts. \"Loyal to old friends,\" they say. Is that admiration or warning?",
                     statEffects: [:],
                     personalEffects: ["network": 8, "patronFavor": -5, "reputationLoyal": 10],
                     followUpHook: "David owes you a significant debt...",
@@ -1514,7 +1514,7 @@ class ScenarioManager {
                     id: "B",
                     archetype: .delay,
                     shortDescription: "Promise to help, but move slowly. Be careful.",
-                    immediateOutcome: "You write encouraging letters, make tentative inquiries. Nothing too obvious.\n\nMonths pass. David remains in his posting, but hope keeps him going. Eventually, a modest improvement comes.\n\n\"Better than nothing,\" he writes. There's disappointment beneath the gratitude.",
+                    immediateOutcome: "You write encouraging letters, make tentative inquiries. Nothing too obvious.\n\nMonths pass. David remains in the posting, but hope keeps your friend going. Eventually, a modest improvement comes.\n\n\"Better than nothing,\" David writes. There's disappointment beneath the gratitude.",
                     statEffects: [:],
                     personalEffects: ["network": 3, "reputationCunning": 3],
                     followUpHook: nil,
@@ -1524,8 +1524,8 @@ class ScenarioManager {
                 ScenarioOption(
                     id: "C",
                     archetype: .repress,
-                    shortDescription: "Distance yourself. He made his enemies; you have yours.",
-                    immediateOutcome: "You don't reply to the letter. David writes again, then again. Eventually, the letters stop.\n\nYears later, you hear he died in the remote posting. Natural causes, they say.\n\nYou've protected yourself. The price was an old friendship.",
+                    shortDescription: "Distance yourself. David made those enemies; you have yours.",
+                    immediateOutcome: "You don't reply to the letter. David writes again, then again. Eventually, the letters stop.\n\nYears later, you hear David died in the remote posting. Natural causes, they say.\n\nYou've protected yourself. The price was an old friendship.",
                     statEffects: [:],
                     personalEffects: ["network": -5, "reputationRuthless": 5],
                     followUpHook: nil,
@@ -1540,7 +1540,7 @@ class ScenarioManager {
         Scenario(
             templateId: "subordinate_problem",
             category: .character,
-            briefing: "Your secretary, Anya, asks to speak privately. She's pale. \"Comrade, my brother has been arrested. They say he's a dissident. He's not—he just asked questions. I wouldn't ask, but...\" She trails off, terrified.",
+            briefing: "Your secretary, Anya, pale-faced, asks to speak privately. \"Comrade, my brother has been arrested. They're calling it dissidence. It isn't—my brother only asked questions. I wouldn't ask, but...\" Anya trails off, terrified.",
             presenterName: "Anya",
             presenterTitle: "Personal Secretary",
             options: [
@@ -1548,7 +1548,7 @@ class ScenarioManager {
                     id: "A",
                     archetype: .negotiate,
                     shortDescription: "Look into it. A loyal secretary is worth protecting.",
-                    immediateOutcome: "You make discreet inquiries. The brother's case is minor—wrong questions at the wrong time.\n\nA word in the right ear. The charges are reduced. He's released with a warning.\n\nAnya's gratitude is boundless. She will never betray you now.",
+                    immediateOutcome: "You make discreet inquiries. The brother's case is minor—wrong questions at the wrong time.\n\nA word in the right ear. The charges are reduced. Anya's brother is released with a warning.\n\nAnya's gratitude is boundless. Your secretary will never betray you now.",
                     statEffects: ["stability": -3],
                     personalEffects: ["network": 10, "patronFavor": -3],
                     followUpHook: "Anya's loyalty is absolute...",
@@ -1559,7 +1559,7 @@ class ScenarioManager {
                     id: "B",
                     archetype: .delay,
                     shortDescription: "Express sympathy but explain you cannot interfere.",
-                    immediateOutcome: "\"I understand, Anya. But these matters... I cannot be seen to interfere.\"\n\nShe nods, eyes wet. \"I understand, Comrade.\"\n\nShe continues working, efficient as ever. But something has changed. She knows the limits of your protection.",
+                    immediateOutcome: "\"I understand, Anya. But these matters... I cannot be seen to interfere.\"\n\nAnya nods, eyes wet. \"I understand, Comrade.\"\n\nThe work continues, efficient as ever. But something has changed. Anya knows the limits of your protection.",
                     statEffects: [:],
                     personalEffects: ["network": -3],
                     followUpHook: nil,
@@ -1569,8 +1569,8 @@ class ScenarioManager {
                 ScenarioOption(
                     id: "C",
                     archetype: .repress,
-                    shortDescription: "Tell her to forget she has a brother. These associations are dangerous.",
-                    immediateOutcome: "\"Anya, you must understand. If your brother is under investigation, any connection to him threatens us both. You must distance yourself.\"\n\nShe stares at you, something dying in her eyes. \"Yes, Comrade.\"\n\nShe continues working. But the efficiency now has a mechanical quality.",
+                    shortDescription: "Tell Anya to forget having a brother. These associations are dangerous.",
+                    immediateOutcome: "\"Anya, you must understand. If your brother is under investigation, any connection threatens us both. You must distance yourself.\"\n\nAnya stares at you, something dying in those eyes. \"Yes, Comrade.\"\n\nThe work continues. But the efficiency now has a mechanical quality.",
                     statEffects: [:],
                     personalEffects: ["network": -5, "reputationRuthless": 5],
                     followUpHook: nil,
@@ -1592,7 +1592,7 @@ class ScenarioManager {
 
         Your chief of staff, Sasha, sets a leather portfolio on the desk. "Comrade General Secretary. Your first morning briefing."
 
-        "Chairman Valesk championed your candidacy on the Standing Committee. He expects loyalty — and he controls State Security. Deputy Director Sulvar believes he should be sitting where you sit."
+        "Chairman Valesk championed your candidacy on the Standing Committee. The Chairman expects loyalty — and controls State Security. Deputy Director Sulvar believes they should be sitting where you sit."
 
         Sasha opens the portfolio. "The Standing Committee is fractured. Three factions are maneuvering. But you hold the seals of office. How do you wish to begin?"
         """,
@@ -1604,15 +1604,15 @@ class ScenarioManager {
                 archetype: .appease,
                 shortDescription: "Summon Chairman Valesk. Reward your champion on the Standing Committee.",
                 immediateOutcome: """
-                Valesk arrives promptly — the head of State Security does not keep the General Secretary waiting. He sits across from you, smoke curling from his cigarette.
+                Valesk arrives promptly — the head of State Security does not keep the General Secretary waiting. The Chairman sits across from you, smoke curling from a cigarette.
 
                 "You made the right choice, Comrade General Secretary. I didn't champion you out of sentiment. I championed you because you can be trusted to keep things... stable."
 
-                He briefs you on the state of play — which Standing Committee members are reliable, which are already meeting privately with Sulvar, where the military's true loyalties lie.
+                Valesk briefs you on the state of play — which Standing Committee members are reliable, which are already meeting privately with Sulvar, where the military's true loyalties lie.
 
                 "I am your shield," Valesk says, rising to leave. "Use me wisely."
 
-                You now understand your patron's price: his continued power over the security apparatus.
+                You now understand your patron's price: Valesk's continued power over the security apparatus.
                 """,
                 statEffects: [:],
                 personalEffects: ["patronFavor": 10, "standing": 3],
@@ -1623,17 +1623,17 @@ class ScenarioManager {
             ScenarioOption(
                 id: "B",
                 archetype: .negotiate,
-                shortDescription: "Review your predecessor's private files. Learn what he knew — and feared.",
+                shortDescription: "Review your predecessor's private files. Learn what they knew — and feared.",
                 immediateOutcome: """
                 The safe behind the portrait contains decades of secrets. Dossiers on every Standing Committee member. Financial records. Intelligence assessments. Personal correspondence that would destroy careers.
 
-                Your predecessor knew everything about everyone. And someone — or something — still killed him.
+                Your predecessor knew everything about everyone. And someone — or something — still killed the old General Secretary.
 
                 A web of relationships emerges. Valesk's shadow network. Sulvar's foreign contacts. The Defense Minister's secret meetings with regional commanders.
 
-                "Knowledge is the only true power in this building," Sasha observes. "Your predecessor understood that. It didn't save him."
+                "Knowledge is the only true power in this building," Sasha observes. "Your predecessor understood that. It didn't save them."
 
-                But now you know what he knew. And that changes everything.
+                But now you know what they knew. And that changes everything.
                 """,
                 statEffects: [:],
                 personalEffects: ["network": 8, "reputationCompetent": 5],
@@ -1650,7 +1650,7 @@ class ScenarioManager {
 
                 You say little. You let them debate the agricultural quota revisions, the embassy staffing requests, the border patrol budget. You watch who allies with whom, who defers to Sulvar, who glances at Valesk for guidance.
 
-                The old Marshal, Andresk, watches you watching them. A flicker of respect crosses his weathered face.
+                The old Marshal, Andresk, watches you watching them. A flicker of respect crosses the Marshal's weathered face.
 
                 "The new General Secretary listens," someone murmurs afterward. Some find this reassuring. Others find it unsettling.
 
@@ -1753,7 +1753,7 @@ class ScenarioManager {
             presenterName: "",
             presenterTitle: nil,
             options: [],
-            narrativeConclusion: "Eventually, you see the Defense Minister first — sending a signal about priorities. The Foreign Minister is next, and briefer than expected. The regional governor is told the General Secretary is tired; his meeting will be rescheduled. He returns to his province with his questions unanswered. Being made to wait is its own kind of message.",
+            narrativeConclusion: "Eventually, you see the Defense Minister first — sending a signal about priorities. The Foreign Minister is next, and briefer than expected. The regional governor is told the General Secretary is tired; the meeting will be rescheduled. The governor returns to the province with questions unanswered. Being made to wait is its own kind of message.",
             isFallback: true
         )
     ]
@@ -1765,22 +1765,22 @@ class ScenarioManager {
             templateId: "moment_corridor_encounter",
             category: .characterMoment,
             format: .interlude,
-            briefing: "Sulvar steps aside in the corridor to let you pass. His deference is correct — perfectly timed, perfectly calibrated.\n\n\"Comrade General Secretary,\" he says, with a smile that doesn't reach his eyes.\n\nYou nod and continue walking. Your security detail falls into step behind you. But you can feel Sulvar watching.",
+            briefing: "Sulvar steps aside in the corridor to let you pass. The deference is correct — perfectly timed, perfectly calibrated.\n\n\"Comrade General Secretary,\" the Deputy says, with a smile that doesn't reach the eyes.\n\nYou nod and continue walking. Your security detail falls into step behind you. But you can feel Sulvar watching.",
             presenterName: "Deputy Sulvar",
             presenterTitle: "Your Chief Rival",
             options: [],
-            narrativeConclusion: "A moment passes. The encounter means nothing — or everything. Sulvar was once favored for this office. Every greeting is a reminder that he believes he was robbed. You file it away and move on.",
+            narrativeConclusion: "A moment passes. The encounter means nothing — or everything. Sulvar was once favored for this office. Every greeting is a reminder that Sulvar feels robbed. You file it away and move on.",
             isFallback: true
         ),
         Scenario(
             templateId: "moment_patron_nod",
             category: .characterMoment,
             format: .interlude,
-            briefing: "Chairman Valesk lingers after the Standing Committee session. The others file out, but Valesk takes his time gathering papers, clearly waiting for a private word.\n\nHe catches your eye. A slight nod — conspiratorial, almost paternal.\n\n\"Well managed, Comrade General Secretary,\" he murmurs, and leaves.",
+            briefing: "Chairman Valesk lingers after the Standing Committee session. The others file out, but Valesk takes their time gathering papers, clearly waiting for a private word.\n\nThe Chairman catches your eye. A slight nod — conspiratorial, almost paternal.\n\n\"Well managed, Comrade General Secretary,\" Valesk murmurs, and leaves.",
             presenterName: "Chairman Valesk",
             presenterTitle: "Your Key Ally",
             options: [],
-            narrativeConclusion: "Valesk's approval should be reassuring. Instead, it reminds you of the price of his support. The head of State Security does not offer praise freely. Every compliment is a claim on future loyalty.",
+            narrativeConclusion: "Valesk's approval should be reassuring. Instead, it reminds you of the price of that support. The head of State Security does not offer praise freely. Every compliment is a claim on future loyalty.",
             isFallback: true
         ),
         Scenario(
@@ -1802,18 +1802,18 @@ class ScenarioManager {
             presenterName: "Sasha",
             presenterTitle: "Chief of Staff",
             options: [],
-            narrativeConclusion: "Why would the Defense Minister bypass the General Secretary's office? Is he testing your authority? Building a power base? Or simply following old habits from your predecessor's time? You thank Sasha and make a mental note to remind Andresk who signs the budget.",
+            narrativeConclusion: "Why would the Defense Minister bypass the General Secretary's office? Is the Marshal testing your authority? Building a power base? Or simply following old habits from your predecessor's time? You thank Sasha and make a mental note to remind Andresk who signs the budget.",
             isFallback: true
         ),
         Scenario(
             templateId: "moment_old_comrade",
             category: .characterMoment,
             format: .interlude,
-            briefing: "An elderly marshal, retired now, approaches during a state reception. You remember him from the early days — a hero of the Revolution, now mostly forgotten.\n\n\"I served three General Secretaries,\" he says quietly, leaning on his cane. \"The ones who lasted listened more than they spoke.\" He raises his glass to you and shuffles away.",
+            briefing: "An elderly marshal, retired now, approaches during a state reception. You remember this face from the early days — a hero of the Revolution, now mostly forgotten.\n\n\"I served three General Secretaries,\" the marshal says quietly, leaning on a cane. \"The ones who lasted listened more than they spoke.\" The veteran raises a glass to you and shuffles away.",
             presenterName: "Retired Marshal",
             presenterTitle: "Hero of the Revolution",
             options: [],
-            narrativeConclusion: "Was that advice? A warning? The old guard has seen leaders rise and fall. Perhaps he sees something in your future more clearly than you do. Or perhaps he's simply an old soldier, dispensing wisdom to anyone who will listen.",
+            narrativeConclusion: "Was that advice? A warning? The old guard has seen leaders rise and fall. Perhaps the marshal sees something in your future more clearly than you do. Or perhaps it's simply an old soldier, dispensing wisdom to anyone who will listen.",
             isFallback: true
         ),
         Scenario(
@@ -1836,11 +1836,11 @@ class ScenarioManager {
             templateId: "tension_patron_distant",
             category: .tensionBuilder,
             format: .narrative,
-            briefing: "Chairman Valesk has declined your last three meeting requests. His secretary offers excuses — operational matters, field inspections, illness. But the head of State Security does not avoid the General Secretary without reason.\n\nThe silence is louder than any words.",
+            briefing: "Chairman Valesk has declined your last three meeting requests. The Chairman's secretary offers excuses — operational matters, field inspections, illness. But the head of State Security does not avoid the General Secretary without reason.\n\nThe silence is louder than any words.",
             presenterName: "Valesk's Secretary",
             presenterTitle: nil,
             options: [],
-            narrativeConclusion: "You return to your desk, unease settling in your stomach. When your most powerful ally grows distant, it means something has changed. Has Valesk learned something? Is he hedging his bets? Or is he building something that doesn't include you? A General Secretary who cannot command the security services is a General Secretary on borrowed time.",
+            narrativeConclusion: "You return to your desk, unease settling in your stomach. When your most powerful ally grows distant, it means something has changed. Has Valesk learned something? Is the Chairman hedging bets? Or building something that doesn't include you? A General Secretary who cannot command the security services is a General Secretary on borrowed time.",
             isFallback: true
         ),
         Scenario(
@@ -1851,7 +1851,7 @@ class ScenarioManager {
             presenterName: "Sasha",
             presenterTitle: "Chief of Staff",
             options: [],
-            narrativeConclusion: "You are the General Secretary. The security services answer to you — in theory. But Valesk built that apparatus long before you took this office. If he's investigating you through his own organization, it means the ground beneath your feet is less solid than you thought.",
+            narrativeConclusion: "You are the General Secretary. The security services answer to you — in theory. But Valesk built that apparatus long before you took this office. If the Chairman is investigating you through that very organization, it means the ground beneath your feet is less solid than you thought.",
             isFallback: true
         ),
         Scenario(
@@ -1862,14 +1862,14 @@ class ScenarioManager {
             presenterName: "Sasha",
             presenterTitle: "Chief of Staff",
             options: [],
-            narrativeConclusion: "You dismiss Sasha with thanks, but the information burns. Sulvar with the military. If the Defense Minister throws his support behind Sulvar at the next Standing Committee session, the balance of power shifts. You need to shore up your own alliances — and quickly.",
+            narrativeConclusion: "You dismiss Sasha with thanks, but the information burns. Sulvar with the military. If the Defense Minister throws their support behind Sulvar at the next Standing Committee session, the balance of power shifts. You need to shore up your own alliances — and quickly.",
             isFallback: true
         ),
         Scenario(
             templateId: "tension_empty_desk",
             category: .tensionBuilder,
             format: .narrative,
-            briefing: "A regional governor — one who supported your candidacy — has been recalled to the capital for \"consultation.\" He has not been seen since arriving three days ago.\n\nHis deputy has assumed temporary control of the region. No official explanation has been issued.",
+            briefing: "A regional governor — one who supported your candidacy — has been recalled to the capital for \"consultation.\" The governor has not been seen since arriving three days ago.\n\nA deputy has assumed temporary control of the region. No official explanation has been issued.",
             presenterName: "",
             presenterTitle: nil,
             options: [],

@@ -329,14 +329,14 @@ struct RivalMoveCard: View {
         rivalName: "Volkar",
         kind: .factionWhisperCampaign,
         headline: "Minister Volkar is scheduling private meetings.",
-        body: "Three senior Politburo members are listed on his calendar tonight. The agenda is unstated.",
+        body: "Three senior Politburo members are listed on Volkar's calendar tonight. The agenda is unstated.",
         createdTurn: game.turnNumber,
         deadlineTurn: game.turnNumber + 2,
         pendingEffect: PendingEffect(stat: "eliteLoyalty", magnitude: -6),
         counterOptions: [
             RivalCounterOption(
                 label: "[SURVEIL]",
-                description: "Have State Security shadow him.",
+                description: "Have State Security shadow Volkar.",
                 cost: CounterCost(actionPoints: 1, network: 15, treasury: 0),
                 outcome: CounterOutcome(
                     successChance: 0.65,
@@ -346,7 +346,7 @@ struct RivalMoveCard: View {
             ),
             RivalCounterOption(
                 label: "[CONFRONT]",
-                description: "Summon him publicly.",
+                description: "Summon Volkar publicly.",
                 cost: CounterCost(actionPoints: 1, network: 5, treasury: 0),
                 outcome: CounterOutcome(
                     successChance: 0.45,

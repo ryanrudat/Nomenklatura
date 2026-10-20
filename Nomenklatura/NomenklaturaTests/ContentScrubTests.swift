@@ -169,6 +169,36 @@ final class ContentScrubTests: XCTestCase {
         XCTAssertTrue(failures.isEmpty, "\(failures.count) real-world hit(s) in game text. Top terms: \(summary)\n" + failures.prefix(60).joined(separator: "\n"))
     }
 
+    // MARK: - People are named, not gendered
+
+    private static let pronounAllowMarker = "pronoun-lint:allow"
+    private static let genderedPronoun = try! NSRegularExpression(
+        pattern: #"\b(he|him|his|she|her|hers|himself|herself)\b"#, options: [.caseInsensitive])
+
+    /// Characters carry no pronoun data, so game text names people by name
+    /// and title (or they/their) and never genders them. A deliberate
+    /// non-person use takes `pronoun-lint:allow` on the literal's first line.
+    func testNoSourceStringLiteralGendersAPerson() throws {
+        let files = Self.swiftFiles(under: Self.appSourceRoot)
+        XCTAssertGreaterThan(files.count, 200, "the walk found the app sources at \(Self.appSourceRoot.path)")
+        var failures: [String] = []
+        for file in files {
+            let src = try String(contentsOf: file, encoding: .utf8)
+            let rawLines = src.components(separatedBy: "\n")
+            let code = Self.stripComments(src)
+            let relative = file.path.replacingOccurrences(of: Self.appSourceRoot.path + "/", with: "")
+            for (line, literal) in Self.stringLiterals(in: code) {
+                if line - 1 < rawLines.count, rawLines[line - 1].contains(Self.pronounAllowMarker) { continue }
+                let ns = literal as NSString
+                for match in Self.genderedPronoun.matches(in: literal, options: [], range: NSRange(location: 0, length: ns.length)) {
+                    let offset = ns.substring(to: match.range.location).components(separatedBy: "\n").count - 1
+                    failures.append("\(relative):\(line + offset): \(ns.substring(with: match.range))")
+                }
+            }
+        }
+        XCTAssertTrue(failures.isEmpty, "\(failures.count) gendered pronoun(s) in game text:\n" + failures.prefix(60).joined(separator: "\n"))
+    }
+
     // MARK: - Generated content
 
     func testTwentyGeneratedTurnsNameNothingReal() throws {

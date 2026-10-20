@@ -397,7 +397,7 @@ struct RivalMoveCounterSheet: View {
         rivalName: "Volkar",
         kind: .factionWhisperCampaign,
         headline: "Minister Volkar is scheduling private meetings.",
-        body: "Three senior Politburo members are listed on his calendar tonight.",
+        body: "Three senior Politburo members are listed on Volkar's calendar tonight.",
         createdTurn: game.turnNumber,
         deadlineTurn: game.turnNumber + 2,
         pendingEffect: PendingEffect(stat: "eliteLoyalty", magnitude: -6),
@@ -406,7 +406,7 @@ struct RivalMoveCounterSheet: View {
 
     let option = RivalCounterOption(
         label: "[SURVEIL]",
-        description: "Have State Security shadow him. If we catch a misstep it's leverage; if not we have a paper trail.",
+        description: "Have State Security shadow Volkar. If we catch a misstep it's leverage; if not we have a paper trail.",
         cost: CounterCost(actionPoints: 1, network: 15, treasury: 0),
         outcome: CounterOutcome(
             successChance: 0.65,

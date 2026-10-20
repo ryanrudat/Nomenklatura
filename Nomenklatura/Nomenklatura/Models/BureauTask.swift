@@ -377,7 +377,7 @@ extension BureauTask {
                 bureauTrack: ExpandedCareerTrack.securityServices.rawValue,
                 name: "Hold the Passport",
                 briefDescription: "Freeze an official's exit papers at the border gates",
-                fullDescription: "Place an official on the exit-ban list. The border troops hold the passport and the Passage Code goes red at every gate. Nothing is said aloud; the official learns of it when the gate refuses him.",
+                fullDescription: "Place an official on the exit-ban list. The border troops hold the passport and the Passage Code goes red at every gate. Nothing is said aloud; the official learns of it when the gate refuses them.",
                 iconName: "airplane.circle.fill",
                 actionId: "hold_passport",
                 actionCategory: "security",

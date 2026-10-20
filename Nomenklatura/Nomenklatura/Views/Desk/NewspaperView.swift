@@ -583,7 +583,7 @@ private enum NewspaperColors {
             characterTitle: "Ministry of Heavy Industry",
             fateType: .reassigned,
             euphemism: "transferred to other important work",
-            fullReport: "Deputy Minister Kovarn has been reassigned to contribute his expertise to agricultural mechanization efforts in the Virgin Lands.",
+            fullReport: "Deputy Minister Kovarn has been reassigned to contribute their expertise to agricultural mechanization efforts in the Virgin Lands.",
             isRehabilitating: false
         ),
         internationalNews: "Concord powers continue to refuse reasonable proposals for nuclear disarmament, exposing the aggressive nature of hegemonist policy.",
