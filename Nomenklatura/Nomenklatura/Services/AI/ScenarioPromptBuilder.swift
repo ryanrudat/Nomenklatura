@@ -1144,6 +1144,7 @@ struct ScenarioPromptBuilder {
 
         Valid stat names: stability, popularSupport, militaryLoyalty, eliteLoyalty, treasury, industrialOutput, foodSupply, internationalStanding
         Valid personal stats: standing, patronFavor, rivalThreat, network, reputationCompetent, reputationLoyal, reputationCunning, reputationRuthless
+        In statEffects and personalEffects, list every stat above, with 0 for each one the option leaves unchanged.
 
         ## NARRATIVE MEMORY NOTES
         - narrativeSummary: Brief summary for the AI to reference in future scenarios

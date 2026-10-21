@@ -176,6 +176,73 @@ final class SettingScrubTests: XCTestCase {
         }
     }
 
+    /// The scenario schema sent as output_config.format stays inside the
+    /// structured-outputs limits: every object closed, at most 24 optional
+    /// properties, no union types, and the same bytes on every encode (a
+    /// changed schema recompiles and invalidates the prompt cache).
+    func testTheScenarioSchemaFitsStructuredOutputLimits() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let first = try encoder.encode(ScenarioOutputSchema.schema)
+        let second = try encoder.encode(ScenarioOutputSchema.schema)
+        XCTAssertEqual(first, second, "the schema encodes to the same bytes every time")
+
+        let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: first) as? [String: Any])
+        var optional = 0
+        var unions = 0
+        var objects = 0
+        func walk(_ node: Any) {
+            if let list = node as? [Any] { list.forEach(walk); return }
+            guard let dict = node as? [String: Any] else { return }
+            if dict["anyOf"] != nil || dict["type"] is [Any] { unions += 1 }
+            if dict["type"] as? String == "object" {
+                objects += 1
+                XCTAssertEqual(dict["additionalProperties"] as? Bool, false, "every object is closed")
+                let properties = dict["properties"] as? [String: Any] ?? [:]
+                let required = Set(dict["required"] as? [String] ?? [])
+                XCTAssertTrue(required.isSubset(of: Set(properties.keys)), "required names only real properties")
+                optional += properties.count - required.count
+            }
+            dict.values.forEach(walk)
+        }
+        walk(root)
+        XCTAssertGreaterThan(objects, 5)
+        XCTAssertLessThanOrEqual(optional, 24, "optional properties: \(optional)")
+        XCTAssertLessThanOrEqual(unions, 16, "union-typed properties: \(unions)")
+
+        let options = try XCTUnwrap((root["properties"] as? [String: Any])?["options"] as? [String: Any])
+        let option = try XCTUnwrap(options["items"] as? [String: Any])
+        let effects = try XCTUnwrap((option["properties"] as? [String: Any])?["statEffects"] as? [String: Any])
+        XCTAssertEqual(Set(effects["required"] as? [String] ?? []), Set(ScenarioValidator.nationalStatKeys))
+    }
+
+    /// An AI option over the trade-off limits is scaled inside them, not
+    /// discarded: signs hold, no value grows, and the limits are met.
+    func testAnOverLimitOptionIsBroughtInsideTheTradeOffLimits() {
+        let national = ["stability": 15, "treasury": 10, "foodSupply": 0]
+        let personal = ["standing": 5, "rivalThreat": 3]
+        let (fixedNational, fixedPersonal) = ScenarioValidator.rebalanced(national: national, personal: personal)
+
+        var good = 0, bad = 0
+        for (stat, value) in fixedNational.merging(fixedPersonal, uniquingKeysWith: +) {
+            let forPlayer = stat == "rivalThreat" ? -value : value
+            if forPlayer > 0 { good += forPlayer } else { bad -= forPlayer }
+        }
+        XCTAssertLessThanOrEqual(good, BalanceConfig.maxTotalPositiveEffects)
+        XCTAssertLessThanOrEqual(bad, BalanceConfig.maxTotalNegativeEffects)
+        XCTAssertLessThanOrEqual(abs(good - bad), BalanceConfig.maxNetImbalance, "net \(good - bad)")
+        for (stat, value) in national.merging(personal, uniquingKeysWith: +) {
+            let fixed = fixedNational[stat] ?? fixedPersonal[stat] ?? 0
+            XCTAssertLessThanOrEqual(abs(fixed), abs(value), "\(stat) did not grow")
+            XCTAssertTrue(fixed == 0 || (fixed > 0) == (value > 0), "\(stat) kept its sign")
+        }
+
+        let inside = (["stability": 6, "treasury": -4], ["standing": 2])
+        let unchanged = ScenarioValidator.rebalanced(national: inside.0, personal: inside.1)
+        XCTAssertEqual(unchanged.0, inside.0)
+        XCTAssertEqual(unchanged.1, inside.1)
+    }
+
     func testTheWorldPromptBlocksNameNothingReal() {
         for block in [RegionCatalog.promptBlock, WorldCast.promptBlock, ScenarioPromptBuilder.settingBlock] {
             let hits = SettingGuard.violations(in: block).map(\.term)

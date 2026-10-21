@@ -34,11 +34,27 @@ struct ScenarioValidator {
             return .invalid("Failed to encode response as data")
         }
 
-        let rawScenario: RawAIScenario
+        var rawScenario: RawAIScenario
         do {
             rawScenario = try JSONDecoder().decode(RawAIScenario.self, from: data)
         } catch {
             return .invalid("JSON parsing failed: \(error.localizedDescription)")
+        }
+
+        // Step 2b: bring each option inside the trade-off limits. The prompt
+        // states them, but the model sometimes miscounts; scaling keeps a good
+        // scenario rather than discarding it for arithmetic.
+        for index in rawScenario.options.indices {
+            let option = rawScenario.options[index]
+            let (national, personal) = rebalanced(national: option.statEffects ?? [:],
+                                                  personal: option.personalEffects ?? [:])
+            #if DEBUG
+            if national != (option.statEffects ?? [:]) || personal != (option.personalEffects ?? [:]) {
+                print("[AI] Rebalanced option \(index) to fit the trade-off limits")
+            }
+            #endif
+            rawScenario.options[index].statEffects = national
+            rawScenario.options[index].personalEffects = personal
         }
 
         // Step 3: Validate structure
@@ -190,16 +206,66 @@ struct ScenarioValidator {
         return nil
     }
 
+    // MARK: - Trade-off repair
+
+    /// An effect's sign for the player: a rise in rivalThreat is bad.
+    private static func playerSign(_ stat: String) -> Int {
+        stat == "rivalThreat" ? -1 : 1
+    }
+
+    /// The option's effects brought inside the trade-off limits
+    /// (BalanceConfig.maxTotalPositiveEffects, maxTotalNegativeEffects,
+    /// maxNetImbalance) by scaling down whichever side is over, rounding
+    /// toward zero. Signs never flip and no value grows. Effects already
+    /// inside the limits come back unchanged.
+    static func rebalanced(national: [String: Int], personal: [String: Int]) -> ([String: Int], [String: Int]) {
+        func sides(_ effects: [String: Int]) -> (good: Int, bad: Int) {
+            effects.reduce(into: (good: 0, bad: 0)) { totals, entry in
+                let value = playerSign(entry.key) * entry.value
+                if value > 0 { totals.good += value } else { totals.bad -= value }
+            }
+        }
+        let a = sides(national), b = sides(personal)
+        let good = a.good + b.good, bad = a.bad + b.bad
+
+        var targetGood = min(good, BalanceConfig.maxTotalPositiveEffects)
+        var targetBad = min(bad, BalanceConfig.maxTotalNegativeEffects)
+        if targetGood - targetBad > BalanceConfig.maxNetImbalance {
+            targetGood = targetBad + BalanceConfig.maxNetImbalance
+        } else if targetBad - targetGood > BalanceConfig.maxNetImbalance {
+            targetBad = targetGood + BalanceConfig.maxNetImbalance
+        }
+        guard targetGood != good || targetBad != bad else { return (national, personal) }
+
+        func scaled(_ effects: [String: Int]) -> [String: Int] {
+            effects.reduce(into: [String: Int]()) { result, entry in
+                let forPlayer = playerSign(entry.key) * entry.value
+                var value = entry.value
+                if forPlayer > 0, good > 0 {
+                    value = entry.value * targetGood / good
+                } else if forPlayer < 0, bad > 0 {
+                    value = entry.value * targetBad / bad
+                }
+                result[entry.key] = value
+            }
+        }
+        return (scaled(national), scaled(personal))
+    }
+
+    /// The national stats a scenario option may move (also the schema's keys).
+    static let nationalStatKeys = ["stability", "popularSupport", "militaryLoyalty", "eliteLoyalty",
+                                   "treasury", "industrialOutput", "foodSupply", "internationalStanding"]
+
+    /// The personal stats a scenario option may move (also the schema's keys).
+    static let personalStatKeys = ["standing", "patronFavor", "rivalThreat", "network",
+                                   "reputationCompetent", "reputationLoyal", "reputationCunning", "reputationRuthless"]
+
     private static func isValidStatKey(_ key: String) -> Bool {
-        let validKeys = ["stability", "popularSupport", "militaryLoyalty", "eliteLoyalty",
-                         "treasury", "industrialOutput", "foodSupply", "internationalStanding"]
-        return validKeys.contains(key)
+        nationalStatKeys.contains(key)
     }
 
     private static func isValidPersonalStatKey(_ key: String) -> Bool {
-        let validKeys = ["standing", "patronFavor", "rivalThreat", "network",
-                         "reputationCompetent", "reputationLoyal", "reputationCunning", "reputationRuthless"]
-        return validKeys.contains(key)
+        personalStatKeys.contains(key)
     }
 
     // MARK: - Content Safety Validation
@@ -256,8 +322,9 @@ struct ScenarioValidator {
                 archetype: archetype,
                 shortDescription: rawOption.shortDescription,
                 immediateOutcome: rawOption.immediateOutcome,
-                statEffects: rawOption.statEffects ?? [:],
-                personalEffects: rawOption.personalEffects,
+                // The schema has every stat, 0 for unchanged: keep only the moves.
+                statEffects: (rawOption.statEffects ?? [:]).filter { $0.value != 0 },
+                personalEffects: rawOption.personalEffects.map { $0.filter { $0.value != 0 } }.flatMap { $0.isEmpty ? nil : $0 },
                 followUpHook: rawOption.followUpHook,
                 isLocked: false,
                 lockReason: nil
@@ -313,7 +380,7 @@ private struct RawAIScenario: Decodable, Sendable {
     let briefing: String
     let presenterName: String
     let presenterTitle: String?
-    let options: [RawAIOption]
+    var options: [RawAIOption]
 
     // Narrative Memory fields (optional, for continuity)
     let narrativeSummary: String?           // Brief summary for future AI context
@@ -336,8 +403,8 @@ private struct RawAIOption: Decodable, Sendable {
     let archetype: String
     let shortDescription: String
     let immediateOutcome: String
-    let statEffects: [String: Int]?
-    let personalEffects: [String: Int]?
+    var statEffects: [String: Int]?
+    var personalEffects: [String: Int]?
     let followUpHook: String?
 }
 

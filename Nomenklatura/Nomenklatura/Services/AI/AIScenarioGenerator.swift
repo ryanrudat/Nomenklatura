@@ -77,6 +77,10 @@ actor AIScenarioGenerator {
             cacheScenario(scenario, metadata: metadata, key: cacheKey)
             consecutiveFailures = 0
             return .success(scenario, metadata)
+        } catch AIGeneratorError.refused(let category) {
+            // The model declined this scenario: a content outcome, not an
+            // outage, so it does not count toward the circuit breaker.
+            return .fallback(reason: "AI declined the scenario (\(category ?? "no category"))")
         } catch {
             consecutiveFailures += 1
             if consecutiveFailures >= maxFailures {
@@ -112,6 +116,12 @@ actor AIScenarioGenerator {
     /// Shared parsing: extract text, validate on MainActor, log metrics, return tuple or throw.
     private func parseScenarioResponse(_ response: ClaudeResponse, startTime: Date) async throws -> (Scenario, ScenarioNarrativeMetadata) {
         let duration = Date().timeIntervalSince(startTime)
+        // A decline is an HTTP 200 whose content is empty or partial: check
+        // it before reading the content.
+        if response.stop_reason == "refusal" {
+            logAIMetrics(promptTokens: response.usage.input_tokens, responseTokens: response.usage.output_tokens, duration: duration, success: false, error: "refusal")
+            throw AIGeneratorError.refused(response.stop_details?.category)
+        }
         logAIMetrics(promptTokens: response.usage.input_tokens, responseTokens: response.usage.output_tokens, duration: duration, success: true)
         guard let text = response.text else {
             throw AIGeneratorError.noContent
@@ -217,6 +227,8 @@ enum ScenarioResult: Sendable {
 enum AIGeneratorError: LocalizedError, Sendable {
     case noContent
     case validationFailed(String)
+    /// stop_reason "refusal", with its category when the API gives one.
+    case refused(String?)
 
     var errorDescription: String? {
         switch self {
@@ -224,6 +236,8 @@ enum AIGeneratorError: LocalizedError, Sendable {
             return "AI returned no content"
         case .validationFailed(let reason):
             return "Validation failed: \(reason)"
+        case .refused(let category):
+            return "The model declined (\(category ?? "no category"))"
         }
     }
 }

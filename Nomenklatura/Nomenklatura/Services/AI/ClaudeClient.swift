@@ -14,9 +14,21 @@ final class ClaudeClient: Sendable {
 
     // Use proxy URL in production, direct API for local development
     private let baseURL = Secrets.proxyURL
-    private let model = "claude-sonnet-4-6"  // Claude Sonnet 4.6 - latest balanced model
-    private let maxTokens = 4096  // Headroom for the full scenario JSON (briefing + 3 options + metadata). At 2048 rich scenarios truncated mid-JSON → validator rejected them → silent fallback to canned content.
-    private let temperature = 1.0  // High temperature for narrative variety / replayability
+    /// Claude Sonnet 5.5. It rejects non-default sampling parameters, so
+    /// there is no `temperature`: variety comes from the prompt (the game
+    /// state, the active storylines), not from sampling.
+    private let model = "claude-sonnet-5-5"
+    /// Thinking is on (adaptive) and counts toward max_tokens, so the cap
+    /// covers the model's thinking plus the full scenario JSON. 4096 was
+    /// sized for Sonnet 4.6 without thinking, and its tokenizer counted
+    /// about 30% fewer tokens for the same text.
+    private let maxTokens = 16000
+    /// How hard the model thinks. `low` is the starting point for content
+    /// generation on Sonnet 5.5; raise it if scenarios read thin.
+    private let effort = "low"
+    /// Server-side fallback when the model declines (beta). On the Claude
+    /// API only; through the proxy, the proxy adds it.
+    private static let fallbackBeta = "server-side-fallback-2026-07-01"  // setting-lint:allow (API beta name, not game text)
 
     // MARK: - Public API
 
@@ -83,6 +95,9 @@ final class ClaudeClient: Sendable {
                 if decoded.stop_reason == "max_tokens" {
                     print("[ClaudeClient] ⚠️ stop_reason=max_tokens — output hit the \(maxTokens)-token cap and was truncated; JSON may be incomplete and fail validation.")
                 }
+                if decoded.stop_reason == "refusal" {
+                    print("[ClaudeClient] stop_reason=refusal (\(decoded.stop_details?.category ?? "no category")) from \(decoded.model)")
+                }
                 #endif
                 return decoded
             case 401:
@@ -114,10 +129,11 @@ final class ClaudeClient: Sendable {
         let body = ClaudeRequest(
             model: model,
             max_tokens: maxTokens,
-            temperature: temperature,
+            output_config: OutputConfig(effort: effort, format: nil),
+            fallbacks: Secrets.useDirectAPI ? "default" : nil,
             messages: [ClaudeMessage(role: "user", content: prompt)]
         )
-        request.httpBody = try JSONEncoder().encode(body)
+        request.httpBody = try Self.encoder.encode(body)
         return request
     }
 
@@ -127,11 +143,12 @@ final class ClaudeClient: Sendable {
         let body = CachedClaudeRequest(
             model: model,
             max_tokens: maxTokens,
-            temperature: temperature,
+            output_config: OutputConfig(effort: effort, format: OutputFormat(schema: ScenarioOutputSchema.schema)),
+            fallbacks: Secrets.useDirectAPI ? "default" : nil,
             system: [SystemBlock(type: "text", text: systemPrompt, cache_control: CacheControl(type: "ephemeral"))],
             messages: [ClaudeMessage(role: "user", content: userPrompt)]
         )
-        request.httpBody = try JSONEncoder().encode(body)
+        request.httpBody = try Self.encoder.encode(body)
         return request
     }
 
@@ -144,12 +161,23 @@ final class ClaudeClient: Sendable {
         if Secrets.useDirectAPI {
             request.addValue(Secrets.anthropicAPIKey, forHTTPHeaderField: "x-api-key")
             request.addValue("2023-06-01", forHTTPHeaderField: "anthropic-version")  // setting-lint:allow (API protocol version, not game text)
+            request.addValue(Self.fallbackBeta, forHTTPHeaderField: "anthropic-beta")
         } else {
             request.addValue(Secrets.proxyAuthToken, forHTTPHeaderField: "x-proxy-token")
         }
-        request.timeoutInterval = 45
+        // Thinking and the first use of the schema (compiled once, then
+        // cached for 24 hours) take longer than Sonnet 4.6 did.
+        request.timeoutInterval = 120
         return request
     }
+
+    /// Sorted keys keep the request bytes stable between calls, so the
+    /// compiled schema and the prompt cache are reused.
+    private static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return encoder
+    }()
 
     private func decodeResponse(_ data: Data) throws -> ClaudeResponse {
         do {
@@ -168,7 +196,9 @@ final class ClaudeClient: Sendable {
 struct ClaudeRequest: Encodable, Sendable {
     let model: String
     let max_tokens: Int
-    let temperature: Double
+    let output_config: OutputConfig
+    /// "default" when calling the API directly; nil (omitted) through the proxy.
+    let fallbacks: String?
     let messages: [ClaudeMessage]
 }
 
@@ -176,9 +206,22 @@ struct ClaudeRequest: Encodable, Sendable {
 struct CachedClaudeRequest: Encodable, Sendable {
     let model: String
     let max_tokens: Int
-    let temperature: Double
+    let output_config: OutputConfig
+    let fallbacks: String?
     let system: [SystemBlock]
     let messages: [ClaudeMessage]
+}
+
+/// `output_config`: the effort level, and the JSON schema the reply must
+/// follow (structured outputs), when there is one.
+struct OutputConfig: Encodable, Sendable {
+    let effort: String
+    let format: OutputFormat?
+}
+
+struct OutputFormat: Encodable, Sendable {
+    var type = "json_schema"
+    let schema: JSONValue
 }
 
 /// A system prompt content block that can carry a cache_control marker.
@@ -205,6 +248,8 @@ struct ClaudeResponse: Decodable, Sendable {
     let content: [ClaudeContent]
     let model: String
     let stop_reason: String?
+    /// Set when stop_reason is "refusal" (category such as "general_harms").
+    let stop_details: ClaudeStopDetails?
     let usage: ClaudeUsage
 
     nonisolated var text: String? {
@@ -212,6 +257,12 @@ struct ClaudeResponse: Decodable, Sendable {
     }
 }
 
+struct ClaudeStopDetails: Decodable, Sendable {
+    let category: String?
+}
+
+/// One block of the reply: "text" carries the scenario; "thinking" (empty
+/// under the default display) and "fallback" blocks are skipped.
 struct ClaudeContent: Decodable, Sendable {
     let type: String
     let text: String?

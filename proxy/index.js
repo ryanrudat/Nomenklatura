@@ -80,14 +80,35 @@ app.post('/api/messages', async (req, res) => {
   }
 
   try {
+    const body = { ...req.body };
+    // Beta features the client asked for, passed through.
+    const betas = new Set(
+      String(req.get('anthropic-beta') || '')
+        .split(',')
+        .map((beta) => beta.trim())
+        .filter(Boolean)
+    );
+    // Claude Sonnet 5.5 can decline a request (HTTP 200, stop_reason
+    // "refusal"). With fallbacks "default", the API re-runs a declined
+    // request on Anthropic's recommended fallback model inside the same call.
+    if (body.model === 'claude-sonnet-5-5' && body.fallbacks === undefined) {
+      body.fallbacks = 'default';
+      betas.add('server-side-fallback-2026-07-01');
+    }
+
+    const headers = {
+      'Content-Type': 'application/json',
+      'x-api-key': ANTHROPIC_API_KEY,
+      'anthropic-version': '2023-06-01'
+    };
+    if (betas.size > 0) {
+      headers['anthropic-beta'] = [...betas].join(',');
+    }
+
     const response = await fetch(ANTHROPIC_API_URL, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01'
-      },
-      body: JSON.stringify(req.body)
+      headers,
+      body: JSON.stringify(body)
     });
 
     const data = await response.json();
