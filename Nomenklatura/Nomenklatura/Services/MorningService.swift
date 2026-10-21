@@ -38,6 +38,7 @@ enum MorningService {
             cards += ledgerCards(game: game, turn: night)
             cards += consequenceCards(game: game, turn: night)
             cards += rivalMoveCards(game: game, turn: night)
+            cards += successionCards(game: game, turn: night)
         }
         cards += StorylineService.shared.morningCards(game: game)
         return Array(sorted(cards).prefix(maxCards))
@@ -167,6 +168,34 @@ enum MorningService {
                 turn: turn
             )
         }
+    }
+
+    // MARK: Succession
+
+    /// The line passed overnight: who holds the chair now, whose reign
+    /// closed, and what the heir inherited.
+    static func successionCards(game: Game, turn: Int) -> [MorningCard] {
+        guard let succession = SuccessionHandoverService.shared.succession(onTurn: turn, game: game) else { return [] }
+        let heir = succession.heirName
+        let fallen = succession.fallen
+        let reign = fallen.turnsRuled == 1 ? "1 quarter" : "\(fallen.turnsRuled) quarters"
+        let causeId = Game.successionCauseId(turn: turn)
+        let changes = game.causalLedger.changesByCause(turn: turn)
+            .filter { $0.cause.id == causeId }
+            .reduce(into: [String: Int]()) { total, entry in
+                for (stat, delta) in entry.changes { total[stat, default: 0] += delta }
+            }
+            .filter { $0.value != 0 }
+        return [MorningCard(
+            id: "succession:\(turn)",
+            faceId: game.characters.first { $0.name == heir }?.templateId,
+            faceLabel: heir,
+            headline: "\(heir) takes the chair",
+            because: "\(fallen.name)'s reign ends after \(reign). You play on as \(heir).",
+            changes: changes,
+            importance: 10,
+            turn: turn
+        )]
     }
 
     // MARK: Rival moves

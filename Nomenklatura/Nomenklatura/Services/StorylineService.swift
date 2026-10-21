@@ -1086,7 +1086,20 @@ final class StorylineService: AgendaIssueProvider {
             danger = max(50, min(95, 50 + (count - 50) / 2))
         case .ended:
             guard let ended = state.endedTurn, turn <= ended + 1, let ending = state.ending else { return nil }
-            status = ending.title
+            switch ending {
+            case .exposed: status = Content.fill(Content.frontExposed, values)
+            case .bound: status = Content.fill(Content.frontBound, values)
+            case .sustained: status = Content.frontSustained
+            case .removed:
+                // Only ever read after the line passed to the heir: without
+                // one the removal ended the game.
+                if let succession = SuccessionHandoverService.shared.succession(onTurn: ended, game: game) {
+                    values["heir"] = succession.heirName
+                    status = Content.fill(Content.frontRemoved, values)
+                } else {
+                    status = Content.frontRemovedNoHeir
+                }
+            }
             danger = ending == .removed ? 100 : (ending == .sustained ? 15 : 5)
         }
 

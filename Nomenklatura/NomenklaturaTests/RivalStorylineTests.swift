@@ -595,7 +595,7 @@ final class RivalStorylineTests: XCTestCase {
         game.turnNumber = 7
         let card = try XCTUnwrap(storyline.morningCards(game: game).first { $0.id.contains("ending:") })
         XCTAssertEqual(card.importance, 10)
-        XCTAssertEqual(storyline.rivalFront(game: game)?.status, RivalStorylineEnding.bound.title)
+        XCTAssertEqual(storyline.rivalFront(game: game)?.status, "\(rival.name) is bound to you by a deal")
     }
 
     func testAPlenumThatFailsSustainsYou() throws {
@@ -638,6 +638,54 @@ final class RivalStorylineTests: XCTestCase {
         let check = GameEngine.shared.checkGameEndConditions(game: game, ladder: ladder)
         XCTAssertTrue(check.gameOver, "the existing loss path ends the game")
         XCTAssertEqual(check.result, .lost)
+    }
+
+    func testARemovalThatPassesToTheHeirSaysSoOnTheMorning() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let (game, rival, bloc) = try plenumGame(in: container.mainContext)
+        let heir = try XCTUnwrap(game.characters.first { character in
+            character.isAlive && character.isActive && character.id != rival.id
+                && !bloc.contains { $0.id == character.id } && character.id != game.patron?.id
+        })
+        game.designateHeir(heir, relationship: .protege)
+        game.standing = 60
+        game.turnNumber = 7
+        try vote(game, organizers: [rival] + bloc, withYou: 40, against: 110)
+        storyline.advanceNight(game: game)
+        let fallen = SuccessionHandoverService.shared.record(in: game).currentRulerName
+        let check = GameEngine.shared.checkGameEndConditions(game: game, ladder: CampaignLoader.shared.currentCampaign().ladder)
+        XCTAssertTrue(check.allowsHeirSuccession, "a named heir can take the line")
+        // As ContentView's heir path does after the night.
+        XCTAssertTrue(game.processSuccessionToHeir())
+        XCTAssertFalse(game.hasStagedRemoval, "the removal is spent")
+
+        game.turnNumber = 8
+        let cards = MorningService.cards(game: game)
+        let vote = try XCTUnwrap(cards.firstIndex { $0.id.contains("ending:removed") }, "Morning 8 reports the vote")
+        let succession = try XCTUnwrap(cards.firstIndex { $0.id == "succession:7" }, "and who holds the chair")
+        XCTAssertLessThan(vote, succession, "the vote, then the heir")
+        let card = cards[succession]
+        XCTAssertEqual(card.headline, "\(heir.name) takes the chair")
+        XCTAssertTrue(card.because?.contains(fallen) == true, "the card names the fallen reign: \(card.because ?? "")")
+        XCTAssertTrue(card.because?.contains("You play on as \(heir.name)") == true)
+        XCTAssertEqual(card.changes["standing"], 36 - 60, "the heir inherits 60% of standing, shown as the cause")
+
+        let front = try XCTUnwrap(storyline.rivalFront(game: game), "the Rival front reports the ending on the Morning after")
+        XCTAssertEqual(front.status, "Removed: \(heir.name) takes the chair")
+        XCTAssertFalse(front.status.contains("{"), "every placeholder filled")
+    }
+
+    func testEveryEndingReadsAsASentenceOnTheFront() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let (game, rival, bloc) = try plenumGame(in: container.mainContext)
+        game.turnNumber = 7
+        try vote(game, organizers: [rival] + bloc, withYou: 100, against: 50)
+        storyline.advanceNight(game: game)
+        game.turnNumber = 8
+        let front = try XCTUnwrap(storyline.rivalFront(game: game))
+        XCTAssertEqual(front.status, RivalStorylineContent.frontSustained)
+        XCTAssertNil(MorningService.cards(game: game).first { $0.id.hasPrefix("succession:") },
+                     "no succession, no succession card")
     }
 
     /// The vote as the gambit's convene casts it: the plan is cleared, then

@@ -315,6 +315,11 @@ enum RivalStorylineContent {
     static let frontBlocKnown = "Building a bloc: {count} of the {needed} needed"
     static let frontBlocRumor = "Counting heads, rumor says"
     static let frontPlenum = "Plenum called: {against} of {total} against you"
+    static let frontExposed = "{rival} is finished"
+    static let frontBound = "{rival} is bound to you by a deal"
+    static let frontSustained = "The challenge failed"
+    static let frontRemoved = "Removed: {heir} takes the chair"
+    static let frontRemovedNoHeir = "The plenum removed you"
 
     // MARK: - Filling
 
@@ -370,7 +375,8 @@ enum RivalStorylineContent {
                   exposedHeadline, exposedDetail, boundHeadline, boundDetail, sustainedVoteHeadline,
                   sustainedVoteDetail, sustainedLapsedHeadline, sustainedLapsedDetail, sustainedOffHeadline,
                   sustainedOffDetail, sidelinedHeadline, sidelinedDetail, removedHeadline, removedDetail,
-                  frontProbe, frontSpeech, frontBlocKnown, frontBlocRumor, frontPlenum]
+                  frontProbe, frontSpeech, frontBlocKnown, frontBlocRumor, frontPlenum,
+                  frontExposed, frontBound, frontSustained, frontRemoved, frontRemovedNoHeir]
         return lines
     }
 }

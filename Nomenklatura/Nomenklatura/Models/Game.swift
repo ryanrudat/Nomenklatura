@@ -1885,6 +1885,9 @@ extension Game {
         updatedAt = Date()
     }
 
+    /// The cause the heir's inheritance is recorded under.
+    static func successionCauseId(turn: Int) -> String { "succession:t\(turn)" }
+
     /// Process succession to heir after a personal defeat removes the current ruler.
     @MainActor func processSuccessionToHeir(storyTransition: String? = nil) -> Bool {
         guard let heir = designatedHeir,
@@ -1894,21 +1897,25 @@ extension Game {
         }
 
         // Calculate inheritance via applyStat so clamping, notifications, and
-        // history recording all fire correctly.
+        // history recording all fire correctly. The Morning's succession card
+        // reads these changes back by this cause.
         let inheritMultiplier = relationship.inheritanceMultiplier
 
-        let targetStanding = max(15, Int(Double(standing) * inheritMultiplier))
-        applyStat("standing", change: targetStanding - standing)
+        withCause(Cause(kind: .event, id: Game.successionCauseId(turn: turnNumber), label: "The succession",
+                        actorId: heir.templateId, turn: turnNumber)) {
+            let targetStanding = max(15, Int(Double(standing) * inheritMultiplier))
+            applyStat("standing", change: targetStanding - standing)
 
-        let targetNetwork = max(5, Int(Double(network) * inheritMultiplier))
-        applyStat("network", change: targetNetwork - network)
+            let targetNetwork = max(5, Int(Double(network) * inheritMultiplier))
+            applyStat("network", change: targetNetwork - network)
 
-        // Patron favor resets (new person, new relationships)
-        applyStat("patronFavor", change: 40 - patronFavor)
+            // Patron favor resets (new person, new relationships)
+            applyStat("patronFavor", change: 40 - patronFavor)
 
-        // Rival threat reduced (new target)
-        let targetRival = max(20, rivalThreat - 30)
-        applyStat("rivalThreat", change: targetRival - rivalThreat)
+            // Rival threat reduced (new target)
+            let targetRival = max(20, rivalThreat - 30)
+            applyStat("rivalThreat", change: targetRival - rivalThreat)
+        }
 
         // A new ruler is beginning their tenure in the inherited office.
         turnsInCurrentPosition = 0

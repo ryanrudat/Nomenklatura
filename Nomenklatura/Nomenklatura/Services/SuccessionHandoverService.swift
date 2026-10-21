@@ -93,6 +93,15 @@ final class SuccessionHandoverService {
         save(record, in: game)
     }
 
+    /// The line passed on `turn`: the fallen ruler's chapter and the heir
+    /// who holds the chair now. Nil on any other turn.
+    func succession(onTurn turn: Int, game: Game) -> (fallen: DynastyChapter, heirName: String)? {
+        let record = record(in: game)
+        guard let fallen = record.chapters.last, fallen.endTurn == turn,
+              record.currentRulerStartTurn == turn else { return nil }
+        return (fallen, record.currentRulerName)
+    }
+
     /// Every chapter including the current ruler's, closed with the final
     /// ending — what the epilogue shows.
     func epilogueChapters(game: Game, finalEnding: String) -> [DynastyChapter] {
