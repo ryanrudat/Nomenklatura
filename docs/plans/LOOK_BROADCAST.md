@@ -25,6 +25,8 @@ The neon belongs to the state: red for danger and the Party's signage, gold for 
 | Dynamic events, summons, settings | Paper, laid over the broadcast |
 | The classic loop | Paper: the harness's legacy strategies only |
 
+The People's Congress keeps its flag_1 photo behind the title (stripes with a hammer and sickle in a gear). The user decided on 2026-10-21 to keep it.
+
 In code, `.broadcastTheme()` swaps the theme for a screen and everything it presents. `.paperTheme()` brings the paper back for a document shown inside it. Both live in `Views/Broadcast/Broadcast.swift`.
 
 ## Colour
@@ -106,7 +108,6 @@ Do not use `.width(.compressed)` with heavy weights. On the iOS 26.2 simulator, 
 
 - Go over the Grid and Plan sheets (region, segment and instrument details) screen by screen: they follow the tokens, but some cards were laid out for paper.
 - Codex timestamps come from the device clock ("20.10 10:48"). They should be given in the game's calendar.
-- The People's Congress header shows the flag_1 photo: US-style stripes with a hammer and sickle in a gear. Decide whether it fits the fictional-world rule.
 - Turn the night overlay into a "sign-off" screen.
 - Bring the event pop-ups into the broadcast as a "special report", or keep them as paper documents.
 - Export the full-size portraits.
