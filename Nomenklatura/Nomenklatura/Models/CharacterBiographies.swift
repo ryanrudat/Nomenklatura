@@ -198,15 +198,15 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "James Brennane Sr.",
+                    name: "Mavek Brennane Sr.",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Factory Foreman",
-                    notes: "Died of tuberculosis. Union man who taught Haldor the importance of solidarity.",
+                    notes: "Died of tuberculosis. Union man who taught Teodar the importance of solidarity.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Mary Brennane (née O'Brien)",
+                    name: "Hanne Brennane (née Dorrul)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Seamstress",
@@ -214,16 +214,16 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Eleanor Brennane (née Kovarn)",
+                    name: "Irsa Brennane (née Kovarn)",
                     relation: "Wife",
                     status: "Deceased",
                     occupation: "Party Organizer",
-                    notes: "Committed suicide after learning Haldor had signed death warrants for Eleanor's cousins during the Purges. Official cause: 'illness.'",
+                    notes: "Committed suicide after learning Teodar had signed death warrants for Irsa's cousins during the Purges. Official cause: 'illness.'",
                     isSecret: true
                 ),
                 children: [
                     FamilyMember(
-                        name: "James Teodar Brennane Jr.",
+                        name: "Mavek Teodar Brennane Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Army Officer (Captain)",
@@ -233,7 +233,7 @@ class CharacterBiographyProvider {
                 ],
                 siblings: [
                     FamilyMember(
-                        name: "Thomas Brennane",
+                        name: "Corin Brennane",
                         relation: "Brother",
                         status: "Deceased",
                         occupation: "Steel Worker",
@@ -280,8 +280,8 @@ class CharacterBiographyProvider {
             darkSecrets: [
                 DarkSecret(
                     id: "mitchell_wife_suicide",
-                    title: "Eleanor's Suicide",
-                    fullContent: "Eleanor Brennane did not die of 'illness' during the Purges. Eleanor died by hanging in their apartment, a suicide, after discovering that Haldor had personally signed the death warrants for Eleanor's own cousins, the Kovarn family members accused in the the Dalmar Interior Conspiracy. Eleanor left a note that Valesk confiscated. The note is in Valesk's private files. Haldor found the body. Brennane has never forgiven themselves, but has never stopped signing warrants either.",
+                    title: "Irsa's Suicide",
+                    fullContent: "Irsa Brennane did not die of 'illness' during the Purges. Irsa died by hanging in their apartment, a suicide, after discovering that Teodar had personally signed the death warrants for Irsa's own cousins, the Kovarn family members accused in the the Dalmar Interior Conspiracy. Irsa left a note that Valesk confiscated. The note is in Valesk's private files. Teodar found the body. Brennane has never forgiven themselves, but has never stopped signing warrants either.",
                     discoveryDifficulty: 8,
                     evidenceLocations: ["Valesk's private vault", "Dr. Petrane's medical records (sealed)", "The apartment building superintendent's memory"],
                     potentialConsequences: "If exposed, would shatter Brennane's image as the 'Gray Man' who does what's necessary without emotion. Brennane's son would see long-held suspicions confirmed. Political rivals could use it to paint Brennane as unstable.",
@@ -313,14 +313,14 @@ class CharacterBiographyProvider {
                     isPublic: true
                 ),
                 CharacterQuote(
-                    quote: "Eleanor understood. At the end, everything was clear. That's why living with it was impossible.",
+                    quote: "Irsa understood. At the end, everything was clear. That's why living with it was impossible.",
                     context: "Whispered to no one, drunk, alone",
                     era: nil,
                     isPublic: false
                 )
             ],
             physicalDescription: "Tall and gaunt, with gray hair that was once black. Deep-set eyes that have seen too much. Moves slowly, deliberately—conserving energy for the work. Wears plain gray suits. Hands are surprisingly rough—they still remember the factory floor. A face that might have been handsome once, now carved by exhaustion and grief into something more severe.",
-            psychologicalProfile: "Brennane is a man divided within. Brennane genuinely believes in the Revolution and its goals—workers' liberation, equality, the end of exploitation. They also know the terrible price that has been paid, and they have paid more of it than most. Their wife's suicide haunts them, but they have not changed their methods because they cannot admit the methods were wrong. They work twenty-hour days partly from dedication, partly from fear of being alone with their thoughts. They trust Valesk because the two are bound by shared guilt. They fear their son because James represents the judgment Brennane deserves. They lead the Republic because no one else can, and because stopping would mean facing what they have become."
+            psychologicalProfile: "Brennane is a man divided within. Brennane genuinely believes in the Revolution and its goals—workers' liberation, equality, the end of exploitation. They also know the terrible price that has been paid, and they have paid more of it than most. Their wife's suicide haunts them, but they have not changed their methods because they cannot admit the methods were wrong. They work twenty-hour days partly from dedication, partly from fear of being alone with their thoughts. They trust Valesk because the two are bound by shared guilt. They fear their son because Mavek represents the judgment Brennane deserves. They lead the Republic because no one else can, and because stopping would mean facing what they have become."
         )
     }
 
@@ -358,7 +358,7 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Aaron Valesk (né Walinsky)",
+                    name: "Kavren Valesk (né Valesund)",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Tailor",
@@ -366,7 +366,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Rebecca Valesk (née Goldstein)",
+                    name: "Anni Valesk (née Tarrund)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Seamstress",
@@ -374,7 +374,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Sarah Valesk (née Bernstein)",
+                    name: "Nessa Valesk (née Ossith)",
                     relation: "Wife",
                     status: "Deceased",
                     occupation: "Teacher",
@@ -383,21 +383,21 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "David Valesk",
+                        name: "Bram Valesk",
                         relation: "Son",
                         status: "Deceased",
                         occupation: "Soldier",
-                        notes: "Killed in the Border War, fighting foreign forces in the Varesh March. David's death broke something in Valesk.",
+                        notes: "Killed in the Border War, fighting foreign forces in the Varesh March. Bram's death broke something in Valesk.",
                         isSecret: false
                     )
                 ],
                 siblings: [
                     FamilyMember(
-                        name: "Ruth Abramson (née Valesk)",
+                        name: "Ulla Ravvesk (née Valesk)",
                         relation: "Sister",
                         status: "Alive",
                         occupation: "School Administrator",
-                        notes: "Lives in the Torvesk Belt. They exchange letters on holidays. Ruth is the only family Valesk has left.",
+                        notes: "Lives in the Torvesk Belt. They exchange letters on holidays. Ulla is the only family Valesk has left.",
                         isSecret: false
                     )
                 ],
@@ -441,7 +441,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "wallace_blackwood_murder",
                     title: "Morrith's End",
-                    fullContent: "Director Samel Morrith did not die in an 'accident' during the Purges. Valesk arranged the death to look like a car crash. Morrith knew too much and was becoming erratic—and might have exposed the fabricated nature of many Purge trials. Valesk removed Morrith surgically. Valesk inherited Morrith's files, methods, and guilt. Valesk tells themselves they were better than Morrith. Valesk hopes it's true.",
+                    fullContent: "Director Taddek Morrith did not die in an 'accident' during the Purges. Valesk arranged the death to look like a car crash. Morrith knew too much and was becoming erratic—and might have exposed the fabricated nature of many Purge trials. Valesk removed Morrith surgically. Valesk inherited Morrith's files, methods, and guilt. Valesk tells themselves they were better than Morrith. Valesk hopes it's true.",
                     discoveryDifficulty: 9,
                     evidenceLocations: ["The mechanic who 'serviced' Morrith's car (deceased)", "Valesk's private journals (if they exist)", "Morrith's hidden papers (location unknown)"],
                     potentialConsequences: "Would prove the security apparatus has been run by murderers and liars from the beginning. Would delegitimize the entire Purge apparatus.",
@@ -450,10 +450,10 @@ class CharacterBiographyProvider {
                 ),
                 DarkSecret(
                     id: "wallace_son_sacrifice",
-                    title: "David's Assignment",
-                    fullContent: "Valesk's son David was assigned to a suicide mission in the Varesh March—an assault on a fortified position that command knew was hopeless. Valesk could have intervened. They had the power. They chose not to, because pulling their son from danger would have looked like favoritism. David died, and Valesk has never forgiven themselves. Valesk keeps David's last letter in a desk drawer.",
+                    title: "Bram's Assignment",
+                    fullContent: "Valesk's son Bram was assigned to a suicide mission in the Varesh March—an assault on a fortified position that command knew was hopeless. Valesk could have intervened. They had the power. They chose not to, because pulling their son from danger would have looked like favoritism. Bram died, and Valesk has never forgiven themselves. Valesk keeps Bram's last letter in a desk drawer.",
                     discoveryDifficulty: 6,
-                    evidenceLocations: ["Military records (classified)", "David's letters (in Valesk's possession)", "The surviving members of David's unit"],
+                    evidenceLocations: ["Military records (classified)", "Bram's letters (in Valesk's possession)", "The surviving members of Bram's unit"],
                     potentialConsequences: "Humanizing. Would make Valesk vulnerable if used against them. Could also create sympathy if revealed carefully.",
                     whoKnows: [],
                     canBeUsedFor: ["leverage", "building alliance through shared grief"]
@@ -474,7 +474,7 @@ class CharacterBiographyProvider {
                 ),
                 CharacterQuote(
                     quote: "My son died believing in something. That's more than most people get.",
-                    context: "Alone, at David's grave, annually",
+                    context: "Alone, at Bram's grave, annually",
                     era: nil,
                     isPublic: false
                 )
@@ -490,7 +490,7 @@ class CharacterBiographyProvider {
         return CharacterBiography(
             id: "ozols",
             fullName: "Arvel Ozvane",
-            aliases: ["The General", "Old Ray", "The Lion of Torvesk"],
+            aliases: ["The General", "Old Arvel", "The Lion of Torvesk"],
             ageCategory: "middle-aged",
             birthPlace: "the Dalmar Interior, Agricultural Region",
             isDeceased: false,
@@ -519,23 +519,23 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Elijah Ozvane",
+                    name: "Maren Ozvane",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Farm Laborer",
-                    notes: "Killed by a mob for 'disrespecting' a landlord. Raymond was sixteen.",
+                    notes: "Killed by a mob for 'disrespecting' a landlord. Arvel was sixteen.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Ruth Ozvane (née Jackson)",
+                    name: "Tova Ozvane (née Gollar)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Domestic Worker",
-                    notes: "Died of exhaustion and heartbreak after years of poverty. Raymond carries their mother's photograph.",
+                    notes: "Died of exhaustion and heartbreak after years of poverty. Arvel carries their mother's photograph.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Elizabeth Ozvane (née Brekund)",
+                    name: "Sila Ozvane (née Brekund)",
                     relation: "Wife",
                     status: "Deceased",
                     occupation: "Teacher",
@@ -544,29 +544,29 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "Mattis Ozvane",
+                        name: "Dellan Ozvane",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Army Colonel",
-                        notes: "Following in their father's footsteps. Raymond is proud and terrified for Mattis.",
+                        notes: "Following in their father's footsteps. Arvel is proud and terrified for Dellan.",
                         isSecret: false
                     ),
                     FamilyMember(
-                        name: "Ruth Ozvane",
+                        name: "Tova Ozvane",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Doctor",
-                        notes: "Named after Raymond's mother. Works in the Torvesk Belt. Rarely visits.",
+                        notes: "Named after Arvel's mother. Works in the Torvesk Belt. Rarely visits.",
                         isSecret: false
                     )
                 ],
                 siblings: [
                     FamilyMember(
-                        name: "James Ozvane",
+                        name: "Varn Ozvane",
                         relation: "Brother",
                         status: "Deceased",
                         occupation: "Worker",
-                        notes: "Killed at the Battle of Torvesk. Raymond held James until the end.",
+                        notes: "Killed at the Battle of Torvesk. Arvel held Varn until the end.",
                         isSecret: false
                     )
                 ],
@@ -589,7 +589,7 @@ class CharacterBiographyProvider {
                     HistoricalMoment(
                         era: "before the Revolution",
                         event: "Father's Murder",
-                        impact: "Made Raymond a revolutionary. Raymond swore the system would pay.",
+                        impact: "Made Arvel a revolutionary. Arvel swore the system would pay.",
                         witnesses: []
                     ),
                     HistoricalMoment(
@@ -665,7 +665,7 @@ class CharacterBiographyProvider {
         return CharacterBiography(
             id: "morozova",
             fullName: "Ilka Morvesk",
-            aliases: ["Comrade Morvesk", "The Iron Lady", "Ellie (childhood only)"],
+            aliases: ["Comrade Morvesk", "The Iron Rector", "Ilki (childhood only)"],
             ageCategory: "middle-aged",
             birthPlace: "Port Selveth, Selveth",
             isDeceased: false,
@@ -684,7 +684,7 @@ class CharacterBiographyProvider {
                 )
             ],
             careerTimeline: [
-                BiographyCareerEvent(era: "during the Hungry Years", position: "Youth League Organizer", location: "Port Selveth", significance: "Recruited by Father Brennan (later denounced)"),
+                BiographyCareerEvent(era: "during the Hungry Years", position: "Youth League Organizer", location: "Port Selveth", significance: "Recruited by Father Vortane (later denounced)"),
                 BiographyCareerEvent(era: "during the Hungry Years", position: "Party Secretary, Harbor District", location: "Port Selveth", significance: "Rose rapidly through Youth League"),
                 BiographyCareerEvent(era: "at the Revolution's end", position: "Deputy Commissar of Education", location: "Kestrane", significance: "First government position"),
                 BiographyCareerEvent(era: "during the Purges", position: "Commissar of Education", location: "Kestrane", significance: "Oversaw ideological curriculum"),
@@ -692,7 +692,7 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Thomas Morvesk",
+                    name: "Ruvan Morvesk",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Longshoreman",
@@ -700,18 +700,18 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Mary Morvesk (née O'Brien)",
+                    name: "Freda Morvesk (née Tavreth)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Factory Worker",
-                    notes: "Died of heart failure. Eleanor was too busy to be at the bedside.",
+                    notes: "Died of heart failure. Ilka was too busy to be at the bedside.",
                     isSecret: false
                 ),
                 spouse: nil,
                 children: [],
                 siblings: [
                     FamilyMember(
-                        name: "Thomas Morvesk Jr.",
+                        name: "Ruvan Morvesk Jr.",
                         relation: "Brother",
                         status: "Alive",
                         occupation: "Factory Manager",
@@ -724,27 +724,27 @@ class CharacterBiographyProvider {
             personalTraits: PersonalTraits(
                 vices: ["Poetry (secret)", "Wine (private)", "Perfectionism"],
                 virtues: ["Tireless work ethic", "Genuine belief in education", "Loyalty to mentors"],
-                fears: ["Brennan's children", "Being exposed as a fraud", "Dying alone"],
+                fears: ["Vortane's children", "Being exposed as a fraud", "Dying alone"],
                 desires: ["Historical significance", "Genuine human connection", "To believe they were right"],
                 habits: ["Works until midnight", "Memorizes poetry", "Never speaks of personal life"],
                 beliefs: ["Education liberates the masses", "Personal sacrifice is necessary", "The Party is their family"]
             ),
             revolutionaryHistory: RevolutionaryHistory(
                 joinedMovement: "during the Hungry Years",
-                recruitedBy: "Father Brennan (denounced during the Purges)",
+                recruitedBy: "Father Vortane (denounced during the Purges)",
                 civilWarRole: "Youth League organizer in Port Selveth. Kept the young people motivated during the siege.",
-                purgeExperience: "Denounced their mentor, Father Brennan, to survive. Brennan's children were sent to orphanages. Morvesk has never seen them again.",
+                purgeExperience: "Denounced their mentor, Father Vortane, to survive. Vortane's children were sent to orphanages. Morvesk has never seen them again.",
                 keyMoments: [
                     HistoricalMoment(
                         era: "during the Purges",
-                        event: "The Brennan Denunciation",
-                        impact: "Testified that Father Brennan was a foreign spy. Brennan wasn't. The execution saved Morvesk's career.",
+                        event: "The Vortane Denunciation",
+                        impact: "Testified that Father Vortane was a foreign spy. Vortane wasn't. The execution saved Morvesk's career.",
                         witnesses: ["wallace"]
                     ),
                     HistoricalMoment(
                         era: "during the Revolution",
                         event: "The Harbor Siege",
-                        impact: "Organized youth support during Red Betty Selmeth's strike. Learned how to inspire crowds.",
+                        impact: "Organized youth support during Red Ruta Selmeth's strike. Learned how to inspire crowds.",
                         witnesses: []
                     )
                 ]
@@ -752,11 +752,11 @@ class CharacterBiographyProvider {
             darkSecrets: [
                 DarkSecret(
                     id: "patterson_brennan",
-                    title: "The Brennan Lie",
-                    fullContent: "Father Michael Brennan was a priest who secretly joined the revolutionary movement. Brennan recruited a young Ilka Morvesk, taught them to read revolutionary theory, gave them purpose. During the Religious Roundup during the Purges, Eleanor was pressured to denounce Brennan as a foreign agent. Eleanor did, testifying to conversations that never happened, meetings that never occurred. Brennan was executed. Brennan's three children—Ilse, Michael Jr., and Thomas—were sent to state orphanages. Eleanor never learned what happened to them, and has spent ten years trying not to find out. Eleanor collects poetry because Brennan taught Eleanor to love it. Eleanor never reads religious poetry—it hurts too much.",
+                    title: "The Vortane Lie",
+                    fullContent: "Father Lessan Vortane was a priest who secretly joined the revolutionary movement. Vortane recruited a young Ilka Morvesk, taught them to read revolutionary theory, gave them purpose. During the Religious Roundup during the Purges, Ilka was pressured to denounce Vortane as a foreign agent. Ilka did, testifying to conversations that never happened, meetings that never occurred. Vortane was executed. Vortane's three children—Elsi, Lessan Jr., and Tobrin—were sent to state orphanages. Ilka never learned what happened to them, and has spent ten years trying not to find out. Ilka collects poetry because Vortane taught Ilka to love it. Ilka never reads religious poetry—it hurts too much.",
                     discoveryDifficulty: 7,
-                    evidenceLocations: ["Valesk's files on the Brennan case", "The orphanage records", "Surviving parishioners from Brennan's church"],
-                    potentialConsequences: "Would expose Morvesk as someone who destroyed an innocent man to save themselves. The Brennan children, if found, could testify to their father's character.",
+                    evidenceLocations: ["Valesk's files on the Vortane case", "The orphanage records", "Surviving parishioners from Vortane's church"],
+                    potentialConsequences: "Would expose Morvesk as someone who destroyed an innocent man to save themselves. The Vortane children, if found, could testify to their father's character.",
                     whoKnows: ["wallace"],
                     canBeUsedFor: ["blackmail", "leverage", "exposure"]
                 )
@@ -775,14 +775,14 @@ class CharacterBiographyProvider {
                     isPublic: true
                 ),
                 CharacterQuote(
-                    quote: "I still remember Brennan's face when I testified. Brennan looked at me with understanding. I think that was worse.",
+                    quote: "I still remember Vortane's face when I testified. Vortane looked at me with understanding. I think that was worse.",
                     context: "Private journal, never shown to anyone",
                     era: nil,
                     isPublic: false
                 )
             ],
             physicalDescription: "A striking woman of forty-odd years, with auburn hair now streaked with gray. Sharp features that might be called severe if they ever relaxed. Dress is professional, almost severe—dark suits, minimal jewelry. Moves with precision and purpose. Eyes that could be warm but usually aren't. The face of someone who has learned to control every emotion.",
-            psychologicalProfile: "Morvesk is the most ideologically committed member of the leadership, which is why Morvesk had to commit the greatest sin to survive. They genuinely believe in revolutionary education, in building a new generation of socialist citizens. They also know they sacrificed an innocent man to maintain their position to do that work. They resolve the contradiction by working harder, achieving more, never resting. If they stop, they might have to think about Brennan. They might have to wonder what happened to Brennan's children. They collect poetry in secret because it was Brennan who taught them to love it, and poetry is the only way they allow themselves to feel. They trust Brennane because Brennane understands necessary crimes. They serve Valesk because Valesk knows their worst secret and has never used it. They groom Kirane because Kirane is what Morvesk could have been without the compromises. Morvesk is terrified of dying alone, which is exactly what will happen."
+            psychologicalProfile: "Morvesk is the most ideologically committed member of the leadership, which is why Morvesk had to commit the greatest sin to survive. They genuinely believe in revolutionary education, in building a new generation of socialist citizens. They also know they sacrificed an innocent man to maintain their position to do that work. They resolve the contradiction by working harder, achieving more, never resting. If they stop, they might have to think about Vortane. They might have to wonder what happened to Vortane's children. They collect poetry in secret because it was Vortane who taught them to love it, and poetry is the only way they allow themselves to feel. They trust Brennane because Brennane understands necessary crimes. They serve Valesk because Valesk knows their worst secret and has never used it. They groom Kirane because Kirane is what Morvesk could have been without the compromises. Morvesk is terrified of dying alone, which is exactly what will happen."
         )
     }
 
@@ -819,36 +819,36 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Adam Kovarn",
+                    name: "Orvan Kovarn",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Fab Worker",
-                    notes: "Died in a mill accident. Stefan was fifteen. Swore never to work with their hands.",
+                    notes: "Died in a mill accident. Vantor was fifteen. Swore never to work with their hands.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Maria Kovarn (née Wozniak)",
+                    name: "Marla Kovarn (née Esskar)",
                     relation: "Mother",
                     status: "Alive",
                     occupation: "Retired",
-                    notes: "Lives in a state apartment in Torvesk. Stefan sends money. Rarely visits.",
+                    notes: "Lives in a state apartment in Torvesk. Vantor sends money. Rarely visits.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Anna Kovarn (née Brekund)",
+                    name: "Cesia Kovarn (née Brekund)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Party Hostess",
-                    notes: "Political marriage to a Brekund family member. Loveless but functional. Anna takes lovers; Stefan pretends not to notice.",
+                    notes: "Political marriage to a Brekund family member. Loveless but functional. Cesia takes lovers; Vantor pretends not to notice.",
                     isSecret: false
                 ),
                 children: [
                     FamilyMember(
-                        name: "Katya Kovarn",
+                        name: "Kama Kovarn",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Student",
-                        notes: "At the Vanguard Institute in Kestrane. Stefan loves Katya genuinely—perhaps the only person Stefan does.",
+                        notes: "At the Vanguard Institute in Kestrane. Vantor loves Kama genuinely—perhaps the only person Vantor does.",
                         isSecret: false
                     )
                 ],
@@ -859,7 +859,7 @@ class CharacterBiographyProvider {
                 vices: ["Expensive tastes", "Embezzlement", "Vanity"],
                 virtues: ["Genuine mathematical talent", "Loves their daughter", "Can be charming"],
                 fears: ["Exposure", "Valesk", "Karpane's silent judgment", "Poverty"],
-                desires: ["Wealth", "Security", "Katya's success", "Undeserved respect"],
+                desires: ["Wealth", "Security", "Kama's success", "Undeserved respect"],
                 habits: ["Checks accounts obsessively", "Wears expensive suits", "Produces statistics on demand"],
                 beliefs: ["The system is a game", "Everyone cheats", "Only fools believe the numbers"]
             ),
@@ -904,7 +904,7 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "A soft man who has never done manual work. Well-dressed—too well for an official salary. Smooth features, manicured nails, an easy smile that doesn't reach the eyes. The body of someone who eats well and exercises never. Moves with the confidence of someone who has never faced real consequences.",
-            psychologicalProfile: "Kovarn is the most corrupt senior official in the Republic, and knows the position is undeserved. Kovarn rose by telling people what they wanted to hear, producing statistics that supported political goals regardless of reality. They skim from the Treasury because they're terrified of returning to poverty—their father died in the mills, and Stefan swore never to be poor. They married for connections, and the marriage is a hollow performance. Their daughter Katya is the only thing they genuinely love; they hope Katya never learns what kind of man Stefan really is. They despise Karpane because Karpane is everything Kovarn isn't—brilliant, honest, principled. They fear Valesk because Valesk knows about the embezzlement. They survive because they're useful, and because the system Kovarn helped build protects people like Kovarn."
+            psychologicalProfile: "Kovarn is the most corrupt senior official in the Republic, and knows the position is undeserved. Kovarn rose by telling people what they wanted to hear, producing statistics that supported political goals regardless of reality. They skim from the Treasury because they're terrified of returning to poverty—their father died in the mills, and Vantor swore never to be poor. They married for connections, and the marriage is a hollow performance. Their daughter Kama is the only thing they genuinely love; they hope Kama never learns what kind of man Vantor really is. They despise Karpane because Karpane is everything Kovarn isn't—brilliant, honest, principled. They fear Valesk because Valesk knows about the embezzlement. They survive because they're useful, and because the system Kovarn helped build protects people like Kovarn."
         )
     }
 
@@ -914,7 +914,7 @@ class CharacterBiographyProvider {
         return CharacterBiography(
             id: "kadaris",
             fullName: "Doran Kadesk",
-            aliases: ["Doran Kadesk", "The Idealist", "True Bill"],
+            aliases: ["Doran Kadesk", "The Idealist", "True Doran"],
             ageCategory: "middle-aged",
             birthPlace: "Dalmar, the Dalmar Interior",
             isDeceased: false,
@@ -941,11 +941,11 @@ class CharacterBiographyProvider {
                 father: nil,
                 mother: nil,
                 spouse: FamilyMember(
-                    name: "Dorothy Kadesk (née Wilson)",
+                    name: "Vida Kadesk (née Mirdar)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Retired Teacher",
-                    notes: "Married 30 years. Dorothy keeps Kadesk grounded.",
+                    notes: "Married 30 years. Vida keeps Kadesk grounded.",
                     isSecret: false
                 ),
                 children: [
@@ -1007,7 +1007,7 @@ class CharacterBiographyProvider {
         return CharacterBiography(
             id: "edwards",
             fullName: "Oskel Edrane (born Oskel Edrund)",
-            aliases: ["Director Edrane", "The Ghost", "Williams (dead name)"],
+            aliases: ["Director Edrane", "The Ghost", "Edrund (dead name)"],
             ageCategory: "middle-aged",
             birthPlace: "Port Selveth, Selveth",
             isDeceased: false,
@@ -1027,7 +1027,7 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Thomas Williams",
+                    name: "Benrik Edrund",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Dockworker",
@@ -1035,7 +1035,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Mary Williams",
+                    name: "Lira Edrund",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Seamstress",
@@ -1046,7 +1046,7 @@ class CharacterBiographyProvider {
                 children: [],
                 siblings: [
                     FamilyMember(
-                        name: "Sarah Williams (now unknown name)",
+                        name: "Dara Edrund (now unknown name)",
                         relation: "Sister",
                         status: "Alive",
                         occupation: "Unknown",
@@ -1088,7 +1088,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "edwards_sister",
                     title: "The Hidden Sister",
-                    fullContent: "Edrane has a sister, Sarah, living under an assumed name in the Torvesk Belt. Edrane has not contacted Sarah in 15 years, to protect Sarah from the work. If enemies discovered that location, Sarah could be used as leverage—or eliminated as a message. Edrane would do almost anything to keep Sarah safe.",
+                    fullContent: "Edrane has a sister, Dara, living under an assumed name in the Torvesk Belt. Edrane has not contacted Dara in 15 years, to protect Dara from the work. If enemies discovered that location, Dara could be used as leverage—or eliminated as a message. Edrane would do almost anything to keep Dara safe.",
                     discoveryDifficulty: 8,
                     evidenceLocations: ["Pre-revolution Harbor records", "Edrane' personal effects (hidden photograph)", "the Torvesk Belt identity registries"],
                     potentialConsequences: "Could be used to blackmail Edrane or force their compliance. If exposed, the sister's life would be in danger.",
@@ -1145,7 +1145,7 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Arthur Fessane",
+                    name: "Hesker Fessane",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Railroad Supervisor (not worker as claimed)",
@@ -1153,7 +1153,7 @@ class CharacterBiographyProvider {
                     isSecret: true
                 ),
                 mother: FamilyMember(
-                    name: "Elizabeth Fessane (née Harper)",
+                    name: "Olia Fessane (née Ravvul)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Schoolteacher",
@@ -1161,7 +1161,7 @@ class CharacterBiographyProvider {
                     isSecret: true
                 ),
                 spouse: FamilyMember(
-                    name: "Ilse Fessane (née Brekund)",
+                    name: "Pera Fessane (née Brekund)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Party Hostess",
@@ -1262,19 +1262,19 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Heinrich Strellar",
+                    name: "Kavel Strellar",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Factory Manager",
-                    notes: "Purged as a 'class enemy' when Mattis was six. Executed in the first wave of the Consolidation.",
+                    notes: "Purged as a 'class enemy' when Brannek was six. Executed in the first wave of the Consolidation.",
                     isSecret: true
                 ),
                 mother: FamilyMember(
-                    name: "Anna Strellar (née Weber)",
+                    name: "Jola Strellar (née Dorrund)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Music Teacher",
-                    notes: "Sent to labor camp after husband's execution. Died within a year. Mattis was told of being 'abandoned' by Anna.",
+                    notes: "Sent to labor camp after husband's execution. Died within a year. Brannek was told of being 'abandoned' by Jola.",
                     isSecret: true
                 ),
                 spouse: nil,
@@ -1430,7 +1430,7 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Ernst Stennar",
+                    name: "Ostric Stennar",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Printer",
@@ -1438,15 +1438,15 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Gerda Stennar (née Klein)",
+                    name: "Ethe Stennar (née Telvar)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Bookkeeper",
-                    notes: "Kept meticulous household accounts. Where Walter learned a love of records.",
+                    notes: "Kept meticulous household accounts. Where Halvek learned a love of records.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Margarete Stennar (née Weber)",
+                    name: "Mirela Stennar (née Venneth)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Party Archivist",
@@ -1532,11 +1532,11 @@ class CharacterBiographyProvider {
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Municipal Clerk",
-                    notes: "Served the old regime, adapted seamlessly to the new. Taught Victor that systems survive, individuals don't.",
+                    notes: "Served the old regime, adapted seamlessly to the new. Taught Joric that systems survive, individuals don't.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Dorothy Polvane (née Miller)",
+                    name: "Gala Polvane (née Lindar)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Secretary",
@@ -1544,7 +1544,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Ilse Polvane (née Tolund)",
+                    name: "Yola Polvane (née Tolund)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Women's Committee Administrator",
@@ -1561,7 +1561,7 @@ class CharacterBiographyProvider {
                         isSecret: false
                     ),
                     FamilyMember(
-                        name: "Dorothy Polvane",
+                        name: "Gala Polvane",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Student",
@@ -1643,7 +1643,7 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Patrick Kirane",
+                    name: "Tavrel Kirane",
                     relation: "Father",
                     status: "Alive",
                     occupation: "Retired Dockworker",
@@ -1662,7 +1662,7 @@ class CharacterBiographyProvider {
                 children: [],
                 siblings: [
                     FamilyMember(
-                        name: "Michael Kirane",
+                        name: "Lorek Kirane",
                         relation: "Brother",
                         status: "Alive",
                         occupation: "Ship Fitter",
@@ -1691,9 +1691,9 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "donovan_awareness",
                     title: "The Protégé's Files",
-                    fullContent: "Clara suspects being groomed by Morvesk as a potential scapegoat—someone to take the blame if Morvesk's past catches up. Clara has begun quietly documenting Morvesk's orders, just in case. This insurance policy could save or destroy Clara, depending on who finds it.",
+                    fullContent: "Vessa suspects being groomed by Morvesk as a potential scapegoat—someone to take the blame if Morvesk's past catches up. Vessa has begun quietly documenting Morvesk's orders, just in case. This insurance policy could save or destroy Vessa, depending on who finds it.",
                     discoveryDifficulty: 6,
-                    evidenceLocations: ["Clara's private files", "Clara's apartment in Kestrane"],
+                    evidenceLocations: ["Vessa's private files", "Vessa's apartment in Kestrane"],
                     potentialConsequences: "Could be seen as disloyalty—or as prudent self-preservation",
                     whoKnows: [],
                     canBeUsedFor: ["alliance", "leverage", "warning"]
@@ -1749,32 +1749,32 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Edward Corveth Sr.",
+                    name: "Aldren Corveth Sr.",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Merchant (Pre-Revolution)",
-                    notes: "Founded Corveth Trading Company. Died of heart attack in the Revolution—officially. Some whisper Edward was shot in the warehouse.",
+                    notes: "Founded Corveth Trading Company. Died of heart attack in the Revolution—officially. Some whisper Aldren was shot in the warehouse.",
                     isSecret: true
                 ),
                 mother: FamilyMember(
-                    name: "Victoria Corveth (née Torrane)",
+                    name: "Ressa Corveth (née Torrane)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Socialite (Pre-Revolution)",
-                    notes: "Died in a refugee camp fleeing the Revolution. Albert never found the grave.",
+                    notes: "Died in a refugee camp fleeing the Revolution. Kerran never found the grave.",
                     isSecret: true
                 ),
                 spouse: FamilyMember(
-                    name: "Helen Corveth (née Marrane)",
+                    name: "Fenna Corveth (née Marrane)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Housewife (former professor)",
-                    notes: "Former economics professor, purged from teaching for 'bourgeois methodology.' They married after Helen lost that position. Helen provides intellectual partnership.",
+                    notes: "Former economics professor, purged from teaching for 'bourgeois methodology.' They married after Fenna lost that position. Fenna provides intellectual partnership.",
                     isSecret: false
                 ),
                 children: [
                     FamilyMember(
-                        name: "Edward Corveth Jr.",
+                        name: "Aldren Corveth Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Student",
@@ -1784,7 +1784,7 @@ class CharacterBiographyProvider {
                 ],
                 siblings: [
                     FamilyMember(
-                        name: "Catherine Brekund (née Corveth)",
+                        name: "Adri Brekund (née Corveth)",
                         relation: "Sister",
                         status: "Alive",
                         occupation: "Party Hostess",
@@ -1830,7 +1830,7 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Well-groomed in a way that suggests education and means. Checks their watch frequently. Speaks with the brisk confidence of a man who knows how things work. Expensive tastes carefully concealed behind standard-issue suits.",
-            psychologicalProfile: "Corveth is the system's guilty secret—a bourgeois expert kept on because the Revolution needs people who can actually run an economy. Corveth has adapted completely, married into respectability, produced a son who believes in socialism. But Corveth knows what they are, and knows others might remember someday. Their competition with Kovarn is ideological as well as personal—Corveth has competence, Kovarn has political cover. Corveth's wife Helen provides intellectual partnership and shared vulnerability. Their son must never know where the family came from."
+            psychologicalProfile: "Corveth is the system's guilty secret—a bourgeois expert kept on because the Revolution needs people who can actually run an economy. Corveth has adapted completely, married into respectability, produced a son who believes in socialism. But Corveth knows what they are, and knows others might remember someday. Their competition with Kovarn is ideological as well as personal—Corveth has competence, Kovarn has political cover. Corveth's wife Fenna provides intellectual partnership and shared vulnerability. Their son must never know where the family came from."
         )
     }
 
@@ -1859,40 +1859,40 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Thomas Marvane",
+                    name: "Dorek Marvane",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Office Clerk",
-                    notes: "Worked municipal offices for a lifetime. Taught Gregory to keep their head down.",
+                    notes: "Worked municipal offices for a lifetime. Taught Mattis to keep their head down.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Elizabeth Marvane (née Wright)",
+                    name: "Wena Marvane (née Ossul)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Schoolteacher",
-                    notes: "Gentle woman who died of influenza. Gregory rarely speaks of their mother.",
+                    notes: "Gentle woman who died of influenza. Mattis rarely speaks of their mother.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Patricia Marvane (née Bennett)",
+                    name: "Zella Marvane (née Harrund)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Housewife",
-                    notes: "Married before the Purges. They rarely see each other—Gregory keeps family separate from politics.",
+                    notes: "Married before the Purges. They rarely see each other—Mattis keeps family separate from politics.",
                     isSecret: false
                 ),
                 children: [
                     FamilyMember(
-                        name: "Thomas Marvane Jr.",
+                        name: "Dorek Marvane Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Factory Worker",
-                        notes: "Works in the Torvesk Belt. Gregory visited once in five years.",
+                        notes: "Works in the Torvesk Belt. Mattis visited once in five years.",
                         isSecret: false
                     ),
                     FamilyMember(
-                        name: "Elizabeth Marvane",
+                        name: "Wena Marvane",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Teacher",
@@ -1900,7 +1900,7 @@ class CharacterBiographyProvider {
                         isSecret: false
                     ),
                     FamilyMember(
-                        name: "Patricia Marvane Jr.",
+                        name: "Zella Marvane Jr.",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Student",
@@ -1982,7 +1982,7 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Michael Sulvar",
+                    name: "Ivarn Sulvar",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Mill Worker",
@@ -1990,24 +1990,24 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Rose Sulvar (née O'Brien)",
+                    name: "Bryna Sulvar (née Ossar)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Mill Worker",
-                    notes: "Larrith strike organizer. Died before the Revolution. Irene keeps the union card.",
+                    notes: "Larrith strike organizer. Died before the Revolution. Senna keeps the union card.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "James Sulvar",
+                    name: "Ludan Sulvar",
                     relation: "Husband",
                     status: "Alive",
                     occupation: "Factory Manager",
-                    notes: "They met on the factory floor. James runs a textile plant now. They understand each other.",
+                    notes: "They met on the factory floor. Ludan runs a textile plant now. They understand each other.",
                     isSecret: false
                 ),
                 children: [
                     FamilyMember(
-                        name: "Michael Sulvar Jr.",
+                        name: "Ivarn Sulvar Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Factory Engineer",
@@ -2015,7 +2015,7 @@ class CharacterBiographyProvider {
                         isSecret: false
                     ),
                     FamilyMember(
-                        name: "Rose Sulvar",
+                        name: "Bryna Sulvar",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Student",
@@ -2026,7 +2026,7 @@ class CharacterBiographyProvider {
                 siblings: [],
                 extendedFamily: [
                     FamilyMember(
-                        name: "Ilse Tolvane (grandmother)",
+                        name: "Dessi Tolvane (grandmother)",
                         relation: "Grandmother",
                         status: "Deceased",
                         occupation: "Seamstress",
@@ -2081,7 +2081,7 @@ class CharacterBiographyProvider {
         return CharacterBiography(
             id: "collins",
             fullName: "Pell Kolvesk",
-            aliases: ["Comrade Kolvesk", "Brother Peter"],
+            aliases: ["Comrade Kolvesk", "Brother Pell"],
             ageCategory: "middle-aged",
             birthPlace: "Torvesk, the Torvesk Belt",
             isDeceased: false,
@@ -2101,15 +2101,15 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Joseph Kolvesk",
+                    name: "Varek Kolvesk",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Steelworker",
-                    notes: "Died in a mill accident when Peter was twelve. Crushed by machinery.",
+                    notes: "Died in a mill accident when Pell was twelve. Crushed by machinery.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Mary Kolvesk (née Flynn)",
+                    name: "Cilla Kolvesk (née Mirdesk)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Laundress",
@@ -2117,7 +2117,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Ellen Kolvesk (née Murphy)",
+                    name: "Bela Kolvesk (née Essul)",
                     relation: "Wife",
                     status: "Deceased",
                     occupation: "Factory Worker",
@@ -2126,21 +2126,21 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "Joseph Kolvesk Jr.",
+                        name: "Varek Kolvesk Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Ministry Official",
-                        notes: "Works in Heavy Industry Ministry. Peter is proud but worried for their son.",
+                        notes: "Works in Heavy Industry Ministry. Pell is proud but worried for their son.",
                         isSecret: false
                     )
                 ],
                 siblings: [
                     FamilyMember(
-                        name: "Mary Kolvesk",
+                        name: "Cilla Kolvesk",
                         relation: "Sister",
                         status: "Alive",
                         occupation: "Retired Factory Worker",
-                        notes: "Lives in the Torvesk Belt. They visit when Peter can manage.",
+                        notes: "Lives in the Torvesk Belt. They visit when Pell can manage.",
                         isSecret: false
                     )
                 ],
@@ -2165,7 +2165,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "collins_drinking",
                     title: "The Hidden Bottles",
-                    fullContent: "Kolvesk drinks more than anyone knows—hidden bottles in the office, vodka in the tea. Kolvesk functions, but barely. A medical examination would reveal liver damage. They drink to forget the gap between what they believed the Revolution would build and what it actually became. Ellen's death broke something in Kolvesk that vodka can't fix.",
+                    fullContent: "Kolvesk drinks more than anyone knows—hidden bottles in the office, vodka in the tea. Kolvesk functions, but barely. A medical examination would reveal liver damage. They drink to forget the gap between what they believed the Revolution would build and what it actually became. Bela's death broke something in Kolvesk that vodka can't fix.",
                     discoveryDifficulty: 4,
                     evidenceLocations: ["Kolvesk's office", "Sympathetic subordinates who cover for Kolvesk", "Medical records if examined"],
                     potentialConsequences: "Could be removed for medical reasons if discovered formally",
@@ -2182,7 +2182,7 @@ class CharacterBiographyProvider {
                 )
             ],
             physicalDescription: "Hands still calloused from the mills. Bluff, confident manner of a man who rose from the floor. Slightly red-faced—the drinking shows to those who know. Dresses like a worker who was handed a suit.",
-            psychologicalProfile: "Kolvesk is what happens when the Revolution keeps its promises and breaks them at the same time. Kolvesk rose from the factory floor to the ministry, just as the ideology promised. But Ellen died, the quotas became impossible, and the gap between revolutionary rhetoric and industrial reality grew too wide to bridge. Kolvesk drinks to forget. They work to remember why they believed. Their son carries their hopes now—and their fears."
+            psychologicalProfile: "Kolvesk is what happens when the Revolution keeps its promises and breaks them at the same time. Kolvesk rose from the factory floor to the ministry, just as the ideology promised. But Bela died, the quotas became impossible, and the gap between revolutionary rhetoric and industrial reality grew too wide to bridge. Kolvesk drinks to forget. They work to remember why they believed. Their son carries their hopes now—and their fears."
         )
     }
 
@@ -2217,7 +2217,7 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Robert Karpane",
+                    name: "Hadrel Karpane",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Chief Engineer, Municipal Works",
@@ -2225,15 +2225,15 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Eleanor Karpane (née Harrison)",
+                    name: "Teska Karpane (née Ostrul)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Mathematics Teacher",
-                    notes: "Taught Victoria that women could be scholars. Died during the Revolution.",
+                    notes: "Taught Teslan that women could be scholars. Died during the Revolution.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Thomas Karpane (né Wilson)",
+                    name: "Gessan Karpane (né Dorrar)",
                     relation: "Husband",
                     status: "Alive",
                     occupation: "Physicist",
@@ -2242,7 +2242,7 @@ class CharacterBiographyProvider {
                 ),
                 children: [
                     FamilyMember(
-                        name: "Robert Karpane Jr.",
+                        name: "Hadrel Karpane Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Engineering Student",
@@ -2324,7 +2324,7 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Erik Erarn",
+                    name: "Mavren Erarn",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Farmer",
@@ -2332,22 +2332,22 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Ingrid Erarn (née Lindgren)",
+                    name: "Halla Erarn (née Lindul)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Farm Wife",
-                    notes: "Died in the the Dalmar Interior famine. Laura was in Kestrane, organizing the collectivization that killed their mother.",
+                    notes: "Died in the the Dalmar Interior famine. Liesa was in Kestrane, organizing the collectivization that killed their mother.",
                     isSecret: false
                 ),
                 spouse: nil,
                 children: [],
                 siblings: [
                     FamilyMember(
-                        name: "Karl Erarn",
+                        name: "Jorvan Erarn",
                         relation: "Brother",
                         status: "Deceased",
                         occupation: "Farmer",
-                        notes: "Died in the the Dalmar Interior famine. Karl's children were taken to state orphanages.",
+                        notes: "Died in the the Dalmar Interior famine. Jorvan's children were taken to state orphanages.",
                         isSecret: false
                     )
                 ],
@@ -2372,7 +2372,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "erickson_famine",
                     title: "The the Dalmar Interior Guilt",
-                    fullContent: "Laura was in Kestrane organizing collectivization quotas when the the Dalmar Interior famine struck. Their parents starved. Their brother died. Karl's children were taken to orphanages. Laura has never found them. The policies they helped implement killed their own family. They have never recovered. They will never marry, never have children, never allow themselves happiness. Their work on realistic quotas is their penance.",
+                    fullContent: "Liesa was in Kestrane organizing collectivization quotas when the the Dalmar Interior famine struck. Their parents starved. Their brother died. Jorvan's children were taken to orphanages. Liesa has never found them. The policies they helped implement killed their own family. They have never recovered. They will never marry, never have children, never allow themselves happiness. Their work on realistic quotas is their penance.",
                     discoveryDifficulty: 4,
                     evidenceLocations: ["the Dalmar Interior famine records", "Erarn's own personnel file", "Anyone who knew the Erarn family"],
                     potentialConsequences: "Already known—the tragedy is Erarn's perpetual sentence",
@@ -2424,26 +2424,26 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "Andrew Spaneth",
+                    name: "Ardel Spaneth",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Railway Worker",
-                    notes: "Died in the Revolution—genuine martyr. Andrew's sacrifice gave Thomas purpose.",
+                    notes: "Died in the Revolution—genuine martyr. Ardel's sacrifice gave Sevrin purpose.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Helen Spaneth (née O'Brien)",
+                    name: "Ravia Spaneth (née Velmund)",
                     relation: "Mother",
                     status: "Alive",
                     occupation: "Party Teacher",
-                    notes: "Teaches revolutionary history. Still believes completely. Thomas gets that faith from Helen.",
+                    notes: "Teaches revolutionary history. Still believes completely. Sevrin gets that faith from Ravia.",
                     isSecret: false
                 ),
                 spouse: nil,
                 children: [],
                 siblings: [
                     FamilyMember(
-                        name: "Catherine Spaneth",
+                        name: "Lenna Spaneth",
                         relation: "Sister",
                         status: "Alive",
                         occupation: "Nurse",
@@ -2518,7 +2518,7 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "James Bodeth",
+                    name: "Dagren Bodeth",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Army Sergeant (Pre-Revolution)",
@@ -2526,7 +2526,7 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Martha Bodeth (née Renesk)",
+                    name: "Mirsa Bodeth (née Renesk)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Army Wife",
@@ -2534,24 +2534,24 @@ class CharacterBiographyProvider {
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Sarah Bodeth (née Brennane)",
+                    name: "Kessa Bodeth (née Brennane)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Military Hospital Administrator",
-                    notes: "Met during the Rising. Sarah ran the field hospital.",
+                    notes: "Met during the Rising. Kessa ran the field hospital.",
                     isSecret: false
                 ),
                 children: [
                     FamilyMember(
-                        name: "James Bodeth Jr.",
+                        name: "Dagren Bodeth Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Army Captain",
-                        notes: "Third generation soldier. Robert is proud and terrified.",
+                        notes: "Third generation soldier. Samel is proud and terrified.",
                         isSecret: false
                     ),
                     FamilyMember(
-                        name: "Martha Bodeth",
+                        name: "Mirsa Bodeth",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Military Nurse",
@@ -2581,7 +2581,7 @@ class CharacterBiographyProvider {
                 DarkSecret(
                     id: "bodine_loyalty",
                     title: "The Switched Allegiance",
-                    fullContent: "Bodeth's father was a career NCO in the old regime's army. The elder Bodeth switched sides during the Revolution when it was clear who would win. Robert was old enough to understand—they survived by betrayal. The family never speaks of it. Robert's Revolutionary credentials rest on violence in Torvesk, not on original belief.",
+                    fullContent: "Bodeth's father was a career NCO in the old regime's army. The elder Bodeth switched sides during the Revolution when it was clear who would win. Samel was old enough to understand—they survived by betrayal. The family never speaks of it. Samel's Revolutionary credentials rest on violence in Torvesk, not on original belief.",
                     discoveryDifficulty: 5,
                     evidenceLocations: ["Old army records", "Their father's personnel file", "Torvesk veterans who remember"],
                     potentialConsequences: "Could undermine their Revolutionary authenticity",
@@ -2608,7 +2608,7 @@ class CharacterBiographyProvider {
         return CharacterBiography(
             id: "thompson",
             fullName: "Oren Tolund",
-            aliases: ["Comrade Tolund", "Wes"],
+            aliases: ["Comrade Tolund", "Ren"],
             ageCategory: "middle-aged",
             birthPlace: "Torvesk, the Torvesk Belt",
             isDeceased: false,
@@ -2633,40 +2633,40 @@ class CharacterBiographyProvider {
             ],
             familyTree: FamilyTree(
                 father: FamilyMember(
-                    name: "George Tolund",
+                    name: "Restan Tolund",
                     relation: "Father",
                     status: "Deceased",
                     occupation: "Factory Worker",
-                    notes: "Died in industrial accident when Wesley was ten. No compensation, no investigation.",
+                    notes: "Died in industrial accident when Oren was ten. No compensation, no investigation.",
                     isSecret: false
                 ),
                 mother: FamilyMember(
-                    name: "Ada Tolund (née Williams)",
+                    name: "Vanna Tolund (née Harreth)",
                     relation: "Mother",
                     status: "Deceased",
                     occupation: "Laundress",
-                    notes: "Raised Wesley and three siblings alone. Died of exhaustion before seeing the Revolution.",
+                    notes: "Raised Oren and three siblings alone. Died of exhaustion before seeing the Revolution.",
                     isSecret: false
                 ),
                 spouse: FamilyMember(
-                    name: "Dorothy Tolund (née Jones)",
+                    name: "Dorsa Tolund (née Brekul)",
                     relation: "Wife",
                     status: "Alive",
                     occupation: "Factory Floor Supervisor",
-                    notes: "Met on the factory floor. Dorothy still works—won't take a desk job.",
+                    notes: "Met on the factory floor. Dorsa still works—won't take a desk job.",
                     isSecret: false
                 ),
                 children: [
                     FamilyMember(
-                        name: "George Tolund Jr.",
+                        name: "Restan Tolund Jr.",
                         relation: "Son",
                         status: "Alive",
                         occupation: "Factory Engineer",
-                        notes: "Named after grandfather. Has the education Wesley never got.",
+                        notes: "Named after grandfather. Has the education Oren never got.",
                         isSecret: false
                     ),
                     FamilyMember(
-                        name: "Ada Tolund",
+                        name: "Vanna Tolund",
                         relation: "Daughter",
                         status: "Alive",
                         occupation: "Teacher",

@@ -837,7 +837,7 @@ class CampaignLoader {
             backstory: "Born in Kestrane to a registry clerk who kept the residence files by hand. Rose through the Youth League as the cadre who could read a spreadsheet, ran Selveth's zone administration in the Opening, and was elected General Secretary at the 19th Congress in Year 93. From Year 95 Brennane built the Grid on the Republic's wiring and used what existed of it to break the Red Pass Spring. The stroke came late in Year 103; the plenum retired them 'for reasons of health' and gave them the Advisory Council. The Chair still reads every dashboard from a sickbed, and the Data Administration still sends them.",
             ageCategory: "elderly",
             originLocation: "Kestrane, the Capital District",
-            familyBackground: "A clerk's family from the northern districts. Married Ilse Tolvane in Year 72; Ilse died in Year 97 of an illness the dashboards had not predicted. One daughter, a platform executive in Port Selveth who does not visit.",
+            familyBackground: "A clerk's family from the northern districts. Married Irsa Tolvane in Year 72; Irsa died in Year 97 of an illness the dashboards had not predicted. One daughter, a platform executive in Port Selveth who does not visit.",
             secrets: [
                 CharacterSecretTemplate(
                     title: "The Death Warrants",
@@ -849,8 +849,8 @@ class CampaignLoader {
                     historicalEventId: "purge"
                 ),
                 CharacterSecretTemplate(
-                    title: "Ilse's Death",
-                    content: "Brennane's wife Ilse did not die of illness. Ilse took their own life during the Purges, unable to bear what their husband was becoming. The medical records were altered. Only Valesk knows the truth—and holds it as leverage.",
+                    title: "Irsa's Death",
+                    content: "Brennane's wife Irsa did not die of illness. Irsa took their own life during the Purges, unable to bear what their husband was becoming. The medical records were altered. Only Valesk knows the truth—and holds it as leverage.",
                     tier: "discoverable",
                     category: "knowledge",
                     canBeUsedAsLeverage: true,
@@ -1241,7 +1241,7 @@ class CampaignLoader {
             secrets: [
                 CharacterSecretTemplate(
                     title: "The Patron's Shadow",
-                    content: "Clara suspects Morvesk is grooming them not just as a protégé but as a potential fall-back—someone to take the blame if Morvesk's past ever catches up. Clara has begun quietly documenting Morvesk's orders, just in case.",
+                    content: "Vessa suspects Morvesk is grooming them not just as a protégé but as a potential fall-back—someone to take the blame if Morvesk's past ever catches up. Vessa has begun quietly documenting Morvesk's orders, just in case.",
                     tier: "narrativeOnly",
                     category: "knowledge",
                     canBeUsedAsLeverage: false,
@@ -1254,7 +1254,7 @@ class CampaignLoader {
                     targetCharacterId: "morozova",
                     targetCharacterName: "Ilka Morvesk",
                     relationshipType: "protege",
-                    description: "Morvesk elevated Clara and protects their career. Clara is grateful but increasingly suspicious of Morvesk's motives. The relationship mixes genuine mentorship with calculated utility.",
+                    description: "Morvesk elevated Vessa and protects their career. Vessa is grateful but increasingly suspicious of Morvesk's motives. The relationship mixes genuine mentorship with calculated utility.",
                     sentiment: 50,
                     historicalOrigin: "Central Committee Department"
                 )
@@ -1450,7 +1450,7 @@ class CampaignLoader {
             secrets: [
                 CharacterSecretTemplate(
                     title: "The Stavrane Fabrication",
-                    content: "Valesk personally fabricated the evidence against General Mattis Stavrane and oversaw the General's interrogation in the Trial of the Thirty-Six. The confession was coerced; the conspiracy was invented. Valesk destroyed a genuine hero to eliminate a threat to civilian Party control. Valesk keeps no written record of this—only memory.",
+                    content: "Valesk personally fabricated the evidence against General Gavrel Stavrane and oversaw the General's interrogation in the Trial of the Thirty-Six. The confession was coerced; the conspiracy was invented. Valesk destroyed a genuine hero to eliminate a threat to civilian Party control. Valesk keeps no written record of this—only memory.",
                     tier: "discoverable",
                     category: "crime",
                     canBeUsedAsLeverage: true,
@@ -1468,7 +1468,7 @@ class CampaignLoader {
                 ),
                 CharacterSecretTemplate(
                     title: "Brennane's Secrets",
-                    content: "Valesk knows that Ilse Brennane's death was suicide, not illness. Valesk knows about the seventeen death warrants Brennane signed during the Purges. This knowledge binds Brennane to Valesk—the General Secretary cannot move against the security chief without risking exposure.",
+                    content: "Valesk knows that Irsa Brennane's death was suicide, not illness. Valesk knows about the seventeen death warrants Brennane signed during the Purges. This knowledge binds Brennane to Valesk—the General Secretary cannot move against the security chief without risking exposure.",
                     tier: "narrativeOnly",
                     category: "knowledge",
                     canBeUsedAsLeverage: false,
@@ -1477,7 +1477,7 @@ class CampaignLoader {
                 ),
                 CharacterSecretTemplate(
                     title: "The Empty Heart",
-                    content: "When David died during the early Purges, something in Valesk died too. They threw themselves into the work with even greater intensity—if they could not save their son, they would at least save the state. Valesk's ruthlessness became mechanical, professional, complete. They no longer feel the weight of their victims.",
+                    content: "When Bram died during the early Purges, something in Valesk died too. They threw themselves into the work with even greater intensity—if they could not save their son, they would at least save the state. Valesk's ruthlessness became mechanical, professional, complete. They no longer feel the weight of their victims.",
                     tier: "narrativeOnly",
                     category: "weakness",
                     canBeUsedAsLeverage: false,
@@ -1750,7 +1750,7 @@ class CampaignLoader {
                 ),
                 CharacterSecretTemplate(
                     title: "The Daughter in Lindvaar",
-                    content: "Marreth's daughter Emily works at the Lindvaar Embassy. Emily's loyalty to the Republic is... uncertain. Emily attends salons with Lakeland intellectuals who criticize the PSR. Marreth covers for their daughter, intercepts concerning reports, buries problematic cables. If those activities were exposed, they would both be destroyed.",
+                    content: "Marreth's daughter Maela works at the Lindvaar Embassy. Maela's loyalty to the Republic is... uncertain. Maela attends salons with Lakeland intellectuals who criticize the PSR. Marreth covers for their daughter, intercepts concerning reports, buries problematic cables. If those activities were exposed, they would both be destroyed.",
                     tier: "discoverable",
                     category: "family",
                     canBeUsedAsLeverage: true,
@@ -1899,7 +1899,7 @@ class CampaignLoader {
             positionIndex: 3,
             positionTrack: "foreignAffairs",
             personality: CharacterPersonality(ambitious: 55, paranoid: 50, ruthless: 40, competent: 70, loyal: 60, corrupt: 35),
-            speechPattern: "Speaks with acquired Islander mannerisms from decades abroad. 'Quite so, quite so.' Drinks tea, not coffee. 'The Islander are curious. They hide everything behind politeness.' Loves diplomatic gossip. 'Did you hear about the Lakeland Ambassador's faux pas?' Genuinely enjoys the posting. 'London has excellent tailors.'",
+            speechPattern: "Speaks with acquired Islander mannerisms from decades abroad. 'Quite so, quite so.' Drinks tea, not coffee. 'The Islander are curious. They hide everything behind politeness.' Loves diplomatic gossip. 'Did you hear about the Lakeland Ambassador's faux pas?' Genuinely enjoys the posting. 'Port Aubric has excellent tailors.'",
             factionId: "youth_league",
             isPatron: false,
             isRival: false,
@@ -1911,7 +1911,7 @@ class CampaignLoader {
             secrets: [
                 CharacterSecretTemplate(
                     title: "Mother in the Commonwealth Islands",
-                    content: "Larrith's mother returned to the Commonwealth Islands after the Revolution. Larrith visits secretly, using diplomatic cover. If anyone knew the PSR Ambassador was spending Sunday afternoons with their royalist mother in Surrey, Larrith's career would be over.",
+                    content: "Larrith's mother returned to the Commonwealth Islands after the Revolution. Larrith visits secretly, using diplomatic cover. If anyone knew the PSR Ambassador was spending Sunday afternoons with their royalist mother in Saltmere, Larrith's career would be over.",
                     tier: "discoverable",
                     category: "family",
                     canBeUsedAsLeverage: true,
@@ -1962,7 +1962,7 @@ class CampaignLoader {
             secrets: [
                 CharacterSecretTemplate(
                     title: "The Family Reports",
-                    content: "Theresa's cousins in Arcenna are prominent liberals who host salons where the government-in-exile's supporters gather. Theresa reports on these gatherings to Valesk. The cousins trust Theresa. The ambassador tells themselves it's for the greater good. Some nights they wonder if they're betraying their own blood.",
+                    content: "Orsa's cousins in Arcenna are prominent liberals who host salons where the government-in-exile's supporters gather. Orsa reports on these gatherings to Valesk. The cousins trust Orsa. The ambassador tells themselves it's for the greater good. Some nights they wonder if they're betraying their own blood.",
                     tier: "discoverable",
                     category: "crime",
                     canBeUsedAsLeverage: true,
@@ -1971,7 +1971,7 @@ class CampaignLoader {
                 ),
                 CharacterSecretTemplate(
                     title: "The Tamaran Dream",
-                    content: "Sometimes Theresa imagines staying in the Tamaran Federation. Disappearing into Arcenna's crowds, becoming Tamaran again, forgetting the Revolution and its compromises. The thought is treasonous. Theresa has never told anyone. They never will.",
+                    content: "Sometimes Orsa imagines staying in the Tamaran Federation. Disappearing into Arcenna's crowds, becoming Tamaran again, forgetting the Revolution and its compromises. The thought is treasonous. Orsa has never told anyone. They never will.",
                     tier: "narrativeOnly",
                     category: "weakness",
                     canBeUsedAsLeverage: false,
@@ -1984,7 +1984,7 @@ class CampaignLoader {
                     targetCharacterId: "wallace",
                     targetCharacterName: "Chairman Valesk",
                     relationshipType: "ally",
-                    description: "Theresa is one of Valesk's eyes abroad. Theresa reports directly to the Chairman, bypassing Marreth when necessary. Valesk values Theresa; the ambassador is not sure how to feel about that.",
+                    description: "Orsa is one of Valesk's eyes abroad. Orsa reports directly to the Chairman, bypassing Marreth when necessary. Valesk values Orsa; the ambassador is not sure how to feel about that.",
                     sentiment: 55,
                     historicalOrigin: "Intelligence coordination during Rising"
                 )
@@ -2086,7 +2086,7 @@ class CampaignLoader {
                 ),
                 CharacterSecretTemplate(
                     title: "The Loveless Marriage",
-                    content: "Kovarn married Anna Brekund purely for the Brekund family connections. Anna knows it; Kovarn knows it; they barely speak. Anna takes lovers; Kovarn pretends not to notice. The marriage is a hollow performance maintained for political appearances. Sometimes Kovarn wonders what life might have been with a marriage for love.",
+                    content: "Kovarn married Cesia Brekund purely for the Brekund family connections. Cesia knows it; Kovarn knows it; they barely speak. Cesia takes lovers; Kovarn pretends not to notice. The marriage is a hollow performance maintained for political appearances. Sometimes Kovarn wonders what life might have been with a marriage for love.",
                     tier: "narrativeOnly",
                     category: "weakness",
                     canBeUsedAsLeverage: false,
@@ -2288,7 +2288,7 @@ class CampaignLoader {
                 ),
                 CharacterSecretTemplate(
                     title: "The Brother's Grave",
-                    content: "Thomas Erarn is buried in an unmarked grave on the family farm. Laura visits every year, on the anniversary. Laura tells Thomas about the work, about the quotas it has managed to reduce, about the famines it has helped prevent. Laura never cries. There's no point anymore.",
+                    content: "Jorvan Erarn is buried in an unmarked grave on the family farm. Liesa visits every year, on the anniversary. Liesa tells Jorvan about the work, about the quotas it has managed to reduce, about the famines it has helped prevent. Liesa never cries. There's no point anymore.",
                     tier: "narrativeOnly",
                     category: "family",
                     canBeUsedAsLeverage: false,
@@ -2309,7 +2309,7 @@ class CampaignLoader {
                     targetCharacterId: "armstrong",
                     targetCharacterName: "Natan Armar",
                     relationshipType: "professional",
-                    description: "Armar governs the Dalmar Interior Zone where Laura grew up. They negotiate agricultural quotas—Laura fights for realism, Armar fights for the farmers. Mutual respect despite different positions.",
+                    description: "Armar governs the Dalmar Interior Zone where Liesa grew up. They negotiate agricultural quotas—Liesa fights for realism, Armar fights for the farmers. Mutual respect despite different positions.",
                     sentiment: 55,
                     historicalOrigin: "Agricultural planning coordination"
                 )
@@ -2727,7 +2727,7 @@ class CampaignLoader {
             secrets: [
                 CharacterSecretTemplate(
                     title: "The Zimograd Weapons",
-                    content: "During the Siege of Torvesk, Bodeth helped distribute Zimograd weapons to the workers' militia. Bodeth saw crates with Cyrillic writing, met men who spoke Northern. The official history says the Revolution was purely indigenous. Bodeth knows otherwise—and knows that saying so would be dangerous.",
+                    content: "During the Siege of Torvesk, Bodeth helped distribute Zimograd weapons to the workers' militia. Bodeth saw crates stenciled in Northern script, met men who spoke Northern. The official history says the Revolution was purely indigenous. Bodeth knows otherwise—and knows that saying so would be dangerous.",
                     tier: "discoverable",
                     category: "political",
                     canBeUsedAsLeverage: true,
@@ -2832,7 +2832,7 @@ class CampaignLoader {
             secrets: [
                 CharacterSecretTemplate(
                     title: "The Meridian Wife",
-                    content: "Walvane married a Meridian woman, Marie, while posted in Solenta. State Security approved it—useful for cover—but the relationship is real. Their children are half-Meridian. If tensions with the Meridian Republic escalate, their family becomes a liability. Walvane would choose them over the Republic. Walvane has never admitted this, even to themselves.",
+                    content: "Walvane married a Meridian woman, Dalia, while posted in Solenta. State Security approved it—useful for cover—but the relationship is real. Their children are half-Meridian. If tensions with the Meridian Republic escalate, their family becomes a liability. Walvane would choose them over the Republic. Walvane has never admitted this, even to themselves.",
                     tier: "discoverable",
                     category: "family",
                     canBeUsedAsLeverage: true,
