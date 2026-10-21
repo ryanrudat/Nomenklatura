@@ -109,6 +109,16 @@ extension View {
     func paperTheme() -> some View {
         environment(\.theme, RepublicTheme.shared)
     }
+
+    /// The broadcast look in the new loop; the paper look in the classic one.
+    @ViewBuilder
+    func loopTheme(_ isTodayLoop: Bool) -> some View {
+        if isTodayLoop {
+            broadcastTheme()
+        } else {
+            self
+        }
+    }
 }
 
 /// The broadcast's type scale.

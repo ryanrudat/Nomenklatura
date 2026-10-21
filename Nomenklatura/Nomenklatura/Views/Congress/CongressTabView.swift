@@ -259,6 +259,8 @@ struct CongressSubTabButton: View {
                 Text(tab.title.uppercased())
                     .font(.system(size: 13, weight: .bold))
                     .tracking(1)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)

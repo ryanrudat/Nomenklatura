@@ -351,9 +351,11 @@ struct GameView: View {
             case .world:
                 WorldTabView(game: game)
                     .sheetCloseBar { activeSheet = nil }
+                    .loopTheme(game.isTodayLoop)
             case .congress:
                 CongressTabView(game: game)
                     .sheetCloseBar { activeSheet = nil }
+                    .loopTheme(game.isTodayLoop)
             case .security:
                 SecurityPortalView(game: game)
                     .sheetCloseBar { activeSheet = nil }

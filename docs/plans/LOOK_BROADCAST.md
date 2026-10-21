@@ -21,7 +21,7 @@ The neon belongs to the state: red for danger and the Party's signage, gold for 
 | Screen | Look |
 |---|---|
 | Today, People, a person's file, the move and answer sheets, the front breakdowns, the rival counter sheet, the tab bar | Broadcast |
-| Country (the Grid and the Plan, with a SOCIETY / ECONOMY switch), Codex, the Standing Committee session | Broadcast (2026-10-21) |
+| Country (the Grid and the Plan, with a SOCIETY / ECONOMY switch), Codex, the Standing Committee session, the People's Congress and World Affairs sheets | Broadcast (2026-10-21) |
 | Dynamic events, summons, settings | Paper, laid over the broadcast |
 | The classic loop | Paper: the harness's legacy strategies only |
 
@@ -106,6 +106,7 @@ Do not use `.width(.compressed)` with heavy weights. On the iOS 26.2 simulator, 
 
 - Go over the Grid and Plan sheets (region, segment and instrument details) screen by screen: they follow the tokens, but some cards were laid out for paper.
 - Codex timestamps come from the device clock ("20.10 10:48"). They should be given in the game's calendar.
+- The People's Congress header shows the flag_1 photo: US-style stripes with a hammer and sickle in a gear. Decide whether it fits the fictional-world rule.
 - Turn the night overlay into a "sign-off" screen.
 - Bring the event pop-ups into the broadcast as a "special report", or keep them as paper documents.
 - Export the full-size portraits.
