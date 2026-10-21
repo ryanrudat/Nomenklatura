@@ -369,12 +369,21 @@ final class Region {
         secessionProgress = max(0, min(100, secessionProgress + change))
 
         // Update status based on progress
+        let previousStatus = status
         if secessionProgress >= 100 {
             status = .seceded
         } else if secessionProgress >= 75 && status != .seceding {
             status = .seceding
         } else if secessionProgress >= 50 && status.severity < 3 {
             status = .rebellion
+        }
+
+        // A new status starts its own clock. The status update that runs
+        // next steps a region down only once it has held its status for
+        // regionRecoveryMinTurns; without the reset it counted the turns
+        // spent in the old status and stepped the region straight back down.
+        if status != previousStatus {
+            turnsInCurrentStatus = 0
         }
     }
 

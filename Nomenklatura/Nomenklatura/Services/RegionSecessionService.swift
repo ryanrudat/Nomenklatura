@@ -638,7 +638,6 @@ class RegionSecessionService {
                 magnitude: candidate.magnitude,
                 segment: candidate.segment
             ))
-            game.setIntVariable(cooldownKey, game.turnNumber)
             regionsWithSocietyCard.insert(region.regionId)
         }
         SocietyService.shared.clearCardCandidates(game: game)
@@ -657,6 +656,11 @@ class RegionSecessionService {
             if lastEventTurn > 0 && (game.turnNumber - lastEventTurn) < BalanceConfig.regionalEventCooldownTurns {
                 continue
             }
+            // A region with a society card this turn draws no service card
+            // (the cooldown that card used to set early skipped it here).
+            if regionsWithSocietyCard.contains(region.regionId) {
+                continue
+            }
 
             // Determine if event should occur
             let eventChance = calculateEventChance(region: region, game: game)
@@ -665,7 +669,6 @@ class RegionSecessionService {
             // Generate appropriate event type
             if let event = generateEvent(for: region, game: game, using: &rng) {
                 events.append(event)
-                game.setIntVariable(cooldownKey, game.turnNumber)
             }
         }
 
@@ -682,8 +685,12 @@ class RegionSecessionService {
             events = Array(events.prefix(1))
         }
 
-        // The surviving society card's segment, for the answer that follows.
+        // Only the card that survived the cap starts its region's cooldown: a
+        // candidate the cap dropped never reached the player, so it must not
+        // silence its region for the next turns. The surviving society card
+        // also keeps its segment, for the answer that follows.
         for event in events {
+            game.setIntVariable("regional_event_cooldown_\(event.regionId)", game.turnNumber)
             if let segment = event.segment {
                 rememberSocietyCardSegment(segment, regionId: event.regionId, game: game)
             }
@@ -739,18 +746,26 @@ class RegionSecessionService {
         // Weight event types based on region characteristics. The people's
         // own cards — laborStrike, demonstration, ethnicTension and
         // religiousRevival — are society's now (design §2.6): the society
-        // step raises them from its incidents, so they carry no weight here.
+        // step raises them from its incidents. Their old weights stay in the
+        // draw as society's share, and a roll that lands there raises no card
+        // here. calculateEventChance was set with those cards in the pool;
+        // without the share every roll that fired became one of the cards
+        // below, so the secession movement (which wins the one-card cap)
+        // came far more often, even where no movement had formed.
         var weights: [RegionEventType: Int] = [:]
+        var societyShare = region.status.severity >= 2 ? 25 : 10   // demonstration
 
         // Industrial regions: sabotage and accidents
         if region.type == .industrial {
             weights[.sabotage] = 20
             weights[.infrastructureFailure] = 15
+            societyShare += 30                                     // laborStrike
         }
 
         // Autonomous/distinct culture regions: open separatism
         if region.hasDistinctCulture {
             weights[.secessionMovement] = region.autonomyDesire / 3
+            societyShare += 25 + 20                                // ethnicTension, religiousRevival
         }
 
         // Border regions
@@ -763,12 +778,12 @@ class RegionSecessionService {
         weights[.partyCorruption] = 15
         weights[.militaryMutiny] = region.militaryPresence > 60 && region.popularLoyalty < 40 ? 10 : 2
 
-        // Select event type based on weights
-        let totalWeight = weights.values.reduce(0, +)
+        // Select event type based on weights; society's share sits last.
+        let totalWeight = weights.values.reduce(0, +) + societyShare
         guard totalWeight > 0 else { return nil }
 
         var roll = Int.random(in: 1...totalWeight, using: &rng)
-        var selectedType: RegionEventType = .demonstration
+        var selectedType: RegionEventType?
 
         for type in RegionEventType.allCases {
             guard let weight = weights[type] else { continue }
@@ -778,6 +793,9 @@ class RegionSecessionService {
                 break
             }
         }
+
+        // The roll landed in society's share: no card from this service.
+        guard let selectedType else { return nil }
 
         return RegionalCrisisEvent(
             id: UUID().uuidString,
