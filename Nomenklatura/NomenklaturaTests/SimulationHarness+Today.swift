@@ -190,8 +190,14 @@ extension SimulationRunner {
                 day.usedStorylineFallback = !issues.isEmpty
             }
             for issue in issues {
-                if issue.options.contains(where: { $0.stakeholders.allSatisfy { $0.stanceDelta >= 0 }
-                    && $0.statEffects.values.allSatisfy { $0 >= 0 } && $0.costLines.isEmpty && $0.odds == nil }) {
+                // A cost is what the game calls one (StakeholderTable.isCost):
+                // a fall, or a rise in a stat where higher is worse (Rival
+                // Threat, World Tension).
+                if issue.options.contains(where: { option in
+                    option.stakeholders.allSatisfy { $0.stanceDelta >= 0 }
+                        && !option.statEffects.contains { StakeholderTable.isCost(stat: $0.key, delta: $0.value) }
+                        && option.costLines.isEmpty && option.odds == nil
+                }) {
                     day.everyOptionHasACost = false
                 }
                 guard let option = strategy.chooseAgendaOption(issue, game: game, rng: &strategyRNG) else { continue }
