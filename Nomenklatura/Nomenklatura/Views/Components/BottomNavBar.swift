@@ -160,7 +160,7 @@ struct NavBarItem: View {
                     .font(theme.tagFont)
                     .tracking(1)
             }
-            .foregroundColor(isSelected ? theme.accentGold : Color(hex: "666666"))
+            .foregroundColor(isSelected ? theme.accentGold : theme.inkLight)
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)

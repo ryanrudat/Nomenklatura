@@ -333,6 +333,7 @@ Your playtests are the judge. The harness tracks these as signals, not gates:
        - Nothing is generated while the game runs.
        - Before release, check the image generator's terms for commercial use.
      - Mockups: the "Nomenklatura: three looks for Today" canvas, board F.
+     - **The style guide is LOOK_BROADCAST.md** (tokens, type, the pieces, motion, where it applies).
 
 **Still open:**
 5. **Currency and Agenda.** Both were proposed, and neither was questioned at the review:

@@ -164,6 +164,8 @@ struct FrontReading: Identifiable, Equatable {
     var danger: Int
     /// Why it stands where it does.
     var lines: [FrontLine]
+    /// The readout's short value ("3/5", "23", "HIGH"), or nil to show the status.
+    var figure: String? = nil
 
     var id: String { kind.rawValue }
 }

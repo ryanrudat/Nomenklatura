@@ -21,7 +21,7 @@ struct AgendaSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TodaySectionHeader(title: "AGENDA", trailing: issues.isEmpty ? nil : "\(issues.count) OPEN")
+            TodaySectionHeader(title: "ON YOUR DESK", trailing: issues.isEmpty ? nil : "\(issues.count) OPEN")
 
             ForEach(issues) { issue in
                 Button {
@@ -84,17 +84,16 @@ struct AgendaIssueCard: View {
                 }
                 Spacer()
                 Text(Self.sourceTag(issue.source))
-                    .font(.system(size: 8, weight: .heavy, design: .monospaced))
-                    .tracking(1)
-                    .foregroundColor(theme.stampRed)
-                    .padding(.horizontal, 5)
+                    .font(BroadcastType.label(11))
+                    .tracking(1.5)
+                    .foregroundColor(issue.source == .storyline ? .white : Color(hex: "0D0204"))
+                    .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .overlay(RoundedRectangle(cornerRadius: 2).stroke(theme.stampRed.opacity(0.6), lineWidth: 1))
-                    .rotationEffect(.degrees(-2))
+                    .background(issue.source == .storyline ? theme.stampRedDark : theme.accentGold)
             }
 
-            Text(issue.title)
-                .font(.system(size: 15, weight: .bold, design: .serif))
+            Text(issue.title.uppercased())
+                .font(BroadcastType.display(24))
                 .foregroundColor(theme.inkBlack)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -133,7 +132,8 @@ struct AgendaIssueCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(TodayPaper(accent: issue.source == .storyline ? theme.stampRed : nil))
+        .background(theme.parchmentDark)
+        .overlay(Rectangle().stroke(issue.source == .storyline ? theme.heroRed.opacity(0.7) : theme.borderTan, lineWidth: 1))
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the matter and its answers")
     }
@@ -170,7 +170,7 @@ struct AgendaAnsweredCard: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(record.title)
-                        .font(.system(size: 13, weight: .bold, design: .serif))
+                        .font(.system(size: 15, weight: .bold).width(.condensed))
                         .foregroundColor(theme.inkBlack)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(record.optionLabel)
@@ -191,7 +191,7 @@ struct AgendaAnsweredCard: View {
 
             if !record.outcomeText.isEmpty {
                 Text(record.outcomeText)
-                    .font(.system(size: 12, design: .serif))
+                    .font(.system(size: 13))
                     .foregroundColor(theme.inkBlack)
                     .lineLimit(expanded ? nil : 4)
                     .fixedSize(horizontal: false, vertical: true)

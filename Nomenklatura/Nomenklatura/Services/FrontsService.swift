@@ -141,7 +141,8 @@ enum FrontsService {
         let status = members.isEmpty
             ? "CC \(against) against"
             : "\(withYou) of \(members.count) with you · CC \(against) against"
-        return FrontReading(kind: .committee, faceId: nil, status: status, clock: clock, danger: danger, lines: lines)
+        return FrontReading(kind: .committee, faceId: nil, status: status, clock: clock, danger: danger, lines: lines,
+                            figure: members.isEmpty ? nil : "\(withYou)/\(members.count)")
     }
 
     /// The Standing Committee's full members, in the committee's order.
@@ -187,7 +188,8 @@ enum FrontsService {
         } else {
             status = "Threat \(game.rivalThreat)" + (stanceWord.isEmpty ? "" : " · \(stanceWord)")
         }
-        return FrontReading(kind: .rival, faceId: rival.templateId, status: status, clock: clock, danger: danger, lines: lines)
+        return FrontReading(kind: .rival, faceId: rival.templateId, status: status, clock: clock, danger: danger, lines: lines,
+                            figure: "\(game.rivalThreat)")
     }
 
     // MARK: The Street
@@ -228,7 +230,8 @@ enum FrontsService {
             danger = max(danger, 90)
         }
         let status = state.stage.displayName + (word.map { " · risk \($0.lowercased())" } ?? "")
-        return FrontReading(kind: .street, faceId: nil, status: status, clock: clock, danger: danger, lines: lines)
+        return FrontReading(kind: .street, faceId: nil, status: status, clock: clock, danger: danger, lines: lines,
+                            figure: (word ?? state.stage.displayName).uppercased())
     }
 
     // MARK: The Purse
@@ -276,7 +279,8 @@ enum FrontsService {
         }
         let danger = max(0, 70 - game.treasury) * 100 / 70 + abs(owed) * 2
         let status = "Treasury \(game.treasury)" + (owed < 0 ? " · \(owed) due" : "")
-        return FrontReading(kind: .purse, faceId: nil, status: status, clock: clock, danger: danger, lines: lines)
+        return FrontReading(kind: .purse, faceId: nil, status: status, clock: clock, danger: danger, lines: lines,
+                            figure: "\(game.treasury)")
     }
 
     // MARK: The Patron
@@ -297,7 +301,8 @@ enum FrontsService {
             if band == .against { danger += 15 }
         }
         let status = "Favor \(game.patronFavor)" + (stanceWord.isEmpty ? "" : " · \(stanceWord)")
-        return FrontReading(kind: .patron, faceId: patron.templateId, status: status, clock: nil, danger: danger, lines: lines)
+        return FrontReading(kind: .patron, faceId: patron.templateId, status: status, clock: nil, danger: danger, lines: lines,
+                            figure: "\(game.patronFavor)")
     }
 }
 

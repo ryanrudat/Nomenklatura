@@ -16,7 +16,8 @@ struct MorningSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TodaySectionHeader(title: game.turnNumber <= 1 ? "THE FIRST MORNING" : "SINCE LAST QUARTER")
+            TodaySectionHeader(title: game.turnNumber <= 1 ? "YOUR FIRST BULLETIN" : "TONIGHT'S BULLETIN",
+                               trailing: cards.isEmpty ? nil : "\(cards.count) STOR\(cards.count == 1 ? "Y" : "IES")")
 
             if cards.isEmpty {
                 Text("A quiet quarter. Nothing on the record moved overnight.")
@@ -39,24 +40,26 @@ struct MorningCardView: View {
     @Environment(\.theme) var theme
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            TodayFaceBadge(game: game, characterId: card.faceId, label: card.faceLabel, size: 32)
+        let accent = card.importance >= 8 ? theme.heroRed : theme.accentGold
+        HStack(alignment: .top, spacing: 12) {
+            Rectangle().fill(accent).frame(width: 4)
 
-            VStack(alignment: .leading, spacing: 5) {
+            TodayFaceBadge(game: game, characterId: card.faceId, label: card.faceLabel, size: 40)
+
+            VStack(alignment: .leading, spacing: 4) {
                 Text(card.faceLabel.uppercased())
-                    .font(.system(size: 8, weight: .heavy, design: .monospaced))
+                    .font(BroadcastType.label(11))
                     .tracking(1.2)
-                    .foregroundColor(theme.inkGray)
+                    .foregroundColor(accent)
                     .lineLimit(1)
                 Text(card.headline)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 16, weight: .bold).width(.condensed))
                     .foregroundColor(theme.inkBlack)
                     .fixedSize(horizontal: false, vertical: true)
                 if let because = card.because, !because.isEmpty {
                     Text(because)
-                        .font(.system(size: 12, design: .serif))
-                        .italic()
-                        .foregroundColor(theme.leatherBrown)
+                        .font(.system(size: 13))
+                        .foregroundColor(theme.inkGray)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // The ledger's cards already say their changes in the headline.
@@ -66,9 +69,10 @@ struct MorningCardView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(12)
+        .padding(.vertical, 12)
+        .padding(.trailing, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(TodayPaper(accent: card.importance >= 8 ? theme.stampRed : nil))
+        .background(theme.parchmentDark)
         .accessibilityElement(children: .combine)
     }
 }

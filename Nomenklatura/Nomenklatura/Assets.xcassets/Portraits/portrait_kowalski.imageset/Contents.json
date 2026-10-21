@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "portrait_kowalski.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

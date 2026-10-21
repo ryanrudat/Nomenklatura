@@ -1041,6 +1041,7 @@ final class StorylineService: AgendaIssueProvider {
         var lines: [FrontLine] = []
         let status: String
         var clock: String?
+        var figure: String?
         let danger: Int
 
         switch state.act {
@@ -1058,6 +1059,7 @@ final class StorylineService: AgendaIssueProvider {
         case .courting:
             let members = blocMembers(game: game)
             if knows {
+                figure = "\(members.count)/\(Tuning.blocToCall)"
                 values["count"] = "\(members.count)"
                 values["needed"] = "\(Tuning.blocToCall)"
                 status = Content.fill(Content.frontBlocKnown, values)
@@ -1072,6 +1074,7 @@ final class StorylineService: AgendaIssueProvider {
             danger = knows ? min(80, 35 + 15 * members.count) : 50
         case .plenumCalled:
             let count = boardService.scheduledPlenumCount(game: game) ?? 0
+            figure = "\(count)"
             values["against"] = "\(count)"
             values["total"] = "\(NomenklaturaCatalog.totalVotes)"
             status = Content.fill(Content.frontPlenum, values)
@@ -1093,7 +1096,7 @@ final class StorylineService: AgendaIssueProvider {
                                    value: nil, turn: beat.turn))
         }
         return FrontReading(kind: .rival, faceId: rival.templateId, status: status, clock: clock,
-                            danger: danger, lines: lines)
+                            danger: danger, lines: lines, figure: figure)
     }
 
     /// "Plenum in 2 quarters", "Plenum tonight".

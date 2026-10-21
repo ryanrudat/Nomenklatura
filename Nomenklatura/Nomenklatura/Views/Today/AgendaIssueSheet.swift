@@ -108,7 +108,7 @@ struct AgendaIssueSheet: View {
                     .rotationEffect(.degrees(-3))
             }
             Text(issue.title)
-                .font(.system(size: 19, weight: .bold, design: .serif))
+                .font(.system(size: 19, weight: .bold).width(.condensed))
                 .foregroundColor(theme.inkBlack)
                 .fixedSize(horizontal: false, vertical: true)
             if let followUp = issue.followUpTo {

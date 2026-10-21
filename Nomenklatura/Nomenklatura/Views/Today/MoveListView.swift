@@ -84,7 +84,7 @@ struct MoveCard: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(option.title)
-                        .font(.system(size: 14, weight: .bold, design: .serif))
+                        .font(.system(size: 14, weight: .bold).width(.condensed))
                         .foregroundColor(theme.inkBlack)
                     Spacer(minLength: 4)
                     VStack(alignment: .trailing, spacing: 1) {
@@ -101,7 +101,7 @@ struct MoveCard: View {
                 }
 
                 Text(option.detail)
-                    .font(.system(size: 11, design: .serif))
+                    .font(.system(size: 11).width(.condensed))
                     .foregroundColor(theme.inkBlack.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true)
 

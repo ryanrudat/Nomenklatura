@@ -52,7 +52,7 @@ struct PersonFileView: View {
 
     private func header(bandColor: Color) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            PersonInitialsBadge(name: character.name, color: bandColor, size: 64)
+            PortraitView(templateId: character.templateId, name: character.name, width: 96, height: 120, ring: bandColor)
             VStack(alignment: .leading, spacing: 4) {
                 Text(character.name)
                     .font(theme.headerFont)

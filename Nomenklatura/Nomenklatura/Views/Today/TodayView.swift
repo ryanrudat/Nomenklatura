@@ -57,24 +57,39 @@ struct TodayView: View {
             theme.parchment.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                StitchStatusBar(
+                let lead = Self.lead(of: fronts)
+                BroadcastChyron(lead: Self.chyronLead(lead),
+                                items: Self.chyronItems(morning: morning, game: game))
+
+                BroadcastHeader(
                     date: RevolutionaryCalendar.formatTurnWithQuarter(game.turnNumber),
-                    turnNumber: game.turnNumber,
                     hasNotifications: game.unreadJournalCount > 0,
-                    onCongressTap: onCongressTap,
-                    onWorldTap: onWorldTap,
-                    onTurnTap: { requestEndDay(openCount: agenda.count) },
-                    onSettingsTap: { showSettings = true },
-                    onNotificationsTap: { withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showMemoPanel = true } }
+                    onEndDay: { requestEndDay(openCount: agenda.count) },
+                    onCongress: onCongressTap,
+                    onWorld: onWorldTap,
+                    onNotifications: { withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showMemoPanel = true } },
+                    onSettings: { showSettings = true }
                 )
 
-                FrontsStrip(game: game, fronts: fronts) { selectedFront = $0 }
+                BroadcastReadouts(fronts: fronts) { selectedFront = $0 }
 
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 22) {
-                            MorningSection(game: game, cards: morning)
+                            if let lead {
+                                BreakingBanner(
+                                    kicker: lead.danger >= 65 ? "BREAKING" : "TOP STORY",
+                                    headline: lead.clock ?? lead.status,
+                                    detail: lead.clock != nil ? lead.status : lead.kind.title,
+                                    figure: lead.figure,
+                                    urgent: lead.danger >= 65,
+                                    onTap: { selectedFront = lead }
+                                )
+                                .padding(.horizontal, -16)
                                 .id("todayTop")
+                            }
+
+                            MorningSection(game: game, cards: morning)
 
                             AgendaSection(
                                 game: game,
@@ -118,7 +133,9 @@ struct TodayView: View {
             }
 
             if let event {
+                // The events are paper documents laid over the broadcast.
                 eventOverlay(event)
+                    .paperTheme()
                     .zIndex(3)
             }
 
@@ -150,18 +167,22 @@ struct TodayView: View {
             FrontBreakdownSheet(game: game, reading: reading)
                 .sheetCloseBar { selectedFront = nil }
                 .presentationDetents([.medium, .large])
+                .broadcastTheme()
         }
         .sheet(item: $presentedCounter) { context in
             RivalMoveCounterSheet(game: game, move: context.move, option: context.option,
                                   onDismiss: { presentedCounter = nil })
                 .presentationDetents([.large])
+                .broadcastTheme()
         }
         .sheet(isPresented: $showSettings) {
             SettingsView(onRestart: onRestart, onMainMenu: onMainMenu, onDeleteAllData: onDeleteAllData)
+                .paperTheme()
         }
         .sheet(item: $selectedMove) { option in
             if let character = game.characters.first(where: { $0.templateId == option.targetId }) {
                 MoveSheet(game: game, character: character, option: option, onResult: nil)
+                    .broadcastTheme()
             }
         }
         .alert("End the day?", isPresented: $showEndTurnConfirm) {
@@ -171,6 +192,54 @@ struct TodayView: View {
             let open = service.openIssueCount(game: game)
             Text("\(open) decision\(open == 1 ? " is" : "s are") still open. A matter left unanswered costs you, and the apparatus notices.")
         }
+    }
+
+    // MARK: - The broadcast's lead and chyron
+
+    /// The quarter's lead story: the front in most danger (FrontKind order
+    /// breaks ties).
+    static func lead(of fronts: [FrontReading]) -> FrontReading? {
+        fronts.enumerated()
+            .max { lhs, rhs in
+                if lhs.element.danger != rhs.element.danger { return lhs.element.danger < rhs.element.danger }
+                return lhs.offset > rhs.offset
+            }?
+            .element
+    }
+
+    /// The chyron's LIVE line.
+    static func chyronLead(_ lead: FrontReading?) -> String {
+        guard let lead else { return "The Party is in session" }
+        return "\(lead.kind.title): \(lead.clock ?? lead.status)"
+    }
+
+    /// The Party's slogans, between the news.
+    static let slogans = [
+        "UNITY IS SECURITY",
+        "THE PARTY THANKS ITS PACESETTERS",
+        "THE GRID KEEPS YOU SAFE",
+        "REPORT IRREGULARITIES TO YOUR WARDEN",
+        "THE PLAN IS THE PEOPLE'S WILL",
+    ]
+
+    /// The crawl: the quarter's news, a slogan after every two stories.
+    static func chyronItems(morning: [MorningCard], game: Game) -> [String] {
+        var news = morning.prefix(5).map { card -> String in
+            let line = "\(card.faceLabel): \(card.headline)".uppercased()
+            return line.count > 90 ? String(line.prefix(88)) + "…" : line
+        }
+        news.append("TREASURY RESERVES AT \(game.treasury)")
+        var items: [String] = []
+        var slogan = game.turnNumber
+        for (index, story) in news.enumerated() {
+            items.append(story)
+            if index % 2 == 1 {
+                items.append(slogans[slogan % slogans.count])
+                slogan += 1
+            }
+        }
+        if items.count < 3 { items.append(slogans[slogan % slogans.count]) }
+        return items
     }
 
     // MARK: - End of the day
@@ -191,7 +260,7 @@ struct TodayView: View {
                     .overlay(RoundedRectangle(cornerRadius: 3).stroke(theme.stampRed, lineWidth: 2))
                     .rotationEffect(.degrees(-4))
                 Text("The apparatus works through the night. The Morning will report what it did.")
-                    .font(.system(size: 13, design: .serif))
+                    .font(.system(size: 13).width(.condensed))
                     .foregroundColor(theme.inkBlack)
                     .multilineTextAlignment(.center)
                 if running {
@@ -231,14 +300,14 @@ struct TodayView: View {
             HStack(spacing: 8) {
                 Image(systemName: "moon.stars.fill")
                     .font(.system(size: 14))
-                Text("END TURN")
-                    .font(.system(size: 14, weight: .heavy, design: .monospaced))
-                    .tracking(2)
+                Text("END THE DAY")
+                    .font(BroadcastType.display(22))
+                    .tracking(1)
             }
-            .foregroundColor(.white)
+            .foregroundColor(Color(hex: "0D0204"))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 4).fill(theme.stampRed))
+            .frame(height: 52)
+            .background(theme.accentGold)
         }
         .buttonStyle(.plain)
         .accessibilityHint(openCount > 0 ? "\(openCount) decisions are still open" : "Ends the day")
@@ -276,8 +345,8 @@ struct TodayView: View {
 
     private var movesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TodaySectionHeader(title: "MOVES",
-                               trailing: "HOURS: \(game.actionPoints) OF \(TodayLoop.hoursPerTurn)")
+            TodaySectionHeader(title: "YOUR MOVES",
+                               trailing: "\(max(0, game.actionPoints)) OF \(TodayLoop.hoursPerTurn) HOURS")
 
             ForEach(counteredToday, id: \.move.id) { answered in
                 RivalCounterAnsweredCard(move: answered.move, option: answered.option, success: answered.success)
@@ -483,19 +552,17 @@ struct TodaySectionHeader: View {
     @Environment(\.theme) var theme
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
-                .font(.system(size: 11, weight: .heavy, design: .monospaced))
-                .tracking(2)
-                .foregroundColor(theme.stampRed)
-            Rectangle()
-                .fill(theme.stampRed.opacity(0.35))
-                .frame(height: 1)
+                .font(BroadcastType.display(26))
+                .tracking(0.5)
+                .foregroundColor(theme.accentGold)
+            Spacer(minLength: 8)
             if let trailing {
                 Text(trailing)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .font(BroadcastType.label(12))
                     .tracking(1)
-                    .foregroundColor(theme.inkBlack)
+                    .foregroundColor(theme.inkGray)
                     .fixedSize()
             }
         }
@@ -525,8 +592,16 @@ struct TodayFaceBadge: View {
     }
 
     var body: some View {
+        if let character, PortraitView.image(for: character.templateId) != nil {
+            PortraitView(templateId: character.templateId, name: character.name, width: size)
+        } else {
+            seal
+        }
+    }
+
+    private var seal: some View {
         let isCharacter = character != nil
-        ZStack {
+        return ZStack {
             Circle()
                 .fill(isCharacter ? theme.manillaFolder : theme.cardstock)
             Circle()
@@ -537,7 +612,7 @@ struct TodayFaceBadge: View {
                     .foregroundColor(theme.leatherBrown)
             } else {
                 Text(Self.initials(character?.name ?? label))
-                    .font(.system(size: size * 0.38, weight: .bold, design: .serif))
+                    .font(.system(size: size * 0.38, weight: .bold).width(.condensed))
                     .foregroundColor(theme.inkBlack)
                     .minimumScaleFactor(0.6)
             }
@@ -580,7 +655,7 @@ struct RivalCounterAnsweredCard: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(move.headline)
-                        .font(.system(size: 13, weight: .bold, design: .serif))
+                        .font(.system(size: 15, weight: .bold).width(.condensed))
                         .foregroundColor(theme.inkBlack)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("You answered: \(Self.plainLabel(option.label))")

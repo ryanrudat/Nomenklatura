@@ -279,6 +279,7 @@ struct GameView: View {
                     case .dossier where game.isTodayLoop:
                         // The new loop's People (core-loop redesign, step 1).
                         PeopleView(game: game, onFallenTap: { activeSheet = .memorial })
+                            .broadcastTheme()
                     case .dossier:
                         DossierView(
                             game: game,
@@ -312,9 +313,14 @@ struct GameView: View {
                     && !tabOverlayHidesNav {
                     VStack {
                         Spacer()
-                        BottomNavBar(selectedTab: $selectedTab,
-                                     onMenuTap: game.isTodayLoop ? nil : { activeSheet = .memorial },
-                                     isTodayLoop: game.isTodayLoop)
+                        if game.isTodayLoop {
+                            BottomNavBar(selectedTab: $selectedTab, onMenuTap: nil, isTodayLoop: true)
+                                .broadcastTheme()
+                        } else {
+                            BottomNavBar(selectedTab: $selectedTab,
+                                         onMenuTap: { activeSheet = .memorial },
+                                         isTodayLoop: false)
+                        }
                     }
                 }
             }
@@ -494,6 +500,7 @@ struct GameView: View {
                 onDeleteAllData: onDeleteAllData,
                 onPeopleTap: { selectedTab = .dossier }
             )
+            .broadcastTheme()
         }
     }
 

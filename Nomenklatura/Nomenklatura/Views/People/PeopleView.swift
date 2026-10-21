@@ -136,7 +136,7 @@ private struct PersonRow: View {
         let bandColor = breakdown.band.color(in: theme)
 
         HStack(alignment: .top, spacing: 12) {
-            PersonInitialsBadge(name: character.name, color: bandColor, size: 42)
+            PortraitView(templateId: character.templateId, name: character.name, width: 52, height: 65, ring: bandColor)
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -221,7 +221,7 @@ struct PersonInitialsBadge: View {
 
     var body: some View {
         Text(initials)
-            .font(.system(size: size * 0.38, weight: .black, design: .serif))
+            .font(.system(size: size * 0.38, weight: .black).width(.condensed))
             .foregroundColor(theme.parchment)
             .frame(width: size, height: size)
             .background(theme.concreteGray)

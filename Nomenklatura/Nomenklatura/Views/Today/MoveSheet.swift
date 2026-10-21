@@ -58,7 +58,7 @@ struct MoveSheet: View {
                 .tracking(2)
                 .foregroundColor(theme.stampRed)
             Text(option.title)
-                .font(.system(size: 20, weight: .bold, design: .serif))
+                .font(.system(size: 20, weight: .bold).width(.condensed))
                 .foregroundColor(theme.inkBlack)
             Text(targetLine)
                 .font(.system(size: 11, design: .monospaced))
@@ -79,7 +79,7 @@ struct MoveSheet: View {
     private func confirmBody(_ move: MoveOption) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(move.detail)
-                .font(.system(size: 13, design: .serif))
+                .font(.system(size: 13).width(.condensed))
                 .foregroundColor(theme.inkBlack)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -152,7 +152,7 @@ struct MoveSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 Text(result.headline)
-                    .font(.system(size: 16, weight: .bold, design: .serif))
+                    .font(.system(size: 16, weight: .bold).width(.condensed))
                     .foregroundColor(theme.inkBlack)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
@@ -162,7 +162,7 @@ struct MoveSheet: View {
                             size: .small)
             }
             Text(result.detail)
-                .font(.system(size: 13, design: .serif))
+                .font(.system(size: 13).width(.condensed))
                 .foregroundColor(theme.inkBlack)
                 .fixedSize(horizontal: false, vertical: true)
         }
