@@ -561,7 +561,7 @@ struct GridSocietySection: View {
                         icon: "cube.box.fill",
                         title: "RESOURCES",
                         subtitle: "Economic Foundation",
-                        accentColor: Color(hex: "4A7C59"),
+                        accentColor: theme.approvedGreen,
                         stats: [
                             StatItem(key: "treasury", label: "Treasury", value: game.treasury, icon: "dollarsign.circle.fill"),
                             StatItem(key: "industrialOutput", label: "Industrial Output", value: game.industrialOutput, icon: "gearshape.2.fill"),
@@ -689,7 +689,7 @@ enum GridRegions {
         case .unrest: return .statMedium
         case .crisis: return Color(hex: "F57C00")
         case .rebellion, .seceding, .seceded: return .statLow
-        case .martial: return Color(hex: "5D4037")
+        case .martial: return Color(hex: "A1887F")
         }
     }
 

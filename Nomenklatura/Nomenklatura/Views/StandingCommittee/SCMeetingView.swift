@@ -1199,8 +1199,10 @@ struct SCMeetingView: View {
         }
     }
 
+    /// The faction's name in the game ("The Red Families"), not its key.
     private func factionDisplayName(_ factionId: String) -> String {
-        factionId.replacingOccurrences(of: "_", with: " ").capitalized
+        PlayerFactionConfig.faction(withId: factionId)?.name
+            ?? factionId.replacingOccurrences(of: "_", with: " ").capitalized
     }
 
     private func factionColor(_ factionId: String) -> Color {

@@ -186,9 +186,9 @@ struct SourceChip: View {
     static func color(for kind: SourceChipKind, theme: any CampaignTheme) -> Color {
         switch kind {
         case .reported: return theme.inkGray
-        case .engine: return Color(hex: "1565C0")
-        case .portal: return Color(hex: "4A7C59")
-        case .dataAdmin: return Color(hex: "5D4037")
+        case .engine: return theme.steelBlue
+        case .portal: return theme.approvedGreen
+        case .dataAdmin: return theme.leatherBrown
         case .survey: return theme.sovietRed
         case .ownLists: return theme.inkBlack
         }

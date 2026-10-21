@@ -425,7 +425,7 @@ final class CodexService: ObservableObject {
     private func generateNetworkContactMessage(milestone: Int, game: Game) async -> CodexMessage {
         var rng = game.rng
         defer { game.rng = rng }
-        let contactName = ["Howard Mersane", "Frances Calloway", "Vernon Whitfield", "Edith Langford"].randomElement(using: &rng) ?? "Howard Mersane"
+        let contactName = ["Harel Mersane", "Irena Callesk", "Varn Whitar", "Edra Langeth"].randomElement(using: &rng) ?? "Harel Mersane"
         let contactTitle = ["Economic Planning Aide", "Party Records Clerk", "Regional Liaison", "Cultural Affairs Deputy"].randomElement(using: &rng) ?? "Party Aide"
 
         let content = selectTemplate(from: [

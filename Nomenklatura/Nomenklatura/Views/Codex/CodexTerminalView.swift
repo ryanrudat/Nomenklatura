@@ -412,7 +412,18 @@ struct CodexThreadCard: View {
         .buttonStyle(.plain)
     }
 
+    @ViewBuilder
     private func partnerInitials(name: String) -> some View {
+        // A cast member shows their portrait; anyone else, their initials.
+        if let member = game.characters.first(where: { $0.name == name }),
+           PortraitView.image(for: member.templateId) != nil {
+            PortraitView(templateId: member.templateId, name: name, width: 36)
+        } else {
+            initialsPlate(name: name)
+        }
+    }
+
+    private func initialsPlate(name: String) -> some View {
         let initials = name
             .split(separator: " ")
             .prefix(2)

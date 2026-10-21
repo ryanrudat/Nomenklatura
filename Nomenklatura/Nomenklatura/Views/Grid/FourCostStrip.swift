@@ -23,9 +23,9 @@ struct FourCostStrip: View {
 
     private var cells: [(label: String, icon: String, color: Color, text: String, level: Int?)] {
         [
-            ("FISCAL", "banknote", Color(hex: "4A7C59"), costs.fiscal, levels?.fiscal),
-            ("INFORMATIONAL", "eye.trianglebadge.exclamationmark", Color(hex: "1565C0"), costs.informational, levels?.informational),
-            ("AGENT", "person.badge.key", Color(hex: "5D4037"), costs.agent, levels?.agent),
+            ("FISCAL", "banknote", theme.approvedGreen, costs.fiscal, levels?.fiscal),
+            ("INFORMATIONAL", "eye.trianglebadge.exclamationmark", theme.steelBlue, costs.informational, levels?.informational),
+            ("AGENT", "person.badge.key", theme.leatherBrown, costs.agent, levels?.agent),
             ("BACKLASH", "flame", theme.sovietRed, costs.backlash, levels?.backlash),
         ]
     }

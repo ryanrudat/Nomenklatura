@@ -21,8 +21,9 @@ The neon belongs to the state: red for danger and the Party's signage, gold for 
 | Screen | Look |
 |---|---|
 | Today, People, a person's file, the move and answer sheets, the front breakdowns, the rival counter sheet, the tab bar | Broadcast |
+| Country (the Grid and the Plan, with a SOCIETY / ECONOMY switch), Codex, the Standing Committee session | Broadcast (2026-10-21) |
 | Dynamic events, summons, settings | Paper, laid over the broadcast |
-| Country, Codex, the Standing Committee session, the classic loop | Unchanged for now: restyle later |
+| The classic loop | Paper: the harness's legacy strategies only |
 
 In code, `.broadcastTheme()` swaps the theme for a screen and everything it presents. `.paperTheme()` brings the paper back for a document shown inside it. Both live in `Views/Broadcast/Broadcast.swift`.
 
@@ -103,7 +104,8 @@ Do not use `.width(.compressed)` with heavy weights. On the iOS 26.2 simulator, 
 
 ## Still to do
 
-- Restyle Country, Codex and the Standing Committee session.
+- Go over the Grid and Plan sheets (region, segment and instrument details) screen by screen: they follow the tokens, but some cards were laid out for paper.
+- Codex timestamps come from the device clock ("20.10 10:48"). They should be given in the game's calendar.
 - Turn the night overlay into a "sign-off" screen.
 - Bring the event pop-ups into the broadcast as a "special report", or keep them as paper documents.
 - Export the full-size portraits.

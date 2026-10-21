@@ -36,12 +36,12 @@ struct AdvisorNote: View {
                     .frame(width: 3)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(text)
-                        .font(.system(size: 11, design: .serif))
+                        .font(.system(size: 13))
                         .italic()
                         .foregroundColor(theme.inkBlack.opacity(0.85))
                         .fixedSize(horizontal: false, vertical: true)
                     Text("— SASHA, CHIEF OF STAFF")
-                        .font(.system(size: 8, weight: .medium, design: .monospaced))
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .tracking(1)
                         .foregroundColor(theme.inkGray)
                 }

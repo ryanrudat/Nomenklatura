@@ -263,6 +263,7 @@ struct GameView: View {
                         CountryView(game: game,
                                     onWorldTap: { activeSheet = .world },
                                     onCongressTap: { activeSheet = .congress })
+                            .broadcastTheme()
                     case .ledger:
                         // The Grid replaces the Ledger (design §7.1.1, §9.1 #4);
                         // NavTab.ledger keeps its case as the logic key.
@@ -297,6 +298,9 @@ struct GameView: View {
                                 }
                             }
                         }
+                    case .codex where game.isTodayLoop:
+                        CodexTerminalView(game: game)
+                            .broadcastTheme()
                     case .codex:
                         CodexTerminalView(game: game)
                     case .economy:
@@ -477,18 +481,7 @@ struct GameView: View {
     @ViewBuilder
     private var todayTabContent: some View {
         if game.currentPhase == .standingCommittee {
-            SCMeetingView(game: game) {
-                if game.hasStagedRemoval {
-                    let endCheck = GameEngine.shared.checkGameEndConditions(game: game, ladder: campaignConfig.ladder)
-                    if endCheck.gameOver {
-                        if trySuccessionRecovery(from: endCheck, requiresEndTurnProcessing: true) { return }
-                        endGame(result: endCheck.result ?? .lost, reason: endCheck.reason ?? "Your journey has ended.", victoryType: endCheck.victoryType)
-                        return
-                    }
-                }
-                game.phase = GamePhase.briefing.rawValue
-                runNight()
-            }
+            standingCommitteeSession
         } else {
             TodayView(
                 game: game,
@@ -502,6 +495,23 @@ struct GameView: View {
             )
             .broadcastTheme()
         }
+    }
+
+    /// The Standing Committee session, in the broadcast look.
+    private var standingCommitteeSession: some View {
+        SCMeetingView(game: game) {
+            if game.hasStagedRemoval {
+                let endCheck = GameEngine.shared.checkGameEndConditions(game: game, ladder: campaignConfig.ladder)
+                if endCheck.gameOver {
+                    if trySuccessionRecovery(from: endCheck, requiresEndTurnProcessing: true) { return }
+                    endGame(result: endCheck.result ?? .lost, reason: endCheck.reason ?? "Your journey has ended.", victoryType: endCheck.victoryType)
+                    return
+                }
+            }
+            game.phase = GamePhase.briefing.rawValue
+            runNight()
+        }
+        .broadcastTheme()
     }
 
     /// End the day: a loss, the Committee if due, else the night.
