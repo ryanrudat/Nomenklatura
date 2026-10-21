@@ -12,8 +12,9 @@ import SwiftData
 struct SituationMapView: View {
     @Bindable var game: Game
     @Environment(\.theme) var theme
-    @State private var selectedCountryId: String?
-    @State private var showCountryDetail = false
+    /// The country whose detail sheet is open; the sheet is presented from
+    /// it, so it never opens blank.
+    @State private var selectedCountry: SelectedCountry?
 
     private var accessLevel: AccessLevel {
         AccessLevel(game: game)
@@ -67,14 +68,12 @@ struct SituationMapView: View {
                 .padding(.bottom, 120)
             }
         }
-        .sheet(isPresented: $showCountryDetail) {
-            if let countryId = selectedCountryId {
-                EnhancedCountryDetailSheet(
-                    countryId: countryId,
-                    game: game,
-                    intelligenceLevel: intelligenceLevel
-                )
-            }
+        .sheet(item: $selectedCountry) { selected in
+            EnhancedCountryDetailSheet(
+                countryId: selected.id,
+                game: game,
+                intelligenceLevel: intelligenceLevel
+            )
         }
     }
 
@@ -302,8 +301,7 @@ struct SituationMapView: View {
 
     private func strategicCountryCard(country: ForeignCountry, blocColor: Color) -> some View {
         Button {
-            selectedCountryId = country.countryId
-            showCountryDetail = true
+            selectedCountry = SelectedCountry(id: country.countryId)
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 // Name + status
@@ -899,4 +897,9 @@ struct EnhancedCountryDetailSheet: View {
     SituationMapView(game: game)
         .modelContainer(container)
         .environment(\.theme, RepublicTheme())
+}
+
+/// A country picked on the board, for `sheet(item:)`.
+private struct SelectedCountry: Identifiable {
+    let id: String
 }

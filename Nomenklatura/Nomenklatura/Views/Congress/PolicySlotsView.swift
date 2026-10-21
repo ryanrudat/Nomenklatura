@@ -13,8 +13,10 @@ struct PolicySlotsView: View {
     @Bindable var game: Game
     @Environment(\.theme) var theme
     @State private var selectedInstitution: Institution = .presidium
+    /// The slot whose change sheet is open. The sheet is presented from it
+    /// (`sheet(item:)`), so it never opens before the slot is set: a flag
+    /// plus a separate slot opened a blank sheet on the first tap.
     @State private var selectedSlot: PolicySlot?
-    @State private var showingChangeSheet = false
 
     private var slotsForInstitution: [PolicySlot] {
         game.policySlots(for: selectedInstitution)
@@ -49,7 +51,6 @@ struct PolicySlotsView: View {
                             canChange: playerCanProposePolicies
                         ) {
                             selectedSlot = slot
-                            showingChangeSheet = true
                         }
                         .padding(.horizontal, 15)
                     }
@@ -74,10 +75,8 @@ struct PolicySlotsView: View {
                 .padding(.horizontal, 15)
                 .padding(.bottom, 15)
         }
-        .sheet(isPresented: $showingChangeSheet) {
-            if let slot = selectedSlot {
-                PolicyChangeSheet(slot: slot, game: game)
-            }
+        .sheet(item: $selectedSlot) { slot in
+            PolicyChangeSheet(slot: slot, game: game)
         }
     }
 }
@@ -534,6 +533,9 @@ struct PolicyChangeSheet: View {
                 .padding(.top, 15)
             }
             .scrollIndicators(.hidden)
+            .background(theme.parchment.ignoresSafeArea())
+            .toolbarBackground(theme.parchmentDark, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .safeAreaInset(edge: .bottom) {
                 ChangeActionBar(
                     canChange: canChange,
@@ -720,8 +722,10 @@ struct FactionImpactView: View {
         }
     }
 
+    /// The faction's name in the game ("The Red Families"), not its key.
     private func formatFaction(_ id: String) -> String {
-        id.replacingOccurrences(of: "_", with: " ").capitalized
+        PlayerFactionConfig.faction(withId: id)?.name
+            ?? id.replacingOccurrences(of: "_", with: " ").capitalized
     }
 }
 
