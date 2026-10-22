@@ -42,6 +42,7 @@ struct BroadcastTheme: CampaignTheme {
     let schemeBorder = Color(hex: "3A0F12")
     let schemeText = Color(hex: "F6ECE6")
     let accentGold = Color(hex: "FFC24B")
+    let inkOnGold = Color(hex: "0D0204")
 
     let sovietRed = Color(hex: "E5281D")
     let heroRed = Color(hex: "FF3B30")

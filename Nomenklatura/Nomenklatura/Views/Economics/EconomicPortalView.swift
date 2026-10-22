@@ -1643,7 +1643,7 @@ struct EconomicActionCard: View {
         Button(action: onTap) {
             Text(label)
                 .font(.system(size: 10, weight: .bold))
-                .foregroundColor(filled ? .white : theme.accentGold)
+                .foregroundColor(filled ? theme.inkOnGold : theme.accentGold)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
                 .background(filled ? theme.accentGold : theme.parchmentDark)
@@ -1662,7 +1662,7 @@ struct EconomicActionCard: View {
             Text(label.uppercased())
                 .font(.system(size: 9, weight: .bold))
                 .tracking(0.5)
-                .foregroundColor(isSelected ? .white : theme.inkGray)
+                .foregroundColor(isSelected ? theme.inkOnGold : theme.inkGray)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
                 .background(isSelected ? theme.accentGold : theme.parchmentDark)

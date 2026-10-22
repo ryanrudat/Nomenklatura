@@ -189,7 +189,7 @@ enum MorningService {
         return [MorningCard(
             id: "succession:\(turn)",
             faceId: game.characters.first { $0.name == heir }?.templateId,
-            faceLabel: heir,
+            faceLabel: "The succession",
             headline: "\(heir) takes the chair",
             because: "\(fallen.name)'s reign ends after \(reign). You play on as \(heir).",
             changes: changes,

@@ -44,34 +44,39 @@ struct EconomicHubView: View {
     @State private var zoneCandidate: Region?
 
     var body: some View {
-        VStack(spacing: 0) {
-            hubHeader
-                .padding(.horizontal, 15)
-                .padding(.top, 10)
+        // One scroll for the whole page: pinned, the header left the
+        // sections a strip a quarter of the screen tall on a phone.
+        ScrollView {
+            VStack(spacing: 0) {
+                hubHeader
+                    .padding(.horizontal, 15)
+                    .padding(.top, 10)
 
-            // Forecast button — single most-important visibility lever per
-            // the economy audit. Always one tap away from "what will happen
-            // next turn if I do nothing, and what should I consider doing?"
-            forecastButton
-                .padding(.horizontal, 15)
-                .padding(.top, 8)
+                // Forecast button — single most-important visibility lever per
+                // the economy audit. Always one tap away from "what will happen
+                // next turn if I do nothing, and what should I consider doing?"
+                forecastButton
+                    .padding(.horizontal, 15)
+                    .padding(.top, 8)
 
-            // Always-visible command summary (replaces the old COMMAND tab): the
-            // economic-health chip and the Five-Year-Plan clock, so the headline
-            // state is on screen without digging into a sub-section.
-            commandSummary
-                .padding(.horizontal, 15)
-                .padding(.top, 10)
+                // Command summary (replaces the old COMMAND tab): the
+                // economic-health chip and the Five-Year-Plan clock, at the
+                // top of the page above the sub-sections.
+                commandSummary
+                    .padding(.horizontal, 15)
+                    .padding(.top, 10)
 
-            hubSectionSelector
-                .padding(.horizontal, 15)
-                .padding(.vertical, 10)
+                hubSectionSelector
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 10)
 
-            ScrollView {
                 sectionContent
                     .padding(.bottom, 120)
             }
         }
+        // Its own ground: in the broadcast look the text is light, and the
+        // screen behind the tab is the paper one.
+        .background(theme.parchment.ignoresSafeArea())
         .sheet(isPresented: $showForecastSheet) {
             EconomicForecastSheet(game: game)
         }

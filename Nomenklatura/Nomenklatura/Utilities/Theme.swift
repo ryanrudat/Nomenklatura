@@ -10,6 +10,10 @@ import Combine
 
 // MARK: - Campaign Theme Protocol
 
+extension CampaignTheme {
+    var inkOnGold: Color { .white }
+}
+
 protocol CampaignTheme {
     var id: String { get }
 
@@ -26,6 +30,9 @@ protocol CampaignTheme {
     var schemeBorder: Color { get }
     var schemeText: Color { get }
     var accentGold: Color { get }
+    /// Text on an accentGold fill: white on the paper look's dark gold,
+    /// near-black on the broadcast look's bright one.
+    var inkOnGold: Color { get }
 
     // Zimograd accent colors
     var sovietRed: Color { get }

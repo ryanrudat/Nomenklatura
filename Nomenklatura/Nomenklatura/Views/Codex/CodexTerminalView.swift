@@ -326,7 +326,7 @@ struct CodexThreadCard: View {
                         if hasUnread {
                             Text("NEW")
                                 .font(.system(size: 8, weight: .bold))
-                                .foregroundColor(.white)
+                                .foregroundColor(theme.inkOnGold)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
                                 .background(theme.accentGold)

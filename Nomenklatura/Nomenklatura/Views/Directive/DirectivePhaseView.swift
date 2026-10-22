@@ -1533,7 +1533,7 @@ struct DirectivePhaseView: View {
                                     .font(.system(size: 7, weight: .regular, design: .monospaced))
                                     .opacity(0.8)
                             }
-                            .foregroundColor(.white)
+                            .foregroundColor(theme.inkOnGold)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                             .background(theme.accentGold.opacity(0.85))
