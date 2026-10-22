@@ -470,3 +470,27 @@ struct TodayPassiveStrategy: TodayStrategy {
     func nextDirective(available: [BureauTask], game: Game, rng: inout SeededRNG) -> BureauTask? { nil }
     func nextPersonalAction(available: [PersonalAction], game: Game, rng: inout SeededRNG) -> PersonalAction? { nil }
 }
+
+/// Engaged but aimless: answers every issue and spends every Hour, uniformly
+/// at random. Like the classic random strategy it never counters a rival
+/// move and dismisses events (the protocol defaults): the new loop's floor
+/// for "actively playing, however badly".
+@MainActor
+struct TodayRandomStrategy: TodayStrategy {
+    let name = "today-random"
+    private let classic = RandomStrategy()
+
+    func chooseAgendaOption(_ issue: AgendaIssue, game: Game, rng: inout SeededRNG) -> AgendaOption? {
+        issue.options.randomElement(using: &rng)
+    }
+    func nextMove(available: [MoveOption], game: Game, rng: inout SeededRNG) -> MoveOption? {
+        available.filter { $0.isAvailable && $0.hours <= game.actionPoints }.randomElement(using: &rng)
+    }
+    func chooseScenarioOption(scenario: Scenario, game: Game, rng: inout SeededRNG) -> ScenarioOption? { nil }
+    func voteOn(item: CommitteeAgendaItem, game: Game, rng: inout SeededRNG) -> PlayerVote {
+        classic.voteOn(item: item, game: game, rng: &rng)
+    }
+    func decideDocument(_ document: DeskDocument, game: Game, rng: inout SeededRNG) -> DocumentOption? { nil }
+    func nextDirective(available: [BureauTask], game: Game, rng: inout SeededRNG) -> BureauTask? { nil }
+    func nextPersonalAction(available: [PersonalAction], game: Game, rng: inout SeededRNG) -> PersonalAction? { nil }
+}
