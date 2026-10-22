@@ -201,7 +201,11 @@ final class ContentScrubTests: XCTestCase {
 
     // MARK: - Generated content
 
-    func testTwentyGeneratedTurnsNameNothingReal() throws {
+    // Async so the turns run inside a task: on the iOS 26.2 simulator a
+    // main-actor deinit (DeskDocumentBuilder's, in generateDocumentsForTurn)
+    // run from a synchronous test, outside any task, crashes in the Swift
+    // runtime ("pointer being freed was not allocated").
+    func testTwentyGeneratedTurnsNameNothingReal() async throws {
         let schema = Schema([
             Game.self, GameCharacter.self, GameFaction.self, GameEvent.self, Policy.self,
             PositionHolder.self, SuccessionRelationship.self, PurgeCampaign.self,
