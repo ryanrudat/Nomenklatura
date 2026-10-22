@@ -51,6 +51,13 @@ final class StorylineService: AgendaIssueProvider {
         /// disposition toward the player (stance −6), remembered under the
         /// rival's cause and answered by lobbying, meetings and rewards.
         static let hallCaseDisposition = 12
+        /// The eve of the vote: the delegates are in the capital and the
+        /// rival works every one still not with the player again. Left
+        /// unanswered, the count climbs into the vote: over seeds 1–12 the
+        /// passive player is removed on 9 (2 without the eve, 7 at 12), and
+        /// the greedy player's worst count stays 8 short of a majority (at
+        /// 20 here and in the hall case, the greedy player falls on 2).
+        static let eveCaseDisposition = 20
         /// A member at this stance toward the player is not courted, and a
         /// bloc member who reaches it leaves the bloc.
         static let loyalStance = 60
@@ -574,7 +581,13 @@ final class StorylineService: AgendaIssueProvider {
             // Still pending (the vote is ahead, or postponed). On its eve,
             // the delegates arrive.
             if plan.convenesTurn == turn + 1 {
+                let bloc = state.blocIds.compactMap { character($0, in: game) }
+                let worked = takeCaseToTheHall(rival: rival, bloc: bloc, turn: turn, game: game,
+                                               disposition: Tuning.eveCaseDisposition,
+                                               causeId: "rival_challenge.corridors:t\(turn)",
+                                               label: "\(rival.name) worked the delegations")
                 var values = names(state: state, rival: rival, game: game)
+                values["heard"] = "\(worked)"
                 values["against"] = "\(boardService.scheduledPlenumCount(game: game) ?? plan.projectedAgainst)"
                 values["total"] = "\(NomenklaturaCatalog.totalVotes)"
                 record(RivalBeat(
@@ -603,11 +616,14 @@ final class StorylineService: AgendaIssueProvider {
 
     /// The rival puts the case to the Central Committee: every holder of a
     /// delegation who is not with the player (and is not the patron, the
-    /// rival or the bloc) hears it. Returns how many heard it.
-    private func takeCaseToTheHall(rival: GameCharacter, bloc: [GameCharacter], turn: Int, game: Game) -> Int {
+    /// rival or the bloc) hears it. Returns how many heard it. The call
+    /// night's case by default; the eve's corridors pass their own.
+    private func takeCaseToTheHall(rival: GameCharacter, bloc: [GameCharacter], turn: Int, game: Game,
+                                   disposition: Int = Tuning.hallCaseDisposition,
+                                   causeId: String? = nil, label: String? = nil) -> Int {
         let skip = Set(bloc.map(\.templateId) + [rival.templateId] + [game.patron?.templateId].compactMap { $0 })
-        let cause = Cause(kind: .storyline, id: "rival_challenge.hall:t\(turn)",
-                          label: "\(rival.name) took the case to the hall", actorId: rival.templateId, turn: turn)
+        let cause = Cause(kind: .storyline, id: causeId ?? "rival_challenge.hall:t\(turn)",
+                          label: label ?? "\(rival.name) took the case to the hall", actorId: rival.templateId, turn: turn)
         var seen = Set<String>()
         var heard = 0
         game.withCause(cause) {
@@ -617,7 +633,7 @@ final class StorylineService: AgendaIssueProvider {
                       !skip.contains(holder.templateId), !seen.contains(holder.templateId) else { continue }
                 seen.insert(holder.templateId)
                 guard stance(of: holder, game: game) < 55 else { continue }
-                holder.disposition = max(-100, holder.disposition - Tuning.hallCaseDisposition)
+                holder.disposition = max(-100, holder.disposition - disposition)
                 heard += 1
             }
         }

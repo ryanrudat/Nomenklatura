@@ -304,16 +304,16 @@ Your playtests are the judge. The harness tracks these as signals, not gates:
 - **Tempo:** 3–6 decisions and at most about 15 taps a turn.
 - **Things happen:** at least one storyline beat and one visible NPC move every turn.
 
-**The new loop's balance windows** (step 2, `NomenklaturaTests/TodayBalanceTests.swift`, seeds 1–12, measured at 3319b77) gate what holds today:
+**The new loop's balance windows** (step 2, `NomenklaturaTests/TodayBalanceTests.swift`, seeds 1–12) gate what holds today:
 - the greedy player reaches turn 40 on at least 7 seeds (8 measured), survives to 60 on at most 8 (1), and is never removed by the rival's challenge;
-- doing nothing loses on every seed, never before turn 7 and never as late as turn 40, with a median of at most turn 22 (17);
+- ignoring the challenge gets you removed on at least 7 seeds (9). On the eve of the vote the rival works every delegation still not with you (`eveCaseDisposition`), so an unanswered count climbs into a majority, while lobbying keeps the greedy player's worst count 8 short;
+- doing nothing loses on every seed, never before turn 7 and never as late as turn 40, with a median of at most turn 22 (7);
 - playing outlasts doing nothing on every seed, and random play clears turn 5;
 - at least 95% of stat change has a cause (99–100%);
 - both Mornings before every loss show a front at danger 65 or more;
 - 2–4 Agenda issues every day.
 
 Measured misses, not yet gated:
-- Doing nothing survives the rival's challenge on 10 of 12 seeds.
 - Under good play the treasury and network drain toward 0 by turn 30.
 - Late losses come from a rival threat that only climbs.
 - A loss of standing is never what a front's danger names.

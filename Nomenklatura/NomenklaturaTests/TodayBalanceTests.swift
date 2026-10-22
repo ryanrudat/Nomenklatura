@@ -9,16 +9,19 @@
 //  fixed seed list (1...12, not picked for passing). When one fails the loop
 //  is misbehaving: fix the loop, don't loosen the window.
 //
-//  Measured at 3319b77:
-//  - today-greedy: 20, 37, 60, 44, 60, 49, 44, 28, 60, 43, 55, 37 turns.
+//  Measured with the eve-of-vote corridor pass (StorylineService.Tuning.
+//  eveCaseDisposition 20):
+//  - today-greedy: 20, 37, 51, 44, 27, 49, 44, 28, 60, 43, 40, 37 turns.
 //    8 reach turn 40 and 1 survives to 60; the rival's challenge ends
 //    sustained on all 12.
-//  - today-passive: 17, 7, 17, 7, 30, 29, 20, 12, 15, 23, 12, 17 (median
-//    17). The challenge removes it on seeds 2 and 4, at turn 7; the rest
-//    lose their standing.
+//  - today-passive: 7, 7, 7, 7, 7, 7, 20, 7, 7, 17, 12, 7 (median 7). The
+//    challenge removes it on 9 seeds, at turn 7; on the other 3 the bloc
+//    never forms or the vote falls short, and standing runs out later.
 //  - today-random: the earliest loss is turn 6.
 //  - 99–100% of stat change has a cause on every run; in the two Mornings
 //    before every greedy and passive loss a front reads 71 or more.
+//  Before the eve pass (3319b77) the challenge removed today-passive on
+//  only 2 seeds, and its median loss was turn 17.
 //
 
 import XCTest
@@ -96,6 +99,18 @@ final class TodayBalanceTests: XCTestCase {
             XCTAssertNotEqual(run.log.storyline?.ending, .removed,
                               "seed \(run.result.seed): the rival's challenge removed a competent player; it must be beatable")
         }
+    }
+
+    /// The rival's challenge must be answered: ignored, it removes you on
+    /// most seeds (the eve of the vote's corridor work carries the count),
+    /// while the greedy player beats it on every seed (the survival window).
+    func testIgnoringTheChallengeGetsYouRemoved() async throws {
+        let runs = try await Self.runs(TodayPassiveStrategy())
+        let endings = runs.map { "\($0.result.seed):\($0.log.storyline?.ending?.rawValue ?? "-")" }.joined(separator: " ")
+        let removed = runs.filter { $0.log.storyline?.ending == .removed }.count
+        print("=== today-passive and the challenge: removed on \(removed)/\(runs.count) [\(endings)] ===")
+        XCTAssertGreaterThanOrEqual(removed, 7,
+                                    "ignoring the rival's challenge removed you on only \(removed) of \(runs.count) seeds [\(endings)]: it must be answered")
     }
 
     /// Neglect collapses, but not before the rival's challenge can come to a

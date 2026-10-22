@@ -275,7 +275,7 @@ enum RivalStorylineContent {
     static let plenumCalledHeadline = "{rival} calls an extraordinary plenum"
     static let plenumCalledDetail = "{rival} and {names} have called the Central Committee for turn {turn}. One item: your removal. {rival} has put the case to {heard} members who were not with you. Their count: {against} of {total}. A majority of {majority} removes you."
     static let plenumEveHeadline = "The delegates are in the capital"
-    static let plenumEveDetail = "{rival}'s people met the delegations at the station. The plenum sits tonight. Their count: {against} of {total}."
+    static let plenumEveDetail = "{rival}'s people met the delegations at the station and worked {heard} who were not with you. The plenum sits tonight. Their count: {against} of {total}."
     static let blocBrokeHeadline = "The bloc did not hold"
     static let blocBrokeDetail = "{rival} could not find two Committee members to sign. No plenum is called."
 
