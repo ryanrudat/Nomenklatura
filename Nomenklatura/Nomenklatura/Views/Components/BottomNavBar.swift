@@ -123,9 +123,23 @@ struct BottomNavBar: View {
         .padding(.vertical, 10)
         .padding(.horizontal, 8)
         .background(theme.schemeCard)
-        .clipShape(RoundedRectangle(cornerRadius: 15))
-        .padding(.horizontal, 20)
-        .padding(.bottom, 25)
+        // The new loop's bar is flat, full width and opaque down to the
+        // screen's bottom edge, so nothing shows around or below it. It
+        // stands about 63 points above the home indicator; every tab's
+        // scroll view ends with 100 points or more of clear space.
+        .clipShape(RoundedRectangle(cornerRadius: isTodayLoop ? 0 : 15))
+        .overlay(alignment: .top) {
+            if isTodayLoop {
+                Rectangle().fill(theme.schemeBorder).frame(height: 1)
+            }
+        }
+        .padding(.horizontal, isTodayLoop ? 0 : 20)
+        .padding(.bottom, isTodayLoop ? 0 : 25)
+        .background {
+            if isTodayLoop {
+                theme.schemeCard.ignoresSafeArea(edges: .bottom)
+            }
+        }
     }
 }
 

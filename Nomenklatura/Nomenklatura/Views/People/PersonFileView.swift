@@ -46,6 +46,18 @@ struct PersonFileView: View {
         .toolbar(.visible, for: .navigationBar)
         .toolbarBackground(theme.parchmentDark, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
+        // The bar is near-black: a light title and light controls on it.
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("FILE")
+                    .font(BroadcastType.display(18))
+                    .tracking(1.5)
+                    .foregroundColor(theme.inkBlack)
+                    .accessibilityAddTraits(.isHeader)
+            }
+        }
+        .tint(theme.accentGold)
     }
 
     // MARK: - Header

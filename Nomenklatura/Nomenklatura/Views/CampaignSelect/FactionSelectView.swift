@@ -163,6 +163,15 @@ struct PlayerFactionCardView: View {
                 .padding(20)
             }
             .scrollIndicators(.hidden)
+            // The card scrolls: fade its last line out above the button, so
+            // a cut-off line reads as "more below" (the list ends with 40
+            // points of clear space, so nothing stays under the fade).
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [Color(hex: "1A1A1A").opacity(0), Color(hex: "1A1A1A")],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 28)
+                    .allowsHitTesting(false)
+            }
 
             // Select button - with padding to ensure it's above page indicators
             selectButton

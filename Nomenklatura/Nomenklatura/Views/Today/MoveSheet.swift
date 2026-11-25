@@ -91,7 +91,7 @@ struct MoveSheet: View {
             if let odds = move.odds {
                 field(move.kind == .watch ? "UNNOTICED" : "ODDS", value: "\(odds)%")
             }
-            field("COST", value: [move.hoursText, move.treasuryText].compactMap { $0 }.joined(separator: "  "))
+            field("COST", value: [move.hoursText, move.treasuryText].compactMap { $0 }.joined(separator: " "))
             field("YOU HAVE", value: MoveOption.hoursLeftText(game.actionPoints))
         }
         .padding(14)

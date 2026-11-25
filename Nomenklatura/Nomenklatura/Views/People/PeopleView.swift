@@ -56,6 +56,8 @@ struct PeopleView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
         }
+        // The file's Back control takes its colour from the stack.
+        .tint(theme.accentGold)
         .sheet(isPresented: $showingBoard) {
             ScrollView {
                 NomenklaturaBoardView(game: game)

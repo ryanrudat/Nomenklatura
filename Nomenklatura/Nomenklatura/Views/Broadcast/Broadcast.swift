@@ -479,7 +479,7 @@ struct BroadcastReadouts: View {
                 }
             }
         }
-        .frame(height: 74)
+        .frame(height: 82)
         .background(theme.parchment)
         .overlay(alignment: .bottom) { Rectangle().fill(theme.borderTan).frame(height: 1) }
     }
@@ -489,12 +489,26 @@ struct BroadcastReadouts: View {
         let hot = reading.danger >= 65
         return VStack(alignment: .leading, spacing: 3) {
             Rectangle().fill(color).frame(height: 3)
-            Text(reading.figure ?? reading.status)
-                .font(BroadcastType.display(26))
-                .foregroundColor(hot ? theme.heroRed : theme.inkBlack)
-                .lineLimit(1)
-                .minimumScaleFactor(0.45)
-                .padding(.horizontal, 6)
+            if let figure = reading.figure {
+                Text(figure)
+                    .font(BroadcastType.display(26))
+                    .foregroundColor(hot ? theme.heroRed : theme.inkBlack)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.45)
+                    .padding(.horizontal, 6)
+            } else {
+                // A front with no short figure (the Rival's storyline
+                // reading) shows its status in words: wrapped small, so
+                // "Questioning who vetted you" is not cut to "Questioni…".
+                Text(reading.status)
+                    .font(BroadcastType.label(12))
+                    .foregroundColor(hot ? theme.heroRed : theme.inkBlack)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.75)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 6)
+            }
             Text(FrontChip.shortTitle(for: reading.kind).uppercased())
                 .font(BroadcastType.label(11))
                 .tracking(1)

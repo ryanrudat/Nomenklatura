@@ -151,8 +151,9 @@ extension MoveOption {
     /// "1 Hour".
     var hoursText: String { hours == 1 ? "1 Hour" : "\(hours) Hours" }
 
-    /// "+ 3 treasury", when the move costs treasury.
-    var treasuryText: String? { treasury > 0 ? "+ \(treasury) treasury" : nil }
+    /// "and 3 treasury", when the move costs treasury: it follows the Hours,
+    /// so it reads as part of the price (a plus sign read as a gain).
+    var treasuryText: String? { treasury > 0 ? "and \(treasury) treasury" : nil }
 
     /// "Odds 64%"; for a watch, the chance it goes unnoticed.
     var oddsText: String? {
