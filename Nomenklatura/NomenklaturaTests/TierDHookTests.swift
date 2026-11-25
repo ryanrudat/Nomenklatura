@@ -389,6 +389,10 @@ final class TierDHookTests: XCTestCase {
             estimatedDuration: 4,
             riskLevel: .critical
         )
+        // The directive point is the classic loop's price. A game with no
+        // loop key plays the new loop, where the same directive costs an
+        // Hour (`Game.signingPoints`; TodayDeadEndTests covers that side).
+        game.setTurnLoop(.classic)
         let directivePointsBefore = game.directivePoints
 
         let result = TurnCoordinator.shared.executeDirective(

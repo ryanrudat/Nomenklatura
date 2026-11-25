@@ -274,6 +274,14 @@ struct EconomicPositionBanner: View {
     }
 
     var body: some View {
+        // The new loop has no career ladder (the player is the General
+        // Secretary), so it shows no rank.
+        if !game.isTodayLoop {
+            banner
+        }
+    }
+
+    private var banner: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(headerText)

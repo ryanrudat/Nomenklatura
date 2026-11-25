@@ -41,7 +41,28 @@ enum MorningService {
             cards += successionCards(game: game, turn: night)
         }
         cards += StorylineService.shared.morningCards(game: game)
+        cards += lossCards(game: game)
         return Array(sorted(cards).prefix(maxCards))
+    }
+
+    // MARK: What could end it
+
+    /// One card for each loss the engine checks that is close
+    /// (`LossWatch.reported`), on every Morning it stays close: the warning
+    /// pillar 4 promises, in the numbers the engine compares.
+    static func lossCards(game: Game) -> [MorningCard] {
+        LossWatch.reported(game: game).map { warning in
+            MorningCard(
+                id: "loss:\(warning.id)",
+                faceId: nil,
+                faceLabel: warning.faceLabel,
+                headline: warning.headline,
+                because: warning.detail,
+                changes: [:],
+                importance: warning.danger >= 85 ? 10 : 9,
+                turn: game.turnNumber
+            )
+        }
     }
 
     static func sorted(_ cards: [MorningCard]) -> [MorningCard] {

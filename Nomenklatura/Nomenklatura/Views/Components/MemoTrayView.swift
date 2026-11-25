@@ -168,7 +168,7 @@ struct MemoSlideOutPanel: View {
                         // View all button
                         Button(action: onViewAll) {
                             HStack {
-                                Text("View All in Dossier")
+                                Text(game.isTodayLoop ? "View All in People" : "View All in Dossier")
                                     .font(.system(size: 12, weight: .medium))
 
                                 Spacer()

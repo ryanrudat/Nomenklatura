@@ -705,7 +705,7 @@ struct SCMeetingView: View {
                     .stroke(theme.schemeBorder, lineWidth: 1)
             )
 
-            proceedButton(text: "RETURN TO DESK") {
+            proceedButton(text: game.isTodayLoop ? "CLOSE THE SESSION" : "RETURN TO DESK") {
                 meetingService.completeMeeting(results: voteResults, game: game)
                 onMeetingComplete()
             }

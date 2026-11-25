@@ -45,6 +45,8 @@ final class TurnCoordinator {
         BureauActionRegistry.ensureRegistered()
         // The society lever resolver and the Square's card route, likewise.
         SocietyService.ensureRegistered()
+        // Arrivals since last turn join the cast's saved order.
+        NomenklaturaService.shared.recordCastOrder(game)
 
         ProjectService.shared.updateProjectsForTurn(game: game)
         let completions = ProjectService.shared.checkProjectCompletions(game: game)
@@ -458,8 +460,8 @@ final class TurnCoordinator {
         viaCommittee: Bool = false,
         viaDecree: Bool = false
     ) -> DirectiveResult {
-        guard game.directivePoints >= BalanceConfig.directivePointCost else {
-            return .failure("No directive points remaining")
+        guard game.signingPoints >= BalanceConfig.directivePointCost else {
+            return .failure(game.isTodayLoop ? "No Hours left today" : "No directive points remaining")
         }
         if viaDecree && game.decreeChargesRemaining <= 0 {
             return .failure("No decree charges remaining")
@@ -519,9 +521,10 @@ final class TurnCoordinator {
             result = .failure("Unknown bureau category")
         }
 
-        // The one DP spend site (R17): only when the action took effect.
+        // The one DP spend site (R17): only when the action took effect. The
+        // new loop pays the same price in Hours (`Game.signingPoints`).
         if result.tookEffect {
-            game.directivePoints -= BalanceConfig.directivePointCost
+            game.spendSigningPoints(BalanceConfig.directivePointCost)
             game.recordBureauUse(bureau)
             game.addTrackAffinity(
                 track: bureau,

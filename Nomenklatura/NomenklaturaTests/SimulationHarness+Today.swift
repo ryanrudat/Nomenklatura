@@ -30,6 +30,14 @@ protocol TodayStrategy: PlayerStrategy {
     func chooseAgendaOption(_ issue: AgendaIssue, game: Game, rng: inout SeededRNG) -> AgendaOption?
     /// The next move to spend an Hour on, or nil to end the day.
     func nextMove(available: [MoveOption], game: Game, rng: inout SeededRNG) -> MoveOption?
+    /// A region whose books to audit (the Country screen) before the day's
+    /// moves, or nil.
+    func auditTarget(game: Game) -> Region?
+}
+
+extension TodayStrategy {
+    /// By default, no audits.
+    func auditTarget(game: Game) -> Region? { nil }
 }
 
 // MARK: - The log
@@ -211,7 +219,15 @@ extension SimulationRunner {
                 note()
             }
 
-            // 5. The Hours, spent on moves over the principals.
+            // 5. The Hours: an audit from the Country screen when the strategy
+            // wants one, then moves over the principals.
+            if game.actionPoints > 0, !TodayService.shared.isDayClosed(game: game),
+               let region = strategy.auditTarget(game: game) {
+                let result = EconomyService.shared.auditRegion(region, game: game)
+                note()
+                day.moves.append("audit:\(region.regionId)")
+                say("audit: \(region.name) -> \(result)")
+            }
             var attempted = Set<String>()
             while game.actionPoints > 0 {
                 let available = game.todayPrincipals()
@@ -370,22 +386,61 @@ extension SimulationRunner {
 /// Plays the slice the way a competent player reads it: answers each issue
 /// with the option whose faces gain most after its costs (standing counts
 /// double), spends the Hours on the rival (file, watch), then on the people
-/// being courted or against you, then the exposure; counters each rival move
-/// with its best-odds answer.
+/// being courted or against you, then the exposure; answers each rival move
+/// as the classic greedy does (expected value, network and treasury priced
+/// at their current weight). Like the classic greedy it keeps the network
+/// shield up: below the reserve it weighs network heavily, meets before it
+/// rewards, and spends a spare Hour on a meeting.
 @MainActor
 struct TodayGreedyStrategy: TodayStrategy {
+    private typealias Tuning = MoveService.Tuning
     let name = "today-greedy"
     private let classic = GreedyStrategy()
+    /// The classic greedy's network reserve; below it the shield comes first.
+    static let networkReserve = 30
+    /// Below this the office fund is kept for emergencies: no rewards.
+    static let treasuryReserve = 20
+    /// How often a careful player has an unreliable governor's books audited.
+    static let auditEvery = 12
+
+    /// The Country screen's audit, used as a careful player would: from turn 8,
+    /// at most one a day, with the fee to spare, the least reliable governor
+    /// (LOW or MODERATE on the screen) whose books have not been audited in
+    /// the last `auditEvery` turns. It reads only what the screen shows (the
+    /// governor's reliability, from competence and corruption), never the
+    /// padding itself. Without it, padding grows unseen until the warehouses
+    /// turn up empty: on seed 10 four statistics scandals took 62 treasury
+    /// between turns 22 and 27, and the treasury reached 0 by turn 29.
+    func auditTarget(game: Game) -> Region? {
+        guard game.turnNumber >= 8, game.actionPoints >= GrowthTournament.auditAPCost,
+              game.treasury >= GrowthTournament.auditTreasuryCost + Self.treasuryReserve / 2 else { return nil }
+        return game.regions
+            .filter { region in
+                guard region.status != .seceded, game.auditCooldownRemaining(for: region.regionId) == 0 else { return false }
+                let last = game.intVariable("audit_turn_\(region.regionId)")
+                return last == 0 || game.turnNumber - last >= Self.auditEvery
+            }
+            .compactMap { region -> (region: Region, score: Int)? in
+                guard let governor = region.governor else { return nil }
+                let score = governor.competence - governor.corruption
+                return score < 25 ? (region, score) : nil
+            }
+            .min { $0.score != $1.score ? $0.score < $1.score : $0.region.regionId < $1.region.regionId }?
+            .region
+    }
 
     /// What an option is worth: the faces' opinion changes plus its stat
-    /// effects (standing ×2, a rising rival threat is a loss), scaled by
-    /// its odds, less a point per cost line.
-    func score(_ option: AgendaOption) -> Double {
+    /// effects (standing ×2, a rising rival threat is a loss, network and
+    /// treasury weighted up when low), scaled by its odds, less a point per
+    /// cost line.
+    func score(_ option: AgendaOption, game: Game) -> Double {
         let faces = Double(option.stakeholders.reduce(0) { $0 + $1.stanceDelta })
         let stats = option.statEffects.keys.sorted().reduce(0.0) { total, key in
             let value = Double(option.statEffects[key] ?? 0)
             switch Game.statKeyAliases[key] ?? key {
             case "standing": return total + value * 2
+            case "network": return total + value * (game.network < 20 ? 4 : (game.network < 35 ? 2.5 : 1))
+            case "treasury": return total + value * (game.treasury < Self.treasuryReserve ? 2 : 1)
             case "rivalThreat", "worldTension", "corruptionEvidence": return total - value
             default: return total + value
             }
@@ -398,7 +453,7 @@ struct TodayGreedyStrategy: TodayStrategy {
     func chooseAgendaOption(_ issue: AgendaIssue, game: Game, rng: inout SeededRNG) -> AgendaOption? {
         var best: (option: AgendaOption, score: Double, standing: Int)?
         for option in issue.options {
-            let value = score(option)
+            let value = score(option, game: game)
             let standing = option.statEffects["standing"] ?? 0
             if let current = best, (current.score, current.standing) >= (value, standing) { continue }
             best = (option, value, standing)
@@ -428,19 +483,32 @@ struct TodayGreedyStrategy: TodayStrategy {
             .filter { $0.1 <= 45 }
             .sorted { $0.1 != $1.1 ? $0.1 < $1.1 : (order[$0.0.id] ?? .max) < (order[$1.0.id] ?? .max) }
             .map(\.0.templateId)
+        // A meeting builds network and costs nothing; a reward costs the
+        // office fund. Below the fund's reserve, no rewards at all; low on
+        // network, the meeting comes first.
+        let canReward = game.treasury - Tuning.rewardTreasury >= Self.treasuryReserve
+        let meetFirst = game.network < Self.networkReserve || !canReward
         for target in targets + against {
-            if let move = pick(.reward, target) ?? pick(.meet, target) { return move }
+            let reward = canReward ? pick(.reward, target) : nil
+            let move = meetFirst ? (pick(.meet, target) ?? reward) : (reward ?? pick(.meet, target))
+            if let move { return move }
         }
         if let rivalId, let move = pick(.expose, rivalId) { return move }
+        // A spare Hour below the reserve: meet someone, in the cast's order.
+        if game.network < Self.networkReserve {
+            let order = NomenklaturaService.shared.castOrder(game)
+            let principals = game.todayPrincipals()
+                .filter { $0.templateId != rivalId }
+                .sorted { (order[$0.id] ?? .max) < (order[$1.id] ?? .max) }
+            for principal in principals {
+                if let move = pick(.meet, principal.templateId) { return move }
+            }
+        }
         return nil
     }
 
     func counterRivalMove(_ move: RivalMove, affordable: [RivalCounterOption], game: Game, rng: inout SeededRNG) -> RivalCounterOption? {
-        var best: RivalCounterOption?
-        for option in affordable where option.outcome.successChance > (best?.outcome.successChance ?? -1) {
-            best = option
-        }
-        return best
+        classic.counterRivalMove(move, affordable: affordable, game: game, rng: &rng)
     }
 
     func respondToDynamicEvent(_ event: DynamicEvent, game: Game, rng: inout SeededRNG) -> EventResponse? {

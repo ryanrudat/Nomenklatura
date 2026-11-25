@@ -1309,8 +1309,13 @@ class GameEngine {
                 }
             }
 
-            // A broken family member reports on everything they see.
-            if family.hasInformant {
+            // A broken family member reports on everything they see. The
+            // new loop shows no household and has no answer to it (the one
+            // counter is a classic personal action), so there it would be a
+            // drain with no face and no lever, like the bureau chiefs' orders
+            // (`BureauChiefAgencyService.processNeglect`): off until the
+            // family joins the cast (CORE_LOOP_REDESIGN.md §4).
+            if family.hasInformant && !game.isTodayLoop {
                 game.applyStat("corruptionEvidence", change: 2)
                 game.applyStat("rivalThreat", change: 1)
             }

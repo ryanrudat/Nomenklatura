@@ -405,7 +405,7 @@ struct GameView: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
         }
-        .journalToastOverlay(onNavigateToEntry: { entry in
+        .journalToastOverlay(destinationName: game.isTodayLoop ? "People" : "Dossier", onNavigateToEntry: { entry in
             navigateToJournalEntry = entry
             selectedTab = .dossier
         })
@@ -1173,6 +1173,9 @@ struct GamePreparationView: View {
                         .font(theme.headerFont)
                         .tracking(3)
                         .foregroundColor(theme.accentGold)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .padding(.horizontal, 20)
 
                     Text(statusMessage)
                         .font(theme.bodyFont)

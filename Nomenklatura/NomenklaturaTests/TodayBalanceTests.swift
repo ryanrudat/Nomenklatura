@@ -43,6 +43,9 @@ final class TodayBalanceTests: XCTestCase {
         /// The highest front danger after each night, by turn: what the next
         /// Morning's fronts show.
         var peakDanger: [Int: Int] = [:]
+        /// The lowest treasury and network after a night, through turn 30.
+        var treasuryLow = Int.max
+        var networkLow = Int.max
 
         var reachedFortieth: Bool {
             result.survivedToEnd || result.turnsPlayed >= 40 || result.endStatus == "won"
@@ -61,8 +64,14 @@ final class TodayBalanceTests: XCTestCase {
         var attributed = 0
         var total = 0
         var peakDanger: [Int: Int] = [:]
+        var treasuryLow = Int.max
+        var networkLow = Int.max
         let result = await runner.run(seed: seed, strategy: strategy, maxTurns: maxTurns, observe: { game in
             let turn = game.turnNumber
+            if turn <= 30 {
+                treasuryLow = min(treasuryLow, game.treasury)
+                networkLow = min(networkLow, game.network)
+            }
             for entry in game.causalLedger.entries where entry.turn == turn {
                 total += abs(entry.delta)
                 if entry.cause.kind != .other { attributed += abs(entry.delta) }
@@ -71,7 +80,8 @@ final class TodayBalanceTests: XCTestCase {
         })
         withExtendedLifetime(runner) {}
         let log = try XCTUnwrap(TodayHarness.log(strategy: strategy.name, seed: seed))
-        let run = Run(result: result, log: log, attributed: attributed, total: total, peakDanger: peakDanger)
+        let run = Run(result: result, log: log, attributed: attributed, total: total, peakDanger: peakDanger,
+                      treasuryLow: treasuryLow, networkLow: networkLow)
         cache[key] = run
         return run
     }
@@ -98,6 +108,25 @@ final class TodayBalanceTests: XCTestCase {
         for run in runs {
             XCTAssertNotEqual(run.log.storyline?.ending, .removed,
                               "seed \(run.result.seed): the rival's challenge removed a competent player; it must be beatable")
+        }
+    }
+
+    /// Good play keeps the purse and the network off the floor: through turn
+    /// 30 neither reaches 0 on any seed. Before the fix (bureau chiefs no
+    /// longer act on orders the new loop cannot give; a meeting builds
+    /// network), sampled every 5 turns, the treasury had reached 0 by turn
+    /// 30 on 2 seeds and the network on 3. Measured every turn, good play
+    /// also needs the Country screen's audits (`TodayGreedyStrategy.
+    /// auditTarget`): without them seed 10's padded returns blew up in four
+    /// statistics scandals (turns 22-27) and the treasury reached 0 by turn
+    /// 29. With them the lowest treasury through turn 30 is 3 (seed 11).
+    func testGoodPlayKeepsTheTreasuryAndNetwork() async throws {
+        let runs = try await Self.runs(TodayGreedyStrategy())
+        let lows = runs.map { "\($0.result.seed):\($0.treasuryLow)/\($0.networkLow)" }.joined(separator: " ")
+        print("=== today-greedy lows through turn 30, treasury/network: [\(lows)] ===")
+        for run in runs {
+            XCTAssertGreaterThan(run.treasuryLow, 0, "seed \(run.result.seed): good play emptied the treasury by turn 30 [\(lows)]")
+            XCTAssertGreaterThan(run.networkLow, 0, "seed \(run.result.seed): good play spent the network to 0 by turn 30 [\(lows)]")
         }
     }
 

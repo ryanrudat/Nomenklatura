@@ -135,6 +135,9 @@ final class GameBootstrapService {
             character.game = newGame
             newGame.characters.append(character)
         }
+        // The cast's order is the campaign's authored order: saved now,
+        // while the array still holds it (`NomenklaturaService.castOrder`).
+        NomenklaturaService.shared.recordCastOrder(newGame)
 
         // One-time disposition bias so the player's own faction starts warmer and
         // opposing factions start cooler. Idempotent via Game.flags — safe even if
@@ -309,6 +312,9 @@ final class GameBootstrapService {
             newGame.setTurnLoop(.today)
             newGame.discardCausalLedger()
         }
+
+        // Anyone the setup added after the authored cast joins the order.
+        NomenklaturaService.shared.recordCastOrder(newGame)
 
         // Generate initial Codex messages (welcome message from patron)
         if generateCodexWelcome {

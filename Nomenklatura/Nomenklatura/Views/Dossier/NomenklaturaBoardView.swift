@@ -466,7 +466,7 @@ struct PostFileSheet: View {
                     Button("Done") { dismiss() }
                 }
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Text("AP \(game.actionPoints)")
+                    Text(game.isTodayLoop ? MoveOption.hoursLeftText(game.actionPoints) : "AP \(game.actionPoints)")
                         .font(theme.tagFont)
                         .foregroundColor(theme.inkGray)
                 }
@@ -590,13 +590,13 @@ struct PostFileSheet: View {
                         Button("\(target.title) (\(target.ccVotes) votes)") {
                             pendingConfirmation = PendingMove(
                                 title: "Transfer \(holder.name)?",
-                                detail: "To \(target.title). Breaks their grip on their old delegation; a step down will be resented. Costs \(cost) AP.",
+                                detail: "To \(target.title). Breaks their grip on their old delegation; a step down will be resented. Costs \(costText(cost)).",
                                 perform: { service.rotate(holder, to: target.id, game: game) }
                             )
                         }
                     }
                 } label: {
-                    moveLabel("ROTATE TO ANOTHER POST", "Break up a machine before it forms. \(cost) AP.")
+                    moveLabel("ROTATE TO ANOTHER POST", "Break up a machine before it forms. \(costText(cost)).")
                 }
             } else if post.group == .embassies && !vacantWorking.isEmpty {
                 Menu {
@@ -604,13 +604,13 @@ struct PostFileSheet: View {
                         Button("\(target.title) (\(target.ccVotes) votes)") {
                             pendingConfirmation = PendingMove(
                                 title: "Recall \(holder.name)?",
-                                detail: "Back from abroad to serve as \(target.title). Costs \(cost) AP.",
+                                detail: "Back from abroad to serve as \(target.title). Costs \(costText(cost)).",
                                 perform: { service.rotate(holder, to: target.id, game: game) }
                             )
                         }
                     }
                 } label: {
-                    moveLabel("RECALL TO A WORKING POST", "Bring them home. \(cost) AP.")
+                    moveLabel("RECALL TO A WORKING POST", "Bring them home. \(costText(cost)).")
                 }
             }
             if !post.isSidelining && !vacantSidelining.isEmpty {
@@ -619,24 +619,24 @@ struct PostFileSheet: View {
                         Button(target.title) {
                             pendingConfirmation = PendingMove(
                                 title: "Sideline \(holder.name)?",
-                                detail: "To \(target.title). Removes their votes and powers without a purge. Costs \(cost) AP and \(-BalanceConfig.boardSidelineNetworkCost) network.",
+                                detail: "To \(target.title). Removes their votes and powers without a purge. Costs \(costText(cost)) and \(-BalanceConfig.boardSidelineNetworkCost) network.",
                                 perform: { service.kickUpstairs(holder, to: target.id, game: game) }
                             )
                         }
                     }
                 } label: {
-                    moveLabel("KICK UPSTAIRS", "An honorary post or an embassy. \(cost) AP, \(-BalanceConfig.boardSidelineNetworkCost) network.")
+                    moveLabel("KICK UPSTAIRS", "An honorary post or an embassy. \(costText(cost)), \(-BalanceConfig.boardSidelineNetworkCost) network.")
                 }
             }
             if !post.isHonorary {
                 Button {
                     pendingConfirmation = PendingMove(
                         title: "Dismiss \(holder.name)?",
-                        detail: "They lose the post and join the cadre reserve, with a grudge.\(post.rank >= 5 ? " Dismissing a senior official adds to elite resentment." : "") Costs \(cost) AP.",
+                        detail: "They lose the post and join the cadre reserve, with a grudge.\(post.rank >= 5 ? " Dismissing a senior official adds to elite resentment." : "") Costs \(costText(cost)).",
                         perform: { service.dismiss(holder, game: game) }
                     )
                 } label: {
-                    moveLabel("DISMISS", "Relieve them of duties. They will remember. \(cost) AP.")
+                    moveLabel("DISMISS", "Relieve them of duties. They will remember. \(costText(cost)).")
                 }
                 .buttonStyle(.plain)
             }
@@ -734,11 +734,11 @@ struct PostFileSheet: View {
             Button {
                 pendingConfirmation = PendingMove(
                     title: "Appoint \(character.name)?",
-                    detail: "As \(post.title). Costs \(cost) AP.\(service.appointmentBypassesCommittee(post, game: game) ? " Proceeds without Standing Committee approval." : "")",
+                    detail: "As \(post.title). Costs \(costText(cost)).\(service.appointmentBypassesCommittee(post, game: game) ? " Proceeds without Standing Committee approval." : "")",
                     perform: { service.appoint(character, to: post.id, game: game) }
                 )
             } label: {
-                Text("APPOINT · \(cost) AP")
+                Text("APPOINT · \(costText(cost).uppercased())")
                     .font(theme.labelFont)
                     .tracking(1)
                     .foregroundColor(game.actionPoints >= cost ? theme.parchment : theme.inkLight)
@@ -763,15 +763,21 @@ struct PostFileSheet: View {
 
     private func costNote(cost: Int) -> String {
         if service.appointmentBypassesCommittee(post, game: game) {
-            return "A senior appointment costs \(cost) AP. The Appointment Confirmation Process says the Standing Committee must approve it; you sign it anyway, and the committee will note it. Abolish the law and the cost goes away."
+            return "A senior appointment costs \(costText(cost)). The Appointment Confirmation Process says the Standing Committee must approve it; you sign it anyway, and the committee will note it. Abolish the law and the cost goes away."
         }
         if post.isSenior {
-            return "A senior appointment costs \(cost) AP. With the confirmation process abolished, the Standing Committee is not consulted."
+            return "A senior appointment costs \(costText(cost)). With the confirmation process abolished, the Standing Committee is not consulted."
         }
-        return "An appointment costs \(cost) AP. Your appointee's delegation follows them more closely each turn they serve."
+        return "An appointment costs \(costText(cost)). Your appointee's delegation follows them more closely each turn they serve."
     }
 
     // MARK: Helpers
+
+    /// A cost in the loop's words: "1 Hour" in the new loop, "1 AP" in the
+    /// classic one (Hours are action points; TurnLoop.swift).
+    private func costText(_ cost: Int) -> String {
+        game.isTodayLoop ? TodayLoop.hoursText(cost) : "\(cost) AP"
+    }
 
     private func sectionTitle(_ text: String) -> some View {
         Text(text)

@@ -1434,6 +1434,20 @@ class EconomyService {
             return .cannotAfford(reason: "Recently audited")
         }
 
+        // Under its own cause, so the new loop's ledger names the audit
+        // ("You audited Ulmark") instead of filing its changes under Other.
+        let turn = game.turnNumber
+        let cause = Cause(
+            kind: .move,
+            id: "audit:\(region.regionId):\(turn)",
+            label: "You audited \(region.name)",
+            actorId: Cause.actorId(ofUUIDString: region.governor?.characterId, in: game),
+            turn: turn
+        )
+        return game.withCause(cause) { performAudit(region, game: game) }
+    }
+
+    private func performAudit(_ region: Region, game: Game) -> RegionAuditResult {
         game.actionPoints -= GrowthTournament.auditAPCost
         game.applyStat("treasury", change: -GrowthTournament.auditTreasuryCost)
         game.recordAudit(for: region.regionId)

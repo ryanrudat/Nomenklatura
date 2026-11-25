@@ -10,7 +10,7 @@
 //  | Move            | How                                                    |
 //  |-----------------|--------------------------------------------------------|
 //  | Meet            | `executeCultivation`: casual contact (Strengthen Bond  |
-//  |                 | for the patron)                                        |
+//  |                 | for the patron); network +3 when it goes well          |
 //  | Reward          | treasury −3, gratitude +15, disposition +5             |
 //  | Pull their file | `executeInvestigation`: a full investigation; on       |
 //  |                 | success the file is marked pulled                      |
@@ -61,6 +61,9 @@ final class MoveService {
         /// The engine's re-accusation cooldown (`getDenounceInteractions`).
         static let exposeCooldownTurns = 3
         static let rewardTreasury = 3
+        /// A meeting that goes well opens another channel: the network the
+        /// rival-move counters spend. The new loop's only steady source.
+        static let meetNetwork = 3
         static let rewardGratitude = 15
         static let rewardDisposition = 5
         /// A watch holds this many turns past the current one: four in all.
@@ -225,7 +228,10 @@ final class MoveService {
         switch kind {
         case .meet:
             engineOdds = EngineOdds.cultivation(patron: character.isPatron, target: character, game: game)
-            detail = "Opinion up if it goes well. A cold meeting costs a little."
+            detail = "Opinion up if it goes well, and your network +\(Tuning.meetNetwork). A cold meeting costs a little."
+            if Self.heirBond(with: character, game: game) != nil {
+                detail += " \(character.name) is your heir: a good meeting is the mentoring that keeps an heir loyal."
+            }
         case .reward:
             treasury = Tuning.rewardTreasury
             detail = "A bonus from your office fund. Gratitude and opinion up. It always lands."
@@ -397,6 +403,11 @@ final class MoveService {
             ?? game.characters.first { $0.templateId == templateId }
     }
 
+    /// The live mentoring bond when `character` is the Chairman's heir.
+    static func heirBond(with character: GameCharacter, game: Game) -> SuccessionRelationship? {
+        game.successorRelationships.first { $0.isActive && $0.protegeId == character.id }
+    }
+
     private func meet(_ character: GameCharacter, plan: Plan, game: Game) -> MoveResult {
         let name = character.name
         let before = opinion(of: character, game: game)
@@ -422,8 +433,18 @@ final class MoveService {
         )
         alignEngine(plan, game: game)
         let result = CharacterInteractionSystem.shared.executeCultivation(interaction, target: character, game: game)
-        game.applyStatEffects(result.effects)
-        let lines = [result.narrative, opinionLine(before, opinion(of: character, game: game)), stats.changes(game)]
+        var effects = result.effects
+        if result.success { effects["network", default: 0] += Tuning.meetNetwork }
+        game.applyStatEffects(effects)
+        // A good meeting with your heir is the mentoring the succession
+        // counts. `SuccessionRelationship.mentor` had no caller in either
+        // loop, so an heir's loyalty fell 5 a turn whatever the Chairman did.
+        var mentoring: String?
+        if result.success, let bond = Self.heirBond(with: character, game: game) {
+            bond.mentor(turn: game.turnNumber)
+            mentoring = "Your heir is mentored: loyalty \(bond.protegeLoyalty)."
+        }
+        let lines = [result.narrative, opinionLine(before, opinion(of: character, game: game)), mentoring ?? "", stats.changes(game)]
         return MoveResult(
             kind: .meet,
             targetId: character.templateId,

@@ -58,7 +58,10 @@ struct TodayView: View {
 
             VStack(spacing: 0) {
                 let lead = Self.lead(of: fronts)
-                BroadcastChyron(lead: Self.chyronLead(lead),
+                // A loss no front owns (the world, the Chairman's health)
+                // leads the broadcast when it is nearer than any front's.
+                let alert = LossWatch.reported(game: game).first { $0.front == nil && $0.danger > (lead?.danger ?? 0) }
+                BroadcastChyron(lead: alert.map { "\($0.faceLabel): \($0.short)" } ?? Self.chyronLead(lead),
                                 items: Self.chyronItems(morning: morning, game: game))
 
                 BroadcastHeader(
@@ -73,14 +76,33 @@ struct TodayView: View {
 
                 BroadcastReadouts(fronts: fronts) { selectedFront = $0 }
 
+                TodayStandingLine(
+                    standing: game.standing,
+                    network: game.network,
+                    hours: max(0, game.actionPoints),
+                    onStanding: { selectedFront = fronts.first { $0.kind == .committee } },
+                    onNetwork: { selectedFront = fronts.first { $0.kind == .rival } }
+                )
+
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 22) {
-                            if let lead {
+                            if let alert {
+                                BreakingBanner(
+                                    kicker: "BREAKING",
+                                    headline: alert.short,
+                                    detail: alert.faceLabel,
+                                    figure: nil,
+                                    urgent: true,
+                                    onTap: { withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("todayMorning", anchor: .top) } }
+                                )
+                                .padding(.horizontal, -16)
+                                .id("todayTop")
+                            } else if let lead {
                                 BreakingBanner(
                                     kicker: lead.danger >= 65 ? "BREAKING" : "TOP STORY",
                                     headline: lead.clock ?? lead.status,
-                                    detail: lead.clock != nil ? lead.status : lead.kind.title,
+                                    detail: lead.clock != nil ? lead.status : Self.leadSubject(lead, game: game),
                                     figure: lead.figure,
                                     urgent: lead.danger >= 65,
                                     onTap: { selectedFront = lead }
@@ -89,7 +111,14 @@ struct TodayView: View {
                                 .id("todayTop")
                             }
 
-                            MorningSection(game: game, cards: morning)
+                            MorningSection(game: game, cards: morning, opens: { Self.destination(of: $0, fronts: fronts) != nil }) { card in
+                                switch Self.destination(of: card, fronts: fronts) {
+                                case .front(let front): selectedFront = front
+                                case .moves: withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("todayMoves", anchor: .top) }
+                                case nil: break
+                                }
+                            }
+                            .id("todayMorning")
 
                             AgendaSection(
                                 game: game,
@@ -102,6 +131,7 @@ struct TodayView: View {
                             )
 
                             movesSection
+                                .id("todayMoves")
 
                             endTurnButton(openCount: agenda.count)
                         }
@@ -205,6 +235,51 @@ struct TodayView: View {
                 return lhs.offset > rhs.offset
             }?
             .element
+    }
+
+    /// Where a bulletin card leads when tapped.
+    enum MorningDestination {
+        /// The front that owns the story: its breakdown says why.
+        case front(FrontReading)
+        /// The answers, under Your Moves.
+        case moves
+    }
+
+    /// A rival's move leads to its answers; a warning, a storyline beat and
+    /// a night's change lead to the front that owns them (for a change, the
+    /// front of its biggest stat). Nil when nothing owns the card.
+    static func destination(of card: MorningCard, fronts: [FrontReading]) -> MorningDestination? {
+        func front(_ kind: FrontKind) -> MorningDestination? {
+            fronts.first { $0.kind == kind }.map { .front($0) }
+        }
+        if card.id.hasPrefix("rivalmove:") { return .moves }
+        if card.id.hasPrefix("storyline.rival.") { return front(.rival) }
+        if card.id.hasPrefix("loss:") {
+            let id = String(card.id.dropFirst("loss:".count))
+            let owner = fronts.first { reading in reading.lines.contains { $0.id == "loss:\(id)" } }
+            return owner.map { .front($0) }
+        }
+        let biggest = card.changes
+            .sorted { lhs, rhs in
+                if abs(lhs.value) != abs(rhs.value) { return abs(lhs.value) > abs(rhs.value) }
+                return lhs.key < rhs.key
+            }
+            .map(\.key)
+        for stat in biggest {
+            let key = Game.statKeyAliases[stat] ?? stat
+            if let kind = FrontKind.allCases.first(where: { FrontsService.stats(for: $0).contains(key) }) {
+                return front(kind)
+            }
+        }
+        return nil
+    }
+
+    /// Who the lead is about: the front, and its face by name when it has
+    /// one ("The Patron · Edrik Valesk").
+    static func leadSubject(_ lead: FrontReading, game: Game) -> String {
+        guard let faceId = lead.faceId,
+              let face = game.characters.first(where: { $0.templateId == faceId }) else { return lead.kind.title }
+        return "\(lead.kind.title) · \(face.name)"
     }
 
     /// The chyron's LIVE line.
@@ -542,6 +617,61 @@ struct TodayPaper: View {
                     .stroke((accent ?? theme.leatherBrown).opacity(accent == nil ? 0.22 : 0.6), lineWidth: 1)
             )
             .shadow(color: .black.opacity(0.06), radius: 2, x: 0, y: 1)
+    }
+}
+
+/// The Chairman's own three numbers, under the fronts: standing (below the
+/// dismissal line the Party removes you, and no front showed it), network
+/// (what an answer to a rival's move spends) and the day's Hours. Standing
+/// opens the Committee's breakdown, network the Rival's.
+struct TodayStandingLine: View {
+    let standing: Int
+    let network: Int
+    let hours: Int
+    let onStanding: () -> Void
+    let onNetwork: () -> Void
+    @Environment(\.theme) var theme
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: onStanding) {
+                figure("STANDING", "\(standing)",
+                       low: standing < BalanceConfig.standingDismissalThreshold + 12)
+            }
+            .buttonStyle(.plain)
+            divider
+            Button(action: onNetwork) {
+                figure("NETWORK", "\(network)", low: network <= BalanceConfig.assassinationNetworkThreshold)
+            }
+            .buttonStyle(.plain)
+            divider
+            figure("HOURS", "\(hours) OF \(TodayLoop.hoursPerTurn)", low: false)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 7)
+        .background(theme.parchmentDark)
+        .overlay(Rectangle().fill(theme.borderTan).frame(height: 1), alignment: .bottom)
+    }
+
+    private var divider: some View {
+        Rectangle().fill(theme.borderTan).frame(width: 1, height: 14)
+    }
+
+    private func figure(_ label: String, _ value: String, low: Bool) -> some View {
+        HStack(spacing: 6) {
+            Text(label)
+                .font(BroadcastType.label(11))
+                .tracking(1.2)
+                .foregroundColor(theme.inkLight)
+            Text(value)
+                .font(BroadcastType.data(13))
+                .foregroundColor(low ? theme.heroRed : theme.inkBlack)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 

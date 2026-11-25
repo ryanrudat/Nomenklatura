@@ -253,6 +253,12 @@ struct RegionDetailSheet: View {
 
     // MARK: Interventions (§7.1.6)
 
+    /// The intervention's price in the loop's words: Hours in the new loop.
+    private var interventionPrice: String {
+        let points = BalanceConfig.gridRegionInterventionAP
+        return game.isTodayLoop ? TodayLoop.hoursText(points) : "\(points) AP"
+    }
+
     private func interventionsBlock(_ region: Region) -> some View {
         let service = GridOrderService.shared
         let offered = GridRegions.interventionsOffered(for: region)
@@ -260,7 +266,7 @@ struct RegionDetailSheet: View {
         let canPay = game.actionPoints >= BalanceConfig.gridRegionInterventionAP
         let available = service.interventionLockReason(regionId: regionId, game: game) == nil
 
-        return block("Interventions", chip: "Attention · \(BalanceConfig.gridRegionInterventionAP) AP each") {
+        return block("Interventions", chip: "Attention · \(interventionPrice) each") {
             if !offered {
                 Text("Offered only while the reported status is unrest or worse.")
                     .font(.system(size: 9, design: .serif)).italic().foregroundColor(theme.inkLight)
@@ -300,7 +306,7 @@ struct RegionDetailSheet: View {
                 }
                 FourCostStrip(costs: GridRegionInterventions.deployCosts(deployLevel),
                               levels: GridRegionInterventions.deployLevels(deployLevel), compact: true)
-                confirmButton("SEND TROOPS · \(BalanceConfig.gridRegionInterventionAP) AP", enabled: available && region.status != .martial) {
+                confirmButton("SEND TROOPS · \(interventionPrice.uppercased())", enabled: available && region.status != .martial) {
                     guard service.deployTroops(regionId: regionId, level: deployLevel, game: game) else { return }
                     notice = "Troops sent: \(deployLevel.displayName). The first secretary's next report will read calmer."
                 }
@@ -320,7 +326,7 @@ struct RegionDetailSheet: View {
                     Text("Already under martial law. It lifts by itself once secession stands at zero long enough.")
                         .font(.system(size: 8, design: .serif)).italic().foregroundColor(theme.inkLight)
                 } else {
-                    confirmButton("IMPOSE MARTIAL LAW · \(BalanceConfig.gridRegionInterventionAP) AP", enabled: available) {
+                    confirmButton("IMPOSE MARTIAL LAW · \(interventionPrice.uppercased())", enabled: available) {
                         guard service.imposeMartialLaw(regionId: regionId, game: game) else { return }
                         notice = "Martial law imposed. The grievance will outlast the order."
                     }

@@ -13,8 +13,23 @@ struct FrontBreakdownSheet: View {
     let game: Game
     let reading: FrontReading
     @Environment(\.theme) var theme
+    /// The person whose line was tapped: their file opens over the sheet.
+    /// (A navigation stack here pushed the breakdown up under the sheet's
+    /// close bar.)
+    @State private var openedPerson: GameCharacter?
 
     var body: some View {
+        breakdown
+            .sheet(item: $openedPerson) { person in
+                PersonFileView(game: game, character: person)
+                    .sheetCloseBar { openedPerson = nil }
+                    .presentationDetents([.large])
+                    .broadcastTheme()
+            }
+    }
+
+    @ViewBuilder
+    private var breakdown: some View {
         let standing = reading.lines.filter { $0.turn == nil }
         let causes = reading.lines.filter { $0.turn != nil }
         let color = TodayPalette.dangerColor(reading.danger, theme: theme)
@@ -67,7 +82,17 @@ struct FrontBreakdownSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         TodaySectionHeader(title: "WHERE IT STANDS")
                         ForEach(standing) { line in
-                            row(line, valueColor: theme.inkBlack, signed: false)
+                            if let character = person(of: line) {
+                                Button {
+                                    openedPerson = character
+                                } label: {
+                                    row(line, valueColor: theme.inkBlack, signed: false, opensFile: true)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityHint("Opens the file")
+                            } else {
+                                row(line, valueColor: theme.inkBlack, signed: false)
+                            }
                         }
                     }
                 }
@@ -104,7 +129,23 @@ struct FrontBreakdownSheet: View {
         return RevolutionaryCalendar.formatTurnShort(turn)
     }
 
-    private func row(_ line: FrontLine, valueColor: Color, signed: Bool) -> some View {
+    /// The person a line is about: a Committee member's line
+    /// ("member:<templateId>"), or the rival's or the patron's stance line
+    /// (the reading's face). Nil for every other line.
+    private func person(of line: FrontLine) -> GameCharacter? {
+        let templateId: String?
+        if line.id.hasPrefix("member:") {
+            templateId = String(line.id.dropFirst("member:".count))
+        } else if line.id == "stance" {
+            templateId = reading.faceId
+        } else {
+            templateId = nil
+        }
+        guard let templateId else { return nil }
+        return game.characters.first { $0.templateId == templateId && $0.isAlive && $0.isActive }
+    }
+
+    private func row(_ line: FrontLine, valueColor: Color, signed: Bool, opensFile: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(line.label)
@@ -124,8 +165,14 @@ struct FrontBreakdownSheet: View {
                     .font(.system(size: 13, weight: .bold, design: .monospaced))
                     .foregroundColor(valueColor)
             }
+            if opensFile {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(theme.inkLight)
+            }
         }
         .padding(.vertical, 4)
+        .contentShape(Rectangle())
         .overlay(alignment: .bottom) {
             Rectangle().fill(theme.leatherBrown.opacity(0.12)).frame(height: 0.5)
         }

@@ -44,7 +44,9 @@ struct GridSocietyLeversCard: View {
     }
 
     var body: some View {
-        GridCard(code: "LV", title: "Levers", subtitle: "Agency orders · signed in the directive phase", accent: theme.accentGold) {
+        GridCard(code: "LV", title: "Levers",
+                 subtitle: game.isTodayLoop ? "Agency orders · signed now, 1 Hour each" : "Agency orders · signed in the directive phase",
+                 accent: theme.accentGold) {
             VStack(alignment: .leading, spacing: 12) {
                 budgetLine
                 GridRule()
@@ -68,8 +70,13 @@ struct GridSocietyLeversCard: View {
     private var budgetLine: some View {
         let grid = GridOrderService.shared.gridPoints(in: game)
         return HStack(spacing: 10) {
-            pointPips(count: grid, cap: BalanceConfig.gridDirectivePointCap, label: "GRID POINTS", color: theme.accentGold)
-            pointPips(count: game.directivePoints, cap: BalanceConfig.maxDirectivePoints, label: "GENERAL", color: theme.inkGray)
+            if game.isTodayLoop {
+                // The new loop signs with the day's Hours (`Game.signingPoints`).
+                pointPips(count: game.signingPoints, cap: TodayLoop.hoursPerTurn, label: "HOURS LEFT TODAY", color: theme.accentGold)
+            } else {
+                pointPips(count: grid, cap: BalanceConfig.gridDirectivePointCap, label: "GRID POINTS", color: theme.accentGold)
+                pointPips(count: game.directivePoints, cap: BalanceConfig.maxDirectivePoints, label: "GENERAL", color: theme.inkGray)
+            }
             Spacer()
             if !orders.isEmpty {
                 Text("\(orders.count) DRAFTED")
@@ -198,7 +205,7 @@ struct GridSocietyLeversCard: View {
         let survey = GridSocietyLevers.price(for: .survey)
         let assessment = GridSocietyLevers.price(for: .assessment)
         return leverRow(title: "Bought readings", own: own,
-                        note: "The survey: \(survey.dp) DP + \(survey.treasury) treasury, one turn, narrow band. The assessment: \(assessment.dp) DP and the Director's reliance.") {
+                        note: "The survey: \(game.signingPriceText(survey.dp)) + \(survey.treasury) treasury, one turn, narrow band. The assessment: \(game.signingPriceText(assessment.dp)) and the Director's reliance.") {
             HStack(spacing: 8) {
                 actionButton("ANONYMOUS SURVEY", drafted: isDrafted(.survey), locked: surveyLocked) { open(.confirmOrder(.survey)) }
                 actionButton("ASSESSMENT", drafted: isDrafted(.assessment), locked: isLocked(.assessment)) { open(.confirmOrder(.assessment)) }
@@ -332,6 +339,8 @@ struct GridOrderConfirmationSheet: View {
     @Environment(\.theme) var theme
     @Environment(\.dismiss) private var dismiss
     @State private var drafted = false
+    /// The owner's reason when a sign-now was refused (new loop).
+    @State private var refused: String?
 
     private var price: (dp: Int, treasury: Int) { GridSocietyLevers.price(for: move) }
 
@@ -345,13 +354,19 @@ struct GridOrderConfirmationSheet: View {
         return GridOrderService.shared.replacedDraft(by: order, game: game)
     }
 
-    /// Why the order cannot be drafted now: the owner's refusal, else the phase.
+    /// Why the order cannot be drafted now: the owner's refusal, else the
+    /// phase. In the new loop, why it cannot be signed now: the owner's
+    /// refusal, else the day's Hours.
     private var lockReason: String? {
-        GridOrderService.shared.lockReason(for: move, game: game)
+        if game.isTodayLoop {
+            return GridOrderService.shared.signNowLockReason(for: move, game: game)
+        }
+        return GridOrderService.shared.lockReason(for: move, game: game)
             ?? GridOrderService.shared.draftLockReason(game: game)
     }
 
     private var draftLabel: String {
+        if game.isTodayLoop { return "SIGN · \(TodayLoop.hoursText(price.dp).uppercased())" }
         if alreadyDrafted { return "REDRAFT ORDER" }
         if let replaced, let previous = replaced.societyMove {
             return "REPLACES \(GridSocietyLevers.title(for: previous).uppercased())"
@@ -360,7 +375,7 @@ struct GridOrderConfirmationSheet: View {
     }
 
     var body: some View {
-        let locked = lockReason
+        let locked = lockReason ?? refused
 
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -381,9 +396,13 @@ struct GridOrderConfirmationSheet: View {
                 }
 
                 HStack(spacing: 12) {
-                    priceCell(label: "DIRECTIVE POINTS", value: "\(price.dp)")
+                    priceCell(label: game.isTodayLoop ? "HOURS" : "DIRECTIVE POINTS", value: "\(price.dp)")
                     priceCell(label: "TREASURY", value: price.treasury > 0 ? "\(price.treasury)" : "—")
-                    priceCell(label: "GRID · GENERAL", value: "\(GridOrderService.shared.gridPoints(in: game)) · \(game.directivePoints)")
+                    if game.isTodayLoop {
+                        priceCell(label: "HOURS LEFT", value: "\(game.signingPoints)")
+                    } else {
+                        priceCell(label: "GRID · GENERAL", value: "\(GridOrderService.shared.gridPoints(in: game)) · \(game.directivePoints)")
+                    }
                 }
 
                 if let locked {
@@ -408,7 +427,9 @@ struct GridOrderConfirmationSheet: View {
                 }
                 .foregroundColor(theme.inkLight)
 
-                Text("Drafted orders are signed in the directive phase, Grid points first, then general ones. Unsigned drafts lapse at turn end. There is no undo after signing.")
+                Text(game.isTodayLoop
+                     ? "The order is signed now and takes one of today's Hours. There is no undo after signing."
+                     : "Drafted orders are signed in the directive phase, Grid points first, then general ones. Unsigned drafts lapse at turn end. There is no undo after signing.")
                     .font(.system(size: 9, design: .serif))
                     .italic()
                     .foregroundColor(theme.inkLight)
@@ -430,7 +451,16 @@ struct GridOrderConfirmationSheet: View {
 
                     Button {
                         guard !drafted, lockReason == nil else { return }
-                        if GridOrderService.shared.draft(move, game: game) != nil {
+                        if game.isTodayLoop {
+                            // Signed on the spot; a refusal spends nothing
+                            // and leaves the sheet open on the owner's reason.
+                            guard GridOrderService.shared.sign(move, game: game) else {
+                                refused = GridOrderService.shared.signNowLockReason(for: move, game: game)
+                                    ?? "The office refused the order. Nothing was spent."
+                                return
+                            }
+                            drafted = true
+                        } else if GridOrderService.shared.draft(move, game: game) != nil {
                             drafted = true
                         }
                         dismiss()

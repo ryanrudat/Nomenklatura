@@ -12,6 +12,10 @@ import SwiftUI
 struct MorningSection: View {
     let game: Game
     let cards: [MorningCard]
+    /// Whether a card leads somewhere (it shows a chevron and can be tapped).
+    var opens: (MorningCard) -> Bool = { _ in false }
+    /// A tapped card: its front's breakdown, or the answers to a rival's move.
+    var onOpen: (MorningCard) -> Void = { _ in }
     @Environment(\.theme) var theme
 
     var body: some View {
@@ -27,7 +31,16 @@ struct MorningSection: View {
                     .padding(.vertical, 4)
             } else {
                 ForEach(cards) { card in
-                    MorningCardView(game: game, card: card)
+                    if opens(card) {
+                        Button {
+                            onOpen(card)
+                        } label: {
+                            MorningCardView(game: game, card: card, opens: true)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        MorningCardView(game: game, card: card)
+                    }
                 }
             }
         }
@@ -37,6 +50,8 @@ struct MorningSection: View {
 struct MorningCardView: View {
     let game: Game
     let card: MorningCard
+    /// Shows the chevron of a card that leads somewhere.
+    var opens = false
     @Environment(\.theme) var theme
 
     var body: some View {
@@ -68,11 +83,19 @@ struct MorningCardView: View {
                 }
             }
             Spacer(minLength: 0)
+            if opens {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(accent)
+                    .padding(.top, 2)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.vertical, 12)
         .padding(.trailing, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(theme.parchmentDark)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }

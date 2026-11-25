@@ -104,6 +104,9 @@ final class TodayService {
         let previous = game.variables[TodayLoop.startedTurnKey]
         guard Int(previous ?? "") != turn else { return }
         game.setIntVariable(TodayLoop.startedTurnKey, turn)
+        // Arrivals since last turn join the cast's saved order (a save from
+        // before the order was kept gets its list here).
+        NomenklaturaService.shared.recordCastOrder(game)
 
         // Old saves: the classic phases are never entered in the new loop.
         switch game.currentPhase {
@@ -376,6 +379,21 @@ final class TodayService {
                         Self.eventKey, game: game)
     }
 
+    /// The critical card to show first: an urgent one ahead of the rest,
+    /// then the oldest, then the queue's order (never the event's UUID).
+    static func nextCritical(in queue: [DynamicEvent]) -> DynamicEvent? {
+        queue.enumerated()
+            .filter { $0.element.priority == .critical }
+            .min { lhs, rhs in
+                if lhs.element.isUrgent != rhs.element.isUrgent { return lhs.element.isUrgent }
+                if lhs.element.turnGenerated != rhs.element.turnGenerated {
+                    return lhs.element.turnGenerated < rhs.element.turnGenerated
+                }
+                return lhs.offset < rhs.offset
+            }?
+            .element
+    }
+
     private func chooseEvent(game: Game) -> DynamicEvent? {
         guard game.turnNumber > 1 else { return nil }
         if game.turnNumber < Self.eventOnboardingStartTurn {
@@ -389,6 +407,21 @@ final class TodayService {
             return warning
         }
         if game.lastDynamicEventTurn == game.turnNumber { return nil }
+        // A card whose own date has passed is stale: it would arrive after
+        // the thing it reports.
+        game.pendingDynamicEvents.removeAll { event in
+            event.expiresOnTurn.map { $0 < game.turnNumber } ?? false
+        }
+        // A critical card "interrupts immediately" (`EventPriority`): the
+        // garrison's orders at Founders' Square, a plot's exposure, a health
+        // scare. The quiet-turn rule below held it back while its clock ran
+        // (the Square falls on the third uprising turn, and its card had no
+        // other way to the screen), so a critical card is never held.
+        if let critical = Self.nextCritical(in: game.pendingDynamicEvents) {
+            game.pendingDynamicEvents.removeAll { $0.id == critical.id }
+            game.lastDynamicEventTurn = game.turnNumber
+            return critical
+        }
         if game.shouldForceQuietTurn {
             game.resetEventPacing()
             return nil

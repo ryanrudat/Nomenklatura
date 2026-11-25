@@ -85,9 +85,19 @@ final class GridOrderService {
         game.setIntVariable(Self.pointsKey, max(current, next))
     }
 
-    /// Points available to an order: Grid points plus the general pool.
+    /// Points available to an order: Grid points plus the general pool. In
+    /// the new loop, the day's Hours (`Game.signingPoints`): the directive
+    /// phase that refills both pools is never entered there.
     func availablePoints(in game: Game) -> Int {
-        gridPoints(in: game) + game.directivePoints
+        game.isTodayLoop ? game.signingPoints : gridPoints(in: game) + game.directivePoints
+    }
+
+    /// Why a society move cannot be signed on the spot in the new loop: the
+    /// owner's refusal, else the day's Hours. Nil when it can.
+    func signNowLockReason(for move: SocietyMove, game: Game) -> String? {
+        if let refusal = lockReason(for: move, game: game) { return refusal }
+        let price = GridSocietyLevers.price(for: move).dp
+        return price > game.signingPoints ? "No Hours left today. The order costs \(TodayLoop.hoursText(price))." : nil
     }
 
     func canAfford(_ order: GridOrder, game: Game) -> Bool {
@@ -230,6 +240,18 @@ final class GridOrderService {
     /// executor that changed the pools itself before refusing keeps its
     /// change).
     private func spendAndExecute(_ order: GridOrder, game: Game) -> Bool {
+        // The new loop pays in Hours, with the same refund when the owner
+        // refuses.
+        if game.isTodayLoop {
+            guard order.dp <= game.signingPoints else { return false }
+            game.spendSigningPoints(order.dp)
+            guard execute(order, game: game) else {
+                game.spendSigningPoints(-order.dp)
+                return false
+            }
+            return true
+        }
+
         let fromGrid = max(0, min(order.dp, gridPoints(in: game)))
         let fromGeneral = max(0, order.dp - fromGrid)
         guard fromGeneral <= game.directivePoints else { return false }
@@ -274,7 +296,7 @@ final class GridOrderService {
             return "Cooldown: \(cooldown) turn\(cooldown == 1 ? "" : "s")."
         }
         if game.actionPoints < BalanceConfig.gridRegionInterventionAP {
-            return "No action points left this turn."
+            return game.isTodayLoop ? "No Hours left today." : "No action points left this turn."
         }
         return nil
     }
@@ -329,7 +351,7 @@ final class GridOrderService {
     func reassessmentLockReason(game: Game) -> String? {
         guard Self.hasSocietyState(game) else { return "The society file has not been opened yet." }
         if let reason = SocietyService.shared.year99Refusal(game: game) { return reason }
-        if game.actionPoints < BalanceConfig.gridLawSponsorAP { return "No action points left this turn." }
+        if game.actionPoints < BalanceConfig.gridLawSponsorAP { return game.isTodayLoop ? "No Hours left today." : "No action points left this turn." }
         return nil
     }
 

@@ -35,8 +35,8 @@ enum FrontsService {
     static func stats(for kind: FrontKind) -> [String] {
         switch kind {
         case .committee: return ["eliteLoyalty", "standing"]
-        case .rival: return ["rivalThreat"]
-        case .street: return ["stability", "popularSupport"]
+        case .rival: return ["rivalThreat", "network"]
+        case .street: return ["stability", "popularSupport", "foodSupply", "militaryLoyalty"]
         case .purse: return ["treasury"]
         case .patron: return ["patronFavor"]
         }
@@ -44,10 +44,13 @@ enum FrontsService {
 
     /// The five readings, in FrontKind order.
     static func fronts(game: Game) -> [FrontReading] {
-        FrontKind.allCases.map { reading($0, game: game) }
+        let warnings = LossWatch.warnings(game: game)
+        return FrontKind.allCases.map { reading($0, game: game, warnings: warnings) }
     }
 
-    static func reading(_ kind: FrontKind, game: Game) -> FrontReading {
+    /// One front's reading. `warnings` is `LossWatch.warnings` when the
+    /// caller already has it (the strip reads all five fronts at once).
+    static func reading(_ kind: FrontKind, game: Game, warnings: [LossWatch.Warning]? = nil) -> FrontReading {
         var reading: FrontReading
         switch kind {
         case .committee: reading = committee(game: game)
@@ -57,6 +60,17 @@ enum FrontsService {
         case .patron: reading = patron(game: game)
         }
         reading.kind = kind
+        // Every way the game can end that this front owns (pillar 4): the
+        // breakdown leads with it, and a loss nearer than the front's own
+        // reading sets the danger and, once it is reportable, the clock.
+        let owned = (warnings ?? LossWatch.warnings(game: game)).filter { $0.front == kind }
+        for (index, warning) in owned.enumerated() {
+            reading.lines.insert(FrontLine(id: "loss:\(warning.id)", label: warning.headline, value: nil, turn: nil), at: index)
+        }
+        if let nearest = owned.first, nearest.danger > reading.danger {
+            reading.danger = nearest.danger
+            if nearest.danger >= LossWatch.reportThreshold { reading.clock = nearest.short }
+        }
         reading.danger = max(0, min(100, reading.danger))
         // The storyline's rival reading brings its own lines; every other
         // front (and a storyline reading without causes) gets the ledger's.
@@ -122,6 +136,8 @@ enum FrontsService {
             lines.append(FrontLine(id: "cc:against", label: "Votes against you (\(majority) remove you)", value: against, turn: nil))
         }
 
+        lines.append(FrontLine(id: "standing", label: "Your standing in the Party", value: game.standing, turn: nil))
+
         var clock: String?
         var danger = 0
         if !members.isEmpty {
@@ -160,7 +176,10 @@ enum FrontsService {
             return FrontReading(kind: .rival, faceId: nil, status: "No declared rival",
                                 clock: nil, danger: game.rivalThreat / 2, lines: [])
         }
-        var lines: [FrontLine] = [FrontLine(id: "threat", label: "Rival threat", value: game.rivalThreat, turn: nil)]
+        var lines: [FrontLine] = [
+            FrontLine(id: "threat", label: "Rival threat", value: game.rivalThreat, turn: nil),
+            FrontLine(id: "network", label: "Your network (what the answers spend)", value: game.network, turn: nil),
+        ]
         var stanceWord = ""
         if let board = NomenklaturaService.shared.board(in: game) {
             let score = NomenklaturaService.shared.stanceScore(of: rival, board: board, game: game)
@@ -198,6 +217,8 @@ enum FrontsService {
         var lines: [FrontLine] = [
             FrontLine(id: "stability", label: "Stability", value: game.stability, turn: nil),
             FrontLine(id: "popular", label: "Popular support", value: game.popularSupport, turn: nil),
+            FrontLine(id: "food", label: "Food supply", value: game.foodSupply, turn: nil),
+            FrontLine(id: "army", label: "Military loyalty", value: game.militaryLoyalty, turn: nil),
         ]
         guard let state = SocietyService.shared.peekState(in: game) else {
             let danger = max(0, 60 - game.stability)
@@ -263,9 +284,62 @@ enum FrontsService {
         }
     }
 
+    /// Where the Five-Year Plan stands: the verdict lands on its own date
+    /// (`Game.completeFiveYearPlan`) and moves standing and patron favor by
+    /// how many of the four targets hold that night.
+    struct PlanReading {
+        let year: Int
+        /// Targets holding now, of four.
+        let met: Int
+        /// Quarters until the verdict; 0 when it lands tonight.
+        let quartersLeft: Int
+        /// The targets not holding, with the figure and its target.
+        let misses: [String]
+
+        /// What the verdict does if it landed on tonight's figures.
+        var verdict: String {
+            switch met {
+            case 4...: return "standing +15"
+            case 3: return "standing +8"
+            case 2: return "standing −5"
+            case 1: return "standing −15, patron favor −10"
+            default: return "standing −25, patron favor −20"
+            }
+        }
+
+        var when: String {
+            quartersLeft <= 0 ? "tonight" : "in \(quartersLeft) quarter\(quartersLeft == 1 ? "" : "s")"
+        }
+    }
+
+    static func plan(game: Game) -> PlanReading {
+        let targets = game.planTargets
+        let rows: [(String, Int, Int)] = [
+            ("output index", game.gdpIndex, targets.gdpTarget),
+            ("industry", game.industrialOutput, targets.industrialTarget),
+            ("food supply", game.foodSupply, targets.agricultureTarget),
+            ("treasury", game.treasury, targets.treasuryTarget),
+        ]
+        let misses = rows.filter { $0.1 < $0.2 }.map { "\($0.0) \($0.1) of \($0.2)" }
+        // The plan's year advances on the night of every `turnsPerPlanYear`th
+        // turn; the verdict is the advance out of year 5.
+        let step = max(1, BalanceConfig.turnsPerPlanYear)
+        let boundary = ((game.turnNumber + step - 1) / step) * step
+        let verdictTurn = boundary + max(0, 5 - game.fiveYearPlanYear) * step
+        return PlanReading(year: game.fiveYearPlanYear, met: rows.count - misses.count,
+                           quartersLeft: verdictTurn - game.turnNumber, misses: misses)
+    }
+
     static func purse(game: Game) -> FrontReading {
         let due = dueItems(game: game)
         var lines: [FrontLine] = [FrontLine(id: "treasury", label: "Treasury", value: game.treasury, turn: nil)]
+        let plan = self.plan(game: game)
+        lines.append(FrontLine(id: "plan",
+                               label: "Five-Year Plan, year \(plan.year) of 5: \(plan.met) of 4 targets hold. Verdict \(plan.when): \(plan.verdict)",
+                               value: nil, turn: nil))
+        for (index, miss) in plan.misses.enumerated() {
+            lines.append(FrontLine(id: "plan:miss:\(index)", label: "Plan target short: \(miss)", value: nil, turn: nil))
+        }
         for (index, item) in due.enumerated() {
             let left = item.turn - game.turnNumber
             let when = left <= 0 ? "this quarter" : "in \(left) quarter\(left == 1 ? "" : "s")"
@@ -287,12 +361,22 @@ enum FrontsService {
 
     static func patron(game: Game) -> FrontReading {
         var lines: [FrontLine] = [FrontLine(id: "favor", label: "Patron favor", value: game.patronFavor, turn: nil)]
-        guard let patron = game.patron else {
-            return FrontReading(kind: .patron, faceId: nil, status: "Favor \(game.patronFavor)", clock: nil,
-                                danger: 100 - game.patronFavor, lines: lines)
+        // No patron (never had one, or the patron died): nobody's men come
+        // at dawn, and there is nobody to meet. The engine's purge needs a
+        // living patron in a working post.
+        guard let patron = game.patron, patron.isAlive else {
+            lines = [FrontLine(id: "none", label: "You have no patron. No one shields you, and no one can turn on you.", value: nil, turn: nil)]
+            return FrontReading(kind: .patron, faceId: nil, status: "No patron", clock: nil, danger: 0, lines: lines,
+                                figure: "NONE")
         }
         var stanceWord = ""
         var danger = 100 - game.patronFavor
+        // A patron out of office commands no one: favor still matters to
+        // the Committee, but the purge cannot come.
+        if !NomenklaturaService.shared.holdsWorkingPost(patron, in: game) {
+            lines.append(FrontLine(id: "office", label: "\(patron.name) holds no working post and cannot move against you", value: nil, turn: nil))
+            danger = min(danger, 30)
+        }
         if let board = NomenklaturaService.shared.board(in: game) {
             let score = NomenklaturaService.shared.stanceScore(of: patron, board: board, game: game)
             let band = OpinionBand(score: score)

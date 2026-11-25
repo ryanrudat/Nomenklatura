@@ -101,7 +101,8 @@ struct WorldHeader: View {
                         .tracking(3)
                         .foregroundColor(theme.inkBlack)
 
-                    Text(accessLevel.accessDescription)
+                    // The new loop has no clearance levels.
+                    Text(game.isTodayLoop ? "General Secretary" : accessLevel.accessDescription)
                         .font(theme.tagFont)
                         .foregroundColor(theme.inkGray)
                 }

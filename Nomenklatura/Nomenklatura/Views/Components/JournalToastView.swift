@@ -11,13 +11,18 @@ struct JournalToastView: View {
     let toast: JournalToast
     let onDismiss: () -> Void
     let onNavigate: ((JournalEntry) -> Void)?
+    /// The screen the journal opens in: "Dossier" in the classic loop,
+    /// "People" in the new one (the host knows the loop; this view has no game).
+    let destinationName: String
     @Environment(\.theme) var theme
     @State private var isVisible = false
 
-    init(toast: JournalToast, onDismiss: @escaping () -> Void, onNavigate: ((JournalEntry) -> Void)? = nil) {
+    init(toast: JournalToast, onDismiss: @escaping () -> Void, onNavigate: ((JournalEntry) -> Void)? = nil,
+         destinationName: String = "Dossier") {
         self.toast = toast
         self.onDismiss = onDismiss
         self.onNavigate = onNavigate
+        self.destinationName = destinationName
     }
 
     var body: some View {
@@ -49,7 +54,7 @@ struct JournalToastView: View {
                                 .foregroundColor(theme.accentGold)
 
                             // Hint to view in Dossier
-                            Text("• View in Dossier")
+                            Text("• View in \(destinationName)")
                                 .font(.system(size: 8))
                                 .foregroundColor(theme.inkLight)
                         }
@@ -121,8 +126,10 @@ struct JournalToastView: View {
 struct JournalToastOverlay: ViewModifier {
     @ObservedObject var journalService = JournalService.shared
     let onNavigateToEntry: ((JournalEntry) -> Void)?
+    let destinationName: String
 
-    init(onNavigateToEntry: ((JournalEntry) -> Void)? = nil) {
+    init(destinationName: String = "Dossier", onNavigateToEntry: ((JournalEntry) -> Void)? = nil) {
+        self.destinationName = destinationName
         self.onNavigateToEntry = onNavigateToEntry
     }
 
@@ -135,7 +142,8 @@ struct JournalToastOverlay: ViewModifier {
                         onDismiss: {
                             journalService.dismissCurrentToast()
                         },
-                        onNavigate: onNavigateToEntry
+                        onNavigate: onNavigateToEntry,
+                        destinationName: destinationName
                     )
                 }
             }
@@ -143,8 +151,9 @@ struct JournalToastOverlay: ViewModifier {
 }
 
 extension View {
-    func journalToastOverlay(onNavigateToEntry: ((JournalEntry) -> Void)? = nil) -> some View {
-        modifier(JournalToastOverlay(onNavigateToEntry: onNavigateToEntry))
+    func journalToastOverlay(destinationName: String = "Dossier",
+                             onNavigateToEntry: ((JournalEntry) -> Void)? = nil) -> some View {
+        modifier(JournalToastOverlay(destinationName: destinationName, onNavigateToEntry: onNavigateToEntry))
     }
 }
 

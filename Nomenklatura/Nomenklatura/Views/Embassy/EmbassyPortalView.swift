@@ -436,7 +436,9 @@ enum EmbassyDirectiveSigner {
             ?? country.map { DirectiveTarget.country($0.countryId) }
         let toCommittee = viaCommittee && action.requiresCommitteeApproval
 
-        guard game.phase == GamePhase.directive.rawValue else {
+        // The new loop has no directive phase to sign a draft in (and drafts
+        // lapse at night), so there the action signs on the spot for an Hour.
+        guard game.phase == GamePhase.directive.rawValue || game.isTodayLoop else {
             DirectiveDraftStore.add(
                 DirectiveDraft(bureau: .foreignAffairs, actionId: action.id, target: target, viaCommittee: toCommittee, turn: game.turnNumber),
                 game: game
@@ -535,7 +537,7 @@ struct TreatiesSection: View {
         ) {
             if let row = withdrawalCandidate, let action = withdrawAction {
                 let chance = DiplomaticActionService.shared.calculateSuccessChance(action, targetCountry: row.country, game: game)
-                Button("Withdraw (1 DP, \(chance)%)", role: .destructive) {
+                Button("Withdraw (\(game.signingPriceText()), \(chance)%)", role: .destructive) {
                     let outcome = EmbassyDirectiveSigner.sign(
                         action, country: row.country, treatyId: row.treaty.id,
                         game: game, modelContext: modelContext
@@ -851,11 +853,11 @@ struct DiplomaticActionsSection: View {
                     // The motion needs a seated Committee (R21); without one
                     // the only route is Act now.
                     if game.standingCommittee != nil {
-                        Button("Put to the Committee (1 DP)") { sign(pending, viaCommittee: true) }
+                        Button("Put to the Committee (\(game.signingPriceText()))") { sign(pending, viaCommittee: true) }
                     }
-                    Button("Act now (1 DP; the Committee notes it)") { sign(pending, viaCommittee: false) }
+                    Button("Act now (\(game.signingPriceText()); the Committee notes it)") { sign(pending, viaCommittee: false) }
                 } else {
-                    Button("Sign (1 DP)") { sign(pending, viaCommittee: false) }
+                    Button("Sign (\(game.signingPriceText()))") { sign(pending, viaCommittee: false) }
                 }
             }
             Button("Cancel", role: .cancel) { pendingDirective = nil }
@@ -915,24 +917,26 @@ struct DirectivePointsBanner: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("DIRECTIVE POINTS")
+                Text(game.isTodayLoop ? "HOURS" : "DIRECTIVE POINTS")
                     .font(.system(size: 10, weight: .semibold))
                     .tracking(1)
                     .foregroundColor(theme.inkGray)
 
-                Text("Each action signs for 1 DP from the general pool.")
+                Text(game.isTodayLoop
+                     ? "Each action signs now for 1 Hour of your day."
+                     : "Each action signs for 1 DP from the general pool.")
                     .font(theme.tagFont)
                     .foregroundColor(theme.inkGray)
             }
 
             Spacer()
 
-            Text("\(game.directivePoints) DP")
+            Text(game.isTodayLoop ? TodayLoop.hoursText(game.signingPoints) : "\(game.directivePoints) DP")
                 .font(theme.tagFont)
                 .foregroundColor(.white)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(game.directivePoints > 0 ? theme.sovietRed : theme.inkLight)
+                .background(game.signingPoints > 0 ? theme.sovietRed : theme.inkLight)
                 .cornerRadius(4)
         }
         .padding(12)
@@ -1045,7 +1049,7 @@ struct ActionButton: View {
                             .font(.system(size: 9))
                             .foregroundColor(theme.inkGray)
 
-                        Text("1 DP")
+                        Text(game.signingPriceText())
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundColor(theme.inkGray)
                     }

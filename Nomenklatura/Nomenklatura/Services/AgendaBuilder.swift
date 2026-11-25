@@ -232,7 +232,7 @@ enum AgendaBuilder {
             id: scenarioIssueId(record),
             source: .scenario,
             sourceId: scenario.templateId,
-            presenterId: presenter?.templateId,
+            presenterId: (presenter ?? scenarioFace(scenario, game: game))?.templateId,
             presenterName: scenario.presenterName,
             presenterTitle: scenario.presenterTitle ?? presenter?.title,
             title: scenarioTitle(scenario),
@@ -245,6 +245,18 @@ enum AgendaBuilder {
     /// The scenario's presenter, when the presenter is a character.
     static func scenarioPresenter(_ scenario: Scenario, game: Game) -> GameCharacter? {
         game.characters.first { $0.name == scenario.presenterName && $0.isAlive }
+    }
+
+    /// Whose portrait the issue shows when the scenario names its presenter
+    /// by office and surname ("Chairman Valesk") rather than in full: the
+    /// one living member of the cast with that surname. The face only: who
+    /// gains and loses by the answer still follows `scenarioPresenter`.
+    static func scenarioFace(_ scenario: Scenario, game: Game) -> GameCharacter? {
+        guard let surname = scenario.presenterName.split(separator: " ").last, surname.count > 2 else { return nil }
+        let matches = game.characters.filter { character in
+            character.isAlive && character.name.split(separator: " ").last == surname
+        }
+        return matches.count == 1 ? matches[0] : nil
     }
 
     /// A scenario has no title: the introduction's is fixed, others take

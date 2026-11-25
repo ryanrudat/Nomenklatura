@@ -42,6 +42,13 @@ final class BureauChiefAgencyService {
     /// for any bureau that has been ignored for 3+ consecutive turns. Called
     /// once per turn from `GameEngine.endTurnUpdates`.
     func processNeglect(for game: Game) {
+        // The new loop has no orders phase yet: every bureau would read as
+        // neglected every turn and its chief would act on an order the
+        // player had no way to give (a hidden drain on the treasury and the
+        // loyalties). Off until the bureaus fold into the Today screen's
+        // moves (CORE_LOOP_REDESIGN.md, step 2), as the new loop files the
+        // documents it never shows instead of punishing their neglect.
+        guard !game.isTodayLoop else { return }
         // Snapshot the full counter map once, mutate locally, then assign back.
         // The underlying property is encoded JSON behind a computed accessor,
         // so doing this in one read/write avoids redundant encode round-trips.

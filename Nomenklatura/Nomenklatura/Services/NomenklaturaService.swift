@@ -269,6 +269,10 @@ struct NomenklaturaMoveResult {
 @MainActor
 final class NomenklaturaService {
     static let shared = NomenklaturaService()
+
+    /// `castOrder`'s last reading, for the saved list and cast size it was
+    /// built from (a saved list names its own game's ids).
+    private var castOrderCache: (raw: String, count: Int, order: [UUID: Int])?
     private init() {}
 
     static let storageKey = "nomenklatura_board"
@@ -721,11 +725,57 @@ final class NomenklaturaService {
         }
     }
 
-    /// A deterministic tiebreak: the cast's order. (Spawned contacts and
-    /// discovered characters carry random UUID templateIds, so templateId
-    /// order must never decide game state.)
+    /// `game.variables` key: the cast's ids in the order they joined the
+    /// game, comma-separated (`recordCastOrder`).
+    static let castOrderKey = "cast_order"
+
+    /// A deterministic tiebreak: the cast's order, which is the order its
+    /// members joined the game. (Spawned contacts and discovered characters
+    /// carry random UUID templateIds, so templateId order must never decide
+    /// game state.)
+    ///
+    /// Read from the saved list, not from the position in `game.characters`:
+    /// SwiftData does not keep a to-many relationship's order, so on a
+    /// device the array comes back in another order after a save. Every
+    /// "cast order" tie-break then changed between two renders: the face a
+    /// faction showed on a decision, who led the People list, a candidate
+    /// list. (The in-memory harness never saw it.) A member who joined since
+    /// the list was last saved follows it; a game with no list yet (one from
+    /// before the list was kept) reads the array until the turn's start
+    /// saves one.
     func castOrder(_ game: Game) -> [UUID: Int] {
-        Dictionary(game.characters.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard let raw = game.variables[Self.castOrderKey], !raw.isEmpty else {
+            return Dictionary(game.characters.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+        let count = game.characters.count
+        if let cache = castOrderCache, cache.count == count, cache.raw == raw { return cache.order }
+        var order: [UUID: Int] = [:]
+        for part in raw.split(separator: ",") {
+            guard let id = UUID(uuidString: String(part)), order[id] == nil else { continue }
+            order[id] = order.count
+        }
+        for character in game.characters where order[character.id] == nil {
+            order[character.id] = order.count
+        }
+        castOrderCache = (raw, count, order)
+        return order
+    }
+
+    /// Save the cast's order: everyone not on the list yet joins its end, in
+    /// the array's order (the order they were created in, while the array
+    /// has not been through a save). Called when the cast is created and at
+    /// the start of every turn; never from a view's body, since it writes.
+    func recordCastOrder(_ game: Game) {
+        var ids = (game.variables[Self.castOrderKey] ?? "").split(separator: ",").map(String.init)
+        var known = Set(ids)
+        for character in game.characters {
+            let id = character.id.uuidString
+            if known.insert(id).inserted { ids.append(id) }
+        }
+        let raw = ids.joined(separator: ",")
+        if game.variables[Self.castOrderKey] != raw {
+            game.variables[Self.castOrderKey] = raw
+        }
     }
 
     /// Everyone who could be appointed to the post, before the four-card cut,

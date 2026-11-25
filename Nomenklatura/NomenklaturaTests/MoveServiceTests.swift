@@ -466,6 +466,8 @@ final class MoveServiceTests: XCTestCase {
             setSeed(seed, game)
             game.actionPoints = TodayLoop.hoursPerTurn
             target.disposition = 50
+            // A meeting that lands adds network, and network moves the odds.
+            game.network = 40
             let move = try option(.meet, on: target, game: game)
             shown = shown ?? move.odds
             XCTAssertEqual(move.odds, shown)

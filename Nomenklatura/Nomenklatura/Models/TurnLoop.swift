@@ -42,6 +42,11 @@ enum TodayLoop {
     static let principalCount = 10
     /// The post id of the Capital Garrison commander (the Square's garrison).
     static let garrisonPostId = "capital_district"
+
+    /// "1 Hour", "2 Hours".
+    static func hoursText(_ hours: Int) -> String {
+        "\(hours) \(hours == 1 ? "Hour" : "Hours")"
+    }
 }
 
 extension Game {
@@ -65,6 +70,28 @@ extension Game {
         if loop == .today {
             actionPoints = min(actionPoints, TodayLoop.hoursPerTurn)
         }
+    }
+
+    /// What signs an agency order or a bureau directive. The new loop never
+    /// enters the directive phase, so its directive and Grid points never
+    /// regenerate and nothing could be signed: there an order is signed on
+    /// the spot for Hours (CORE_LOOP_REDESIGN.md §8: AP, DP, decree charges
+    /// and Grid points become Hours). The classic loop keeps directive points.
+    var signingPoints: Int { isTodayLoop ? actionPoints : directivePoints }
+
+    /// Spend signing points from the loop's pool; a negative amount gives
+    /// them back (a refused order's refund).
+    func spendSigningPoints(_ amount: Int) {
+        if isTodayLoop {
+            actionPoints -= amount
+        } else {
+            directivePoints -= amount
+        }
+    }
+
+    /// The price of signing, in the loop's words: "1 Hour" or "1 DP".
+    func signingPriceText(_ points: Int = 1) -> String {
+        isTodayLoop ? TodayLoop.hoursText(points) : "\(points) DP"
     }
 
     /// The principals People lists and the opinion recorder watches, in the
