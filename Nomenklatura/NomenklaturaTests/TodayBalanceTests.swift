@@ -10,16 +10,21 @@
 //  is misbehaving: fix the loop, don't loosen the window.
 //
 //  Measured with the eve-of-vote corridor pass (StorylineService.Tuning.
-//  eveCaseDisposition 20):
-//  - today-greedy: 20, 37, 51, 44, 27, 49, 44, 28, 60, 43, 40, 37 turns.
-//    8 reach turn 40 and 1 survives to 60; the rival's challenge ends
-//    sustained on all 12.
-//  - today-passive: 7, 7, 7, 7, 7, 7, 20, 7, 7, 17, 12, 7 (median 7). The
-//    challenge removes it on 9 seeds, at turn 7; on the other 3 the bloc
-//    never forms or the vote falls short, and standing runs out later.
+//  eveCaseDisposition 20), the test player's audits (`TodayGreedyStrategy.
+//  auditTarget`) and the new loop's lapse scale (an economic paper left
+//  open costs ×2 in treasury, `BalanceConfig.todayDocPenaltyToTreasury
+//  Multiplier`):
+//  - today-greedy: 37, 42, 54, 60, 21, 52, 60, 36, 60, 60, 51, 51 turns.
+//    All 12 reach turn 40 or win first, 8 survive to 60 or win, and the
+//    rival's challenge never removes it.
+//  - today-passive: 7, 7, 7, 7, 21, 7, 15, 7, 20, 20, 28, 7 (median 7). The
+//    challenge removes it on 7 seeds, at turn 7: the window's floor. On the
+//    other 5 the bloc never forms or the vote falls short, and it loses
+//    later. Under the classic ×10 lapse scale, whose ignored papers emptied
+//    its treasury by turn 2 on some seeds, the challenge removed it on 9.
 //  - today-random: the earliest loss is turn 6.
-//  - 99–100% of stat change has a cause on every run; in the two Mornings
-//    before every greedy and passive loss a front reads 71 or more.
+//  - at least 95% of stat change has a cause on every run; in the two
+//    Mornings before every greedy and passive loss a front reads 65 or more.
 //  Before the eve pass (3319b77) the challenge removed today-passive on
 //  only 2 seeds, and its median loss was turn 17.
 //

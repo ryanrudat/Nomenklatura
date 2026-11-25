@@ -305,16 +305,18 @@ Your playtests are the judge. The harness tracks these as signals, not gates:
 - **Things happen:** at least one storyline beat and one visible NPC move every turn.
 
 **The new loop's balance windows** (step 2, `NomenklaturaTests/TodayBalanceTests.swift`, seeds 1–12) gate what holds today:
-- the greedy player reaches turn 40 on at least 7 seeds (8 measured), survives to 60 on at most 8 (1), and is never removed by the rival's challenge;
-- ignoring the challenge gets you removed on at least 7 seeds (9). On the eve of the vote the rival works every delegation still not with you (`eveCaseDisposition`), so an unanswered count climbs into a majority, while lobbying keeps the greedy player's worst count 8 short;
+- the greedy player reaches turn 40 on at least 7 seeds (12 measured, counting wins), survives to 60 on at most 8 (8), and is never removed by the rival's challenge;
+- ignoring the challenge gets you removed on at least 7 seeds (7, the floor; 9 before an unanswered economic paper's treasury cost came down from ×10 to ×2). On the eve of the vote the rival works every delegation still not with you (`eveCaseDisposition`), so an unanswered count climbs into a majority, while lobbying keeps the greedy player's worst count 8 short;
 - doing nothing loses on every seed, never before turn 7 and never as late as turn 40, with a median of at most turn 22 (7);
 - playing outlasts doing nothing on every seed, and random play clears turn 5;
 - at least 95% of stat change has a cause (99–100%);
 - both Mornings before every loss show a front at danger 65 or more;
-- 2–4 Agenda issues every day.
+- 2–4 Agenda issues every day;
+- good play keeps the treasury and the network above 0 through turn 30, measured every turn (lowest treasury 3). It needs the Country screen's audits.
+
+An Agenda card names what it costs to leave it open ("IF UNANSWERED"), and the End Day prompt sums it. In the new loop one unanswered economic paper costs 6, 10 or 16 treasury; under the classic ×10 it cost 30, 50 or 80, and the opening 55 was gone by turn 2 (`TodayDeadEndTests`).
 
 Measured misses, not yet gated:
-- Under good play the treasury and network drain toward 0 by turn 30.
 - Late losses come from a rival threat that only climbs.
 - A loss of standing is never what a front's danger names.
 

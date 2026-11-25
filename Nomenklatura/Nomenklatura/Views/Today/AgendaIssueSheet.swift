@@ -47,6 +47,10 @@ struct AgendaIssueSheet: View {
                             .foregroundColor(theme.inkBlack)
                             .fixedSize(horizontal: false, vertical: true)
 
+                        if let costs = issue.ifUnanswered {
+                            AgendaLapseLine(costs: costs)
+                        }
+
                         TodaySectionHeader(title: "YOUR ANSWER")
                         ForEach(issue.options) { option in
                             AgendaOptionCard(game: game, option: option, isSelected: selectedOptionId == option.id) {

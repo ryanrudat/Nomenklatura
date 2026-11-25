@@ -220,7 +220,11 @@ struct TodayView: View {
             Button("Back to the Agenda", role: .cancel) {}
         } message: {
             let open = service.openIssueCount(game: game)
-            Text("\(open) decision\(open == 1 ? " is" : "s are") still open. A matter left unanswered costs you, and the apparatus notices.")
+            let cost = StatDescriptions.changeList(service.unansweredCost(game: game))
+            Text("\(open) decision\(open == 1 ? " is" : "s are") still open."
+                 + (cost.isEmpty
+                    ? " A matter left unanswered costs you, and the apparatus notices."
+                    : " Left unanswered, \(open == 1 ? "it costs" : "they cost") \(cost)."))
         }
     }
 

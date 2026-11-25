@@ -80,6 +80,9 @@ struct AgendaIssue: Codable, Equatable, Identifiable {
     var options: [AgendaOption]
     /// "Follow-up to …": the title of the decision this continues, if any.
     var followUpTo: String?
+    /// What leaving it open at the end of the day costs, stat → change
+    /// (pillar 4: no loss without warning). Nil when nothing is charged.
+    var ifUnanswered: [String: Int]? = nil
 }
 
 /// What answering an issue did, for the answered card that replaces the

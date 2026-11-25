@@ -811,6 +811,68 @@ final class TurnCoordinator {
         }
     }
 
+    /// What leaving `document` unanswered charges, in the order it is
+    /// charged: a standing hit by urgency, then the penalty on the stat its
+    /// category names. The Agenda card shows the sum before the day ends
+    /// (`documentNeglectCosts`), so a lapse is never a surprise.
+    func documentNeglectCharges(_ document: DeskDocument, game: Game) -> [(stat: String, change: Int)] {
+        var charges: [(stat: String, change: Int)] = []
+        let penalty: Int
+        switch document.urgencyEnum {
+        case .critical:
+            penalty = BalanceConfig.criticalDocNeglectPenalty
+            charges.append(("standing", BalanceConfig.criticalDocStandingPenalty))  // Standing hit for ignoring critical items
+        case .urgent:
+            penalty = BalanceConfig.urgentDocNeglectPenalty
+            charges.append(("standing", BalanceConfig.urgentDocStandingPenalty))
+        case .priority:
+            penalty = BalanceConfig.priorityDocNeglectPenalty
+        case .routine:
+            penalty = -1
+        }
+
+        // The penalty lands on the stat the document's category names
+        switch document.categoryEnum {
+        case .political:
+            charges.append(("eliteLoyalty", penalty))
+        case .economic:
+            let multiplier = game.isTodayLoop
+                ? BalanceConfig.todayDocPenaltyToTreasuryMultiplier
+                : BalanceConfig.docPenaltyToTreasuryMultiplier
+            charges.append(("treasury", penalty * multiplier))
+        case .security:
+            charges.append(("stability", penalty))
+        case .diplomatic:
+            charges.append(("internationalStanding", penalty))
+        case .military:
+            charges.append(("militaryLoyalty", penalty))
+        case .personnel:
+            charges.append(("network", penalty / 2))
+        case .crisis:
+            charges.append(("stability", penalty))
+            charges.append(("standing", BalanceConfig.crisisDocNeglectStandingPenalty))  // Crisis neglect hurts standing
+        case .personal:
+            charges.append(("patronFavor", penalty))
+        }
+        return charges
+    }
+
+    /// `documentNeglectCharges` summed by stat, zeros dropped: what the
+    /// Agenda card names as "if unanswered".
+    func documentNeglectCosts(_ document: DeskDocument, game: Game) -> [String: Int] {
+        documentNeglectCharges(document, game: game)
+            .reduce(into: [String: Int]()) { $0[$1.stat, default: 0] += $1.change }
+            .filter { $0.value != 0 }
+    }
+
+    /// What leaving the day's central decision unsigned costs.
+    static var unsignedScenarioCosts: [String: Int] {
+        [
+            "standing": BalanceConfig.unsignedScenarioStandingPenalty,
+            "patronFavor": BalanceConfig.unsignedScenarioPatronFavorPenalty,
+        ].filter { $0.value != 0 }
+    }
+
     /// Apply negative consequence for not acting on a document
     private func applyDocumentConsequence(_ document: DeskDocument, game: Game) {
         // Mark document as expired/ignored
@@ -819,48 +881,16 @@ final class TurnCoordinator {
         // Apply stat penalties based on document urgency and type. Each
         // change is also noted, so the log can say what the lapse cost.
         var costs: [String: Int] = [:]
-        func charge(_ stat: String, _ change: Int) {
+        for (stat, change) in documentNeglectCharges(document, game: game) {
             game.applyStat(stat, change: change)
             costs[stat, default: 0] += change
         }
-        let penalty: Int
         let importance: Int
         switch document.urgencyEnum {
-        case .critical:
-            penalty = BalanceConfig.criticalDocNeglectPenalty
-            importance = 7
-            charge("standing", BalanceConfig.criticalDocStandingPenalty)  // Standing hit for ignoring critical items
-        case .urgent:
-            penalty = BalanceConfig.urgentDocNeglectPenalty
-            importance = 6
-            charge("standing", BalanceConfig.urgentDocStandingPenalty)
-        case .priority:
-            penalty = BalanceConfig.priorityDocNeglectPenalty
-            importance = 5
-        case .routine:
-            penalty = -1
-            importance = 4
-        }
-
-        // Apply the penalty to relevant stats based on document category
-        switch document.categoryEnum {
-        case .political:
-            charge("eliteLoyalty", penalty)
-        case .economic:
-            charge("treasury", penalty * BalanceConfig.docPenaltyToTreasuryMultiplier)
-        case .security:
-            charge("stability", penalty)
-        case .diplomatic:
-            charge("internationalStanding", penalty)
-        case .military:
-            charge("militaryLoyalty", penalty)
-        case .personnel:
-            charge("network", penalty / 2)
-        case .crisis:
-            charge("stability", penalty)
-            charge("standing", BalanceConfig.crisisDocNeglectStandingPenalty)  // Crisis neglect hurts standing
-        case .personal:
-            charge("patronFavor", penalty)
+        case .critical: importance = 7
+        case .urgent: importance = 6
+        case .priority: importance = 5
+        case .routine: importance = 4
         }
 
         // Log it as a consequence with its cause and cost, so the overnight

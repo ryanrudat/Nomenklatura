@@ -117,7 +117,12 @@ enum AgendaBuilder {
             title: document.title,
             body: body,
             options: options.map { adaptDocumentOption($0, document: document, presenter: presenter, game: game) },
-            followUpTo: parentTitle
+            followUpTo: parentTitle,
+            // `TodayService.closeDay` charges exactly this for a shown paper
+            // left open (one that asks for no decision lapses free).
+            ifUnanswered: document.requiresDecision
+                ? TurnCoordinator.shared.documentNeglectCosts(document, game: game).nilIfEmpty
+                : nil
         )
     }
 
@@ -238,7 +243,8 @@ enum AgendaBuilder {
             title: scenarioTitle(scenario),
             body: scenarioBody(scenario),
             options: options.map { adaptScenarioOption($0, scenario: scenario, presenter: presenter, game: game) },
-            followUpTo: nil
+            followUpTo: nil,
+            ifUnanswered: TurnCoordinator.unsignedScenarioCosts.nilIfEmpty
         )
     }
 
@@ -365,4 +371,9 @@ enum AgendaBuilder {
         }
         return String(cut) + "…"
     }
+}
+
+private extension Dictionary {
+    /// Nil when empty: an issue with no lapse cost carries no "if unanswered".
+    var nilIfEmpty: Self? { isEmpty ? nil : self }
 }

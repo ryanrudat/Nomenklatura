@@ -520,6 +520,14 @@ final class TodayService {
         agenda(game: game).count
     }
 
+    /// What ending the day now charges for the issues still open: their
+    /// "if unanswered" costs, summed by stat (the End Turn confirmation).
+    func unansweredCost(game: Game) -> [String: Int] {
+        agenda(game: game).compactMap(\.ifUnanswered).reduce(into: [String: Int]()) { total, costs in
+            for (stat, change) in costs { total[stat, default: 0] += change }
+        }
+    }
+
     /// Whether the day has closed (`closeDay` ran this turn): the night is
     /// next, and no day action is taken.
     func isDayClosed(game: Game) -> Bool {

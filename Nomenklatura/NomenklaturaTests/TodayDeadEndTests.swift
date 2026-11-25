@@ -14,6 +14,9 @@
 //  - The cast's order came from the position in a SwiftData relationship
 //    array, which a device does not keep. It is saved with the game.
 //  - An heir's loyalty fell every turn with no way to mentor.
+//  - One economic paper left unanswered cost 30, 50 or 80 treasury (the
+//    classic loop's ×10), emptying the opening 55 by turn 2, and nothing
+//    said so. In the new loop it costs ×2, and its card names the cost.
 //
 
 import XCTest
@@ -346,5 +349,74 @@ final class TodayDeadEndTests: XCTestCase {
         XCTAssertEqual(bond.lastMentoringTurn, game.turnNumber)
         XCTAssertGreaterThan(bond.protegeLoyalty, loyalty)
         XCTAssertLessThan(bond.neglectCounter, 2)
+    }
+
+    // MARK: - A paper left unanswered
+
+    func testAnUnansweredEconomicPaperCostsWhatItsCardSays() throws {
+        let game = makeGame()
+        TodayService.shared.startDay(game: game)
+        for document in DocumentQueueService.shared.getActiveDocuments(for: game) { document.file() }
+        let paper = injectPaper(into: game, category: .economic, urgency: .urgent)
+        let issue = try XCTUnwrap(AgendaBuilder.documentIssue(paper, game: game))
+        let card = try XCTUnwrap(issue.ifUnanswered, "An open paper names its lapse cost")
+
+        game.treasury = 55
+        game.standing = 50
+        TurnCoordinator.shared.applyEndOfTurnNeglectPenalties(game: game, unresolvedScenario: nil)
+        XCTAssertEqual(["treasury": game.treasury - 55, "standing": game.standing - 50], card,
+                       "The lapse charges exactly what the card named")
+        XCTAssertEqual(card["treasury"], BalanceConfig.urgentDocNeglectPenalty * BalanceConfig.todayDocPenaltyToTreasuryMultiplier)
+    }
+
+    func testNoUnansweredPaperEmptiesTheOpeningTreasury() {
+        let game = makeGame()
+        // Before the fix one urgent economic paper cost 50 of the opening
+        // 55 (a critical one 80): the treasury was empty by turn 2.
+        for urgency in DocumentUrgency.allCases {
+            let paper = injectPaper(into: game, category: .economic, urgency: urgency)
+            let treasury = TurnCoordinator.shared.documentNeglectCosts(paper, game: game)["treasury"] ?? 0
+            XCTAssertLessThan(treasury, 0, "\(urgency): a lapse still costs something")
+            XCTAssertGreaterThanOrEqual(treasury, -16, "\(urgency): one lapsed paper cost \(-treasury) treasury")
+        }
+    }
+
+    func testThePaperThatAsksNothingHasNoLapseCost() throws {
+        let game = makeGame()
+        let paper = injectPaper(into: game, category: .economic, urgency: .urgent, requiresDecision: false)
+        XCTAssertNil(try XCTUnwrap(AgendaBuilder.documentIssue(paper, game: game)).ifUnanswered)
+    }
+
+    func testTheClassicLoopKeepsItsLapseScale() {
+        let game = makeGame(loop: .classic)
+        let paper = injectPaper(into: game, category: .economic, urgency: .urgent)
+        XCTAssertEqual(TurnCoordinator.shared.documentNeglectCosts(paper, game: game)["treasury"],
+                       BalanceConfig.urgentDocNeglectPenalty * BalanceConfig.docPenaltyToTreasuryMultiplier,
+                       "The classic loop's windows were measured with its own scale")
+    }
+
+    @discardableResult
+    private func injectPaper(into game: Game, category: DocumentCategory, urgency: DocumentUrgency,
+                             requiresDecision: Bool = true) -> DeskDocument {
+        let document = DeskDocument(
+            templateId: "aaa_deadend_lapse_\(category.rawValue)_\(urgency.rawValue)",
+            documentType: .memo,
+            title: "Quota Review \(urgency.rawValue)",
+            sender: "State Planning Committee",
+            turnReceived: game.turnNumber,
+            urgency: urgency,
+            category: category,
+            bodyText: "The quarter's quotas ask for a decision.",
+            requiresDecision: requiresDecision,
+            options: [
+                DocumentOption(id: "approve", text: "APPROVE - Raise the quotas", shortDescription: "Raised the quotas",
+                               effects: ["industrialOutput": 2], archetype: .allocate),
+                DocumentOption(id: "deny", text: "DENY - Hold them", shortDescription: "Held the quotas",
+                               effects: ["stability": 1], archetype: .regulate),
+            ]
+        )
+        document.game = game
+        game.deskDocuments.append(document)
+        return document
     }
 }

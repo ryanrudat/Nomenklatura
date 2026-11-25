@@ -997,7 +997,14 @@ struct BalanceConfig {
     static var priorityDocNeglectPenalty: Int = -3
 
     /// Multiplier scaling a neglected economic document's penalty into treasury units
+    /// (the classic loop, whose balance windows were measured with it)
     static var docPenaltyToTreasuryMultiplier: Int = 10
+
+    /// The same multiplier in the new loop. Its treasury opens at 55, runs
+    /// 0–100 and earns 2–3 a night, so ×10 (30, 50 or 80 for one paper)
+    /// emptied it by turn 2 when a single economic paper went unanswered.
+    /// ×2 costs 6, 10 or 16: about what a reward move costs.
+    static var todayDocPenaltyToTreasuryMultiplier: Int = 2
 
     /// Extra standing hit when a neglected document is crisis-category
     static var crisisDocNeglectStandingPenalty: Int = -3

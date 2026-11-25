@@ -109,6 +109,10 @@ struct AgendaIssueCard: View {
                 .foregroundColor(theme.inkGray)
                 .lineLimit(3)
 
+            if let costs = issue.ifUnanswered {
+                AgendaLapseLine(costs: costs)
+            }
+
             HStack(spacing: 6) {
                 Text("\(issue.options.count) ANSWERS")
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
@@ -219,5 +223,25 @@ struct AgendaAnsweredCard: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(TodayPaper(accent: theme.approvedGreen))
+    }
+}
+
+/// What an open issue costs if the day ends with it unanswered: the charge
+/// `TodayService.closeDay` makes, named before it lands (pillar 4).
+struct AgendaLapseLine: View {
+    let costs: [String: Int]
+    @Environment(\.theme) var theme
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 6) {
+            Text("IF UNANSWERED")
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .tracking(1)
+                .foregroundColor(theme.stampRed)
+                .fixedSize()
+            TodayStatChips(changes: costs)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("If unanswered: \(StatDescriptions.changeList(costs))")
     }
 }
