@@ -52,6 +52,26 @@ struct LawCard: View {
                             }
                             .foregroundColor(theme.sovietRed.opacity(0.8))
                         }
+
+                        // The law desk: what is before the Committee, or its last verdict.
+                        if let line = LawDeskService.boardLine(law: law, game: game) {
+                            HStack(alignment: .top, spacing: 4) {
+                                Image(systemName: "building.columns.fill")
+                                    .font(.system(size: 10))
+                                Text(line)
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .foregroundColor(theme.accentGold)
+                        }
+
+                        // What the law means for play as it stands.
+                        if let rule = LawDeskService.ruleNow(law, game: game) {
+                            Text(rule)
+                                .font(.system(size: 10))
+                                .foregroundColor(theme.inkGray)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
 
                     Spacer()

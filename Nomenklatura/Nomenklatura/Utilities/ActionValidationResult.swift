@@ -53,17 +53,9 @@ extension Game {
     /// Returns the applied stat deltas for callers that surface them.
     @discardableResult
     func applyCommitteeBypassCost(actionTitle: String) -> [String: Int] {
-        let eliteCost: Int
-        let resentment: Int
-        switch chairmanshipTier {
-        case .supremeChairman:
+        let (eliteCost, resentment) = committeeBypassCost
+        guard eliteCost != 0 || resentment != 0 else {
             return [:]   // the committee ratifies whatever you decide
-        case .theCore:
-            eliteCost = -1
-            resentment = 1
-        default:
-            eliteCost = -3
-            resentment = 2
         }
 
         applyStat("eliteLoyalty", change: eliteCost)
@@ -79,5 +71,16 @@ extension Game {
         events.append(event)
 
         return ["eliteLoyalty": eliteCost]
+    }
+
+    /// What bypassing the Committee costs at the Chairman's tier, before it
+    /// is paid: elite loyalty (≤ 0) and elite resentment. Named on the
+    /// appointment card and the law desk.
+    var committeeBypassCost: (elite: Int, resentment: Int) {
+        switch chairmanshipTier {
+        case .supremeChairman: return (0, 0)
+        case .theCore: return (-1, 1)
+        default: return (-3, 2)
+        }
     }
 }

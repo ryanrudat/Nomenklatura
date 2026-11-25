@@ -924,7 +924,7 @@ final class NomenklaturaService {
         }
         let cost = apCost(forAppointingTo: post)
         guard game.actionPoints >= cost else {
-            return NomenklaturaMoveResult(success: false, message: "Requires \(cost) action point\(cost == 1 ? "" : "s").")
+            return NomenklaturaMoveResult(success: false, message: "Requires \(LawDeskService.costText(cost, game: game)).")
         }
 
         game.actionPoints -= cost

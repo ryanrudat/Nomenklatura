@@ -41,6 +41,14 @@ extension BalanceConfig {
     /// the law path's owner's and the Grid only names it.
     static var gridLawSponsorAP: Int = 1
 
+    /// The new loop's elite backlash, two nights after the Committee passes
+    /// an institutional change the Chairman filed: elite loyalty per step
+    /// of severity (abolishing a law is 3 steps, so −6). About two senior
+    /// appointments signed without the Committee (−3 each), so abolishing
+    /// the Appointment Confirmation Process pays for itself only for a
+    /// Chairman who means to appoint.
+    static var chairmanLawBacklashElitePerSeverity: Int = -2
+
     // MARK: - Reading display (§7.1.2)
 
     /// Band words by half-width h: ≤ firm FIRM, ≤ fair FAIR, ≤ poor POOR, else BLIND.

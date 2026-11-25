@@ -39,6 +39,8 @@ enum MorningService {
             cards += consequenceCards(game: game, turn: night)
             cards += rivalMoveCards(game: game, turn: night)
             cards += successionCards(game: game, turn: night)
+            // The Committee's verdicts on laws, and what a change has coming due.
+            cards += LawDeskService.morningCards(game: game, night: night)
         }
         cards += StorylineService.shared.morningCards(game: game)
         cards += lossCards(game: game)

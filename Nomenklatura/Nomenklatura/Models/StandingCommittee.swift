@@ -646,6 +646,18 @@ final class StandingCommitteeService {
         }
 
         // Create agenda item for the law change
+        let item = lawChangeItem(law: law, newState: newState, sponsor: sponsor, game: game)
+
+        var agenda = committee.pendingAgenda
+        agenda.append(item)
+        committee.pendingAgenda = agenda
+
+        return true
+    }
+
+    /// The agenda item a law change goes to the Committee as. The law desk
+    /// projects the vote on this same item before it is filed.
+    func lawChangeItem(law: Law, newState: LawState, sponsor: GameCharacter?, game: Game) -> CommitteeAgendaItem {
         var item = CommitteeAgendaItem(
             title: "Modify: \(law.name)",
             description: "Proposal to change \(law.name) from \(law.lawCurrentState.displayName) to \(newState.displayName)",
@@ -656,12 +668,7 @@ final class StandingCommitteeService {
         )
         item.relatedLawId = law.lawId
         item.proposedLawState = newState.rawValue
-
-        var agenda = committee.pendingAgenda
-        agenda.append(item)
-        committee.pendingAgenda = agenda
-
-        return true
+        return item
     }
 
     /// If an agenda item is a law-change proposal, resolve it: on pass the
@@ -715,76 +722,94 @@ final class StandingCommitteeService {
                 game.termLimitsAbolished = true
             }
 
-            // Generate consequences for law changes
-            generateLawConsequences(law: law, newState: newState, game: game)
+            // Generate consequences for law changes. A change the Chairman
+            // filed (no sponsor on the item) is the one the elite resents.
+            generateLawConsequences(law: law, newState: newState, chairmanSponsored: item.sponsorId == nil, game: game)
         }
     }
 
-    /// Generate consequences for changing a law
-    private func generateLawConsequences(law: Law, newState: LawState, game: Game) {
-        // Schedule consequences based on law category and change severity
-        let category = law.lawCategory
-        let currentTurn = game.turnNumber
+    /// How hard a change lands: more severe changes, more consequences.
+    static func lawChangeSeverity(_ newState: LawState) -> Int {
+        switch newState {
+        case .abolished: return 3
+        case .modifiedStrong: return 2
+        case .strengthened, .modifiedWeak: return 1
+        case .defaultState: return 0
+        }
+    }
 
-        // More severe changes = more consequences
-        let severity: Int = {
-            switch newState {
-            case .abolished: return 3
-            case .modifiedStrong: return 2
-            case .strengthened, .modifiedWeak: return 1
-            case .defaultState: return 0
-            }
-        }()
+    /// Faction standing with the Chairman when the change passes, by faction id:
+    /// the law's beneficiaries gain, its losers lose.
+    static func lawChangeStanding(law: Law, newState: LawState) -> [String: Int] {
+        let severity = lawChangeSeverity(newState)
+        guard severity > 0 else { return [:] }
+        var standing: [String: Int] = [:]
+        for loserId in law.losers { standing[loserId, default: 0] -= 10 * severity }
+        for beneficiaryId in law.beneficiaries { standing[beneficiaryId, default: 0] += 5 * severity }
+        return standing
+    }
 
-        guard severity > 0 else { return }
+    /// What passing the change schedules, from `turn` (the sitting). The
+    /// law desk shows this before the change is filed; the sitting
+    /// schedules exactly this.
+    func scheduledLawConsequences(law: Law, newState: LawState, chairmanSponsored: Bool,
+                                  turn currentTurn: Int, game: Game) -> [ScheduledConsequence] {
+        let severity = Self.lawChangeSeverity(newState)
+        guard severity > 0 else { return [] }
+        var consequences: [ScheduledConsequence] = []
 
-        // Institutional laws generate elite backlash
-        if category == .institutional {
-            let consequence = ScheduledConsequence(
+        // Institutional laws generate elite backlash. In the new loop the
+        // backlash against the Chairman's own change costs elite loyalty
+        // (pillar 2: no option is pure upside); before, it only told a story.
+        if law.lawCategory == .institutional {
+            let eliteCost = chairmanSponsored && game.isTodayLoop
+                ? BalanceConfig.chairmanLawBacklashElitePerSeverity * severity : 0
+            consequences.append(ScheduledConsequence(
                 triggerTurn: currentTurn + 2,
                 type: .eliteBacklash,
                 magnitude: 20 * severity,
                 description: "Elite backlash to \(law.name) changes",
-                relatedLawId: law.lawId
-            )
-            law.addConsequence(consequence)
+                relatedLawId: law.lawId,
+                statEffects: eliteCost != 0 ? ["eliteLoyalty": eliteCost] : nil
+            ))
         }
 
         // Economic laws affect treasury/output
-        if category == .economic {
-            let consequence = ScheduledConsequence(
+        if law.lawCategory == .economic {
+            consequences.append(ScheduledConsequence(
                 triggerTurn: currentTurn + 3,
                 type: .economicEffect,
                 magnitude: 15 * severity,
                 description: "Economic effects of \(law.name) changes",
                 relatedLawId: law.lawId,
                 statEffects: ["treasury": -5 * severity, "industrialOutput": -3 * severity]
-            )
-            law.addConsequence(consequence)
+            ))
         }
 
         // Political laws may cause popular unrest
-        if category == .political {
-            let consequence = ScheduledConsequence(
+        if law.lawCategory == .political {
+            consequences.append(ScheduledConsequence(
                 triggerTurn: currentTurn + 2,
                 type: .popularUnrest,
                 magnitude: 10 * severity,
                 description: "Popular reaction to \(law.name) changes",
                 relatedLawId: law.lawId
-            )
+            ))
+        }
+        return consequences
+    }
+
+    /// Generate consequences for changing a law
+    private func generateLawConsequences(law: Law, newState: LawState, chairmanSponsored: Bool, game: Game) {
+        for consequence in scheduledLawConsequences(law: law, newState: newState, chairmanSponsored: chairmanSponsored,
+                                                    turn: game.turnNumber, game: game) {
             law.addConsequence(consequence)
         }
 
         // Faction-related consequences
-        for loserId in law.losers {
-            if let loserFaction = game.factions.first(where: { $0.factionId == loserId }) {
-                loserFaction.playerStanding = max(0, loserFaction.playerStanding - 10 * severity)
-            }
-        }
-
-        for beneficiaryId in law.beneficiaries {
-            if let beneficiary = game.factions.first(where: { $0.factionId == beneficiaryId }) {
-                beneficiary.playerStanding = min(100, beneficiary.playerStanding + 5 * severity)
+        for (factionId, change) in Self.lawChangeStanding(law: law, newState: newState) {
+            if let faction = game.factions.first(where: { $0.factionId == factionId }) {
+                faction.playerStanding = max(0, min(100, faction.playerStanding + change))
             }
         }
     }

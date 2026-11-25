@@ -734,7 +734,7 @@ struct PostFileSheet: View {
             Button {
                 pendingConfirmation = PendingMove(
                     title: "Appoint \(character.name)?",
-                    detail: "As \(post.title). Costs \(costText(cost)).\(service.appointmentBypassesCommittee(post, game: game) ? " Proceeds without Standing Committee approval." : "")",
+                    detail: "As \(post.title). Costs \(costText(cost)).\(service.appointmentBypassesCommittee(post, game: game) ? " Proceeds without Standing Committee approval" + (LawDeskService.bypassText(game: game).map { ": \($0)." } ?? ".") : "")",
                     perform: { service.appoint(character, to: post.id, game: game) }
                 )
             } label: {
@@ -763,10 +763,13 @@ struct PostFileSheet: View {
 
     private func costNote(cost: Int) -> String {
         if service.appointmentBypassesCommittee(post, game: game) {
-            return "A senior appointment costs \(costText(cost)). The Appointment Confirmation Process says the Standing Committee must approve it; you sign it anyway, and the committee will note it. Abolish the law and the cost goes away."
+            let price = LawDeskService.bypassText(game: game).map { " (\($0))" } ?? ""
+            return "A senior appointment costs \(costText(cost)). The Appointment Confirmation Process says the Standing Committee must approve it; you sign it anyway, and the committee will note it\(price). Abolish the law at the law desk and that cost goes away."
         }
         if post.isSenior {
-            return "A senior appointment costs \(costText(cost)). With the confirmation process abolished, the Standing Committee is not consulted."
+            let when = game.laws.first { $0.lawId == LawDeskService.appointmentLawId }?.turnEnacted
+                .map { " in the \(RevolutionaryCalendar.formatTurnWithQuarter($0))" } ?? ""
+            return "A senior appointment costs \(costText(cost)). The confirmation process was abolished\(when): the Standing Committee is not consulted, and nothing extra is charged."
         }
         return "An appointment costs \(costText(cost)). Your appointee's delegation follows them more closely each turn they serve."
     }

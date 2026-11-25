@@ -440,6 +440,10 @@ final class StandingCommitteeMeetingService {
         // Clear pending agenda
         committee.pendingAgenda = []
 
+        // The law decisions, for the next Morning and the law board: kept
+        // before any law changes, so each keeps the state the law was in.
+        LawDeskService.recordVerdicts(results, game: game)
+
         // Apply effects of passed items
         for result in results where result.passed {
             game.pushCause(.committeeItem(result.item, game: game))

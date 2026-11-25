@@ -72,6 +72,26 @@ struct LawProposalSheet: View {
                         if let state = selectedState {
                             RequirementsCard(law: law, toState: state, game: game)
                                 .padding(.horizontal, 15)
+
+                            // The sitting that hears it, the count, and what passing it does.
+                            LawDeskPreview(law: law, newState: state, game: game)
+                                .padding(.horizontal, 15)
+                        }
+
+                        // Why it cannot be filed now (already before the Committee). No
+                        // Hours left is said by the cost line below; the structural
+                        // reason above.
+                        if let reason = filingBlockReason, reason != structuralBlockReason,
+                           hasSponsorAP || LawDeskService.pendingItem(for: law, game: game) != nil {
+                            HStack(alignment: .top, spacing: 6) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .font(.system(size: 11))
+                                Text(reason)
+                                    .font(.system(size: 11, design: .serif))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .foregroundColor(theme.stampRed)
+                            .padding(.horizontal, 15)
                         }
 
                         // Structural precondition (reform-axis laws only)
@@ -91,8 +111,8 @@ struct LawProposalSheet: View {
                             Image(systemName: hasSponsorAP ? "bolt.fill" : "exclamationmark.triangle.fill")
                                 .font(.system(size: 11))
                             Text(hasSponsorAP
-                                 ? "Sponsoring this change costs \(BalanceConfig.gridLawSponsorAP) action point, spent when it is filed."
-                                 : "Sponsoring a law costs \(BalanceConfig.gridLawSponsorAP) action point; none is left this turn.")
+                                 ? "Filing this change costs \(LawDeskService.costText(LawDeskService.filingCost, game: game)), spent when it is filed."
+                                 : "Filing a change costs \(LawDeskService.costText(LawDeskService.filingCost, game: game)); none is left \(game.isTodayLoop ? "today" : "this turn").")
                                 .font(.system(size: 11, design: .serif))
                         }
                         .foregroundColor(hasSponsorAP ? theme.inkGray : theme.stampRed)
@@ -129,7 +149,7 @@ struct LawProposalSheet: View {
                     submitProposal()
                 }
             } message: {
-                Text("This proposal will be submitted to the Standing Committee for a vote. Are you sure?")
+                Text("It goes on the Standing Committee's agenda, to be heard \(LawDeskService.sittingText(game: game) ?? "at its next sitting"), and costs \(LawDeskService.costText(LawDeskService.filingCost, game: game)) now.")
             }
         }
     }
@@ -138,12 +158,21 @@ struct LawProposalSheet: View {
     /// items carry no sponsor cost; the Year 99 reassessment is charged by
     /// `GridOrderService.sponsorYear99Reassessment`).
     private var hasSponsorAP: Bool {
-        game.actionPoints >= BalanceConfig.gridLawSponsorAP
+        game.actionPoints >= LawDeskService.filingCost
+    }
+
+    /// The law desk's reason this change cannot be filed now, if any.
+    private var filingBlockReason: String? {
+        guard let state = selectedState else {
+            return LawDeskService.pendingItem(for: law, game: game) != nil
+                ? LawDeskService.boardLine(law: law, game: game) : nil
+        }
+        return LawDeskService.filingBlockReason(law: law, newState: state, game: game)
     }
 
     private var canSubmit: Bool {
         guard let state = selectedState else { return false }
-        guard hasSponsorAP else { return false }
+        guard hasSponsorAP, filingBlockReason == nil else { return false }
         let requirements = LawChangeRequirement.requirements(for: law, toState: state, game: game)
         guard game.powerConsolidationScore >= requirements.powerRequired else { return false }
 
@@ -161,27 +190,10 @@ struct LawProposalSheet: View {
     }
 
     private func submitProposal() {
-        guard let state = selectedState, hasSponsorAP else { return }
-
-        // Submit law change proposal to Standing Committee agenda
-        // The committee will vote on it during their next meeting
-        let success = StandingCommitteeService.shared.proposeLawChange(
-            law: law,
-            newState: state,
-            sponsor: nil,  // Player sponsoring
-            game: game
-        )
-
-        if success {
-            // Proposal was added to agenda - will be voted on at next committee meeting
-            // The actual law change happens when the vote passes. The sponsor
-            // charge is spent only when the item is filed (§7.1.7).
-            game.actionPoints -= BalanceConfig.gridLawSponsorAP
-        } else {
-            // Failed to add proposal (shouldn't happen if UI checks are correct)
-            // Could show an error here
-        }
-
+        guard let state = selectedState else { return }
+        // On the Committee's agenda for its next sitting; the Hour is spent
+        // only when it is filed (§7.1.7). The law changes if the vote passes.
+        LawDeskService.file(law: law, newState: state, game: game)
         dismiss()
     }
 }
