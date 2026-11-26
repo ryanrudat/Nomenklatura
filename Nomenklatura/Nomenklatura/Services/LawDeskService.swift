@@ -62,6 +62,28 @@ enum LawDeskService {
 
     // MARK: - Filing
 
+    /// The changes the proposal sheet offers for this law. Reform-axis laws
+    /// move one rung at a time; ordinary laws offer any state but the
+    /// current one, and restoring the standard form only once changed.
+    static func proposableStates(for law: Law) -> [LawState] {
+        LawState.allCases.filter { state in
+            guard state != law.lawCurrentState else { return false }
+            if ReformLaws.isReformLaw(law) {
+                return ReformLaws.isLegalTransition(law: law, to: state)
+            }
+            return state != .defaultState || law.lawCurrentState != .defaultState
+        }
+    }
+
+    /// The least power consolidation that opens any change to this law: the
+    /// law board's door to the sheet. Each change keeps its own gate there
+    /// (`filingBlockReason`). Nil when no change is on offer.
+    static func lowestPowerToChange(law: Law, game: Game) -> Int? {
+        proposableStates(for: law)
+            .map { LawChangeRequirement.requirements(for: law, toState: $0, game: game).powerRequired }
+            .min()
+    }
+
     /// The change already before the Committee for this law, if there is one.
     static func pendingItem(for law: Law, game: Game) -> CommitteeAgendaItem? {
         game.standingCommittee?.pendingAgenda.first { $0.relatedLawId == law.lawId }

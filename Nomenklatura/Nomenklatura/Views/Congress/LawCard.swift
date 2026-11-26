@@ -16,12 +16,15 @@ struct LawCard: View {
     @Environment(\.theme) var theme
     @State private var isExpanded = false
 
-    private var requirements: LawChangeRequirement {
-        LawChangeRequirement.requirements(for: law, toState: .modifiedWeak, game: game)
+    /// The least power that opens any change to this law. The sheet holds
+    /// each change to its own gate.
+    private var powerRequired: Int {
+        LawDeskService.lowestPowerToChange(law: law, game: game)
+            ?? LawChangeRequirement.requirements(for: law, toState: .modifiedWeak, game: game).powerRequired
     }
 
     private var canModify: Bool {
-        game.powerConsolidationScore >= requirements.powerRequired && canPropose
+        game.powerConsolidationScore >= powerRequired && canPropose
     }
 
     var body: some View {
@@ -153,7 +156,7 @@ struct LawCard: View {
                                 .foregroundColor(theme.inkLight)
 
                             HStack(spacing: 4) {
-                                Text("\(requirements.powerRequired)")
+                                Text("\(powerRequired)")
                                     .font(.system(size: 16, weight: .bold))
                                     .foregroundColor(canModify ? .statHigh : theme.inkGray)
 

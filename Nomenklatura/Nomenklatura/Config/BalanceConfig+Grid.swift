@@ -49,6 +49,14 @@ extension BalanceConfig {
     /// Chairman who means to appoint.
     static var chairmanLawBacklashElitePerSeverity: Int = -2
 
+    /// Power consolidation needed to file the abolition of the Appointment
+    /// Confirmation Process (`LawChangeRequirement`), in place of the
+    /// institutional 95. It sits at the paramount tier's floor: there the
+    /// bypass still costs Elite Loyalty −3 and the Chairman's 3 votes
+    /// cannot carry the sitting alone, so the vote is a real contest. At 85
+    /// and above the bypass is free, and the law no longer matters.
+    static var appointmentLawAbolitionPower: Int = 45
+
     // MARK: - Reading display (§7.1.2)
 
     /// Band words by half-width h: ≤ firm FIRM, ≤ fair FAIR, ≤ poor POOR, else BLIND.

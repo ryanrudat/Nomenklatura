@@ -57,9 +57,10 @@ final class LawDeskTests: XCTestCase {
                       "The campaign has the Appointment Confirmation Process")
     }
 
-    /// Abolishing an institutional law asks power consolidation of 95
-    /// (`LawChangeRequirement`); a new Chairman has 20.
-    private static let powerToAbolish = 100
+    /// Filing the abolition needs power consolidation of 45
+    /// (`BalanceConfig.appointmentLawAbolitionPower`), not the institutional
+    /// 95; a new Chairman has 20. The tests file at exactly the gate.
+    private static var powerToAbolish: Int { BalanceConfig.appointmentLawAbolitionPower }
 
     /// A day with Hours to spend and the power to file, the law filed for abolition.
     private func fileAbolition(_ game: Game) throws -> Law {
@@ -118,12 +119,38 @@ final class LawDeskTests: XCTestCase {
         TodayService.shared.startDay(game: game)
         let law = try appointmentLaw(game)
         game.actionPoints = TodayLoop.hoursPerTurn
-        game.powerConsolidationScore = 20
+        game.powerConsolidationScore = Self.powerToAbolish - 1
         let reason = try XCTUnwrap(LawDeskService.filingBlockReason(law: law, newState: .abolished, game: game))
-        XCTAssertTrue(reason.contains("power consolidation of 95"), reason)
+        XCTAssertTrue(reason.contains("power consolidation of \(Self.powerToAbolish)"), reason)
         XCTAssertFalse(LawDeskService.file(law: law, newState: .abolished, game: game))
         XCTAssertEqual(game.actionPoints, TodayLoop.hoursPerTurn, "A refused filing spends nothing")
         XCTAssertNil(LawDeskService.pendingItem(for: law, game: game))
+
+        game.powerConsolidationScore = Self.powerToAbolish
+        XCTAssertNil(LawDeskService.filingBlockReason(law: law, newState: .abolished, game: game),
+                     "The abolition opens at its own gate")
+        XCTAssertNotNil(LawDeskService.filingBlockReason(law: law, newState: .modifiedWeak, game: game),
+                        "Other changes keep the institutional gate")
+        XCTAssertEqual(LawDeskService.lowestPowerToChange(law: law, game: game), Self.powerToAbolish,
+                       "The law board opens the sheet at the lowest gate of any change")
+    }
+
+    /// The gate sits where abolishing still matters: below it the Chairman
+    /// cannot file; at it, signing past the Committee still costs elite
+    /// loyalty, and the Chairman's own votes are short of a majority.
+    func testTheAbolitionOpensWhileTheLawStillCostsSomething() throws {
+        let game = makeGame()
+        game.variables.removeValue(forKey: "official_chairmanship_tier")
+        game.powerConsolidationScore = Self.powerToAbolish
+        XCTAssertNotEqual(game.chairmanshipTier, .supremeChairman)
+        XCTAssertLessThan(game.committeeBypassCost.elite, 0,
+                          "At the gate, a senior appointment past the Committee still has a price")
+
+        let law = try appointmentLaw(game)
+        let projection = try XCTUnwrap(LawDeskService.projectedVote(law: law, newState: .abolished, game: game))
+        let members = projection.members.filter(\.countsInTally).count
+        XCTAssertLessThanOrEqual(2 * projection.playerVoteWeight, projection.playerVoteWeight + members,
+                                 "The Chairman's \(projection.playerVoteWeight) votes alone do not carry a sitting of \(members)")
     }
 
     func testASittingDueTodayIsNamedAsToday() throws {

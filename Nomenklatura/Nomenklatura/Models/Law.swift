@@ -459,6 +459,22 @@ struct LawChangeRequirement {
             )
         }
 
+        // Special case: the Appointment Confirmation Process can be put to the
+        // Committee from the paramount tier. Its whole effect is the price of
+        // signing a senior post past the Committee, and at the supreme tier
+        // (85+) that price is already nothing, so the institutional gate of 95
+        // would only open once abolishing it changed nothing. At 45 the bypass
+        // still costs Elite Loyalty −3, and the Chairman's 3 votes cannot
+        // carry the sitting alone (see ChairmanshipTier, committeeBypassCost).
+        if law.lawId == "appointment_approval" && toState == .abolished {
+            return LawChangeRequirement(
+                powerRequired: BalanceConfig.appointmentLawAbolitionPower,
+                factionSupportRequired: nil,
+                canBeForced: false,
+                forcePowerRequired: BalanceConfig.appointmentLawAbolitionPower + 20
+            )
+        }
+
         // Special case: leadership succession has different requirements per state
         if law.lawId == "leadership_succession" {
             switch toState {

@@ -17,16 +17,7 @@ struct LawProposalSheet: View {
     @State private var showingConfirmation = false
 
     private var availableStates: [LawState] {
-        // Reform-axis laws move one rung at a time; ordinary laws offer any
-        // non-current state. Restoring .defaultState is proposable once a
-        // law has been changed (needed for reform reversals).
-        LawState.allCases.filter { state in
-            guard state != law.lawCurrentState else { return false }
-            if ReformLaws.isReformLaw(law) {
-                return ReformLaws.isLegalTransition(law: law, to: state)
-            }
-            return state != .defaultState || law.lawCurrentState != .defaultState
-        }
+        LawDeskService.proposableStates(for: law)
     }
 
     /// Structural precondition blocking this step (army acquiescence, elite
