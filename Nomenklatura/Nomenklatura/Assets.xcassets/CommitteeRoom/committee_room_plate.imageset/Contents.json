@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "committee_room_plate.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
