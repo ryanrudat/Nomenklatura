@@ -23,6 +23,9 @@ struct CommitteeRoomStage: View {
         let name: String
         /// The cutout image (`committee_cut_<key>`).
         let cutout: String
+        /// A candidate member sits and speaks, but the count records their
+        /// vote as an abstention.
+        var isCandidate: Bool = false
     }
 
     /// One long desk (sideways) or two tiers (upright).
@@ -136,7 +139,7 @@ struct CommitteeRoomStage: View {
             }
             desk(x: deskLeft, width: deskRight - deskLeft, top: deskY - 4, depth: 84)
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, seat in
-                nameCard(seat.name, scale: 1)
+                nameCard(seat, scale: 1)
                     .frame(maxWidth: min(124, pitch - 6))
                     .position(x: seatX(index), y: deskY + 22)
             }
@@ -191,7 +194,7 @@ struct CommitteeRoomStage: View {
             // The dais: the back desk runs down into a riser behind the front row.
             desk(x: 20, width: 680, top: backDesk - 4, depth: frontDesk - backDesk)
             ForEach(Array(back.enumerated()), id: \.element.id) { index, seat in
-                nameCard(seat.name, scale: 1)
+                nameCard(seat, scale: 1)
                     .position(x: backX(index), y: backDesk + 22)
             }
             ForEach(Array(front.enumerated()), id: \.element.id) { index, seat in
@@ -200,7 +203,7 @@ struct CommitteeRoomStage: View {
             }
             desk(x: 0, width: 720, top: frontDesk - 4, depth: 100)
             ForEach(Array(front.enumerated()), id: \.element.id) { index, seat in
-                nameCard(seat.name, scale: frontScale)
+                nameCard(seat, scale: frontScale)
                     .position(x: frontX(index), y: frontDesk + 26)
             }
             lamp(center: CGPoint(x: 360, y: 560), radius: 640, time: time)
@@ -274,13 +277,21 @@ struct CommitteeRoomStage: View {
     }
 
     /// The folded card with a member's name, as on the render's table.
-    private func nameCard(_ name: String, scale: CGFloat) -> some View {
-        Text(name.uppercased())
-            .font(.system(size: 13 * scale, weight: .heavy, design: .default))
-            .tracking(0.4)
+    private func nameCard(_ seat: Seat, scale: CGFloat) -> some View {
+        VStack(spacing: 1 * scale) {
+            Text(seat.name.uppercased())
+                .font(.system(size: 13 * scale, weight: .heavy, design: .default))
+                .tracking(0.4)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            if seat.isCandidate {
+                Text("CANDIDATE")
+                    .font(.system(size: 8 * scale, weight: .bold, design: .default))
+                    .tracking(1.2)
+                    .opacity(0.65)
+            }
+        }
             .foregroundColor(Color(red: 0.13, green: 0.14, blue: 0.15))
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
             .padding(.horizontal, 8 * scale)
             .padding(.vertical, 4 * scale)
             .frame(maxWidth: 124 * scale)
@@ -373,13 +384,24 @@ struct CommitteeRoomStage: View {
         return votes
     }
 
-    /// The Standing Committee's full members, in the committee's order.
+    /// The Standing Committee's members, full members first, then the
+    /// candidate members: seven at the desk, beside the Chairman's empty chair.
+    /// Members without art of their own take different cadres, so no two
+    /// faces repeat at the table.
     static func seats(game: Game) -> [Seat] {
         guard let committee = game.standingCommittee else { return [] }
-        return committee.fullMemberIds.compactMap { templateId in
-            guard let character = game.characters.first(where: { $0.templateId == templateId }) else { return nil }
-            return Seat(id: templateId, name: character.name,
-                        cutout: cutout(name: character.name, templateId: templateId))
+        let ordered = committee.fullMemberIds.map { ($0, false) } + committee.candidateMemberIds.map { ($0, true) }
+        var usedCadres: Set<String> = []
+        return ordered.compactMap { templateId, candidate in
+            guard let character = game.characters.first(where: { $0.templateId == templateId && $0.isAlive }) else { return nil }
+            var art = cutout(name: character.name, templateId: templateId)
+            if art.hasPrefix("committee_cut_cadre") {
+                let start = Int(art.dropFirst("committee_cut_cadre".count)) ?? 1
+                let free = (0..<4).map { "committee_cut_cadre\((start - 1 + $0) % 4 + 1)" }.first { !usedCadres.contains($0) }
+                art = free ?? art
+                usedCadres.insert(art)
+            }
+            return Seat(id: templateId, name: character.name, cutout: art, isCandidate: candidate)
         }
     }
 }

@@ -103,7 +103,7 @@ struct SCMeetingView: View {
         }
     }
 
-    /// The Standing Committee's full members, seated in the room.
+    /// The Standing Committee's seven members, seated in the room.
     private var roomSeats: [CommitteeRoomStage.Seat] {
         CommitteeRoomStage.seats(game: game)
     }

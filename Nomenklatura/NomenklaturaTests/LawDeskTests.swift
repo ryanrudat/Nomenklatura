@@ -259,7 +259,13 @@ final class LawDeskTests: XCTestCase {
         let item = StandingCommitteeService.shared.lawChangeItem(law: law, newState: .abolished, sponsor: nil, game: game)
         let service = StandingCommitteeMeetingService.shared
         let seats = CommitteeRoomStage.seats(game: game)
-        XCTAssertFalse(seats.isEmpty, "The room seats the full members")
+        let committee = try XCTUnwrap(game.standingCommittee)
+        XCTAssertEqual(seats.count, committee.fullMemberIds.count + committee.candidateMemberIds.count,
+                       "The room seats every member, the candidates too")
+        XCTAssertEqual(seats.count, 7, "Seven at the desk")
+        XCTAssertEqual(seats.filter(\.isCandidate).map(\.id), committee.candidateMemberIds)
+        let generic = seats.map(\.cutout).filter { $0.hasPrefix("committee_cut_cadre") }
+        XCTAssertEqual(Set(generic).count, generic.count, "No two members without art share a face")
 
         let projection = service.projectVote(item: item, playerVote: .for, game: game)
         let leaning = CommitteeRoomStage.votes(projection: projection)
