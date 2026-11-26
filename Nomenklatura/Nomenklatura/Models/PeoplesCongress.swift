@@ -23,6 +23,9 @@ import SwiftData
 /// Occurs every 4-5 turns to legitimize policy changes
 @Model
 final class CongressSession {
+    /// Delegates present at an ordinary session.
+    static let expectedDelegatesPresent = 2650
+
     @Attribute(.unique) var id: UUID
 
     var sessionNumber: Int           // Sequential session number
@@ -74,7 +77,7 @@ final class CongressSession {
 
         // Default delegate count
         self.totalDelegates = 2800
-        self.delegatesPresent = 2650
+        self.delegatesPresent = Self.expectedDelegatesPresent
 
         self.playerAttended = false
         self.playerSpokeAtSession = false
@@ -102,8 +105,8 @@ enum CongressSessionType: String, Codable {
         }
     }
 
-    /// Turns between annual sessions
-    static var sessionInterval: Int { 4 }
+    /// Turns between annual sessions (PartyCalendar seats them).
+    static var sessionInterval: Int { PartyCalendar.turnsPerYear }
 }
 
 enum CongressStatus: String, Codable {
@@ -285,8 +288,8 @@ extension CongressSession {
             requiresVote: true
         ))
 
-        // Economic plan if applicable
-        if game.turnNumber % 20 == 0 || sessionNumber == 1 {
+        // In a plan's first year the Congress approves it (PartyCalendar).
+        if PartyCalendar.planBegins(inYear: RevolutionaryCalendar.yearFromTurn(game.turnNumber)) {
             items.append(CongressAgendaItem(
                 title: "Approval of the Five-Year Plan",
                 description: "The Congress considers and approves the economic development plan for the next planning period.",
@@ -387,10 +390,9 @@ extension CongressSession {
 
 extension Game {
 
-    /// Check if it's time for a Congress session
+    /// The People's Congress sits tonight (every First Quarter, PartyCalendar).
     var shouldConveneCongress: Bool {
-        let interval = CongressSessionType.sessionInterval
-        return turnNumber % interval == 0
+        PartyCalendar.isPeoplesCongressTurn(turnNumber)
     }
 
     /// Get the current or most recent Congress session
@@ -401,8 +403,7 @@ extension Game {
 
     /// Convene a new Congress session
     func conveneCongressSession(type: CongressSessionType = .annual) -> CongressSession {
-        // Determine session number based on turn
-        let sessionNumber = (turnNumber / CongressSessionType.sessionInterval) + 1
+        let sessionNumber = PartyCalendar.peoplesCongressSessionNumber(at: turnNumber)
 
         let session = CongressSession(
             sessionNumber: sessionNumber,

@@ -58,7 +58,8 @@ class DynamicEventTriggerService {
         // New political systems
         candidates.append(contentsOf: checkNPCAutonomousActions(game: game))
         candidates.append(contentsOf: checkAssassinationRisks(game: game))
-        candidates.append(contentsOf: checkPeoplesCongressEvents(game: game))
+        // The People's Congress is not an event: it sits on the Party's calendar
+        // (PartyCalendarService), and the Morning and the newspaper report it.
         candidates.append(contentsOf: checkShowTrialEvents(game: game))
         candidates.append(contentsOf: checkCorruptionEvents(game: game))
 
@@ -1212,115 +1213,6 @@ class DynamicEventTriggerService {
         }
 
         return events
-    }
-
-    // MARK: - People's Congress Events
-
-    private func checkPeoplesCongressEvents(game: Game) -> [DynamicEvent] {
-        // Check if it's time for a Congress session
-        guard game.shouldConveneCongress else { return [] }
-
-        // Check if there's already an active or recent session
-        if let lastSession = game.congressSessions.last {
-            if lastSession.isInSession {
-                // Progress existing session
-                return [generateCongressProgressEvent(session: lastSession, game: game)]
-            }
-            // Don't convene again too soon
-            let turnsSinceLast = game.turnNumber - lastSession.turnConvened
-            if turnsSinceLast < CongressSessionType.sessionInterval {
-                return []
-            }
-        }
-
-        // Convene new session
-        let session = game.conveneCongressSession(type: .annual)
-        session.game = game
-        game.congressSessions.append(session)
-
-        return [generateCongressConveneEvent(session: session, game: game)]
-    }
-
-    private func generateCongressConveneEvent(session: CongressSession, game: Game) -> DynamicEvent {
-        // Newspaper coverage happens at generation time now: NewspaperGenerator's
-        // domestic-drama branch picks up sessions convened last turn.
-        return DynamicEvent(
-            eventType: .worldNews,
-            priority: .elevated,
-            title: session.newspaperHeadline,
-            briefText: "The People's Congress has convened in Kestrane. \(session.delegatesPresent) delegates have assembled from all zones to affirm Party policies and demonstrate the unity of the socialist state.\n\nThe delegates await the Chairman's address.",
-            turnGenerated: game.turnNumber,
-            isUrgent: false,
-            responseOptions: [
-                EventResponse(id: "attend", text: "Attend the Congress session", shortText: "Attend", effects: ["standing": 3]),
-                EventResponse(id: "observe", text: "Observe from a distance", shortText: "Observe", effects: [:]),
-                EventResponse(id: "excuse", text: "Find an excuse to be elsewhere", shortText: "Avoid", effects: ["standing": -2])
-            ],
-            iconName: "building.columns.fill",
-            accentColor: "sovietRed"
-        )
-    }
-
-    private func generateCongressProgressEvent(session: CongressSession, game: Game) -> DynamicEvent {
-        // Progress the session
-        switch session.currentStatus {
-        case .convening:
-            session.status = CongressStatus.deliberating.rawValue
-            return DynamicEvent(
-                eventType: .worldNews,
-                priority: .normal,
-                title: "Congress Deliberations Begin",
-                briefText: "The People's Congress has begun deliberations on the national agenda. Speeches extol the wisdom of Party leadership and the achievements of socialist construction.",
-                turnGenerated: game.turnNumber,
-                isUrgent: false,
-                responseOptions: nil,
-                iconName: "building.columns.fill",
-                accentColor: "sovietRed"
-            )
-
-        case .deliberating:
-            session.status = CongressStatus.voting.rawValue
-            // Congress is ceremonial — generate the broadcast payload, not a vote tally.
-            session.generateCeremonialBroadcast(game: game)
-            return DynamicEvent(
-                eventType: .worldNews,
-                priority: .normal,
-                title: "Congress In Session",
-                briefText: "The People's Congress convenes in the Great Hall. Speeches extol the Plan and the Party's leadership.",
-                turnGenerated: game.turnNumber,
-                isUrgent: false,
-                responseOptions: nil,
-                iconName: "building.columns.fill",
-                accentColor: "sovietRed"
-            )
-
-        case .voting:
-            session.conclude(turn: game.turnNumber)
-            return DynamicEvent(
-                eventType: .worldNews,
-                priority: .elevated,
-                title: session.conclusionHeadline,
-                briefText: "The People's Congress has concluded its ceremonial session. The proceedings have been broadcast and recorded in the Politburo archives.",
-                turnGenerated: game.turnNumber,
-                isUrgent: false,
-                responseOptions: nil,
-                iconName: "checkmark.seal.fill",
-                accentColor: "statHigh"
-            )
-
-        default:
-            return DynamicEvent(
-                eventType: .worldNews,
-                priority: .background,
-                title: "Congress News",
-                briefText: "The People's Congress session continues.",
-                turnGenerated: game.turnNumber,
-                isUrgent: false,
-                responseOptions: nil,
-                iconName: "building.columns.fill",
-                accentColor: "sovietRed"
-            )
-        }
     }
 
     // MARK: - Show Trial Events

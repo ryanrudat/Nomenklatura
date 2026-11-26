@@ -215,6 +215,12 @@ Five fronts replace the TRES / STAB / POP / MIL bar. Each front has:
   - **The Red Pass anniversary.** The street arc, ending at the Square.
   - **The Grid.** The near-future arc, built out in later phases.
 - **Each year closes with a set piece.** The annual plenum tests your standing in public, and the year's storylines can climax there.
+  - The Party's calendar (`PartyCalendar`) holds these plenums. Each Central Committee meets seven times:
+    - the 1st plenum on the night of the Congress that elected it;
+    - the 2nd the next quarter, naming the state's officers, whom the People's Congress installs the same night;
+    - the 3rd to 6th each Fourth Quarter;
+    - the 7th on the night of the next Congress, which it convenes.
+  - The Five-Year Plan is offset from the term: each plan begins the year before a Congress (the 21st in Year 107, the 22nd Congress in Year 108). The plenum in a plan's last year proposes the next plan (the 5th proposes the 21st in Year 106), and the next First Quarter's People's Congress approves it.
 - **Terms and the term limit.** A term is 20 turns, one Five-Year Plan, and ends at a Party Congress, the term's set piece. Party convention allows two terms. It is a convention, not a law, which is the Leninist system's weak point. At the second Congress you choose:
   - **step down,** and History judges your legacy;
   - **hand over to an heir,** through the heir handover that already exists;
@@ -305,7 +311,7 @@ Your playtests are the judge. The harness tracks these as signals, not gates:
 - **Things happen:** at least one storyline beat and one visible NPC move every turn.
 
 **The new loop's balance windows** (step 2, `NomenklaturaTests/TodayBalanceTests.swift`, seeds 1–12) gate what holds today:
-- the greedy player reaches turn 40 on at least 7 seeds (12 measured, counting wins), survives to 60 on at most 8 (8), and is never removed by the rival's challenge;
+- the greedy player reaches turn 40 on at least 7 seeds (12 measured, counting wins), survives to 60 on at most 9 (9; 8 before the Party's calendar moved the People's Congress out of the morning events), and is never removed by the rival's challenge;
 - ignoring the challenge gets you removed on at least 7 seeds (7, the floor; 9 before an unanswered economic paper's treasury cost came down from ×10 to ×2). On the eve of the vote the rival works every delegation still not with you (`eveCaseDisposition`), so an unanswered count climbs into a majority, while lobbying keeps the greedy player's worst count 8 short;
 - doing nothing loses on every seed, never before turn 7 and never as late as turn 40, with a median of at most turn 22 (7);
 - playing outlasts doing nothing on every seed, and random play clears turn 5;

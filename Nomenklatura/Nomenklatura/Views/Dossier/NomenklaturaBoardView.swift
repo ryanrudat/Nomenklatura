@@ -72,7 +72,7 @@ struct NomenklaturaBoardView: View {
                         .font(theme.labelFont)
                         .tracking(1)
                         .foregroundColor(theme.inkBlack)
-                    Text("At the Congress on turn \(nextCongressTurn) the Central Committee elects the Standing Committee seat by seat. On today's count your slate carries \(projection.slateSeats) of \(projection.seats.count) seats. Tap to choose whom you endorse.")
+                    Text("At the Congress in the \(RevolutionaryCalendar.formatTurnWithQuarter(nextCongressTurn)) the new Central Committee's 1st plenum elects the Standing Committee seat by seat. On today's count your slate carries \(projection.slateSeats) of \(projection.seats.count) seats. Tap to choose whom you endorse.")
                         .font(theme.bodyFontSmall)
                         .foregroundColor(theme.inkGray)
                         .fixedSize(horizontal: false, vertical: true)
@@ -116,7 +116,7 @@ struct NomenklaturaBoardView: View {
     }
 
     private var nextCongressTurn: Int {
-        (game.turnNumber / 20 + 1) * 20
+        PartyCalendar.congressTurn(onOrAfter: game.turnNumber)
     }
 
     private func vacancyCallout(_ vacancies: [PostDefinition]) -> some View {
@@ -230,7 +230,7 @@ struct CentralCommitteeMeter: View {
                 legend(color: .statLow, label: "Against \(projection.against)")
             }
 
-            Text("A majority is \(NomenklaturaCatalog.majority). Each post's delegation follows its holder more closely the longer they serve; the rest drift with the elite's mood. Next Party Congress: turn \(nextCongressTurn) (in \(max(0, nextCongressTurn - turnNumber)) turns).")
+            Text("A majority is \(NomenklaturaCatalog.majority). Each post's delegation follows its holder more closely the longer they serve; the rest drift with the elite's mood. Next Party Congress: \(RevolutionaryCalendar.formatTurnWithQuarter(nextCongressTurn)) (\(nextCongressTurn <= turnNumber ? "tonight" : "in " + LawDeskService.quartersText(nextCongressTurn - turnNumber))).")
                 .font(theme.bodyFontSmall)
                 .foregroundColor(theme.inkGray)
                 .fixedSize(horizontal: false, vertical: true)

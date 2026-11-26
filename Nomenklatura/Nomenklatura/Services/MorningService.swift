@@ -42,6 +42,8 @@ enum MorningService {
             // The Committee's verdicts on laws, and what a change has coming due.
             cards += LawDeskService.morningCards(game: game, night: night)
         }
+        // The Party's calendar: what met last night, and what meets tonight.
+        cards += PartyCalendarService.morningCards(game: game, night: game.turnNumber - 1)
         cards += StorylineService.shared.morningCards(game: game)
         cards += lossCards(game: game)
         return Array(sorted(cards).prefix(maxCards))

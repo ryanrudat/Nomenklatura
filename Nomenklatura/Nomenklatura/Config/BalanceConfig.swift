@@ -328,6 +328,10 @@ struct BalanceConfig {
     /// (Years 102–106). The game opens in its third year.
     static var openingFiveYearPlan: Int = 20
 
+    /// The year of the opening plan the game opens in (PartyCalendar dates
+    /// every plan from it).
+    static var openingFiveYearPlanYear: Int = 3
+
     /// Turns at the start of a game during which neither the Revolution's
     /// anniversary (Q1) nor the Red Pass Spring's (Q2) rolls an anniversary
     /// protest, draws a tightening line or offers the spectacle. Covers the

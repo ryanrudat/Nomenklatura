@@ -1167,50 +1167,32 @@ class GameEngine {
 
         // Standing Committee roster upkeep — purged, dead, and exiled members
         // vacate their seats, candidate members step up, and patronage refills
-        // the bench. Every 20 turns the Party Congress re-elects the committee
-        // outright (the cadence SessionsView advertises).
+        // the bench. Then the night's sessions on the Party's calendar.
         runStep("processCommitteeRoster") {
-            guard let committee = game.standingCommittee else { return }
-            let service = StandingCommitteeService.shared
+            if let committee = game.standingCommittee {
+                let service = StandingCommitteeService.shared
 
-            // Senior tenure feeds SC eligibility (12+ turns at position 4+) —
-            // without this accrual the candidate pool never grows.
-            service.updateSeniorTenure(game: game)
+                // Senior tenure feeds SC eligibility (12+ turns at position 4+) —
+                // without this accrual the candidate pool never grows.
+                service.updateSeniorTenure(game: game)
 
-            for change in service.processVacancies(committee: committee, game: game) {
-                let event = GameEvent(
-                    turnNumber: game.turnNumber,
-                    eventType: .standingCommitteeMeeting,
-                    summary: change
-                )
-                event.importance = 6
-                event.game = game
-                game.events.append(event)
+                for change in service.processVacancies(committee: committee, game: game) {
+                    let event = GameEvent(
+                        turnNumber: game.turnNumber,
+                        eventType: .standingCommitteeMeeting,
+                        summary: change
+                    )
+                    event.importance = 6
+                    event.game = game
+                    game.events.append(event)
+                }
             }
 
-            if game.turnNumber > 0 && game.turnNumber % 20 == 0 {
-                // The Congress re-elects every delegation behind its holder,
-                // then that Central Committee elects the Standing Committee.
-                NomenklaturaService.shared.applyCongressRealignment(game: game)
-                let result = service.runPartyCongressElection(game: game)
-                let event = GameEvent(
-                    turnNumber: game.turnNumber,
-                    eventType: .standingCommitteeMeeting,
-                    summary: result.narrative
-                )
-                event.importance = 8
-                event.game = game
-                game.events.append(event)
-
-                JournalService.shared.addEntry(
-                    to: game,
-                    category: .committeeActivity,
-                    title: "Party Congress: Standing Committee Elected",
-                    content: result.narrative,
-                    importance: 8,
-                    showToast: true
-                )
-            }
+            // The Party's calendar (PartyCalendar): tonight's plenums, the
+            // Congress every 20 turns, which re-elects every delegation behind
+            // its holder before the new Central Committee's 1st plenum elects
+            // the Standing Committee, and each First Quarter's People's Congress.
+            PartyCalendarService.holdTonightsSessions(game: game)
         }
 
         // Nomenklatura board — vacate posts of the purged, dead and demoted,

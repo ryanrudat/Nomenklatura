@@ -13,18 +13,13 @@ struct SessionsView: View {
     @Environment(\.theme) var theme
     @State private var selectedSegment: SessionSegment = .upcoming
 
+    // The Party's calendar (PartyCalendar); a session due tonight counts.
     private var nextPartyCongressTurn: Int {
-        let congressCycle = 20
-        let currentTurn = game.turnNumber
-        let turnsUntilNext = congressCycle - (currentTurn % congressCycle)
-        return currentTurn + turnsUntilNext
+        PartyCalendar.congressTurn(onOrAfter: game.turnNumber)
     }
 
     private var nextAnnualSessionTurn: Int {
-        let sessionInterval = CongressSessionType.sessionInterval  // 4 turns
-        let currentTurn = game.turnNumber
-        let turnsUntilNext = sessionInterval - (currentTurn % sessionInterval)
-        return currentTurn + turnsUntilNext
+        PartyCalendar.peoplesCongressTurn(onOrAfter: game.turnNumber)
     }
 
     private var committeeMeetings: [CommitteeMeeting] {
@@ -123,8 +118,44 @@ struct UpcomingSessionsContent: View {
             .max(by: { $0.sessionNumber < $1.sessionNumber })
     }
 
+    /// The challenge's plenum, once it has leaked (NomenklaturaService+Gambit).
+    private var extraordinaryPlenum: PlenumGambit? {
+        guard let plenum = NomenklaturaService.shared.board(in: game)?.scheduledPlenum, plenum.leaked else { return nil }
+        return plenum
+    }
+
+    private func organizerName(_ plenum: PlenumGambit) -> String {
+        plenum.organizerIds.first.flatMap { id in game.characters.first { $0.id.uuidString == id }?.name } ?? "a hostile bloc"
+    }
+
     var body: some View {
         VStack(spacing: 12) {
+            // The next plenum of the Central Committee (seven a term, at least one a year)
+            if let plenum = PartyCalendar.nextPlenum(from: game.turnNumber) {
+                UpcomingSessionCard(
+                    title: "\(RevolutionaryCalendar.ordinal(plenum.number).uppercased()) PLENUM",
+                    description: plenum.purpose,
+                    icon: "person.2.fill",
+                    accentColor: theme.stampRed,
+                    turnsUntil: plenum.turn - game.turnNumber,
+                    turnNumber: plenum.turn,
+                    isHighPriority: plenum.turn - game.turnNumber <= 1
+                )
+            }
+
+            // An extraordinary plenum, once the challenge is known
+            if let plenum = extraordinaryPlenum, plenum.convenesTurn >= game.turnNumber {
+                UpcomingSessionCard(
+                    title: "EXTRAORDINARY PLENUM",
+                    description: "Called by \(organizerName(plenum)) outside the calendar, to vote on your leadership.",
+                    icon: "exclamationmark.triangle.fill",
+                    accentColor: theme.stampRed,
+                    turnsUntil: plenum.convenesTurn - game.turnNumber,
+                    turnNumber: plenum.convenesTurn,
+                    isHighPriority: true
+                )
+            }
+
             // Party Congress (every 20 turns = 5 years)
             UpcomingSessionCard(
                 title: "PARTY CONGRESS",
@@ -136,10 +167,11 @@ struct UpcomingSessionsContent: View {
                 isHighPriority: (nextPartyCongress - game.turnNumber) <= 2
             )
 
-            // People's Congress — ceremonial broadcast (every 4 turns = 1 year)
+            // People's Congress — ceremonial broadcast, every First Quarter
             UpcomingSessionCard(
                 title: "PEOPLE'S CONGRESS",
-                description: "Ceremonial state-of-the-nation broadcast. Speeches, ovations, and the Party line — no vote is taken.",
+                description: PartyCalendar.sessions(at: nextAnnualSession).first { $0.kind == .peoplesCongress }?.purpose
+                    ?? "Ceremonial state-of-the-nation broadcast. Speeches, ovations, and the Party line — no vote is taken.",
                 icon: "person.3.fill",
                 accentColor: theme.sovietRed,
                 turnsUntil: nextAnnualSession - game.turnNumber,
@@ -157,9 +189,8 @@ struct UpcomingSessionsContent: View {
                 .buttonStyle(.plain)
             }
 
-            // Standing Committee meeting (every 4 turns)
-            let lastMeeting = game.standingCommittee?.lastMeetingTurn ?? 0
-            let turnsUntilCommittee = max(0, 4 - (game.turnNumber - lastMeeting))
+            // Standing Committee sitting (the campaign's cadence; LawDeskService)
+            let turnsUntilCommittee = max(0, (LawDeskService.nextSittingTurn(game: game) ?? game.turnNumber) - game.turnNumber)
             UpcomingSessionCard(
                 title: "STANDING COMMITTEE",
                 description: "The inner circle convenes to vote on pending agenda items and make key decisions.",
@@ -170,6 +201,9 @@ struct UpcomingSessionsContent: View {
                 isHighPriority: turnsUntilCommittee == 0
             )
 
+            // The term on the calendar: its Committee's seven plenums and the Congress that ends it
+            TermCalendarCard(game: game)
+
             // Current turn info
             CurrentTurnCard(game: game)
         }
@@ -178,6 +212,57 @@ struct UpcomingSessionsContent: View {
                 CongressBroadcastSheet(session: session)
             }
         }
+    }
+}
+
+// MARK: - Term Calendar Card
+
+/// The term in office on the Party's calendar (PartyCalendar.term): the
+/// Central Committee's seven plenums and the Congress that ends it, each
+/// held, tonight, or to come, with its in-game date.
+struct TermCalendarCard: View {
+    @Bindable var game: Game
+    @Environment(\.theme) var theme
+
+    private var sessions: [PartyCalendar.Session] { PartyCalendar.term(during: game.turnNumber) }
+
+    private var committee: Int {
+        PartyCalendar.congressNumber(meetingAt: PartyCalendar.termStart(during: game.turnNumber))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("THE \(RevolutionaryCalendar.ordinal(committee).uppercased()) CENTRAL COMMITTEE'S TERM")
+                .font(.system(size: 10, weight: .bold))
+                .tracking(0.5)
+                .foregroundColor(theme.inkLight)
+            ForEach(sessions) { session in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(label(session))
+                        .font(.system(size: 12, weight: session.kind == .partyCongress ? .bold : .regular))
+                        .foregroundColor(session.turn < game.turnNumber ? theme.inkLight : theme.inkBlack)
+                    Spacer()
+                    Text(status(session))
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .foregroundColor(session.turn == game.turnNumber ? theme.stampRed : theme.inkLight)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.parchmentDark)
+        .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 1))
+    }
+
+    private func label(_ session: PartyCalendar.Session) -> String {
+        session.kind == .plenum ? "\(RevolutionaryCalendar.ordinal(session.number)) Plenum" : session.title
+    }
+
+    private func status(_ session: PartyCalendar.Session) -> String {
+        if session.turn < game.turnNumber { return "HELD · \(RevolutionaryCalendar.formatTurnShort(session.turn))" }
+        if session.turn == game.turnNumber { return "TONIGHT" }
+        return RevolutionaryCalendar.formatTurnShort(session.turn)
     }
 }
 
@@ -386,7 +471,8 @@ struct UpcomingSessionCard: View {
                 Text(description)
                     .font(.system(size: 10))
                     .foregroundColor(theme.inkGray)
-                    .lineLimit(2)
+                    .lineLimit(4)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Spacer()
@@ -405,7 +491,7 @@ struct UpcomingSessionCard: View {
                         .foregroundColor(theme.inkLight)
                 }
 
-                Text("Turn \(turnNumber)")
+                Text(RevolutionaryCalendar.formatTurnShort(turnNumber))
                     .font(.system(size: 9))
                     .foregroundColor(theme.inkLight)
             }

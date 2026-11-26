@@ -33,9 +33,12 @@ struct RevolutionaryCalendar {
 
     // MARK: - Turn to Date Conversion
 
-    /// Revolutionary year of a turn: `104 + (turn − 1) / 4`.
+    /// Revolutionary year of a turn: `104 + ⌊(turn − 1) / 4⌋`. Floored, so
+    /// turn 0, the quarter of the 21st Congress, is Year 103.
     static func yearFromTurn(_ turn: Int) -> Int {
-        gameStartYear + (turn - 1) / turnsPerYear
+        let offset = turn - 1
+        let years = offset >= 0 ? offset / turnsPerYear : -((-offset + turnsPerYear - 1) / turnsPerYear)
+        return gameStartYear + years
     }
 
     /// Quarter (1–4) of a turn: `(turn − 1) % 4 + 1`.
