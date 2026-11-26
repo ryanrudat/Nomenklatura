@@ -249,6 +249,35 @@ final class LawDeskTests: XCTestCase {
         XCTAssertTrue(card.headline.contains("voted down your change to the Appointment Confirmation Process"), card.headline)
     }
 
+    // MARK: - The room
+
+    /// The Committee room shows each member's position on the item: how they
+    /// lean (the projection the positions card reads) and how they voted.
+    func testTheRoomShowsEachMembersVote() throws {
+        let game = makeGame()
+        let law = try appointmentLaw(game)
+        let item = StandingCommitteeService.shared.lawChangeItem(law: law, newState: .abolished, sponsor: nil, game: game)
+        let service = StandingCommitteeMeetingService.shared
+        let seats = CommitteeRoomStage.seats(game: game)
+        XCTAssertFalse(seats.isEmpty, "The room seats the full members")
+
+        let projection = service.projectVote(item: item, playerVote: .for, game: game)
+        let leaning = CommitteeRoomStage.votes(projection: projection)
+        for member in projection.members {
+            let shown = try XCTUnwrap(leaning[member.characterId])
+            XCTAssertFalse(shown.isCast, "Before the vote the room shows only leanings")
+            if !member.countsInTally { XCTAssertEqual(shown, .abstains, "An advisory member abstains, as the count records") }
+        }
+        for seat in seats { XCTAssertNotNil(leaning[seat.id], "\(seat.name) has a position above their seat") }
+
+        let result = service.resolveVote(item: item, playerVote: .for, game: game)
+        let cast = CommitteeRoomStage.votes(result: result)
+        for vote in result.votesFor { XCTAssertEqual(cast[vote.characterId], .votedFor) }
+        for vote in result.votesAgainst { XCTAssertEqual(cast[vote.characterId], .votedAgainst) }
+        for vote in result.abstentions { XCTAssertEqual(cast[vote.characterId], .abstained) }
+        XCTAssertTrue(cast.values.allSatisfy(\.isCast))
+    }
+
     // MARK: - Who pays
 
     func testOnlyTheChairmansOwnChangeCostsEliteLoyaltyInTheNewLoop() throws {

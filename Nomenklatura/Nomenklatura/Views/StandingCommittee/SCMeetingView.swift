@@ -83,12 +83,12 @@ struct SCMeetingView: View {
                     // proceedings upright, beside them sideways.
                     if sideways {
                         HStack(spacing: 0) {
-                            CommitteeRoomStage(seats: roomSeats, layout: .wide)
+                            CommitteeRoomStage(seats: roomSeats, votes: roomVotes, layout: .wide)
                                 .frame(width: geometry.size.width * 0.55)
                             proceedings
                         }
                     } else {
-                        CommitteeRoomStage(seats: roomSeats, layout: .tall)
+                        CommitteeRoomStage(seats: roomSeats, votes: roomVotes, layout: .tall)
                             .frame(height: min(380, geometry.size.height * 0.42))
                         proceedings
                     }
@@ -106,6 +106,22 @@ struct SCMeetingView: View {
     /// The Standing Committee's full members, seated in the room.
     private var roomSeats: [CommitteeRoomStage.Seat] {
         CommitteeRoomStage.seats(game: game)
+    }
+
+    /// Each member's position in the room: how they lean while you decide
+    /// (the projection the positions card reads, against the vote you have
+    /// picked), and how they voted once it is counted.
+    private var roomVotes: [String: CommitteeRoomStage.SeatVote] {
+        switch meetingPhase {
+        case .voting:
+            guard let item = currentItem else { return [:] }
+            return CommitteeRoomStage.votes(projection:
+                meetingService.projectVote(item: item, playerVote: projectionVote, game: game))
+        case .voteResult:
+            return voteResults.last.map { CommitteeRoomStage.votes(result: $0) } ?? [:]
+        default:
+            return [:]
+        }
     }
 
     // MARK: - Proceedings
