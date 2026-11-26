@@ -29,13 +29,19 @@ enum PartyCalendarService {
         for session in PartyCalendar.sessions(at: turn) {
             switch session.kind {
             case .plenum:
-                if session.number == 1 { electStandingCommittee(at: session, game: game) }
+                // The new Committee is elected only for a reign that goes on.
+                if session.number == 1, game.currentStatus == .active, !game.hasStagedRemoval {
+                    electStandingCommittee(at: session, game: game)
+                }
                 record(session, game: game)
             case .partyCongress:
                 // The Congress re-elects every delegation behind its holder;
                 // that Central Committee's 1st plenum, next, elects the Committee.
                 NomenklaturaService.shared.applyCongressRealignment(game: game)
                 record(session, game: game)
+                // At the Congress that ends a second term, the General
+                // Secretary's choice: step down, hand over, or a third term.
+                TermLimitService.resolveAtCongress(game: game)
             case .peoplesCongress:
                 holdPeoplesCongress(session, game: game)
             }
@@ -165,7 +171,12 @@ enum PartyCalendarService {
         let next = game.turnNumber + 1
         if PartyCalendar.isCongressTurn(next),
            let congress = PartyCalendar.sessions(at: next).first(where: { $0.kind == .partyCongress }) {
-            cards.append(comingCard(congress, when: "Next quarter", importance: 6, game: game))
+            var card = comingCard(congress, when: "Next quarter", importance: 6, game: game)
+            if TermLimitService.limitFalls(game: game, atCongress: next) {
+                card.because = "It ends your second term. The convention says you step down; the Congress can set it aside."
+                card.importance = 8
+            }
+            cards.append(card)
         }
         return cards
     }

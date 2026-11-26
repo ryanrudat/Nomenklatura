@@ -33,6 +33,9 @@ enum PlenumMotionKind: String, Codable {
     /// Confirm your designated heir as General Secretary when you hand over
     /// power (SuccessionHandoverService). Counted as support for the heir.
     case confirmHeir
+    /// Elect you to a third term against the two-term convention, at the
+    /// Congress that ends your second (TermLimitService).
+    case thirdTerm
 }
 
 struct PlenumMotion: Identifiable, Equatable {
@@ -392,6 +395,18 @@ extension NomenklaturaService {
             return (weight - 1) * (stance - 50) + heirAffinity(of: holder, toward: heir, board: board, game: game)
         case .endorseReport:
             return BalanceConfig.plenumReportBonus
+        case .thirdTerm:
+            // Every delegation is uneasy at breaking the convention; its
+            // beneficiaries lose their turnover, and the heir their turn.
+            let consolidation = Double(min(100, max(0, game.powerConsolidationScore))) / 100
+            var modifier = -BalanceConfig.thirdTermConventionPenalty * (1 - consolidation)
+            if let faction = holder.factionId, game.termLimitsLaw?.beneficiaries.contains(faction) == true {
+                modifier -= BalanceConfig.thirdTermBeneficiaryPenalty
+            }
+            if self.holder(of: Self.heirPostId, in: game)?.id == holder.id {
+                modifier -= BalanceConfig.thirdTermHeirPenalty
+            }
+            return modifier
         case .passBlockedPolicy:
             guard let policy = board.blockedPolicies.first(where: { motion.targetIds.contains($0.id) }) else { return 0 }
             return policy.blockerIds.contains(holder.templateId) ? -BalanceConfig.plenumOverrulePenalty : 0
@@ -430,7 +445,7 @@ extension NomenklaturaService {
     /// Returns nil when there is no board (no cast to vote).
     @discardableResult
     func convenePlenum(motion: PlenumMotion, game: Game) -> PlenumResult? {
-        guard motion.kind != .noConfidence, motion.kind != .confirmHeir,
+        guard motion.kind != .noConfidence, motion.kind != .confirmHeir, motion.kind != .thirdTerm,
               var board = ensureBoard(game: game) else { return nil }
         let (withYou, against) = castVotes(on: motion, board: board, game: game)
         let carried = withYou >= NomenklaturaCatalog.majority

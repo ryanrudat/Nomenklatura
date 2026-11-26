@@ -41,6 +41,8 @@ enum MorningService {
             cards += successionCards(game: game, turn: night)
             // The Party's honors for the reign that closed, and what they did to the heir's start.
             cards += LegacyService.morningCards(game: game, night: night)
+            // A Congress that set the two-term convention aside.
+            cards += TermLimitService.morningCards(game: game, night: night)
             // The Committee's verdicts on laws, and what a change has coming due.
             cards += LawDeskService.morningCards(game: game, night: night)
         }

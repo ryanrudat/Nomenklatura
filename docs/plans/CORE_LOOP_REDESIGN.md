@@ -231,6 +231,30 @@ Five fronts replace the TRES / STAB / POP / MIL bar. Each front has:
     - the existing aging and health endgame turns into a succession crisis with no agreed path, so the plotters circle as your health fails.
 
   A game is at most three terms, 60 turns.
+
+  As built (2026-11-26, `Services/TermLimitService.swift`, new loop only):
+  - **The question.** On the day of the ruler's second Congress as leader
+    (turn 40 for the opening ruler), the Agenda asks it as "The Congress".
+    The Morning before warns that the Congress ends the second term.
+  - **Third term.** The Central Committee votes on the Congress night
+    (`PlenumMotionKind.thirdTerm`). Every delegation is uneasy (−10). The
+    term limit's beneficiaries are more so (−12), and the heir most of all
+    (−60).
+    - If it carries, the `term_limits` law is abolished, which opens the
+      Supreme tier, and the costs last:
+      - standing abroad −10, and elite resentment +20;
+      - ambitious principals take a grudge, the rest take fear;
+      - the heir turns rival, and no successor is agreed;
+      - conspiracies form more readily, more so while your illness is public;
+      - History's Judgment records it.
+    - If it fails, the Congress relieves you, staged as a removal, so a named
+      heir can still take the line.
+  - **Hand over.** The existing confirmation vote.
+  - **Step down, or no answer.** The reign closes as a Survival victory,
+    with the Party's honors.
+  - **Not built.** The Standing Committee's own vote on a third term (the
+    Central Committee's is the one cast), and an end at turn 60 for a ruler
+    who broke the limit.
 - **Pacing:**
   - at least one storyline beat a turn;
   - at least one visible NPC move a turn;
@@ -311,7 +335,7 @@ Your playtests are the judge. The harness tracks these as signals, not gates:
 - **Things happen:** at least one storyline beat and one visible NPC move every turn.
 
 **The new loop's balance windows** (step 2, `NomenklaturaTests/TodayBalanceTests.swift`, seeds 1–12) gate what holds today:
-- the greedy player reaches turn 40 on at least 7 seeds (12 measured, counting wins), survives to 60 on at most 9 (9; 8 before the Party's calendar moved the People's Congress out of the morning events), and is never removed by the rival's challenge;
+- the greedy player reaches turn 40 on at least 7 seeds (12 measured, counting wins), survives to 60 on at most 9 (5 since the second Congress asks for a third term, which the Central Committee refuses on 6 of the 9 seeds that stand; 9 before it, and 8 before the Party's calendar), and is never removed by the rival's challenge;
 - ignoring the challenge gets you removed on at least 7 seeds (7, the floor; 9 before an unanswered economic paper's treasury cost came down from ×10 to ×2). On the eve of the vote the rival works every delegation still not with you (`eveCaseDisposition`), so an unanswered count climbs into a majority, while lobbying keeps the greedy player's worst count 8 short;
 - doing nothing loses on every seed, never before turn 7 and never as late as turn 40, with a median of at most turn 22 (7);
 - playing outlasts doing nothing on every seed, and random play clears turn 5;

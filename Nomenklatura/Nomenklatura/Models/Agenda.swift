@@ -22,6 +22,10 @@ enum AgendaSource: String, Codable {
     case storyline      // a storyline beat (authored)
     case scenario       // the turn's scenario (AI from turn 5, fallback before), adapted
     case document       // one desk document, adapted
+    case congress       // a Party Congress's question (TermLimitService)
+
+    /// Staged as a set piece on the Agenda, like the rival's challenge.
+    var isStaged: Bool { self == .storyline || self == .congress }
 }
 
 /// How one answer moves one person's opinion of the player.

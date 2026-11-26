@@ -14,14 +14,14 @@
 //  auditTarget`) and the new loop's lapse scale (an economic paper left
 //  open costs ×2 in treasury, `BalanceConfig.todayDocPenaltyToTreasury
 //  Multiplier`):
-//  - today-greedy: 37, 42, 47, 60, 21, 52, 60, 36, 60, 60, 51, 51 turns.
-//    All 12 reach turn 40 or win first, 9 survive to 60 or win, and the
-//    rival's challenge never removes it. Measured again with the Party's
-//    calendar (PartyCalendar): the People's Congress sits every First
-//    Quarter in its own night, so the stalled session's Fourth Quarter
-//    events left the morning stream, and seed 3 now takes the retirement
-//    offer at turn 47 (it lost at 54). The limit followed it from 8 to 9;
-//    the endings work (a reign's end, its verdict and honors) replaces it.
+//  - today-greedy: 37, 43, 40, 40, 21, 40, 60, 36, 60, 40, 40, 40 turns.
+//    All 12 reach turn 40 or win first, 5 survive to 60 or win, and the
+//    rival's challenge never removes it. At its second Congress (turn 40)
+//    the test player stands for a third term (TermLimitService), as it
+//    rules on at the retirement offer. The Central Committee refuses it on
+//    6 of the 9 seeds that stand, and relieves it; on seeds 2, 7 and 9 it
+//    carries. Before the term limit, with the Party's calendar, 9 survived
+//    (seed 3 retired at 47); before the calendar, 8. The limit stays at 9.
 //  - today-passive: 7, 7, 7, 7, 21, 7, 15, 7, 20, 20, 28, 7 (median 7). The
 //    challenge removes it on 7 seeds, at turn 7: the window's floor. On the
 //    other 5 the bloc never forms or the vote falls short, and it loses

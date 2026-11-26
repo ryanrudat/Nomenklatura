@@ -190,6 +190,14 @@ final class ConspiracyService {
         var formationChance = BalanceConfig.conspiracyFormationBaseChance
         if candidates.contains(where: { $0.isEmbitteredReturnee }) { formationChance += BalanceConfig.conspiracyReturneeFormationBonus }
         if game.flags.contains(ChairmanHealthService.publicIllnessFlag) { formationChance += BalanceConfig.conspiracyIllnessFormationBonus }
+        // A broken term limit leaves no agreed successor: plotters circle,
+        // more so while the Chairman's illness is public (TermLimitService).
+        if game.flags.contains(TermLimitService.brokenFlag) {
+            formationChance += BalanceConfig.conspiracyThirdTermFormationBonus
+            if game.flags.contains(ChairmanHealthService.publicIllnessFlag) {
+                formationChance += BalanceConfig.conspiracyThirdTermIllnessBonus
+            }
+        }
 
         guard !candidates.isEmpty, Int.random(in: 1...100, using: &rng) <= formationChance,
               let instigator = candidates.randomElement(using: &rng) else { return }

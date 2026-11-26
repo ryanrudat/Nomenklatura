@@ -55,6 +55,7 @@ enum LossWatch {
         add(standing(game))
         add(planVerdict(game))
         add(heir(game))
+        add(termLimit(game))
         add(patron(game))
         add(rivalCoup(game))
         add(corruption(game))
@@ -155,6 +156,27 @@ enum LossWatch {
             headline: "\(heir.name), your heir, has gone \(game.turnNumber - bond.lastMentoringTurn) quarters without your time. Loyalty \(bond.protegeLoyalty).",
             detail: "Meet \(heir.name): a meeting that goes well is mentoring. A neglected, ambitious heir with loyalty under 40 becomes a rival.",
             danger: danger)
+    }
+
+    // MARK: The term limit
+
+    /// The Congress that ends the second term (TermLimitService): every
+    /// answer but a third term that carries, or an heir confirmed, ends the
+    /// reign that night.
+    private static func termLimit(_ game: Game) -> Warning? {
+        let turn = game.turnNumber
+        // Two quarters out, the quarter before, and the day (pillar 4: two
+        // Mornings of warning at least).
+        guard let ahead = (0...2).first(where: { TermLimitService.limitFalls(game: game, atCongress: turn + $0) }) else { return nil }
+        let congress = RevolutionaryCalendar.ordinal(PartyCalendar.congressNumber(meetingAt: turn + ahead))
+        let when = ahead == 0 ? "tonight" : (ahead == 1 ? "next quarter" : "in two quarters")
+        let odds = TermLimitService.projectedThirdTerm(game: game).map { " A third term would carry \($0.chance)% of the time." } ?? ""
+        return Warning(
+            id: "term_limit", front: .committee, faceLabel: "The Party Congress",
+            short: "Second term ends \(when)",
+            headline: "The \(congress) Congress ends your second term \(when).\(odds)",
+            detail: "Step down, hand power to your heir, or stand for a third term. If a third term is refused, the Congress relieves you.",
+            danger: [85, 70, 65][ahead])
     }
 
     // MARK: The Patron

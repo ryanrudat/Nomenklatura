@@ -635,7 +635,8 @@ class GameEngine {
         if let storedStatus = GameStatus(rawValue: game.status),
            storedStatus != .active,
            let storedReason = game.endReason {
-            return GameEndCheck(gameOver: true, result: storedStatus, reason: storedReason)
+            return GameEndCheck(gameOver: true, result: storedStatus, reason: storedReason,
+                                victoryType: game.variables["victory_type"].flatMap(VictoryType.init(rawValue:)))
         }
 
         // A removal staged by the plenum, the committee or a successful coup

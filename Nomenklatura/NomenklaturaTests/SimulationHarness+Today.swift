@@ -451,6 +451,12 @@ struct TodayGreedyStrategy: TodayStrategy {
     }
 
     func chooseAgendaOption(_ issue: AgendaIssue, game: Game, rng: inout SeededRNG) -> AgendaOption? {
+        // The second Congress: stand for a third term, as every strategy
+        // rules on at the retirement offer, so the windows keep measuring
+        // the late game (TermLimitService).
+        if issue.source == .congress {
+            return issue.options.first { $0.id == TermLimitService.thirdTermOptionId }
+        }
         var best: (option: AgendaOption, score: Double, standing: Int)?
         for option in issue.options {
             let value = score(option, game: game)

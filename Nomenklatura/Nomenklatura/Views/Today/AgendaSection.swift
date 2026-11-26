@@ -86,10 +86,10 @@ struct AgendaIssueCard: View {
                 Text(Self.sourceTag(issue.source))
                     .font(BroadcastType.label(11))
                     .tracking(1.5)
-                    .foregroundColor(issue.source == .storyline ? .white : Color(hex: "0D0204"))
+                    .foregroundColor(issue.source.isStaged ? .white : Color(hex: "0D0204"))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(issue.source == .storyline ? theme.stampRedDark : theme.accentGold)
+                    .background(issue.source.isStaged ? theme.stampRedDark : theme.accentGold)
             }
 
             Text(issue.title.uppercased())
@@ -137,7 +137,7 @@ struct AgendaIssueCard: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(theme.parchmentDark)
-        .overlay(Rectangle().stroke(issue.source == .storyline ? theme.heroRed.opacity(0.7) : theme.borderTan, lineWidth: 1))
+        .overlay(Rectangle().stroke(issue.source.isStaged ? theme.heroRed.opacity(0.7) : theme.borderTan, lineWidth: 1))
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the matter and its answers")
     }
@@ -147,6 +147,7 @@ struct AgendaIssueCard: View {
         case .storyline: return "THE RIVAL"
         case .scenario: return "BRIEFING"
         case .document: return "DOCUMENT"
+        case .congress: return "THE CONGRESS"
         }
     }
 

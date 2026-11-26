@@ -300,7 +300,7 @@ extension Law {
         let termLimits = Law(
             lawId: "term_limits",
             name: "Term Limits for General Secretary",
-            description: "The General Secretary serves a maximum of two terms of four years each. After eight years, the leader must step down and allow for orderly succession.",
+            description: "By Party convention the General Secretary serves two terms, each from one Party Congress to the next, five years apart. At the second Congress the leader steps down and allows for orderly succession.",
             category: .institutional
         )
         termLimits.beneficiaries = ["youth_league"]  // Meritocrats benefit from regular turnover

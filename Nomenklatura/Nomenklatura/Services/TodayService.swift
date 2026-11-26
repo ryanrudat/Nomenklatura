@@ -241,7 +241,8 @@ final class TodayService {
         guard game.isTodayLoop else { return [] }
         return AgendaBuilder.build(
             game: game,
-            storyline: StorylineService.shared.agendaIssues(game: game),
+            // A Congress's question leads, so the day's cap never drops it.
+            storyline: TermLimitService.agendaIssues(game: game) + StorylineService.shared.agendaIssues(game: game),
             scenario: scenarioRecord(game: game),
             scenarioPending: isScenarioPending(game: game),
             documents: plannedDocuments(game: game),
@@ -283,6 +284,8 @@ final class TodayService {
                 outcome = answerDocument(issue: issue, optionId: optionId, game: game, context: context)
             case .storyline:
                 outcome = StorylineService.shared.answer(issue: issue, option: option, game: game)
+            case .congress:
+                outcome = TermLimitService.answer(issue: issue, option: option, game: game)
             }
         }
 

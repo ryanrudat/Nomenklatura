@@ -2252,8 +2252,8 @@ extension Game {
     /// Check if player has exceeded term limits
     var hasExceededTermLimits: Bool {
         guard hasTermLimits else { return false }
-        // 2 terms * 4 years * 4 turns per year = 32 turns
-        let maxTurns = 32
+        // Two terms, Congress to Congress (PartyCalendar): 40 turns.
+        let maxTurns = BalanceConfig.termLimitCongresses * RevolutionaryCalendar.turnsPerCongress
         return turnsAsGeneralSecretary > maxTurns
     }
 
