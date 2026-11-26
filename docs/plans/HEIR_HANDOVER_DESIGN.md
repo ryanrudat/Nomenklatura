@@ -172,3 +172,50 @@ Per the design rule that narrative text should be AI-generated:
   "rule on", which keeps current balance behaviour.
 - Greedy hands over only when the projected confirmation count is 76 or more.
 - Add a probe metric: turns survived across successive reigns.
+
+## The Party's honors (2026-11-26)
+
+History's Judgment is what the historians write. The honors are what the
+Party grants a reign when its chapter closes (`Services/LegacyService.swift`,
+tunables in `Config/BalanceConfig+Legacy.swift`). The two need not agree:
+the Party honors order, a long reign, its own loyalty and an orderly exit,
+whatever the street remembers.
+
+- **The score:**
+  - how the reign ended: handed over 35, died in office 30, won 30,
+    retired 25, removed or the regime fell −40;
+  - up to 25 for a reign as long as the survival horizon (40 turns);
+  - final Elite Loyalty and stability against 50;
+  - 8 for a Central Committee majority still with you.
+- **The tiers it sets:**
+  - **Struck from the record:** the portraits come down. This is always the
+    tier when you were removed or the regime fell.
+  - **Remembered** (15+): an official portrait in the Great Hall.
+  - **Honored** (40+): the portrait, and a monument that bears the name
+    ("the Ozvane Steelworks").
+  - **Revered** (65+): both, and "<Surname> Thought" written into the Party
+    Constitution, with three teachings drawn from the record: one for how
+    the reign ended, one for each of its two strongest pillars.
+- **The heir's start** (the user's decision, 2026-11-26):
+  - a revered line gives the heir Elite Loyalty +8 and Network −5: the
+    Party closes ranks behind them, but the old network still answers to
+    the Predecessor;
+  - honored gives +4 and −2;
+  - struck gives −5 and +5: the name is a liability, and the old network
+    has no one to answer to but the heir.
+
+  It applies on both ways the line continues: a confirmed handover, and a
+  fall or death that passes to the heir.
+- **Where it shows:**
+  - the handover screen previews the honors for both outcomes;
+  - the heir's first Morning carries the Central Committee's resolution
+    and its effect;
+  - the last screen lists each ruler's honors and the Thought's teachings;
+  - the Record opens the **Hall of Leaders**, a wall of portraits with an
+    empty frame for each reign that was struck.
+- **Not yet:**
+  - **A later ruler revising a predecessor's honors** (rehabilitating, or
+    taking the portraits down, at a cost). The user's call is to build it
+    as a later step.
+  - **Continuing with no heir.** You need a named heir in the Deputy
+    General Secretary's chair, or one the Party can find on a fall.

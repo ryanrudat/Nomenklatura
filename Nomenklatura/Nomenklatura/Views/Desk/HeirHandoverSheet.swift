@@ -99,6 +99,7 @@ struct HeirHandoverSheet: View {
                 .font(theme.bodyFontSmall)
                 .foregroundColor(theme.inkGray)
                 .fixedSize(horizontal: false, vertical: true)
+            honorsPreview(exit: .handedOver)
             Text("IF REFUSED")
                 .font(theme.labelFont)
                 .tracking(1)
@@ -107,7 +108,36 @@ struct HeirHandoverSheet: View {
                 .font(theme.bodyFontSmall)
                 .foregroundColor(theme.inkGray)
                 .fixedSize(horizontal: false, vertical: true)
+            honorsPreview(exit: .retired)
         }
+    }
+
+    /// What the Party would grant your reign if it closed this way, and what
+    /// that does to the heir's start (LegacyService).
+    private func honorsPreview(exit: ReignExit) -> some View {
+        let honors = LegacyService.preview(game: game, exit: exit)
+        let name = SuccessionHandoverService.shared.record(in: game).currentRulerName
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("THE PARTY'S HONORS · \(honors.tier.title.uppercased())")
+                .font(theme.tagFont)
+                .tracking(1)
+                .foregroundColor(honors.tier == .struck ? theme.stampRed : theme.accentGold)
+            Text(LegacyService.resolution(name: name, honors: honors))
+                .font(theme.bodyFontSmall)
+                .foregroundColor(theme.inkBlack)
+                .fixedSize(horizontal: false, vertical: true)
+            if exit == .handedOver, !honors.heirEffects.isEmpty {
+                if let line = LegacyService.heirLine(name: name, honors: honors) {
+                    Text(line)
+                        .font(theme.bodyFontSmall)
+                        .foregroundColor(theme.inkGray)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                TodayStatChips(changes: honors.heirEffects)
+            }
+        }
+        .padding(.leading, 8)
+        .overlay(Rectangle().fill(theme.borderTan).frame(width: 2), alignment: .leading)
     }
 
     private var actions: some View {

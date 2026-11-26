@@ -97,9 +97,10 @@ struct GameOverView: View {
                                 .stroke(theme.borderTan, lineWidth: 1)
                         )
 
-                        // The dynasty, when power passed on at least once
-                        if SuccessionHandoverService.shared
-                            .epilogueChapters(game: game, finalEnding: endReason).count >= 2 {
+                        // The reign, or the dynasty when power passed on, with
+                        // the Party's honors for each ruler (LegacyService)
+                        if !SuccessionHandoverService.shared
+                            .epilogueChapters(game: game, finalEnding: endReason).isEmpty {
                             DynastyCard(game: game, endReason: endReason)
                         }
 
@@ -378,7 +379,7 @@ struct DynastyCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("THE DYNASTY")
+            Text(chapters.count >= 2 ? "THE DYNASTY" : "THE REIGN")
                 .font(theme.labelFont)
                 .tracking(2)
                 .foregroundColor(theme.inkBlack)
@@ -396,6 +397,19 @@ struct DynastyCard: View {
                         .font(theme.bodyFontSmall)
                         .foregroundColor(theme.inkBlack)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let honors = chapter.honors {
+                        Text(honors.summary)
+                            .font(theme.tagFont)
+                            .foregroundColor(honors.tier == .struck ? theme.stampRed : theme.accentGold)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !honors.teachings.isEmpty, let thought = honors.thought {
+                            Text("\(thought) teaches: " + honors.teachings.joined(separator: " "))
+                                .font(theme.bodyFontSmall)
+                                .italic()
+                                .foregroundColor(theme.inkGray)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
             }
 

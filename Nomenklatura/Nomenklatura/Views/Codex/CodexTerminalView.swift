@@ -21,6 +21,7 @@ struct CodexTerminalView: View {
 
     @State private var selectedFilter: MessageFilter = .all
     @State private var selectedThread: ThreadIdentifier?
+    @State private var showingHall = false
 
     enum MessageFilter: String, CaseIterable {
         case all = "ALL"
@@ -95,6 +96,9 @@ struct CodexTerminalView: View {
         .sheet(item: $selectedThread) { thread in
             CodexThreadView(threadId: thread.id, game: game)
         }
+        .sheet(isPresented: $showingHall) {
+            HallOfLeadersView(game: game)
+        }
     }
 
     // MARK: - Header
@@ -113,6 +117,22 @@ struct CodexTerminalView: View {
                     .foregroundColor(theme.inkGray)
 
                 Spacer()
+
+                // The Great Hall's portraits of the line's rulers (LegacyService)
+                Button {
+                    showingHall = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "building.columns.fill")
+                            .font(.system(size: 11))
+                        Text("HALL OF LEADERS")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1)
+                    }
+                    .foregroundColor(theme.accentGold)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Hall of Leaders")
 
                 // Unread badge
                 if game.unreadCodexCount > 0 {

@@ -1933,12 +1933,19 @@ extension Game {
         variables.removeValue(forKey: Game.pendingRemovalKey)
 
         // The dynasty record: the fallen ruler's chapter closes, the heir's opens.
+        let diedInOffice = flags.contains("player_death_imminent")
         SuccessionHandoverService.shared.closeChapter(
-            game: self, ending: "Fell from power; \(heir.name) took over the line", successorName: heir.name)
+            game: self,
+            ending: diedInOffice ? "Died in office; \(heir.name) took over the line" : "Fell from power; \(heir.name) took over the line",
+            successorName: heir.name,
+            exit: diedInOffice ? .diedInOffice : .fell)
 
         // The heir is the player now: off the board, the committee and the
         // candidate pools, so they cannot inherit a second time.
         NomenklaturaService.shared.heirAssumedLeadership(heir, game: self)
+
+        // The Party's honors for the reign that closed shape the heir's start.
+        LegacyService.applyToHeir(game: self)
 
         // Clear heir (need to designate new one)
         designatedHeirId = nil

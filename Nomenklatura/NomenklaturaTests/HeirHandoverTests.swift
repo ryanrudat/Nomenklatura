@@ -148,7 +148,7 @@ final class HeirHandoverTests: XCTestCase {
         XCTAssertFalse(founder.isEmpty)
 
         game.turnNumber = 30
-        handover.closeChapter(game: game, ending: "Fell from power", successorName: "Anna Heir")
+        handover.closeChapter(game: game, ending: "Fell from power", successorName: "Anna Heir", exit: .fell)
         game.turnNumber = 55
         let chapters = handover.epilogueChapters(game: game, finalEnding: "Retired with honor")
         XCTAssertEqual(chapters.map(\.name), [founder, "Anna Heir"])

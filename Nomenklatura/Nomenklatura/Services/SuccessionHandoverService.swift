@@ -27,6 +27,10 @@ struct DynastyChapter: Codable, Equatable {
     var judgmentEntries: [String]? = nil
     /// The verdict text once written (AI or template).
     var verdict: String? = nil
+    /// How the reign ended (`ReignExit`), and what the Party granted it
+    /// (LegacyService). Optional so older saves decode.
+    var exit: String? = nil
+    var honors: ReignHonors? = nil
 
     var turnsRuled: Int { max(0, endTurn - startTurn) }
 }
@@ -83,10 +87,11 @@ final class SuccessionHandoverService {
         return "\(given[seed % given.count]) \(surnames[(seed / 7) % surnames.count])"
     }
 
-    /// Close the current ruler's chapter and open the successor's.
-    func closeChapter(game: Game, ending: String, successorName: String) {
+    /// Close the current ruler's chapter, with the Party's honors for it,
+    /// and open the successor's.
+    func closeChapter(game: Game, ending: String, successorName: String, exit: ReignExit) {
         var record = record(in: game)
-        record.chapters.append(chapter(for: record, game: game, ending: ending))
+        record.chapters.append(chapter(for: record, game: game, ending: ending, exit: exit))
         record.currentRulerName = successorName
         record.currentRulerStartTurn = game.turnNumber
         record.pendingJudgmentEntries = nil
@@ -103,13 +108,15 @@ final class SuccessionHandoverService {
     }
 
     /// Every chapter including the current ruler's, closed with the final
-    /// ending — what the epilogue shows.
-    func epilogueChapters(game: Game, finalEnding: String) -> [DynastyChapter] {
+    /// ending — what the epilogue shows. `exit` defaults to how the game
+    /// ended (`LegacyService.finalExit`).
+    func epilogueChapters(game: Game, finalEnding: String, exit: ReignExit? = nil) -> [DynastyChapter] {
         let record = record(in: game)
-        return record.chapters + [chapter(for: record, game: game, ending: finalEnding)]
+        return record.chapters + [chapter(for: record, game: game, ending: finalEnding,
+                                          exit: exit ?? LegacyService.finalExit(game: game))]
     }
 
-    private func chapter(for record: DynastyRecord, game: Game, ending: String) -> DynastyChapter {
+    private func chapter(for record: DynastyRecord, game: Game, ending: String, exit: ReignExit) -> DynastyChapter {
         // What the people privately thought, beside what they said (design
         // §8.1.2): national real support, the falsification gap, and the
         // regime's own restricted and coverage figures, share-weighted and
@@ -133,7 +140,7 @@ final class SuccessionHandoverService {
             finalStats["restricted"] = Int(society.weighted(state) { $0.restricted }.rounded())
             finalStats["coverage"] = Int(society.weighted(state) { $0.coverage }.rounded())
         }
-        return DynastyChapter(
+        var chapter = DynastyChapter(
             name: record.currentRulerName,
             startTurn: record.currentRulerStartTurn,
             endTurn: game.turnNumber,
@@ -142,6 +149,9 @@ final class SuccessionHandoverService {
             ccWithYou: NomenklaturaService.shared.projection(game: game)?.withYou,
             judgmentEntries: record.pendingJudgmentEntries
         )
+        chapter.exit = exit.rawValue
+        chapter.honors = LegacyService.honors(for: chapter, exit: exit)
+        return chapter
     }
 
     /// History's verdict, from the record alone (the epilogue may replace it
@@ -233,7 +243,7 @@ final class SuccessionHandoverService {
         // 1. The record.
         closeChapter(game: game,
                      ending: "Retired after \(reign) turns and handed power to \(heir.name)",
-                     successorName: heir.name)
+                     successorName: heir.name, exit: .handedOver)
 
         // 2. The outgoing leader becomes the Predecessor, with your network.
         let predecessor = GameCharacter(
@@ -270,6 +280,9 @@ final class SuccessionHandoverService {
         game.dynastySuccessions += 1
         game.updatePowerConsolidation()
         game.decreeChargesRemaining = min(game.decreeChargesRemaining, game.chairmanshipTier.decreeMax)
+
+        // 4b. The Party's honors for the reign that closed shape the new one.
+        LegacyService.applyToHeir(game: game)
 
         // 5. A new leader draws a new challenger.
         _ = GameEngine.shared.designatePrimaryRival(game: game)
