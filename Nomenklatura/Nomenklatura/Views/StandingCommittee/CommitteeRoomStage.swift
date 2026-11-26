@@ -25,7 +25,12 @@ struct CommitteeRoomStage: View {
         let cutout: String
     }
 
+    /// One long desk (sideways) or two tiers (upright).
+    enum Layout { case wide, tall }
+
     let seats: [Seat]
+    /// Nil picks by the frame's shape.
+    var layout: Layout? = nil
     /// A fixed moment for still renders; nil runs the room live.
     var time: Double? = nil
 
@@ -55,7 +60,7 @@ struct CommitteeRoomStage: View {
 
     @ViewBuilder
     private func room(size: CGSize, time: Double) -> some View {
-        if size.width >= size.height {
+        if (layout ?? (size.width >= size.height ? .wide : .tall)) == .wide {
             wide(size: size, time: time)
         } else {
             tall(size: size, time: time)
@@ -66,9 +71,15 @@ struct CommitteeRoomStage: View {
     /// the members.
     private func wide(size: CGSize, time: Double) -> some View {
         let canvas = Self.plateSize
-        let scale = max(size.width / canvas.width, size.height / canvas.height)
+        // Fill the frame, but never so far that a member or a name card is cut
+        // off at the sides (the seats span 60–1220); any spare height above
+        // and below takes the wall's and the floor's colours.
+        let fill = max(size.width / canvas.width, size.height / canvas.height)
+        let scale = min(fill, size.width / 1160)
         let focusY: CGFloat = 335
-        let offsetY = min(0, max(size.height - canvas.height * scale, size.height / 2 - focusY * scale))
+        let offsetY = canvas.height * scale >= size.height
+            ? min(0, max(size.height - canvas.height * scale, size.height / 2 - focusY * scale))
+            : (size.height - canvas.height * scale) / 2
         let offsetX = (size.width - canvas.width * scale) / 2
         let deskY: CGFloat = 438
         let shown = Array(seats.prefix(8))
@@ -91,6 +102,10 @@ struct CommitteeRoomStage: View {
         .scaleEffect(scale, anchor: .topLeading)
         .offset(x: offsetX, y: offsetY)
         .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .background(VStack(spacing: 0) {
+            Color(red: 0.29, green: 0.349, blue: 0.361)
+            Color(red: 0.18, green: 0.216, blue: 0.227)
+        })
     }
 
     /// Upright: the middle of the room, the members on two tiers, the back one
@@ -102,8 +117,12 @@ struct CommitteeRoomStage: View {
         let scale = size.width / canvas.width
         let offsetX: CGFloat = 0
         let offsetY = size.height - canvas.height * scale
-        let back = Array(seats.prefix(4))
-        let front = Array(seats.dropFirst(4).prefix(4))
+        // The back bench takes the larger half, at most four; each row is centred.
+        let backCount = min(4, (seats.count + 1) / 2)
+        let back = Array(seats.prefix(backCount))
+        let front = Array(seats.dropFirst(backCount).prefix(4))
+        func backX(_ index: Int) -> CGFloat { 360 + 170 * (CGFloat(index) - CGFloat(back.count - 1) / 2) }
+        func frontX(_ index: Int) -> CGFloat { 360 + 176 * (CGFloat(index) - CGFloat(front.count - 1) / 2) }
         let backDesk: CGFloat = 430
         let frontDesk: CGFloat = 720
         let frontScale: CGFloat = 1.18
@@ -121,22 +140,22 @@ struct CommitteeRoomStage: View {
                 .offset(y: 500)
             ForEach(Array(back.enumerated()), id: \.element.id) { index, seat in
                 member(seat, index: index, time: time, scale: 1)
-                    .position(x: 105 + 170 * CGFloat(index), y: backDesk)
+                    .position(x: backX(index), y: backDesk)
             }
             // The dais: the back desk runs down into a riser behind the front row.
             desk(x: 20, width: 680, top: backDesk - 4, depth: frontDesk - backDesk)
             ForEach(Array(back.enumerated()), id: \.element.id) { index, seat in
                 nameCard(seat.name, scale: 1)
-                    .position(x: 105 + 170 * CGFloat(index), y: backDesk + 22)
+                    .position(x: backX(index), y: backDesk + 22)
             }
             ForEach(Array(front.enumerated()), id: \.element.id) { index, seat in
-                member(seat, index: index + 4, time: time, scale: frontScale)
-                    .position(x: (front.count == 4 ? 95 : 180) + 176 * CGFloat(index), y: frontDesk)
+                member(seat, index: index + backCount, time: time, scale: frontScale)
+                    .position(x: frontX(index), y: frontDesk)
             }
             desk(x: 0, width: 720, top: frontDesk - 4, depth: 100)
             ForEach(Array(front.enumerated()), id: \.element.id) { index, seat in
                 nameCard(seat.name, scale: frontScale)
-                    .position(x: (front.count == 4 ? 95 : 180) + 176 * CGFloat(index), y: frontDesk + 26)
+                    .position(x: frontX(index), y: frontDesk + 26)
             }
             lamp(center: CGPoint(x: 360, y: 560), radius: 640, time: time)
         }

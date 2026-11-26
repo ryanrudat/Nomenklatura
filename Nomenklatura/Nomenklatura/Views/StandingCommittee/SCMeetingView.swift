@@ -73,43 +73,25 @@ struct SCMeetingView: View {
             SCColors.darkBackground
                 .ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                // Header
-                meetingHeader
+            GeometryReader { geometry in
+                let sideways = geometry.size.width > geometry.size.height
+                VStack(spacing: 0) {
+                    // Header
+                    meetingHeader
 
-                // Content
-                ScrollView {
-                    VStack(spacing: 16) {
-                        switch meetingPhase {
-                        case .opening:
-                            openingSection
-                        case .agenda:
-                            agendaOverviewSection
-                        case .voting:
-                            if let item = currentItem {
-                                votingSection(item: item)
-                            }
-                        case .voteResult:
-                            if let lastResult = voteResults.last {
-                                voteResultSection(result: lastResult)
-                            }
-                        case .noConfidence:
-                            noConfidenceSection
-                        case .noConfidenceResult:
-                            if let result = noConfidenceResult {
-                                noConfidenceResultSection(result: result)
-                            }
-                        case .plenum:
-                            if let result = plenumResult {
-                                plenumSection(result: result)
-                            }
-                        case .closing:
-                            closingSection
+                    // The room, with the members who sit today: above the
+                    // proceedings upright, beside them sideways.
+                    if sideways {
+                        HStack(spacing: 0) {
+                            CommitteeRoomStage(seats: roomSeats, layout: .wide)
+                                .frame(width: geometry.size.width * 0.55)
+                            proceedings
                         }
+                    } else {
+                        CommitteeRoomStage(seats: roomSeats, layout: .tall)
+                            .frame(height: min(380, geometry.size.height * 0.42))
+                        proceedings
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 16)
-                    .padding(.bottom, 100)
                 }
             }
         }
@@ -118,6 +100,49 @@ struct SCMeetingView: View {
             withAnimation(.easeIn(duration: 0.5)) {
                 showContent = true
             }
+        }
+    }
+
+    /// The Standing Committee's full members, seated in the room.
+    private var roomSeats: [CommitteeRoomStage.Seat] {
+        CommitteeRoomStage.seats(game: game)
+    }
+
+    // MARK: - Proceedings
+
+    private var proceedings: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                switch meetingPhase {
+                case .opening:
+                    openingSection
+                case .agenda:
+                    agendaOverviewSection
+                case .voting:
+                    if let item = currentItem {
+                        votingSection(item: item)
+                    }
+                case .voteResult:
+                    if let lastResult = voteResults.last {
+                        voteResultSection(result: lastResult)
+                    }
+                case .noConfidence:
+                    noConfidenceSection
+                case .noConfidenceResult:
+                    if let result = noConfidenceResult {
+                        noConfidenceResultSection(result: result)
+                    }
+                case .plenum:
+                    if let result = plenumResult {
+                        plenumSection(result: result)
+                    }
+                case .closing:
+                    closingSection
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+            .padding(.bottom, 100)
         }
     }
 
