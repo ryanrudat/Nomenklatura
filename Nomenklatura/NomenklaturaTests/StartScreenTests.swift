@@ -146,6 +146,26 @@ final class StartScreenTests: XCTestCase {
                      "a candidate who is not at the table cannot be chosen")
     }
 
+    // MARK: - The menu's buttons
+
+    func testTheButtonsFollowTheOrderOfTheFactions() {
+        let candidates = LeaderCandidate.candidates(PlayableChair.allCases.map(\.rawValue),
+                                                    in: campaign, factions: factions)
+        let seated = LeaderSelectView.seating(candidates, factions: factions)
+        XCTAssertEqual(seated.map(\.factionId), factions.map(\.id), "one candidate for each faction, in the factions' order")
+        XCTAssertEqual(seated.map(\.surname), ["Morvesk", "Ozvane", "Kovarn", "Valesk", "Bodeth"],
+                       "the order of the approved chooser")
+        XCTAssertEqual(LeaderSelectView.seating(candidates, factions: []).map(\.id), candidates.map(\.id),
+                       "with no factions to go by, the order they were given in stands")
+    }
+
+    func testTheMenuOpensOnTheFirstCandidateItIsGiven() {
+        let candidates = LeaderCandidate.candidates(PlayableChair.allCases.map(\.rawValue),
+                                                    in: campaign, factions: factions)
+        XCTAssertEqual(LeaderSelectView.openingPick(candidates: candidates), .candidate("kowalski"))
+        XCTAssertNil(LeaderSelectView.openingPick(candidates: []), "with nobody to choose, nothing is chosen")
+    }
+
     // MARK: - The Party card
 
     func testThePartyCardShowsTheTermOnFile() throws {
@@ -161,6 +181,7 @@ final class StartScreenTests: XCTestCase {
         XCTAssertEqual(card.office, "General Secretary")
         XCTAssertEqual(card.faction, "The Old Guard")
         XCTAssertEqual(card.date, "First Quarter, Year 104")
+        XCTAssertEqual(card.year, 104, "the year the title screen shows")
         XCTAssertEqual(card.serial, PartyCard(game: game, campaign: campaign).serial, "the same game keeps its number")
         XCTAssertTrue(card.serial.hasPrefix("104-"))
 

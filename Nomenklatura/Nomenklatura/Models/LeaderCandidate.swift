@@ -100,6 +100,8 @@ struct PartyCard: Equatable {
     let faction: String?
     /// "Second Quarter, Year 104".
     let date: String
+    /// The year the term has reached: 104.
+    let year: Int
     /// The holder's portrait, when they are one of the campaign's cast.
     let portraitTemplateId: String?
     /// The card's number: the same for the same game.
@@ -116,6 +118,7 @@ extension PartyCard {
                   office: "General Secretary",
                   faction: game.playerFaction?.name,
                   date: RevolutionaryCalendar.formatTurnWithQuarter(game.turnNumber),
+                  year: RevolutionaryCalendar.yearFromTurn(game.turnNumber),
                   portraitTemplateId: campaign.startingCharacters.first { $0.name == holder }?.id,
                   serial: String(format: "%d-%04d", RevolutionaryCalendar.yearFromTurn(1), number))
     }

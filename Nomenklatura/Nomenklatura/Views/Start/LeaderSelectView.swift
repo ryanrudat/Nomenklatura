@@ -4,13 +4,18 @@
 //
 //  The menu for a new term: who takes the chair, and for which faction.
 //
-//  Select an official portrait to see a candidate's faction, prior office,
-//  patron, and opening tradeoffs.
-//  "Another comrade" lets the player choose a faction and leaves the opening
-//  officeholders in place.
+//  Six buttons name the choices: the five candidates, each with a faction of
+//  their own, and "Another comrade", who chooses a faction and leaves the
+//  opening officeholders in place. The one chosen is shown in full: their
+//  official portrait in its frame, the office they hold, the post they leave
+//  vacant, the patron they owe, and what their faction gives and costs.
+//  Nothing begins until the button at the bottom is pressed.
 //
-//  Upright the portraits sit above the panel; sideways they sit to the left.
-//  Nothing is chosen until the button at the bottom is pressed.
+//  The layout follows the approved Unreal chooser
+//  (Renders/Nomenklatura-Startup-Chooser.png on the Unreal side). Sideways
+//  the framed portrait fills the left of the screen, as it does there.
+//  Upright the portrait stands beside the candidate's name under the six
+//  buttons.
 //
 
 import SwiftUI
@@ -30,6 +35,8 @@ struct LeaderSelectView: View {
     @State private var pick: Pick?
     @State private var comradeFactionId: String?
 
+    /// The menu opens on `initialPick`, or on the first candidate when none
+    /// is given.
     init(candidates: [LeaderCandidate], factions: [PlayerFactionConfig],
          onConfirm: @escaping (LeaderChoice) -> Void, onBack: @escaping () -> Void,
          initialPick: Pick? = nil, initialFactionId: String? = nil) {
@@ -37,43 +44,62 @@ struct LeaderSelectView: View {
         self.factions = factions
         self.onConfirm = onConfirm
         self.onBack = onBack
-        _pick = State(initialValue: initialPick)
+        _pick = State(initialValue: initialPick ?? Self.openingPick(candidates: candidates))
         _comradeFactionId = State(initialValue: initialFactionId)
     }
 
-    private let room = Color(red: 0.115, green: 0.085, blue: 0.065)
-    private let paper = Color(red: 0.93, green: 0.89, blue: 0.80)
+    private let paper = StartLook.paper
 
     var body: some View {
         GeometryReader { geometry in
-            let wide = geometry.size.width > geometry.size.height
-            let gridWidth = geometry.size.width * (wide ? 0.53 : 1.0)
-            let columnWidth = max(0, (gridWidth - 44) / 3)
-            let imageHeight = min(columnWidth, max(58, geometry.size.height * (wide ? 0.25 : 0.14)))
-            VStack(spacing: 0) {
-                topBar
-                if wide {
-                    HStack(spacing: 0) {
-                        ScrollView {
-                            portraits(imageHeight: imageHeight)
-                        }
-                        .scrollIndicators(.hidden)
-                        .frame(width: gridWidth)
-                        ruleVertical
-                        VStack(spacing: 0) {
-                            panel
-                            confirmButton
-                        }
-                    }
-                } else {
-                    portraits(imageHeight: imageHeight)
-                    panel
-                    confirmButton
-                }
+            if geometry.size.width > geometry.size.height {
+                wideLayout(size: geometry.size)
+            } else {
+                tallLayout
             }
         }
-        .background(room.ignoresSafeArea())
+        .background(StartLook.room.ignoresSafeArea())
         .buttonStyle(.plain)
+    }
+
+    // MARK: - Layouts
+
+    /// Upright: the six buttons under the header, then the chosen
+    /// candidate's portrait and file, then the button that begins the term.
+    private var tallLayout: some View {
+        VStack(spacing: 0) {
+            topBar(height: 44)
+            chips(height: 46)
+            file(showsPortrait: true)
+            confirmButton(height: 50)
+        }
+    }
+
+    /// Sideways: the framed portrait on the left, everything else on the
+    /// right.
+    private func wideLayout(size: CGSize) -> some View {
+        let portraitWidth = min(size.width * 0.36, (size.height - 62) * 0.86)
+        return HStack(spacing: 0) {
+            VStack(spacing: 8) {
+                OfficialPortraitFrame(asset: pickedCandidate?.officialPortrait, hugsPortrait: false)
+                    .id(pick)
+                    .transition(.opacity)
+                namePlate
+            }
+            .padding(.vertical, 10)
+            .padding(.trailing, 14)
+            .frame(width: max(0, portraitWidth))
+            Rectangle()
+                .fill(StartLook.line)
+                .frame(width: 2)
+                .ignoresSafeArea(edges: .vertical)
+            VStack(spacing: 0) {
+                topBar(height: 36)
+                chips(height: 34)
+                file(showsPortrait: false)
+                confirmButton(height: 42)
+            }
+        }
     }
 
     // MARK: - What is chosen
@@ -81,6 +107,22 @@ struct LeaderSelectView: View {
     private var pickedCandidate: LeaderCandidate? {
         guard case .candidate(let id) = pick else { return nil }
         return candidates.first { $0.id == id }
+    }
+
+    /// The candidates in the order of their factions, which is the order the
+    /// buttons are laid out in.
+    static func seating(_ candidates: [LeaderCandidate], factions: [PlayerFactionConfig]) -> [LeaderCandidate] {
+        func place(_ candidate: LeaderCandidate) -> Int {
+            factions.firstIndex { $0.id == candidate.factionId } ?? factions.count
+        }
+        return candidates.enumerated()
+            .sorted { (place($0.element), $0.offset) < (place($1.element), $1.offset) }
+            .map(\.element)
+    }
+
+    /// Who the menu opens on: the first candidate it was given.
+    static func openingPick(candidates: [LeaderCandidate]) -> Pick? {
+        candidates.first.map { .candidate($0.id) }
     }
 
     /// The choice as it stands; nil until there is enough to begin with.
@@ -110,251 +152,281 @@ struct LeaderSelectView: View {
 
     // MARK: - Header
 
-    private var topBar: some View {
-        HStack(spacing: 10) {
-            Button(action: onBack) {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.left")
-                    Text("Title")
-                }
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(paper)
-                .padding(.vertical, 8)
-                .padding(.trailing, 8)
-                .contentShape(Rectangle())
-            }
-            .accessibilityIdentifier("leader-back")
-            Spacer(minLength: 0)
+    private func topBar(height: CGFloat) -> some View {
+        ZStack {
             Text("WHO TAKES THE CHAIR?")
-                .font(.system(size: 13, weight: .black))
-                .tracking(2)
+                .font(.system(size: 14, weight: .heavy))
+                .tracking(1.4)
                 .foregroundColor(paper)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 70)
                 .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 0) {
+                Button(action: onBack) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 11, weight: .bold))
+                        Text("TITLE")
+                            .font(.system(size: 12, weight: .bold))
+                            .tracking(1)
+                    }
+                    .foregroundColor(paper)
+                    .frame(minHeight: height)
+                    .padding(.trailing, 12)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("leader-back")
+                .accessibilityLabel("Back to the title")
+                Spacer(minLength: 0)
+            }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 6)
-        .padding(.bottom, 8)
-        .background(Color.black.opacity(0.28))
+        .frame(height: height)
+        .background {
+            ZStack(alignment: .bottom) {
+                StartLook.band
+                Rectangle().fill(StartLook.line).frame(height: 1)
+            }
+            .ignoresSafeArea(edges: [.top, .horizontal])
+        }
     }
 
-    // MARK: - Candidates
+    // MARK: - The six buttons
 
-    private func portraits(imageHeight: CGFloat) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 8), count: 3), spacing: 8) {
-            ForEach(candidates) { candidate in
+    private func chips(height: CGFloat) -> some View {
+        let columns = Array(repeating: GridItem(.flexible(minimum: 0), spacing: 8), count: 3)
+        return LazyVGrid(columns: columns, spacing: 8) {
+            ForEach(Self.seating(candidates, factions: factions)) { candidate in
                 let factionName = faction(candidate.factionId)?.name ?? ""
-                portraitButton(candidate.surname.uppercased(), subtitle: factionName,
-                               asset: candidate.officialPortrait, imageHeight: imageHeight,
-                               isOn: pick == .candidate(candidate.id), identifier: "chair-\(candidate.id)") {
+                chip(candidate.surname.uppercased(), subtitle: factionName.uppercased(),
+                     isOn: pick == .candidate(candidate.id), height: height,
+                     identifier: "chair-\(candidate.id)") {
                     choose(.candidate(candidate.id))
                 }
                 .accessibilityLabel("\(candidate.name), \(factionName)")
             }
-            portraitButton("ANOTHER COMRADE", subtitle: "Choose any faction", asset: nil, imageHeight: imageHeight,
-                           isOn: pick == .comrade, identifier: "chair-comrade") {
+            chip("ANOTHER COMRADE", subtitle: nil, isOn: pick == .comrade, height: height,
+                 identifier: "chair-comrade") {
                 choose(.comrade)
             }
+            .accessibilityLabel("Another comrade, any faction")
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Color.black.opacity(0.24))
+        .padding(.top, 10)
+        .padding(.bottom, 4)
     }
 
-    private func portraitButton(_ title: String, subtitle: String, asset: String?, imageHeight: CGFloat,
-                                isOn: Bool, identifier: String, action: @escaping () -> Void) -> some View {
+    private func chip(_ title: String, subtitle: String?, isOn: Bool, height: CGFloat,
+                      identifier: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 0) {
-                GeometryReader { geometry in
-                    if let asset {
-                        Image(asset)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: geometry.size.width, height: geometry.size.height)
-                    } else {
-                        Image(systemName: "star.fill")
-                            .font(.system(size: imageHeight * 0.30, weight: .medium))
-                            .foregroundColor(theme.accentGold)
-                            .frame(width: geometry.size.width, height: geometry.size.height)
-                            .background(theme.stampRedDark.opacity(0.7))
-                    }
-                }
-                .frame(height: imageHeight)
-                .background(Color(red: 0.10, green: 0.105, blue: 0.10))
-                .accessibilityHidden(true)
-
-                VStack(spacing: 2) {
-                    Text(title)
-                        .font(.system(size: 11, weight: .bold))
-                        .tracking(0.7)
+            VStack(spacing: 2) {
+                Text(title)
+                    .font(.system(size: subtitle == nil ? 11 : 13, weight: .bold))
+                    .tracking(0.6)
+                if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 10, weight: .medium))
-                        .opacity(isOn ? 0.85 : 0.68)
+                        .font(.system(size: 8.5, weight: .bold))
+                        .tracking(0.4)
+                        .opacity(isOn ? 0.92 : 0.72)
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
-                .foregroundColor(isOn ? theme.inkOnGold : paper)
-                .frame(maxWidth: .infinity, minHeight: 38)
-                .padding(.horizontal, 3)
-                .background(isOn ? theme.accentGold : Color.white.opacity(0.055))
             }
-            .overlay(Rectangle().strokeBorder(theme.accentGold.opacity(isOn ? 1 : 0.28), lineWidth: isOn ? 2 : 1))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundColor(isOn ? theme.inkOnGold : paper)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, minHeight: height)
+            .background(isOn ? theme.accentGold : StartLook.chip, ignoresSafeAreaEdges: [])
+            .overlay(Rectangle().strokeBorder(isOn ? theme.accentGold : StartLook.line, lineWidth: 1.5))
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier(identifier)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
-    // MARK: - The panel
+    // MARK: - The file on the one chosen
 
-    private var panel: some View {
+    private func file(showsPortrait: Bool) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: showsPortrait ? 14 : 10) {
                 if let candidate = pickedCandidate {
-                    candidatePanel(candidate)
+                    candidateFile(candidate, showsPortrait: showsPortrait)
                 } else if pick == .comrade {
-                    comradePanel
+                    comradeFile(showsPortrait: showsPortrait)
                 } else {
-                    premisePanel
+                    Text("Choose a candidate")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundColor(paper)
+                    bodyText("Compare the candidates and their factions.")
                 }
             }
             .frame(maxWidth: 560, alignment: .leading)
-            .padding(.horizontal, 18)
-            .padding(.top, 14)
+            .padding(.horizontal, 16)
+            .padding(.top, showsPortrait ? 12 : 10)
             .padding(.bottom, 18)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.hidden)
         .id(pick)
     }
 
-    private var premisePanel: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            tag("YEAR 104 OF THE REVOLUTION")
-            Text("The chair is empty")
-                .font(.system(size: 24, weight: .bold))
-                .foregroundColor(paper)
-            body("General Secretary Brennane built the Grid and broke the Red Pass Spring, then had a stroke. Brennane is alive, watching from the Central Advisory Council, and owed favors by half the Central Committee. The plenum must name a successor.")
-            body("Choose a candidate to see their faction and what changes when they take the chair.")
-                .opacity(0.75)
-        }
-    }
-
-    private func candidatePanel(_ candidate: LeaderCandidate) -> some View {
+    @ViewBuilder
+    private func candidateFile(_ candidate: LeaderCandidate, showsPortrait: Bool) -> some View {
         let faction = faction(candidate.factionId)
-        return VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(alignment: .top, spacing: 14) {
+            if showsPortrait {
+                OfficialPortraitFrame(asset: candidate.officialPortrait)
+                    .frame(width: 136)
+            }
+            VStack(alignment: .leading, spacing: 0) {
                 if let faction {
-                    tag("\(faction.name.uppercased()) · \(faction.subtitle.uppercased())")
+                    tag(faction.name.uppercased())
                 }
                 Text(candidate.name)
-                    .font(.system(size: 24, weight: .bold))
+                    .font(.system(size: showsPortrait ? 26 : 22, weight: .bold))
                     .foregroundColor(paper)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .padding(.top, 6)
                 Text(candidate.office)
-                    .font(.custom("AmericanTypewriter", size: 13))
-                    .foregroundColor(paper.opacity(0.68))
-            }
-            body(candidate.pitch)
-            VStack(alignment: .leading, spacing: 6) {
-                if let vacates = candidate.vacates {
-                    fact("LEAVES VACANT", vacates)
-                }
-                if let patron = candidate.patron {
-                    fact("OWES", patron)
-                }
-            }
-            if let faction {
-                rule
-                FactionSummary(faction: faction, paper: paper)
-            }
-        }
-    }
-
-    private var comradePanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                tag("ANOTHER COMRADE")
-                Text("A name the plenum settled on")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(paper)
-            }
-            body(LeaderCandidate.comradePitch)
-            rule
-            tag("YOUR FACTION")
-            ForEach(factions) { faction in
-                factionRow(faction)
-            }
-        }
-    }
-
-    private func factionRow(_ faction: PlayerFactionConfig) -> some View {
-        let isOn = comradeFactionId == faction.id
-        return VStack(alignment: .leading, spacing: 10) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.2)) { comradeFactionId = faction.id }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: isOn ? "largecircle.fill.circle" : "circle")
-                        .font(.system(size: 16))
-                        .foregroundColor(isOn ? theme.accentGold : paper.opacity(0.5))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(faction.name)
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundColor(paper)
-                        Text(faction.subtitle)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(theme.accentGold)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(paper.opacity(0.82))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 6)
+                VStack(alignment: .leading, spacing: showsPortrait ? 8 : 4) {
+                    if let vacates = candidate.vacates {
+                        fact("LEAVES VACANT", vacates, stacked: showsPortrait)
                     }
-                    Spacer(minLength: 0)
+                    if let patron = candidate.patron {
+                        fact("PATRON", patron, stacked: showsPortrait)
+                    }
                 }
-                .contentShape(Rectangle())
-            }
-            .accessibilityIdentifier("faction-\(faction.id)")
-            .accessibilityAddTraits(isOn ? .isSelected : [])
-            if isOn {
-                FactionSummary(faction: faction, paper: paper, showsName: false)
+                .padding(.top, 12)
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(isOn ? 0.07 : 0.035))
-        .overlay(Rectangle().stroke(theme.accentGold.opacity(isOn ? 0.8 : 0.22), lineWidth: 1))
+        bodyText(candidate.pitch, size: showsPortrait ? 15 : 14)
+        if let faction {
+            rule
+            FactionBrief(faction: faction, showsName: true)
+        }
+    }
+
+    /// Upright the comrade's story stands beside the empty portrait and the
+    /// factions follow. Sideways the factions come straight after the name,
+    /// so they are on screen without scrolling.
+    @ViewBuilder
+    private func comradeFile(showsPortrait: Bool) -> some View {
+        let chosen = faction(comradeFactionId)
+        HStack(alignment: .top, spacing: 14) {
+            if showsPortrait {
+                OfficialPortraitFrame(asset: nil)
+                    .frame(width: 136)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                tag(chosen?.name.uppercased() ?? "COMPROMISE CANDIDATE")
+                Text("Another comrade")
+                    .font(.system(size: showsPortrait ? 26 : 22, weight: .bold))
+                    .foregroundColor(paper)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .padding(.top, 6)
+                Text(chosen?.subtitle ?? "Choose your faction.")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(paper.opacity(0.82))
+                    .padding(.top, 6)
+                if showsPortrait {
+                    bodyText(LeaderCandidate.comradePitch, size: 13)
+                        .padding(.top, 12)
+                }
+            }
+        }
+        if showsPortrait {
+            tag("YOUR FACTION")
+        }
+        factionChips(height: showsPortrait ? 40 : 34)
+        if !showsPortrait {
+            bodyText(LeaderCandidate.comradePitch, size: 14)
+        }
+        if let chosen {
+            FactionBrief(faction: chosen, showsName: false)
+        }
+    }
+
+    /// The factions the comrade can come from, three to a row.
+    private func factionChips(height: CGFloat) -> some View {
+        VStack(spacing: 8) {
+            ForEach(Array(stride(from: 0, to: factions.count, by: 3)), id: \.self) { start in
+                HStack(spacing: 8) {
+                    ForEach(factions[start..<min(start + 3, factions.count)]) { faction in
+                        let isOn = comradeFactionId == faction.id
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) { comradeFactionId = faction.id }
+                        } label: {
+                            Text(faction.name.uppercased())
+                                .font(.system(size: 11, weight: .bold))
+                                .tracking(0.5)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .foregroundColor(isOn ? theme.inkOnGold : paper)
+                                .padding(.horizontal, 4)
+                                .frame(maxWidth: .infinity, minHeight: height)
+                                .background(isOn ? theme.accentGold : StartLook.chip, ignoresSafeAreaEdges: [])
+                                .overlay(Rectangle().strokeBorder(isOn ? theme.accentGold : StartLook.line,
+                                                                  lineWidth: 1.5))
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("faction-\(faction.id)")
+                        .accessibilityAddTraits(isOn ? .isSelected : [])
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - The portrait's name plate
+
+    private var namePlate: some View {
+        let name = pickedCandidate?.name ?? (pick == .comrade ? "Another comrade" : "")
+        return Text(name.uppercased())
+            .font(.system(size: 13, weight: .bold))
+            .tracking(1.5)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundColor(paper)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 34)
+            .background(StartLook.chip.opacity(0.75), ignoresSafeAreaEdges: [])
+            .overlay(Rectangle().strokeBorder(StartLook.line, lineWidth: 2))
+            .accessibilityHidden(true)
     }
 
     // MARK: - The button
 
-    private var confirmButton: some View {
+    private func confirmButton(height: CGFloat) -> some View {
         let title: String
         if let candidate = pickedCandidate {
             title = "TAKE THE CHAIR AS \(candidate.name.uppercased())"
         } else if pick == .comrade, let faction = faction(comradeFactionId) {
             title = "TAKE THE CHAIR FOR \(faction.name.uppercased())"
         } else if pick == .comrade {
-            title = "CHOOSE YOUR FACTION"
+            title = "CHOOSE A FACTION"
         } else {
-            title = "CHOOSE WHO TAKES THE CHAIR"
+            title = "CHOOSE A CANDIDATE"
         }
-        let ready = choice != nil
-        return Button {
+        return StartButton(title: title, look: choice == nil ? .idle : .gold, height: height) {
             if let choice { onConfirm(choice) }
-        } label: {
-            Text(title)
-                .font(.system(size: 13, weight: .bold))
-                .tracking(1.5)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .foregroundColor(ready ? theme.inkOnGold : paper.opacity(0.45))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 15)
-                .padding(.horizontal, 8)
-                .background(ready ? theme.accentGold : Color.white.opacity(0.08))
-                .contentShape(Rectangle())
         }
-        .disabled(!ready)
         .accessibilityIdentifier("leader-confirm")
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
         .padding(.top, 8)
-        .padding(.bottom, 12)
-        .background(Color.black.opacity(0.35))
+        .padding(.bottom, 10)
+        .background {
+            ZStack(alignment: .top) {
+                StartLook.band
+                Rectangle().fill(StartLook.line.opacity(0.6)).frame(height: 1)
+            }
+            .ignoresSafeArea(edges: [.bottom, .horizontal])
+        }
     }
 
     // MARK: - Pieces
@@ -362,74 +434,104 @@ struct LeaderSelectView: View {
     private func tag(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 11, weight: .bold))
-            .tracking(1.5)
-            .foregroundColor(theme.accentGold)
+            .tracking(1.2)
+            .foregroundColor(StartLook.paleBlue)
     }
 
-    private func body(_ text: String) -> some View {
+    private func bodyText(_ text: String, size: CGFloat = 15) -> some View {
         Text(text)
-            .font(.custom("AmericanTypewriter", size: 15))
-            .foregroundColor(paper.opacity(0.9))
-            .lineSpacing(4)
+            .font(.system(size: size, weight: .medium))
+            .foregroundColor(paper.opacity(0.94))
+            .lineSpacing(size >= 15 ? 4 : 3)
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func fact(_ label: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(label)
-                .font(.system(size: 10, weight: .bold))
-                .tracking(1)
-                .foregroundColor(paper.opacity(0.55))
-                .frame(width: 98, alignment: .leading)
-            Text(value)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(paper)
-                .fixedSize(horizontal: false, vertical: true)
+    /// A line of the file: the label over its value beside the portrait,
+    /// the two on one line where there is room.
+    @ViewBuilder
+    private func fact(_ label: String, _ value: String, stacked: Bool) -> some View {
+        let name = Text(label)
+            .font(.system(size: 10, weight: .bold))
+            .tracking(1)
+            .foregroundColor(StartLook.paleBlue)
+        let detail = Text(value)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundColor(StartLook.paleBlue)
+            .fixedSize(horizontal: false, vertical: true)
+        if stacked {
+            VStack(alignment: .leading, spacing: 2) {
+                name
+                detail
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                name
+                detail
+            }
         }
     }
 
     private var rule: some View {
-        Rectangle().fill(theme.accentGold.opacity(0.25)).frame(height: 1)
-    }
-
-    private var ruleVertical: some View {
-        Rectangle().fill(theme.accentGold.opacity(0.25)).frame(width: 1)
+        Rectangle().fill(StartLook.line.opacity(0.7)).frame(height: 1)
     }
 }
 
 // MARK: - What a faction gives and costs
 
-/// A faction in brief: what it is, what it adds and takes from the opening
-/// numbers, its ability and its weakness.
-private struct FactionSummary: View {
+/// A faction in brief: what it is, its advantage and its risk, and what it
+/// adds to and takes from the opening numbers.
+private struct FactionBrief: View {
     let faction: PlayerFactionConfig
-    let paper: Color
-    var showsName = true
-    @Environment(\.theme) private var theme
+    /// false where the faction's name already stands above.
+    let showsName: Bool
+
+    private let paper = StartLook.paper
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             if showsName {
-                Text(faction.name.uppercased())
+                Text("\(faction.name) · \(faction.subtitle)".uppercased())
                     .font(.system(size: 11, weight: .bold))
-                    .tracking(1.5)
-                    .foregroundColor(theme.accentGold)
+                    .tracking(1.2)
+                    .foregroundColor(StartLook.paleBlue)
             }
             Text(faction.description)
-                .font(.custom("AmericanTypewriter", size: 13))
-                .foregroundColor(paper.opacity(0.78))
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(paper.opacity(0.82))
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(alignment: .top, spacing: 14) {
-                list(faction.benefitStrings.sorted(), symbol: "plus", color: Color(red: 0.55, green: 0.78, blue: 0.52))
-                list(faction.drawbackStrings.sorted(), symbol: "minus", color: Color(red: 0.90, green: 0.52, blue: 0.45))
-            }
             if let ability = faction.specialAbility {
-                note(ability.name, ability.description)
+                entry("ADVANTAGE", ability.name, ability.description)
             }
             if let vulnerability = faction.vulnerability {
-                note(vulnerability.name, vulnerability.description)
+                entry("RISK", vulnerability.name, vulnerability.description)
             }
+            let gains = faction.benefitStrings.filter { $0 != faction.specialAbility?.name }.sorted()
+            let costs = faction.drawbackStrings.filter { $0 != faction.vulnerability?.name }.sorted()
+            if !gains.isEmpty || !costs.isEmpty {
+                HStack(alignment: .top, spacing: 14) {
+                    list(gains, symbol: "plus", color: Color(red: 0.55, green: 0.78, blue: 0.52))
+                    list(costs, symbol: "minus", color: Color(red: 0.90, green: 0.52, blue: 0.45))
+                }
+            }
+        }
+    }
+
+    private func entry(_ label: String, _ name: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(label)
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1)
+                    .foregroundColor(paper.opacity(0.6))
+                Text(name)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(paper)
+            }
+            Text(text)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(paper.opacity(0.74))
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -441,24 +543,12 @@ private struct FactionSummary: View {
                         .font(.system(size: 9, weight: .black))
                         .foregroundColor(color)
                     Text(line)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(paper.opacity(0.9))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func note(_ name: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(name)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundColor(paper)
-            Text(text)
-                .font(.system(size: 12))
-                .foregroundColor(paper.opacity(0.7))
-                .fixedSize(horizontal: false, vertical: true)
-        }
     }
 }
