@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "politburo_wall_tall.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

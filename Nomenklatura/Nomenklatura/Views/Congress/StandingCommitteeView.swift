@@ -36,6 +36,10 @@ struct StandingCommitteeView: View {
                 .padding(.horizontal, 15)
                 .padding(.top, 10)
 
+                // The Politburo, of which this Committee is the inner core
+                PolitburoCard(game: game)
+                    .padding(.horizontal, 15)
+
                 // Committee Members
                 CommitteeMembersSection(game: game)
                     .padding(.horizontal, 15)

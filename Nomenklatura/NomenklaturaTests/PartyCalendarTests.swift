@@ -195,4 +195,84 @@ final class PartyCalendarTests: XCTestCase {
         XCTAssertTrue(game.historicalSessions.contains { $0.title == "3rd Plenum of the 21st Central Committee" && $0.revolutionaryYear == 104 },
                       "The 3rd plenum met in the Fourth Quarter of Year 104")
     }
+
+    // MARK: - The Politburo
+
+    func testEveryoneOnTheStandingCommitteeIsOnThePolitburo() throws {
+        let game = makeGame()
+        let committee = try XCTUnwrap(game.standingCommittee)
+        let members = PolitburoService.members(game: game)
+        let ids = members.map(\.id)
+        XCTAssertEqual(Set(ids).count, ids.count, "No one holds two seats")
+        XCTAssertEqual(members.count + PolitburoService.vacantSeats(game: game), PolitburoService.size - 1,
+                       "Twenty-three seats beside the Chairman's")
+        XCTAssertEqual(Array(ids.prefix(committee.memberIds.count)), committee.fullMemberIds + committee.candidateMemberIds,
+                       "The Standing Committee's seven lead the Politburo")
+        for member in members.prefix(committee.fullMemberIds.count) { XCTAssertEqual(member.role, .standingCommittee) }
+        let byOffice = members.filter { $0.role == .member }
+        XCTAssertFalse(byOffice.isEmpty, "The rest hold their seats by office")
+        let order = byOffice.compactMap { member in member.postId.flatMap { PolitburoService.seatPosts.firstIndex(of: $0) } }
+        XCTAssertEqual(order, order.sorted(), "Seats pass down the offices in seniority")
+        XCTAssertEqual(order.count, byOffice.count, "Every member by office holds a seat-carrying post")
+
+        // Both rooms draw the same people.
+        let committeeRoom = Set(CommitteeRoomStage.seats(game: game).map(\.id))
+        let politburoRoom = PolitburoRoomStage.seats(game: game)
+        XCTAssertTrue(committeeRoom.isSubset(of: Set(politburoRoom.map(\.id))), "Everyone in the Committee room is in the Politburo's")
+        XCTAssertEqual(Set(politburoRoom.filter(\.isOnStandingCommittee).map(\.id)), committeeRoom)
+        XCTAssertEqual(Set(politburoRoom.map(\.cutout)).count, politburoRoom.count, "No two members share a face")
+        let committeeFaces = Dictionary(uniqueKeysWithValues: CommitteeRoomStage.seats(game: game).map { ($0.id, $0.cutout) })
+        for seat in politburoRoom where seat.isOnStandingCommittee {
+            XCTAssertEqual(seat.cutout, committeeFaces[seat.id], "\(seat.fullName) looks the same in both rooms")
+        }
+    }
+
+    func testAnAppointmentChangesThePolitburo() throws {
+        let game = makeGame()
+        let board = NomenklaturaService.shared
+        game.actionPoints = 20
+        let leaving = try XCTUnwrap(PolitburoService.members(game: game).last { $0.role == .member })
+        let postId = try XCTUnwrap(leaving.postId)
+        let holder = try XCTUnwrap(board.holder(of: postId, in: game))
+        XCTAssertTrue(board.dismiss(holder, game: game).success)
+        XCTAssertFalse(PolitburoService.members(game: game).contains { $0.id == leaving.id },
+                       "Dismissed from the office, out of the Politburo")
+        XCTAssertFalse(PolitburoRoomStage.seats(game: game).contains { $0.id == leaving.id }, "And out of its room")
+
+        let seated = Set(PolitburoService.members(game: game).map(\.id))
+        let appointee = try XCTUnwrap(board.candidates(for: postId, game: game)
+            .first { !seated.contains($0.character.templateId) }).character
+        XCTAssertTrue(board.appoint(appointee, to: postId, game: game).success)
+        let member = try XCTUnwrap(PolitburoService.members(game: game).first { $0.id == appointee.templateId },
+                                   "Appointed to the office, onto the Politburo")
+        XCTAssertEqual(member.postId, postId)
+        XCTAssertTrue(PolitburoRoomStage.seats(game: game).contains { $0.id == appointee.templateId }, "And into its room")
+    }
+
+    func testAChangeOnTheStandingCommitteeShowsInBothRooms() throws {
+        let game = makeGame()
+        let committee = try XCTUnwrap(game.standingCommittee)
+        let rising = try XCTUnwrap(PolitburoService.members(game: game).first { $0.role == .member })
+        let stepping = try XCTUnwrap(committee.fullMemberIds.last)
+        committee.fullMemberIds.removeAll { $0 == stepping }
+        committee.fullMemberIds.append(rising.id)
+
+        XCTAssertTrue(CommitteeRoomStage.seats(game: game).contains { $0.id == rising.id }, "The new member sits in the Committee room")
+        XCTAssertFalse(CommitteeRoomStage.seats(game: game).contains { $0.id == stepping })
+        let politburo = PolitburoService.members(game: game)
+        XCTAssertEqual(politburo.first { $0.id == rising.id }?.role, .standingCommittee, "And in the Politburo's front rows")
+        XCTAssertNotEqual(politburo.first { $0.id == stepping }?.role, .standingCommittee,
+                          "Whoever left the Committee no longer sits there as its member")
+        let committeeRoom = Set(CommitteeRoomStage.seats(game: game).map(\.id))
+        XCTAssertTrue(committeeRoom.isSubset(of: Set(PolitburoRoomStage.seats(game: game).map(\.id))))
+    }
+
+    func testThePolitburoSitsEveryQuarter() {
+        XCTAssertEqual(PolitburoService.sitting(at: 1).kind, .study, "The First Quarter is collective study")
+        for turn in [2, 3, 4, 6, 7, 8] {
+            XCTAssertEqual(PolitburoService.sitting(at: turn).kind, .economy, "Quarter \(RevolutionaryCalendar.quarterFromTurn(turn)) turns on the economy")
+        }
+        XCTAssertEqual(PolitburoService.sitting(at: 5).kind, .study)
+        XCTAssertEqual(Set((1...4).map { PolitburoService.sitting(at: $0).business }).count, 4, "Each quarter has its own business")
+    }
 }
