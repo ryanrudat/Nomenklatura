@@ -36,6 +36,7 @@
 		E5C0A11E7A4D9B3F2C6E8A03 /* CalendarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C0A11E7A4D9B3F2C6E8A04 /* CalendarTests.swift */; };
 		E5C0A11E7A4D9B3F2C6E8A05 /* SettingScrubTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C0A11E7A4D9B3F2C6E8A06 /* SettingScrubTests.swift */; };
 		E5C0A11E7A4D9B3F2C6E8A07 /* ContentScrubTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C0A11E7A4D9B3F2C6E8A08 /* ContentScrubTests.swift */; };
+		5C4A1200000000000000001A /* StartScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4A1200000000000000002A /* StartScreenTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -80,6 +81,7 @@
 		E5C0A11E7A4D9B3F2C6E8A04 /* CalendarTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarTests.swift; sourceTree = "<group>"; };
 		E5C0A11E7A4D9B3F2C6E8A06 /* SettingScrubTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingScrubTests.swift; sourceTree = "<group>"; };
 		E5C0A11E7A4D9B3F2C6E8A08 /* ContentScrubTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ContentScrubTests.swift; sourceTree = "<group>"; };
+		5C4A1200000000000000002A /* StartScreenTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "StartScreenTests.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -175,6 +177,7 @@
 				69101DA7518A8E3132C30319 /* TodayLoopTests.swift */,
 				D1EADE0D7E57500000000002 /* TodayDeadEndTests.swift */,
 				CB43AAE0EB9B13C1259A3E8E /* RivalStorylineTests.swift */,
+				5C4A1200000000000000002A /* StartScreenTests.swift */,
 			);
 			path = NomenklaturaTests;
 			sourceTree = "<group>";
@@ -312,6 +315,7 @@
 				CC862BA8591048BE76E62A7B /* TodayLoopTests.swift in Sources */,
 				D1EADE0D7E57500000000001 /* TodayDeadEndTests.swift in Sources */,
 				19B17F73C254DF627A569C01 /* RivalStorylineTests.swift in Sources */,
+				5C4A1200000000000000001A /* StartScreenTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

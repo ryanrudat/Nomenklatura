@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "title_square_tall.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
