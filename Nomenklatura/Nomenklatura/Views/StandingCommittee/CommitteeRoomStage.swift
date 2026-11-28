@@ -11,8 +11,7 @@
 //  Sideways the members sit along one long desk, as in the render. Upright
 //  they sit on two tiers so their faces stay a readable size.
 //
-//  Members whose own art exists (named cutouts) wear it; anyone else gets one
-//  of the four generated cadres, chosen the same way every time.
+//  The roster supplies each member's portrait to both chambers.
 //
 
 import SwiftUI
@@ -21,7 +20,7 @@ struct CommitteeRoomStage: View {
     struct Seat: Identifiable, Equatable {
         let id: String
         let name: String
-        /// The cutout image (`committee_cut_<key>`).
+        /// An empty cutout leaves the member's name card visible by itself.
         let cutout: String
         /// A candidate member sits and speaks, but the count records their
         /// vote as an abstention.
@@ -232,20 +231,23 @@ struct CommitteeRoomStage: View {
     // MARK: - Pieces
 
     /// One member, bottom on the desk line, breathing and swaying a little.
+    @ViewBuilder
     private func member(_ seat: Seat, index: Int, time: Double, scale: CGFloat) -> some View {
-        let height = Self.figureHeight * scale
-        let imageHeight = height * Self.cutoutHeights[seat.cutout, default: 390] / 390
-        let phase = Double(index) * 1.37
-        let breath = 1 + 0.009 * sin(time * 2 * .pi / 4.6 + phase)
-        let sway = 0.35 * sin(time * 2 * .pi / 7.3 + phase * 0.7)
-        return Image(seat.cutout)
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .frame(height: imageHeight)
-            .scaleEffect(x: 1, y: breath, anchor: .bottom)
-            .rotationEffect(.degrees(sway), anchor: .bottom)
-            // `.position` places the centre; lift the figure so its desk line sits there.
-            .offset(y: -imageHeight / 2 + (imageHeight - height))
+        if !seat.cutout.isEmpty {
+            let height = Self.figureHeight * scale
+            let imageHeight = height * Self.cutoutHeights[seat.cutout, default: 390] / 390
+            let phase = Double(index) * 1.37
+            let breath = 1 + 0.009 * sin(time * 2 * .pi / 4.6 + phase)
+            let sway = 0.35 * sin(time * 2 * .pi / 7.3 + phase * 0.7)
+            Image(seat.cutout)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(height: imageHeight)
+                .scaleEffect(x: 1, y: breath, anchor: .bottom)
+                .rotationEffect(.degrees(sway), anchor: .bottom)
+                // Lift the figure so its hands rest on the desk line.
+                .offset(y: -imageHeight / 2 + (imageHeight - height))
+        }
     }
 
     /// The desk in front of the members: a warm wooden edge over a dark panel
@@ -340,22 +342,24 @@ struct CommitteeRoomStage: View {
         "committee_cut_brennane": 390, "committee_cut_corveth": 390, "committee_cut_edrane": 390,
         "committee_cut_kadesk": 390, "committee_cut_kovarn": 390, "committee_cut_marreth": 390,
         "committee_cut_morvesk": 390, "committee_cut_ozvane": 390, "committee_cut_valesk": 390,
-        "committee_cut_kirane": 396, "committee_cut_polvane": 397,
-        "committee_cut_cadre1": 405, "committee_cut_cadre2": 406, "committee_cut_cadre3": 405, "committee_cut_cadre4": 405
+        "committee_cut_kirane": 396, "committee_cut_polvane": 397, "committee_cut_cadre2": 406
     ]
 
-    /// Members with their own art, by surname.
-    private static let named: Set<String> = [
-        "brennane", "corveth", "edrane", "kadesk", "kovarn", "marreth", "morvesk", "ozvane", "valesk", "kirane", "polvane"
+    /// Room artwork for the characters with a dedicated likeness.
+    private static let authoredCutouts: [String: String] = [
+        "bodine": "cadre2", "brenner": "brennane", "crawford": "corveth", "edwards": "edrane",
+        "kadaris": "kadesk", "kirillova": "kirane", "kowalski": "kovarn", "marshall": "marreth",
+        "morozova": "morvesk", "ozols": "ozvane", "polzin": "polvane", "wallace": "valesk"
     ]
 
-    /// The cutout for a member: their own art, or a cadre picked from their
-    /// template the same way every time.
-    static func cutout(name: String, templateId: String) -> String {
-        let surname = name.split(separator: " ").last.map { $0.lowercased() } ?? ""
-        if named.contains(surname) { return "committee_cut_\(surname)" }
-        let seed = templateId.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
-        return "committee_cut_cadre\(seed % 4 + 1)"
+    static func cutout(appearance: CastPrototypeRoster.Appearance?, templateId: String) -> String {
+        if let index = appearance?.portraitIndex {
+            return String(format: "delegate_cut_%02d", index)
+        }
+        if appearance?.authoredArt == true, let key = authoredCutouts[templateId] {
+            return "committee_cut_\(key)"
+        }
+        return ""
     }
 
     /// How each member leans on an item, from the sitting's projection. A
@@ -384,24 +388,13 @@ struct CommitteeRoomStage: View {
         return votes
     }
 
-    /// The Standing Committee's members, full members first, then the
-    /// candidate members: seven at the desk, beside the Chairman's empty chair.
-    /// Members without art of their own take different cadres, so no two
-    /// faces repeat at the table.
+    /// The committee's NPC cast in rank order, beside the player's chair.
     static func seats(game: Game) -> [Seat] {
         guard let committee = game.standingCommittee else { return [] }
-        let ordered = committee.fullMemberIds.map { ($0, false) } + committee.candidateMemberIds.map { ($0, true) }
-        var usedCadres: Set<String> = []
-        return ordered.compactMap { templateId, candidate in
-            guard let character = game.characters.first(where: { $0.templateId == templateId && $0.isAlive }) else { return nil }
-            var art = cutout(name: character.name, templateId: templateId)
-            if art.hasPrefix("committee_cut_cadre") {
-                let start = Int(art.dropFirst("committee_cut_cadre".count)) ?? 1
-                let free = (0..<4).map { "committee_cut_cadre\((start - 1 + $0) % 4 + 1)" }.first { !usedCadres.contains($0) }
-                art = free ?? art
-                usedCadres.insert(art)
-            }
-            return Seat(id: templateId, name: character.name, cutout: art, isCandidate: candidate)
+        let appearances = CastPrototypeRoster.resolvedAppearances(for: game)
+        return committee.seatedOfficials(in: game).map { character, rank in
+            let art = cutout(appearance: appearances[character.id.uuidString], templateId: character.templateId)
+            return Seat(id: character.templateId, name: character.name, cutout: art, isCandidate: rank == .candidateMember)
         }
     }
 }

@@ -93,6 +93,28 @@ final class StandingCommittee {
         fullMemberIds + candidateMemberIds
     }
 
+    /// The ordered NPC cast of the committee. The player is tracked separately.
+    func seatedOfficials(in game: Game) -> [(character: GameCharacter, rank: SCRank)] {
+        let livingByTemplate = Dictionary(
+            game.characters.lazy.filter(\.isAlive).map { ($0.templateId, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        var rankedIDs: [(String, SCRank)] = []
+        if let chairId {
+            rankedIDs.append((chairId, .chairman))
+        }
+        rankedIDs += fullMemberIds.map { ($0, .fullMember) }
+        rankedIDs += candidateMemberIds.map { ($0, .candidateMember) }
+
+        var seatedIDs = Set<UUID>()
+        return rankedIDs.compactMap { id, rank in
+            guard id != game.playerCharacterTemplateId,
+                  let character = livingByTemplate[id],
+                  seatedIDs.insert(character.id).inserted else { return nil }
+            return (character, rank)
+        }
+    }
+
     // MARK: - Computed Properties
 
     var pendingAgenda: [CommitteeAgendaItem] {

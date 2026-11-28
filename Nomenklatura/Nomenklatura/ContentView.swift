@@ -11,9 +11,11 @@ import SwiftData
 // MARK: - Game Setup State
 
 enum GameSetupState {
-    case campaignSelect
-    case factionSelect(campaignId: String)
-    case preparing(campaignId: String, factionId: String)  // Pre-generation phase
+    /// The title screen: enter the term on file, or begin a new one.
+    case title
+    /// The menu for a new term: who takes the chair, and for which faction.
+    case chairSelect(campaignId: String)
+    case preparing(campaignId: String, factionId: String, chair: PlayableChair?)
     case playing
 }
 
@@ -22,7 +24,7 @@ struct ContentView: View {
     @Query private var games: [Game]
     @StateObject private var themeManager = ThemeManager.shared
 
-    @State private var setupState: GameSetupState = .campaignSelect
+    @State private var setupState: GameSetupState = .title
     @State private var selectedTab: NavTab = .desk
 
     /// The game to resume: active, and of the current content edition. An
@@ -34,45 +36,44 @@ struct ContentView: View {
     var body: some View {
         Group {
             switch setupState {
-            case .campaignSelect:
-                CampaignSelectView { campaignId in
-                    // Set theme for campaign
-                    themeManager.setTheme(for: campaignId)
-                    // Move to faction selection
-                    withAnimation {
-                        setupState = .factionSelect(campaignId: campaignId)
-                    }
-                }
+            case .title:
+                TitleScreenView(
+                    card: activeGame.map { PartyCard(game: $0, campaign: CampaignLoader.shared.currentCampaign()) },
+                    archivedCount: archivedGames.count,
+                    onResume: resumeGame,
+                    onNewTerm: beginNewTerm,
+                    onDeleteArchived: deleteArchivedGames
+                )
 
-            case .factionSelect(let campaignId):
+            case .chairSelect(let campaignId):
                 let config = CampaignLoader.shared.currentCampaign()
                 let factions = config.playerFactions ?? PlayerFactionConfig.allFactions
-                FactionSelectView(
+                LeaderSelectView(
+                    candidates: LeaderCandidate.candidates(PlayableChair.allCases.map(\.rawValue),
+                                                           in: config, factions: factions),
                     factions: factions,
-                    onFactionSelected: { factionId in
-                        // Move to preparing state instead of directly starting game
+                    onConfirm: { choice in
                         withAnimation {
-                            setupState = .preparing(campaignId: campaignId, factionId: factionId)
+                            setupState = .preparing(campaignId: campaignId, factionId: choice.factionId,
+                                                    chair: choice.templateId.flatMap(PlayableChair.init(rawValue:)))
                         }
                     },
                     onBack: {
                         withAnimation {
-                            setupState = .campaignSelect
+                            setupState = .title
                         }
                     }
                 )
 
-            case .preparing(let campaignId, let factionId):
+            case .preparing(let campaignId, let factionId, let chair):
                 GamePreparationView(
-                    campaignId: campaignId,
-                    factionId: factionId,
                     onGameReady: {
                         withAnimation(.easeInOut(duration: 0.3)) {
                             setupState = .playing
                         }
                     },
-                    onCreateGame: { campaignId, factionId in
-                        startNewGame(campaignId: campaignId, factionId: factionId)
+                    onCreateGame: {
+                        startNewGame(campaignId: campaignId, factionId: factionId, chair: chair)
                     }
                 )
 
@@ -82,20 +83,18 @@ struct ContentView: View {
                         game: game,
                         selectedTab: $selectedTab,
                         onReturnToMenu: {
-                            setupState = .campaignSelect
+                            setupState = .title
                         },
                         onRestartWithSameFaction: {
                             // Capture current game's campaign and faction before restarting.
                             // Unmount GameView FIRST (setupState change) so no descendant
                             // view holds a stale @Bindable reference to the soon-to-be-
                             // deleted Game when its `variables` attribute is read during
-                            // re-render. Then start the new game on the next runloop.
+                            // re-render. The preparation screen then creates the new game.
                             let campaignId = game.campaignId
                             let factionId = game.playerFactionId ?? "youth_league"
-                            setupState = .preparing(campaignId: campaignId, factionId: factionId)
-                            DispatchQueue.main.async {
-                                startNewGame(campaignId: campaignId, factionId: factionId)
-                            }
+                            let chair = game.startingPlayerCharacterTemplateId.flatMap(PlayableChair.init(rawValue:))
+                            setupState = .preparing(campaignId: campaignId, factionId: factionId, chair: chair)
                         },
                         onDeleteAllData: {
                             // Order matters: setupState change unmounts GameView before
@@ -103,37 +102,61 @@ struct ContentView: View {
                             // this ordering, a descendant view (Ledger / BureauOperations)
                             // can re-render with a deleted Game and crash on the next
                             // `game.variables[...]` read with a detached-fault error.
-                            setupState = .campaignSelect
+                            setupState = .title
                             DispatchQueue.main.async {
                                 deleteAllGameData()
                             }
                         }
                     )
                 } else {
-                    // Fallback if no active game (shouldn't happen)
-                    CampaignSelectView { campaignId in
-                        themeManager.setTheme(for: campaignId)
-                        withAnimation {
-                            setupState = .factionSelect(campaignId: campaignId)
-                        }
-                    }
+                    // No term on file (shouldn't happen): the title screen
+                    // offers a new one.
+                    TitleScreenView(card: nil, archivedCount: archivedGames.count,
+                                    onResume: {}, onNewTerm: beginNewTerm,
+                                    onDeleteArchived: deleteArchivedGames)
                 }
             }
         }
         .environment(\.theme, themeManager.currentTheme)
-        .onAppear {
-            // Check if there's an active game with proper faction
-            if let game = activeGame {
-                // Repair any save state inconsistencies from older versions
-                let config = CampaignLoader.shared.currentCampaign()
-                game.repairExpandedTrackIfNeeded(ladder: config.ladder)
+    }
 
-                // Set theme for the campaign
-                themeManager.setTheme(for: game.campaignId)
+    /// Saves from an earlier content edition. They are not migrated.
+    private var archivedGames: [Game] {
+        games.filter { !RepublicContent.isCurrent($0) }
+    }
 
-                setupState = .playing
-            }
+    /// Enter the office with the term on file.
+    private func resumeGame() {
+        guard let game = activeGame else { return }
+        // Repair any save state inconsistencies from older versions
+        let config = CampaignLoader.shared.currentCampaign()
+        game.repairExpandedTrackIfNeeded(ladder: config.ladder)
+
+        themeManager.setTheme(for: game.campaignId)
+        CastPrototypeRoster.publishCommitted(for: game, context: modelContext)
+
+        withAnimation(.easeInOut(duration: 0.3)) {
+            setupState = .playing
         }
+    }
+
+    /// Open the menu for a new term. The term on file, if any, is erased
+    /// only when the new one is created (`startNewGame`).
+    private func beginNewTerm() {
+        let campaignId = RepublicContent.campaignId
+        themeManager.setTheme(for: campaignId)
+        withAnimation {
+            setupState = .chairSelect(campaignId: campaignId)
+        }
+    }
+
+    /// An archived dossier from an earlier edition cannot be opened; it can
+    /// only be deleted, after the title screen has asked.
+    private func deleteArchivedGames() {
+        for game in archivedGames {
+            modelContext.delete(game)
+        }
+        try? modelContext.save()
     }
 
     /// Delete all existing games and related data for a fresh start
@@ -160,16 +183,18 @@ struct ContentView: View {
         #endif
     }
 
-    private func startNewGame(campaignId: String, factionId: String) {
+    private func startNewGame(campaignId: String, factionId: String, chair: PlayableChair?) {
         // Clear all existing data before creating new game
         deleteAllGameData()
 
-        GameBootstrapService.shared.createNewGame(
+        let game = GameBootstrapService.shared.createNewGame(
             campaignId: campaignId,
             factionId: factionId,
             modelContext: modelContext,
-            turnLoop: .today
+            turnLoop: .today,
+            playerCharacterTemplateId: chair?.rawValue
         )
+        CastPrototypeRoster.publishCommitted(for: game, context: modelContext)
 
         // Note: setupState is managed by GamePreparationView now - don't set .playing here
     }
@@ -803,6 +828,7 @@ struct GameView: View {
             ladder: campaignConfig.ladder,
             countCompletedTurnTowardPosition: countCompletedTurnTowardPosition
         )
+        CastPrototypeRoster.publishCommitted(for: game, context: modelContext)
 
         if let nextPosition = result.promotedTo {
             promotionPosition = nextPosition
@@ -841,6 +867,7 @@ struct GameView: View {
         endEvent.importance = 10
         endEvent.game = game
         game.events.append(endEvent)
+        CastPrototypeRoster.publishCommitted(for: game, context: modelContext)
 
         withAnimation(.easeInOut(duration: 0.5)) {
             showGameOver = true
@@ -1116,10 +1143,8 @@ struct SuccessionNotificationView: View {
 // MARK: - Game Preparation View
 
 struct GamePreparationView: View {
-    let campaignId: String
-    let factionId: String
     let onGameReady: () -> Void
-    let onCreateGame: (String, String) -> Void
+    let onCreateGame: () -> Void
     @Environment(\.theme) var theme
     @Environment(\.modelContext) private var modelContext
     @Query private var games: [Game]
@@ -1249,7 +1274,7 @@ struct GamePreparationView: View {
 
         // Create the game (this is synchronous)
         await MainActor.run {
-            onCreateGame(campaignId, factionId)
+            onCreateGame()
             progress = 0.3
             preparationPhase = .generatingDocuments
             statusMessage = PreparationPhase.generatingDocuments.message

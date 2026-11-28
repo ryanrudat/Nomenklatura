@@ -14,6 +14,7 @@
 //  (reserve cadres, plenum noise) comes from game.rng only.
 //
 
+import Foundation
 import XCTest
 import SwiftData
 @testable import Nomenklatura
@@ -777,5 +778,382 @@ final class NomenklaturaBoardTests: XCTestCase {
         XCTAssertEqual(decoded.assignments.count, NomenklaturaCatalog.posts.count)
         XCTAssertTrue(decoded.reserveIds.isEmpty)
         XCTAssertFalse(decoded.assignments.values.contains { $0.isActing })
+    }
+}
+
+extension NomenklaturaBoardTests {
+    func testLegacyRosterAppearanceDecodesWithoutFaceOrBody() throws {
+        let data = Data(#"{"variant":2,"version":1}"#.utf8)
+        let appearance = try JSONDecoder().decode(CastPrototypeRoster.Appearance.self, from: data)
+        XCTAssertEqual(appearance.version, 1)
+        XCTAssertEqual(appearance.variant, 2)
+        XCTAssertNil(appearance.face)
+        XCTAssertNil(appearance.body)
+        XCTAssertNil(appearance.portraitIndex)
+        XCTAssertNil(appearance.authoredArt)
+    }
+
+
+    func testTwoGeneratedOfficialsKeepDistinctAppearancesAfterReload() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("CastAppearance-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let schema = Schema(SimulationFixtures.schemaTypes)
+        let configuration = ModelConfiguration(schema: schema, url: directory.appendingPathComponent("Campaign.store"))
+        let rosterURL = directory.appendingPathComponent("Committee.json")
+
+        let original: Data = try {
+            let container = try ModelContainer(for: schema, configurations: [configuration])
+            let context = ModelContext(container)
+            let game = GameBootstrapService.shared.createNewGame(
+                campaignId: RepublicContent.campaignId,
+                factionId: "youth_league",
+                modelContext: context,
+                generateCodexWelcome: false,
+                rngSeed: 42,
+                turnLoop: .today,
+                playerCharacterTemplateId: "morozova"
+            )
+            game.actionPoints = 10
+
+            let priorDirector = try XCTUnwrap(service.holder(of: "gosplan_chair", in: game))
+            XCTAssertTrue(service.dismiss(priorDirector, game: game).success)
+
+            var board = try XCTUnwrap(service.board(in: game))
+            let reserves = service.generateReserveCadres(count: 2, for: nil, board: &board, game: game)
+            XCTAssertEqual(reserves.count, 2)
+            guard reserves.count == 2 else { throw XCTSkip("The cadre pool is unavailable") }
+            service.save(board, in: game)
+
+            XCTAssertTrue(service.appoint(reserves[0], to: "gosplan_chair", game: game).success)
+            XCTAssertTrue(service.appoint(reserves[1], to: "second_secretary", game: game).success)
+            XCTAssertTrue(try CastPrototypeRoster.publish(for: game, to: rosterURL))
+
+            let data = try Data(contentsOf: rosterURL)
+            let roster = try JSONDecoder().decode(CastPrototypeRoster.self, from: data)
+            let director = try XCTUnwrap(roster.seats["committee.central_plan"]?.person)
+            let secretary = try XCTUnwrap(roster.seats["committee.second_secretary"]?.person)
+            XCTAssertEqual(director.id, reserves[0].id.uuidString)
+            XCTAssertEqual(secretary.id, reserves[1].id.uuidString)
+            XCTAssertNotEqual(director.appearance.face, secretary.appearance.face)
+            XCTAssertNotEqual(director.appearance.body, secretary.appearance.body)
+            XCTAssertEqual(director.appearance.version, 3)
+            XCTAssertEqual(secretary.appearance.version, 3)
+            let directorPortrait = try XCTUnwrap(director.appearance.portraitIndex)
+            let secretaryPortrait = try XCTUnwrap(secretary.appearance.portraitIndex)
+            XCTAssertNotEqual(directorPortrait, secretaryPortrait)
+            XCTAssertEqual(director.appearance.authoredArt, false)
+            XCTAssertEqual(secretary.appearance.authoredArt, false)
+            return data
+        }()
+
+        let reloadedContainer = try ModelContainer(for: schema, configurations: [configuration])
+        let reloadedContext = ModelContext(reloadedContainer)
+        let reloadedGame = try XCTUnwrap(reloadedContext.fetch(FetchDescriptor<Game>()).first)
+        XCTAssertTrue(try CastPrototypeRoster.publish(for: reloadedGame, to: rosterURL))
+        let reloaded = try Data(contentsOf: rosterURL)
+        XCTAssertEqual(reloaded, original)
+        attachRoster(reloaded, named: "generated-cadres-reloaded")
+    }
+
+    func testPortraitCatalogPreservesLegacyLooksAndNeverRecyclesPortraits() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = GameBootstrapService.shared.createNewGame(
+            campaignId: RepublicContent.campaignId,
+            factionId: "reformists",
+            modelContext: container.mainContext,
+            generateCodexWelcome: false,
+            rngSeed: 42,
+            turnLoop: .today,
+            playerCharacterTemplateId: "kowalski"
+        )
+        let committee = try XCTUnwrap(game.standingCommittee)
+        let output = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PortraitRotation-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: output) }
+        let rosterURL = output.appendingPathComponent("Roster.json")
+        let legacyHolder = GameCharacter(templateId: "portrait_legacy", name: "Legacy Official", role: .neutral)
+        legacyHolder.game = game
+        game.characters.append(legacyHolder)
+        let legacyID = legacyHolder.id.uuidString
+        game.variables["cast_prototype_appearances_v2"] =
+            #"{"\#(legacyID)":{"version":2,"variant":2,"face":1,"body":3}}"#
+        let fessane = character("fletcher", in: game)
+        committee.fullMemberIds = [legacyHolder.templateId, fessane.templateId]
+        committee.candidateMemberIds = []
+
+        let opening = CastPrototypeRoster.resolvedAppearances(for: game, rehearsing: false)
+        XCTAssertNil(game.variables["cast_prototype_appearances_v3"])
+        let oldLook = try XCTUnwrap(opening[legacyID])
+        XCTAssertEqual(oldLook.version, 3)
+        XCTAssertEqual(oldLook.variant, 2)
+        XCTAssertEqual(oldLook.face, 1)
+        XCTAssertEqual(oldLook.body, 3)
+        XCTAssertEqual(oldLook.authoredArt, false)
+        XCTAssertNotNil(oldLook.portraitIndex)
+        XCTAssertEqual(opening[fessane.id.uuidString]?.portraitIndex, 0)
+        XCTAssertEqual(opening[fessane.id.uuidString]?.authoredArt, true)
+        let playerID = CastPrototypeRoster.playerIdentity(for: game)
+        XCTAssertNil(opening[playerID]?.portraitIndex)
+        XCTAssertEqual(opening[playerID]?.authoredArt, true)
+        XCTAssertTrue(try CastPrototypeRoster.publish(for: game, to: rosterURL, rehearsing: false))
+        XCTAssertEqual(CastPrototypeRoster.resolvedAppearances(for: game, rehearsing: false), opening)
+
+        // A different person with the same template never borrows the original portrait.
+        fessane.status = CharacterStatus.dead.rawValue
+        let namesake = GameCharacter(templateId: fessane.templateId, name: "A Different Official", role: .neutral)
+        namesake.game = game
+        game.characters.append(namesake)
+        let nameLook = try XCTUnwrap(
+            CastPrototypeRoster.resolvedAppearances(for: game, rehearsing: false)[namesake.id.uuidString]
+        )
+        XCTAssertEqual(nameLook.authoredArt, false)
+        XCTAssertNotNil(nameLook.portraitIndex)
+        XCTAssertNotEqual(nameLook.portraitIndex, 0)
+        XCTAssertTrue(try CastPrototypeRoster.publish(for: game, to: rosterURL, rehearsing: false))
+
+        let reserved = Set([0, 1, 3, 5, 8, 20, 26, 31, 32])
+        let generated = opening.values.filter { $0.authoredArt == false }.compactMap(\.portraitIndex)
+        var used = Set(generated)
+        XCTAssertEqual(used.count, generated.count)
+        XCTAssertTrue(used.isDisjoint(with: reserved))
+        if let portrait = nameLook.portraitIndex { XCTAssertTrue(used.insert(portrait).inserted) }
+        var exhausted = false
+        for wave in 0..<8 {
+            let members = (0..<7).map { slot in
+                let person = GameCharacter(templateId: "portrait_\(wave)_\(slot)",
+                                           name: "Official \(wave)-\(slot)", role: .neutral)
+                person.game = game
+                game.characters.append(person)
+                return person
+            }
+            committee.fullMemberIds = members.map(\.templateId)
+            let views = CastPrototypeRoster.resolvedAppearances(for: game, rehearsing: false)
+            for person in members {
+                let look = try XCTUnwrap(views[person.id.uuidString])
+                XCTAssertEqual(look.authoredArt, false)
+                if let index = look.portraitIndex {
+                    XCTAssertFalse(reserved.contains(index))
+                    XCTAssertTrue(used.insert(index).inserted)
+                } else {
+                    exhausted = true
+                }
+            }
+            XCTAssertTrue(try CastPrototypeRoster.publish(for: game, to: rosterURL, rehearsing: false))
+        }
+        XCTAssertEqual(used.count, 56 - reserved.count)
+        XCTAssertTrue(exhausted)
+        committee.fullMemberIds = [legacyHolder.templateId]
+        XCTAssertEqual(CastPrototypeRoster.snapshot(for: game, rehearsing: false)?
+            .committee?.first { $0.person.id == legacyID }?.person.appearance, oldLook)
+    }
+
+    func testUnnamedTermPersistsItsNativeCastWithoutPublishingAnUnrealRoster() throws {
+        let container = try SimulationFixtures.makeContainer()
+        let game = makeGame(in: container.mainContext)
+        XCTAssertNil(game.playerCharacterTemplateId)
+        let publishedRoster = try? Data(contentsOf: CastPrototypeRoster.liveURL)
+        let resolved = CastPrototypeRoster.resolvedAppearances(for: game, rehearsing: false)
+        let player = try XCTUnwrap(resolved[CastPrototypeRoster.playerIdentity(for: game)])
+        XCTAssertEqual(player.authoredArt, false)
+        XCTAssertNotNil(player.portraitIndex)
+        XCTAssertNil(game.variables["cast_prototype_appearances_v3"])
+
+        XCTAssertTrue(CastPrototypeRoster.publishCommitted(for: game, context: container.mainContext))
+        XCTAssertNotNil(game.variables["cast_prototype_appearances_v3"])
+        XCTAssertEqual(CastPrototypeRoster.resolvedAppearances(for: game, rehearsing: false), resolved)
+        XCTAssertEqual(try? Data(contentsOf: CastPrototypeRoster.liveURL), publishedRoster)
+    }
+
+    func testKovarnOpeningAppointmentSurvivesReload() throws {
+        try verifyNamedStartAppointment(
+            templateID: "kowalski",
+            chairName: "Vantor Kovarn",
+            factionID: "reformists",
+            otherTemplateID: "morozova",
+            postID: "gosplan_chair",
+            seatID: "committee.central_plan"
+        )
+    }
+
+    func testMorveskOpeningAppointmentSurvivesReload() throws {
+        try verifyNamedStartAppointment(
+            templateID: "morozova",
+            chairName: "Ilka Morvesk",
+            factionID: "youth_league",
+            otherTemplateID: "kowalski",
+            postID: "second_secretary",
+            seatID: "committee.second_secretary"
+        )
+    }
+
+    func testSharedCommitteeRosterTracksMembershipAcrossSaveAndReload() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SharedCommittee-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let schema = Schema(SimulationFixtures.schemaTypes)
+        let configuration = ModelConfiguration(schema: schema, url: directory.appendingPathComponent("Campaign.store"))
+        let rosterURL = directory.appendingPathComponent("StandingCommitteeRoster.json")
+        let savedRoster: CastPrototypeRoster = try {
+            let container = try ModelContainer(for: schema, configurations: [configuration])
+            let game = GameBootstrapService.shared.createNewGame(
+                campaignId: RepublicContent.campaignId,
+                factionId: "reformists",
+                modelContext: container.mainContext,
+                generateCodexWelcome: false,
+                rngSeed: 42,
+                turnLoop: .today,
+                playerCharacterTemplateId: "kowalski"
+            )
+            let committee = try XCTUnwrap(game.standingCommittee)
+            let first = character("wallace", in: game)
+            let candidate = character("crawford", in: game)
+            let secretary = try XCTUnwrap(service.holder(of: "second_secretary", in: game))
+            committee.fullMemberIds = [first.templateId, first.templateId]
+            committee.candidateMemberIds = [candidate.templateId, first.templateId, "kowalski"]
+
+            let opening = try XCTUnwrap(CastPrototypeRoster.snapshot(for: game, rehearsing: false))
+            let members = try XCTUnwrap(opening.committee)
+            XCTAssertEqual(members.map(\.person.templateID), ["kowalski", first.templateId, candidate.templateId])
+            XCTAssertEqual(members.map(\.rank), [.chairman, .fullMember, .candidateMember])
+            XCTAssertEqual(CommitteeRoomStage.seats(game: game).map(\.id), members.dropFirst().map(\.person.templateID))
+            XCTAssertEqual(opening.seats["committee.second_secretary"]?.person?.templateID, secretary.templateId)
+            XCTAssertFalse(members.contains { $0.person.templateID == secretary.templateId },
+                           "Holding a Board office is independent of committee membership")
+
+            XCTAssertTrue(try CastPrototypeRoster.publish(for: game, to: rosterURL, rehearsing: false))
+            first.status = CharacterStatus.dead.rawValue
+            committee.candidateMemberIds = [candidate.templateId, secretary.templateId]
+            StandingCommitteeService.shared.processVacancies(committee: committee, game: game)
+            XCTAssertTrue(try CastPrototypeRoster.publish(for: game, to: rosterURL, rehearsing: false))
+            let committed = try JSONDecoder().decode(CastPrototypeRoster.self, from: Data(contentsOf: rosterURL))
+            let committedMembers = try XCTUnwrap(committed.committee)
+            XCTAssertFalse(committedMembers.contains { $0.person.templateID == first.templateId })
+            let promoted = try XCTUnwrap(committedMembers.first { $0.person.templateID == candidate.templateId })
+            XCTAssertEqual(promoted.rank, .fullMember)
+            XCTAssertEqual(promoted.person.appearance,
+                           members.first { $0.person.templateID == candidate.templateId }?.person.appearance)
+            XCTAssertEqual(committedMembers.first { $0.person.templateID == secretary.templateId }?.person,
+                           committed.seats["committee.second_secretary"]?.person)
+            return committed
+        }()
+
+        let reloadedContainer = try ModelContainer(for: schema, configurations: [configuration])
+        let reloadedGame = try XCTUnwrap(reloadedContainer.mainContext.fetch(FetchDescriptor<Game>()).first)
+        XCTAssertEqual(CastPrototypeRoster.snapshot(for: reloadedGame, rehearsing: false), savedRoster)
+
+        let currentJSON = try Data(contentsOf: rosterURL)
+        var legacyJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: currentJSON) as? [String: Any])
+        legacyJSON.removeValue(forKey: "committee")
+        let legacyData = try JSONSerialization.data(withJSONObject: legacyJSON)
+        let legacy = try JSONDecoder().decode(CastPrototypeRoster.self, from: legacyData)
+        XCTAssertNil(legacy.committee)
+        XCTAssertEqual(legacy.seats, savedRoster.seats)
+    }
+
+    private func verifyNamedStartAppointment(
+        templateID: String,
+        chairName: String,
+        factionID: String,
+        otherTemplateID: String,
+        postID: String,
+        seatID: String
+    ) throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("CastPrototype-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let schema = Schema(SimulationFixtures.schemaTypes)
+        let storeURL = directory.appendingPathComponent("Campaign.store")
+        let configuration = ModelConfiguration(schema: schema, url: storeURL)
+        let rosterURL = directory.appendingPathComponent("Preview/RoomRoster.json")
+
+        let committed: (gameID: UUID, appointeeID: UUID, roster: CastPrototypeRoster, data: Data) = try {
+            let container = try ModelContainer(for: schema, configurations: [configuration])
+            let context = ModelContext(container)
+            let game = GameBootstrapService.shared.createNewGame(
+                campaignId: RepublicContent.campaignId,
+                factionId: factionID,
+                modelContext: context,
+                generateCodexWelcome: false,
+                rngSeed: 42,
+                turnLoop: .today,
+                playerCharacterTemplateId: templateID
+            )
+
+            XCTAssertEqual(game.playerCharacterTemplateId, templateID)
+            XCTAssertEqual(game.playerFactionId, factionID)
+            XCTAssertEqual(game.playerFormerPostId, postID)
+            XCTAssertEqual(SuccessionHandoverService.shared.record(in: game).currentRulerName, chairName)
+            XCTAssertFalse(game.characters.contains { $0.templateId == templateID })
+            XCTAssertTrue(game.characters.contains { $0.templateId == otherTemplateID })
+            let committee = try XCTUnwrap(game.standingCommittee)
+            XCTAssertTrue(committee.playerIsChair)
+            XCTAssertFalse(committee.memberIds.contains(templateID))
+            XCTAssertNil(service.holder(of: postID, in: game))
+
+            let opening = try XCTUnwrap(CastPrototypeRoster.snapshot(for: game))
+            XCTAssertEqual(opening.seats["plenum.chair"]?.person?.templateID, templateID)
+            XCTAssertEqual(opening.seats["plenum.chair"]?.person?.name, chairName)
+            XCTAssertEqual(opening.seats[seatID]?.postID, postID)
+            XCTAssertEqual(opening.seats[seatID]?.occupancy, "vacant")
+            XCTAssertNil(opening.seats[seatID]?.person)
+            XCTAssertTrue(try CastPrototypeRoster.publish(for: game, to: rosterURL))
+            attachRoster(try Data(contentsOf: rosterURL), named: "\(templateID)-opening")
+
+            service.prepareCandidates(for: postID, game: game)
+            let appointee = try XCTUnwrap(service.candidates(for: postID, game: game).first).character
+            let result = service.appoint(appointee, to: postID, game: game)
+            XCTAssertTrue(result.success, result.message)
+            XCTAssertEqual(service.holder(of: postID, in: game)?.id, appointee.id)
+
+            try context.save()
+            XCTAssertTrue(try CastPrototypeRoster.publish(for: game, to: rosterURL))
+            let data = try Data(contentsOf: rosterURL)
+            let saved = try JSONDecoder().decode(CastPrototypeRoster.self, from: data)
+            XCTAssertEqual(saved, CastPrototypeRoster.snapshot(for: game))
+            let occupiedSeat = try XCTUnwrap(saved.seats[seatID])
+            let person = try XCTUnwrap(occupiedSeat.person)
+            XCTAssertEqual(occupiedSeat.occupancy, "held")
+            XCTAssertFalse(occupiedSeat.acting)
+            XCTAssertEqual(UUID(uuidString: person.id), appointee.id)
+            XCTAssertEqual(person.templateID, appointee.templateId)
+            XCTAssertEqual(person.name, appointee.name)
+            XCTAssertEqual(person.appearance.version, 3)
+            XCTAssertTrue((0..<4).contains(try XCTUnwrap(person.appearance.face)))
+            XCTAssertTrue((0..<4).contains(try XCTUnwrap(person.appearance.body)))
+            let otherOffice = seatID == "committee.central_plan" ? "committee.second_secretary" : "committee.central_plan"
+            let colleague = try XCTUnwrap(saved.seats[otherOffice]?.person)
+            XCTAssertNotEqual(person.appearance.face, colleague.appearance.face)
+            XCTAssertNotEqual(person.appearance.body, colleague.appearance.body)
+            attachRoster(data, named: "\(templateID)-appointed")
+            return (game.id, appointee.id, saved, data)
+        }()
+
+        let reloadedContainer = try ModelContainer(for: schema, configurations: [configuration])
+        let reloadedContext = ModelContext(reloadedContainer)
+        let reloadedGame = try XCTUnwrap(reloadedContext.fetch(FetchDescriptor<Game>()).first)
+        XCTAssertEqual(reloadedGame.id, committed.gameID)
+        XCTAssertEqual(reloadedGame.playerCharacterTemplateId, templateID)
+        XCTAssertEqual(reloadedGame.playerFormerPostId, postID)
+        XCTAssertEqual(service.holder(of: postID, in: reloadedGame)?.id, committed.appointeeID)
+        XCTAssertEqual(CastPrototypeRoster.snapshot(for: reloadedGame), committed.roster)
+
+        XCTAssertTrue(try CastPrototypeRoster.publish(for: reloadedGame, to: rosterURL))
+        let reloadedData = try Data(contentsOf: rosterURL)
+        XCTAssertEqual(reloadedData, committed.data, "Even the exported face and chair assignment must survive reload")
+        attachRoster(reloadedData, named: "\(templateID)-reloaded")
+    }
+
+    private func attachRoster(_ data: Data, named name: String) {
+        let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }

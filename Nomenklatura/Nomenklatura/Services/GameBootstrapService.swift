@@ -25,7 +25,8 @@ final class GameBootstrapService {
         modelContext: ModelContext,
         generateCodexWelcome: Bool = true,
         rngSeed: UInt64? = nil,
-        turnLoop: TurnLoop = .classic
+        turnLoop: TurnLoop = .classic,
+        playerCharacterTemplateId: String? = nil
     ) -> Game {
         // The six bureau services register as `BureauActionOwner` in their
         // singletons' init; touch them so the registry is populated before
@@ -42,9 +43,21 @@ final class GameBootstrapService {
         DynamicEventTriggerService.shared.resetForNewGame()
         GoalDrivenAgencyService.shared.resetForNewGame()
 
-        // Create new game
+        let config = CampaignLoader.shared.currentCampaign()
+        let chair = playerCharacterTemplateId.flatMap(PlayableChair.init(rawValue:))
+        let selectedChair = chair?.template(in: config)
+        let authoredPatronId = selectedChair.flatMap { NomenklaturaCatalog.openingPatrons[$0.id] }
+
         let newGame = Game(campaignId: campaignId)
-        newGame.playerFactionId = factionId
+        newGame.playerFactionId = selectedChair?.factionId ?? factionId
+        if let selectedChair {
+            newGame.variables[Game.startingPlayerIdentityKey] = selectedChair.id
+            newGame.playerCharacterTemplateId = selectedChair.id
+            SuccessionHandoverService.shared.save(
+                DynastyRecord(currentRulerName: selectedChair.name, currentRulerStartTurn: newGame.turnNumber),
+                in: newGame
+            )
+        }
         // Every path that creates a game, the harness included, records the
         // content edition; ContentView resumes only games of this edition.
         newGame.variables[RepublicContent.versionKey] = RepublicContent.version
@@ -57,9 +70,6 @@ final class GameBootstrapService {
         if let rngSeed {
             newGame.variables["rng_seed"] = String(rngSeed)
         }
-
-        // Load campaign config and initialize game state
-        let config = CampaignLoader.shared.currentCampaign()
 
         // Set starting stats (base values)
         newGame.stability = config.startingStats.stability
@@ -79,7 +89,8 @@ final class GameBootstrapService {
         newGame.currentPositionIndex = config.startingPosition
 
         // Apply player faction bonuses/penalties
-        if let playerFaction = PlayerFactionConfig.faction(withId: factionId) {
+        let playerFaction = newGame.playerFaction
+        if let playerFaction {
             applyFactionModifiers(to: newGame, faction: playerFaction)
         }
 
@@ -92,8 +103,9 @@ final class GameBootstrapService {
         let randomGSFaction = possibleGSFactions.randomElement(using: &bootstrapRNG) ?? possibleGSFactions.first ?? "old_guard"
         newGame.rng = bootstrapRNG
 
-        // Create starting characters - explicitly insert each to ensure SwiftData persistence
-        for template in config.startingCharacters {
+        // The player holds the chair through the existing player state. Seed the
+        // rest of the cast as NPCs so the selected official can't hold two posts.
+        for template in config.startingCharacters where template.id != selectedChair?.id {
             let character = GameCharacter(
                 templateId: template.id,
                 name: template.name,
@@ -102,7 +114,7 @@ final class GameBootstrapService {
             )
             character.positionIndex = template.positionIndex
             character.positionTrack = template.positionTrack
-            character.isPatron = template.isPatron
+            character.isPatron = authoredPatronId.map { template.id == $0 } ?? template.isPatron
             character.isRival = template.isRival
             character.disposition = template.startingDisposition
             character.speechPattern = template.speechPattern
@@ -156,7 +168,6 @@ final class GameBootstrapService {
         GameEngine.shared.designatePrimaryRival(game: newGame)
 
         // Create factions and apply player faction relationship modifiers
-        let playerFaction = PlayerFactionConfig.faction(withId: factionId)
         for factionConfig in config.factions {
             let faction = GameFaction(
                 factionId: factionConfig.id,
@@ -182,10 +193,12 @@ final class GameBootstrapService {
 
         // Add start event with faction flavor
         let factionName = playerFaction?.name ?? "the Party"
+        let electionSummary = selectedChair.map { "The Standing Committee has elected you, \($0.name), General Secretary." }
+            ?? "You have been elected General Secretary by a divided Standing Committee."
         let startEvent = GameEvent(
             turnNumber: 1,
             eventType: .gameStart,
-            summary: "You have been elected General Secretary by a divided Standing Committee. As a figure from the \(factionName), your hold on power is fragile. The real work begins now."
+            summary: "\(electionSummary) As a figure from the \(factionName), your hold on power is fragile. The real work begins now."
         )
         startEvent.importance = 10
         modelContext.insert(startEvent)
@@ -347,5 +360,37 @@ final class GameBootstrapService {
         if let vulnerability = faction.vulnerability {
             game.flags.append("vulnerability_\(vulnerability.id)")
         }
+    }
+}
+
+
+/// Authored opening characters available in the named campaign setup.
+enum PlayableChair: String, CaseIterable {
+    case kovarn = "kowalski"
+    case morvesk = "morozova"
+    case ozvane = "ozols"
+    case valesk = "wallace"
+    case bodeth = "bodine"
+
+    func template(in campaign: CampaignConfig) -> CharacterTemplate? {
+        campaign.startingCharacters.first { $0.id == rawValue }
+    }
+}
+
+extension Game {
+    static let startingPlayerIdentityKey = "starting_player_character_template_id"
+    private static let playerIdentityKey = "player_character_template_id"
+
+    var startingPlayerCharacterTemplateId: String? {
+        variables[Self.startingPlayerIdentityKey]
+    }
+
+    var playerCharacterTemplateId: String? {
+        get { variables[Self.playerIdentityKey] }
+        set { variables[Self.playerIdentityKey] = newValue }
+    }
+
+    var playerFormerPostId: String? {
+        startingPlayerCharacterTemplateId.flatMap { NomenklaturaCatalog.openingSeating[$0] }
     }
 }

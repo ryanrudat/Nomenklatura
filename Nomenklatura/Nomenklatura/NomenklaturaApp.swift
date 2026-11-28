@@ -10,7 +10,7 @@ import SwiftData
 
 @main
 struct NomenklaturaApp: App {
-    var sharedModelContainer: ModelContainer = {
+    private static let sharedModelContainer: ModelContainer = {
         // V1 versioned schema (see Models/Schema/NomenklaturaSchemaV1.swift)
         // + explicit SchemaMigrationPlan so future @Model changes can
         // migrate user saves rather than wiping them on schema mismatch.
@@ -60,8 +60,19 @@ struct NomenklaturaApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            #if DEBUG && targetEnvironment(simulator)
+            if ProcessInfo.processInfo.arguments.contains(UnrealStartupPreview.launchArgument) {
+                UnrealStartupPreviewView()
+            } else {
+                gameContent
+            }
+            #else
+            gameContent
+            #endif
         }
-        .modelContainer(sharedModelContainer)
+    }
+
+    private var gameContent: some View {
+        ContentView().modelContainer(Self.sharedModelContainer)
     }
 }

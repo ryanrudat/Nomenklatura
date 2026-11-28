@@ -701,13 +701,6 @@ struct ReactionCard: View {
 
     @Environment(\.theme) var theme
 
-    private var portraitImageName: String? {
-        // Try to find portrait based on character templateId
-        guard !item.character.templateId.isEmpty else { return nil }
-        let imageName = "portrait_\(item.character.templateId)"
-        return UIImage(named: imageName) != nil ? imageName : nil
-    }
-
     private var dispositionIndicator: some View {
         Group {
             if item.character.disposition >= 60 {
@@ -729,7 +722,7 @@ struct ReactionCard: View {
             // Portrait
             CharacterPortrait(
                 name: item.character.name,
-                imageName: portraitImageName,
+                imageName: PortraitView.assetName(for: item.character.templateId),
                 size: 80,
                 showFrame: false
             )

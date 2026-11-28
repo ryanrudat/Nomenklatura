@@ -607,6 +607,7 @@ extension NomenklaturaService {
         let motion = removalMotion(organizers: organizers)
         board.lastPlenum = PlenumRecord(turn: game.turnNumber, title: motion.title, withYou: withYou, against: against,
                                         carried: against < NomenklaturaCatalog.majority)
+        HallSessionPresentation.recordResolvedGambit(plan, in: game)
         if against >= NomenklaturaCatalog.majority {
             save(board, in: game)
             let surprise = plan.leaked ? "" : " You learned of it in the hall."

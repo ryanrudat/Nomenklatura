@@ -341,10 +341,14 @@ final class NomenklaturaService {
             .filter { isSeatable($0) }
             .sorted { ($0.templateId, $0.id.uuidString) < ($1.templateId, $1.id.uuidString) }
         var seated = Set<UUID>()
+        // A named start opens up the office the incoming General Secretary held.
+        // Let the Board fill it after startup, as it would fill any vacancy.
+        let incomingChairVacancy = game.playerFormerPostId
 
         // 1. Designed seating.
         for character in seatable {
             guard let postId = NomenklaturaCatalog.openingSeating[character.templateId],
+                  postId != incomingChairVacancy,
                   board.assignments[postId]?.holderId == nil else { continue }
             seatAtBootstrap(character, postId: postId, board: &board, game: game)
             seated.insert(character.id)
@@ -359,7 +363,7 @@ final class NomenklaturaService {
                 return a != b ? a > b : $0.templateId < $1.templateId
             }
         for character in unseated {
-            if let postId = fallbackPost(for: character, board: board) {
+            if let postId = fallbackPost(for: character, board: board, excluding: incomingChairVacancy) {
                 seatAtBootstrap(character, postId: postId, board: &board, game: game)
                 seated.insert(character.id)
             }
@@ -370,8 +374,11 @@ final class NomenklaturaService {
         let predecessor = byTemplate[NomenklaturaCatalog.predecessorTemplateId]
         for character in game.characters where character.isAlive {
             let key = character.id.uuidString
-            if let patronTemplate = NomenklaturaCatalog.openingPatrons[character.templateId],
-               let patron = byTemplate[patronTemplate], patron.isAlive, patron.id != character.id {
+            let patronTemplate = NomenklaturaCatalog.openingPatrons[character.templateId]
+            if let patronTemplate, patronTemplate == game.startingPlayerCharacterTemplateId {
+                board.patronOf[key] = Self.playerPatron
+            } else if let patronTemplate,
+                      let patron = byTemplate[patronTemplate], patron.isAlive, patron.id != character.id {
                 board.patronOf[key] = patron.id.uuidString
             } else if let predecessor, predecessor.isAlive, predecessor.id != character.id,
                       character.factionId != nil, character.factionId == predecessor.factionId {
@@ -407,10 +414,12 @@ final class NomenklaturaService {
         return 5 + sum % 8
     }
 
-    private func fallbackPost(for character: GameCharacter, board: NomenklaturaBoard) -> String? {
+    private func fallbackPost(for character: GameCharacter, board: NomenklaturaBoard,
+                              excluding reservedPostId: String?) -> String? {
         let rank = character.positionIndex ?? 0
         let open = NomenklaturaCatalog.posts.filter {
-            board.assignments[$0.id]?.holderId == nil && $0.rank <= rank + 1 && !$0.isHonorary
+            $0.id != reservedPostId && board.assignments[$0.id]?.holderId == nil
+                && $0.rank <= rank + 1 && !$0.isHonorary
         }
         let ranked = open.sorted { ($0.rank, $0.ccVotes) > ($1.rank, $1.ccVotes) }
         let sameTrack = ranked.filter { $0.track == character.positionTrack }
@@ -1566,6 +1575,9 @@ final class NomenklaturaService {
         heir.canReturnFlag = false
         heir.returnProbability = 0
         heir.statusDetails = "Succeeded to the General Secretaryship"
+        if game.startingPlayerCharacterTemplateId != nil {
+            game.playerCharacterTemplateId = heir.templateId
+        }
     }
 
     private func endHeir(board: inout NomenklaturaBoard, game: Game) {

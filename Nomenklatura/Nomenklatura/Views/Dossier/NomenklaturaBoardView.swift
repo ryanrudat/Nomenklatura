@@ -9,19 +9,28 @@
 //  set from the meter.
 //
 
+import SwiftData
 import SwiftUI
 
 struct NomenklaturaBoardView: View {
     @Bindable var game: Game
     @State private var selectedPost: PostDefinition?
     @State private var showingSlate = false
+    @State private var hallRehearsalError = false
     @Environment(\.theme) var theme
+    @Environment(\.modelContext) private var modelContext
 
     private let service = NomenklaturaService.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let board = service.board(in: game) {
+                if HallSessionPresentation.rehearsalEnabled,
+                   game.playerCharacterTemplateId != nil,
+                   game.currentStatus == .active {
+                    hallRehearsalCallout
+                }
+
                 CentralCommitteeMeter(
                     projection: service.projection(board: board, game: game),
                     nextCongressTurn: nextCongressTurn,
@@ -34,6 +43,11 @@ struct NomenklaturaBoardView: View {
                 }
 
                 congressCallout(board: board)
+
+                if let postID = game.playerFormerPostId,
+                   let post = NomenklaturaCatalog.post(postID) {
+                    formerPostCallout(post, board: board)
+                }
 
                 let vacancies = service.vacantPosts(in: game)
                 if !vacancies.isEmpty {
@@ -57,6 +71,73 @@ struct NomenklaturaBoardView: View {
         .sheet(isPresented: $showingSlate) {
             CongressSlateSheet(game: game)
         }
+    }
+
+    private var hallRehearsalCallout: some View {
+        let session = HallSessionPresentation.snapshot(for: game)
+        let action: (label: String, id: String, phase: HallSessionPresentation.Phase, status: String)
+        switch session.phase {
+        case .idle:
+            action = ("Call Hall Rehearsal", "hall-rehearsal-call", .called, "Hall empty")
+        case .called:
+            action = ("Convene Hall Rehearsal", "hall-rehearsal-convene", .inSession, "Rehearsal called")
+        case .inSession:
+            action = ("Adjourn Hall Rehearsal", "hall-rehearsal-adjourn", .concluded, "Rehearsal in session")
+        case .concluded:
+            action = ("Call Hall Rehearsal", "hall-rehearsal-call", .called, "Rehearsal adjourned")
+        }
+        return VStack(alignment: .leading, spacing: 5) {
+            Text("HALL OF THE PEOPLE")
+                .font(theme.labelFont)
+                .tracking(1)
+                .foregroundColor(theme.inkBlack)
+            Text(action.status)
+                .font(theme.bodyFontSmall)
+                .foregroundColor(theme.inkGray)
+                .accessibilityIdentifier("hall-rehearsal-status")
+            Button(action.label) {
+                let changed = HallSessionPresentation.setRehearsalPhase(action.phase, in: game)
+                hallRehearsalError = !changed || !CastPrototypeRoster.publishCommitted(for: game, context: modelContext)
+            }
+            .font(theme.labelFont)
+            .accessibilityIdentifier(action.id)
+            if session.phase == .inSession {
+                hallDelegateRegister
+            }
+            if hallRehearsalError {
+                Text("The Hall preview could not be saved.")
+                    .font(theme.bodyFontSmall)
+                    .foregroundColor(theme.stampRed)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 1))
+    }
+
+    private var hallDelegateRegister: some View {
+        DisclosureGroup("Delegates in attendance") {
+            LazyVStack(alignment: .leading, spacing: 7) {
+                ForEach(HallDelegateCatalog.attendees(for: game), id: \.seatID) { attendee in
+                    let character = attendee.character
+                    let faction = character.factionId.flatMap { id in
+                        game.factions.first(where: { $0.factionId == id })?.name
+                    } ?? "Unaffiliated"
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(character.name)
+                            .font(theme.labelFont)
+                            .foregroundColor(theme.inkBlack)
+                        Text("\(faction) · \(attendee.postTitle)")
+                            .font(theme.bodyFontSmall)
+                            .foregroundColor(theme.inkGray)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(theme.bodyFontSmall)
+        .accessibilityIdentifier("hall-rehearsal-delegates")
     }
 
     private func congressCallout(board: NomenklaturaBoard) -> some View {
@@ -117,6 +198,42 @@ struct NomenklaturaBoardView: View {
 
     private var nextCongressTurn: Int {
         PartyCalendar.congressTurn(onOrAfter: game.turnNumber)
+    }
+
+    private func formerPostCallout(_ post: PostDefinition, board: NomenklaturaBoard) -> some View {
+        let holder: String
+        switch service.occupancy(of: post.id, board: board, game: game) {
+        case .vacant: holder = "Vacant"
+        case .suspended(let character): holder = "\(character.name) · Suspended"
+        case .held(let character): holder = character.name
+        }
+        return Button {
+            selectedPost = post
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("YOUR FORMER POST")
+                        .font(theme.tagFont)
+                        .tracking(1)
+                        .foregroundColor(theme.stampRed)
+                    Text(post.title)
+                        .font(theme.labelFont)
+                        .foregroundColor(theme.inkBlack)
+                    Text(holder)
+                        .font(theme.bodyFontSmall)
+                        .foregroundColor(theme.inkGray)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .foregroundColor(theme.inkGray)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(theme.parchmentDark)
+            .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("castPrototypeFormerPost")
     }
 
     private func vacancyCallout(_ vacancies: [PostDefinition]) -> some View {
@@ -408,10 +525,13 @@ struct PostFileSheet: View {
     let post: PostDefinition
     @Environment(\.theme) var theme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
 
     @State private var resultMessage: String?
     @State private var resultSucceeded = true
     @State private var pendingConfirmation: PendingMove?
+    @State private var showingHallCandidates = false
+    @State private var hallCandidateQuery = ""
 
     private let service = NomenklaturaService.shared
 
@@ -482,9 +602,13 @@ struct PostFileSheet: View {
             ) { move in
                 Button("Confirm") {
                     let result = move.perform()
+                    var message = result.message
+                    if result.success, !CastPrototypeRoster.publishCommitted(for: game, context: modelContext) {
+                        message += " The cast appearances could not be saved."
+                    }
                     withAnimation(.easeOut(duration: 0.2)) {
                         resultSucceeded = result.success
-                        resultMessage = result.message
+                        resultMessage = message
                     }
                 }
                 Button("Cancel", role: .cancel) {}
@@ -699,7 +823,63 @@ struct PostFileSheet: View {
             ForEach(candidates) { candidate in
                 candidateCard(candidate, cost: cost)
             }
+            if game.playerCharacterTemplateId != nil {
+                hallCandidatePicker(cost: cost)
+            }
         }
+    }
+
+    private func hallCandidatePicker(cost: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                showingHallCandidates.toggle()
+            } label: {
+                HStack {
+                    Text("Find a Hall delegate")
+                    Spacer()
+                    Image(systemName: showingHallCandidates ? "chevron.down" : "chevron.right")
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("hall-candidate-picker")
+            .accessibilityValue(showingHallCandidates ? "Expanded" : "Collapsed")
+
+            if showingHallCandidates, let board = service.board(in: game) {
+                let members = Set(HallDelegateCatalog.attendees(for: game).map { $0.character.id })
+                let query = hallCandidateQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                let matches = service.candidatePool(for: post, board: board, game: game).filter {
+                    members.contains($0.id) && (query.isEmpty || $0.name.localizedCaseInsensitiveContains(query))
+                }
+                TextField("Search Hall delegates", text: $hallCandidateQuery)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("hall-candidate-search")
+                    .padding(.vertical, 6)
+                if matches.isEmpty {
+                    Text("No eligible Hall delegates match.")
+                        .font(theme.bodyFontSmall)
+                        .foregroundColor(theme.inkGray)
+                }
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(matches, id: \.id) { character in
+                        Button {
+                            confirmAppointment(character, cost: cost)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(character.name)
+                                    .font(theme.labelFont)
+                                Text("\(factionName(character.factionId)) · \(character.title ?? "Party Delegate")")
+                                    .font(theme.bodyFontSmall)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .accessibilityIdentifier("hall-candidate-\(character.templateId)")
+                        .disabled(game.actionPoints < cost)
+                    }
+                }
+            }
+        }
+        .font(theme.bodyFontSmall)
     }
 
     private func candidateCard(_ candidate: AppointmentCandidate, cost: Int) -> some View {
@@ -732,11 +912,7 @@ struct PostFileSheet: View {
                     .foregroundColor(theme.stampRed)
             }
             Button {
-                pendingConfirmation = PendingMove(
-                    title: "Appoint \(character.name)?",
-                    detail: "As \(post.title). Costs \(costText(cost)).\(service.appointmentBypassesCommittee(post, game: game) ? " Proceeds without Standing Committee approval" + (LawDeskService.bypassText(game: game).map { ": \($0)." } ?? ".") : "")",
-                    perform: { service.appoint(character, to: post.id, game: game) }
-                )
+                confirmAppointment(character, cost: cost)
             } label: {
                 Text("APPOINT · \(costText(cost).uppercased())")
                     .font(theme.labelFont)
@@ -752,6 +928,14 @@ struct PostFileSheet: View {
         .padding(12)
         .background(theme.parchmentDark)
         .overlay(Rectangle().stroke(theme.borderTan, lineWidth: 1))
+    }
+
+    private func confirmAppointment(_ character: GameCharacter, cost: Int) {
+        pendingConfirmation = PendingMove(
+            title: "Appoint \(character.name)?",
+            detail: "As \(post.title). Costs \(costText(cost)).\(service.appointmentBypassesCommittee(post, game: game) ? " Proceeds without Standing Committee approval" + (LawDeskService.bypassText(game: game).map { ": \($0)." } ?? ".") : "")",
+            perform: { service.appoint(character, to: post.id, game: game) }
+        )
     }
 
     private func candidateCostNote(cost: Int) -> String {

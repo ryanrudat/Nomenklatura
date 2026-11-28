@@ -9,8 +9,8 @@
 //  PolitburoService each time it draws, so a change of membership shows at
 //  once.
 //
-//  Sideways the benches run eight across; upright, six. A member with art
-//  of their own wears it; everyone else takes a different formal delegate.
+//  Sideways the benches run eight across; upright, six. The shared roster
+//  gives each member the same portrait in both chambers.
 //  The wall behind them is the Politburo room's own, cut from its Unreal
 //  render (Reference/scripts/politburo_room_for_swift.py on the Unreal
 //  side): the sign, the agenda board, the Minutes and Dispatch cabinet and
@@ -25,6 +25,7 @@ struct PolitburoRoomStage: View {
         /// The surname, for the card on the desk.
         let label: String
         let fullName: String
+        /// An empty cutout leaves the member's name card visible by itself.
         let cutout: String
         let isOnStandingCommittee: Bool
     }
@@ -196,24 +197,27 @@ struct PolitburoRoomStage: View {
     /// The cutouts whose image runs a little below the table line: their
     /// height when head-to-table is 390.
     private static let cutoutHeights: [String: CGFloat] = [
-        "committee_cut_kirane": 396, "committee_cut_polvane": 397
+        "committee_cut_kirane": 396, "committee_cut_polvane": 397, "committee_cut_cadre2": 406
     ]
 
     /// A seated cutout whose desk line sits where it is positioned: `height`
     /// is from the top of the head to the desk. It breathes and sways a
     /// little, out of step with its neighbours.
+    @ViewBuilder
     private static func figure(cutout: String, index: Int, time: Double, height: CGFloat) -> some View {
-        let imageHeight = height * cutoutHeights[cutout, default: 390] / 390
-        let phase = Double(index) * 1.37
-        let breath = 1 + 0.009 * sin(time * 2 * .pi / 4.6 + phase)
-        let sway = 0.35 * sin(time * 2 * .pi / 7.3 + phase * 0.7)
-        return Image(cutout)
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .frame(height: imageHeight)
-            .scaleEffect(x: 1, y: breath, anchor: .bottom)
-            .rotationEffect(.degrees(sway), anchor: .bottom)
-            .offset(y: -imageHeight / 2 + (imageHeight - height))
+        if !cutout.isEmpty {
+            let imageHeight = height * cutoutHeights[cutout, default: 390] / 390
+            let phase = Double(index) * 1.37
+            let breath = 1 + 0.009 * sin(time * 2 * .pi / 4.6 + phase)
+            let sway = 0.35 * sin(time * 2 * .pi / 7.3 + phase * 0.7)
+            Image(cutout)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(height: imageHeight)
+                .scaleEffect(x: 1, y: breath, anchor: .bottom)
+                .rotationEffect(.degrees(sway), anchor: .bottom)
+                .offset(y: -imageHeight / 2 + (imageHeight - height))
+        }
     }
 
     /// A bench's desk, in the walnut of the room's table: a lit edge over a
@@ -252,26 +256,15 @@ struct PolitburoRoomStage: View {
 
     // MARK: - Seating the game's Politburo
 
-    /// The formal delegates in the asset catalog (`delegate_cut_00` … `55`).
-    private static let delegateCount = 56
-
-    /// The Politburo's members as seats. A Standing Committee member wears
-    /// exactly what the Committee room gives them, so the same person looks
-    /// the same in both rooms. Of the rest, a member with art of their own
-    /// wears it, and everyone else takes a different formal delegate, chosen
-    /// from their template so the same person keeps the same face.
+    /// Resolve the same identity used by the roster for each occupied seat.
     static func seats(game: Game) -> [Seat] {
-        let committeeArt = Dictionary(CommitteeRoomStage.seats(game: game).map { ($0.id, $0.cutout) },
-                                      uniquingKeysWith: { first, _ in first })
-        var used: Set<Int> = []
+        let appearances = CastPrototypeRoster.resolvedAppearances(for: game)
+        let service = NomenklaturaService.shared
         return PolitburoService.members(game: game).map { member in
-            var art = committeeArt[member.id] ?? CommitteeRoomStage.cutout(name: member.name, templateId: member.id)
-            if committeeArt[member.id] == nil, art.hasPrefix("committee_cut_cadre") {
-                let seed = member.id.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) % 100_003 }
-                let pick = (0..<delegateCount).map { (seed + $0) % delegateCount }.first { !used.contains($0) } ?? seed % delegateCount
-                used.insert(pick)
-                art = String(format: "delegate_cut_%02d", pick)
-            }
+            let character = member.postId.flatMap { service.holder(of: $0, in: game) }
+                ?? game.characters.first { $0.templateId == member.id && $0.isAlive }
+            let appearance = character.flatMap { appearances[$0.id.uuidString] }
+            let art = CommitteeRoomStage.cutout(appearance: appearance, templateId: member.id)
             let surname = member.name.split(separator: " ").last.map(String.init) ?? member.name
             return Seat(id: member.id, label: surname, fullName: member.name, cutout: art,
                         isOnStandingCommittee: member.isOnStandingCommittee)

@@ -142,10 +142,8 @@ enum BroadcastType {
 
 // MARK: - Portraits
 
-/// A character's propaganda-lithograph portrait (Assets: Portraits,
-/// `portrait_<templateId>`; docs/plans/ART_PORTRAITS.md), or a plate with
-/// their initials when they have none yet. Cropped from the top, so a
-/// square shows the face.
+/// A character's portrait, or a plate with their initials when no art is
+/// available. Cropped from the top so a square shows the face.
 struct PortraitView: View {
     let templateId: String?
     let name: String
@@ -156,9 +154,14 @@ struct PortraitView: View {
     var ring: Color? = nil
     @Environment(\.theme) var theme
 
+    static func assetName(for templateId: String?) -> String? {
+        guard let templateId, !templateId.isEmpty else { return nil }
+        return LeaderCandidate.officialPortrait(for: templateId) ?? "portrait_\(templateId)"
+    }
+
     static func image(for templateId: String?) -> UIImage? {
-        guard let templateId else { return nil }
-        return UIImage(named: "portrait_\(templateId)")
+        guard let name = assetName(for: templateId) else { return nil }
+        return UIImage(named: name)
     }
 
     var body: some View {
