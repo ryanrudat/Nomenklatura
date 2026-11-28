@@ -10,6 +10,9 @@ import Foundation
 // MARK: - Codex Entry
 
 struct CodexEntry: Codable, Identifiable, Hashable {
+    static let republicFounderID = "fitzgerald"
+    static let republicFounderPortraitID = "lorin_kest"
+
     var id: String                    // e.g., "vwp", "presidium", "volkhrad"
     var term: String                  // Display term: "The People's Worker Party"
     var shortDescription: String      // One-line tooltip
@@ -17,6 +20,7 @@ struct CodexEntry: Codable, Identifiable, Hashable {
     var category: CodexCategory
     var relatedEntries: [String]      // IDs of related entries
     var unlockedByDefault: Bool       // Some entries unlock through gameplay
+    var portraitTemplateId: String?
 
     init(
         id: String,
@@ -25,7 +29,8 @@ struct CodexEntry: Codable, Identifiable, Hashable {
         fullDescription: String,
         category: CodexCategory,
         relatedEntries: [String] = [],
-        unlockedByDefault: Bool = true
+        unlockedByDefault: Bool = true,
+        portraitTemplateId: String? = nil
     ) {
         self.id = id
         self.term = term
@@ -34,6 +39,7 @@ struct CodexEntry: Codable, Identifiable, Hashable {
         self.category = category
         self.relatedEntries = relatedEntries
         self.unlockedByDefault = unlockedByDefault
+        self.portraitTemplateId = portraitTemplateId
     }
 }
 

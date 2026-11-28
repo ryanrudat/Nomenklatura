@@ -287,7 +287,7 @@ extension CodexDatabase {
             relatedEntries: ["peoples_army", "briggs", "region_border", "korvath"]
         ),
         CodexEntry(
-            id: "fitzgerald",
+            id: CodexEntry.republicFounderID,
             term: "Chairman Lorin Kest",
             shortDescription: "First General Secretary; the founder whose name the capital carries",
             fullDescription: """
@@ -298,7 +298,8 @@ extension CodexDatabase {
             "The Chairman's heart gave out. The Party mourns. There is nothing more to say." The Kest Question says otherwise.
             """,
             category: .history,
-            relatedEntries: ["revolution", "fitzgerald_death", "blackwood", "region_capital"]
+            relatedEntries: ["revolution", "fitzgerald_death", "blackwood", "region_capital"],
+            portraitTemplateId: CodexEntry.republicFounderPortraitID
         ),
         CodexEntry(
             id: "steele",
@@ -481,8 +482,9 @@ extension CodexDatabase {
             The question is still asked, quietly, at the Vanguard Institute. The archive's answer is in a file the Data Administration has never found, or never opened.
             """,
             category: .history,
-            relatedEntries: ["fitzgerald", "purge", "blackwood"],
-            unlockedByDefault: false
+            relatedEntries: [CodexEntry.republicFounderID, "purge", "blackwood"],
+            unlockedByDefault: false,
+            portraitTemplateId: CodexEntry.republicFounderPortraitID
         ),
         CodexEntry(
             id: "the_opening",

@@ -952,6 +952,14 @@ struct HistoricalSessionCard: View {
         session.shouldRedact(forPosition: playerPosition, isOnCommittee: isOnCommittee)
     }
 
+    private var founder: CodexEntry? {
+        // The first Congress records Kest's report; the second records his memorial.
+        guard !isRedacted,
+              session.sessionType == HistoricalSessionType.partyCongress.rawValue,
+              (1...2).contains(session.sessionNumber) else { return nil }
+        return CodexDatabase.shared.entry(for: CodexEntry.republicFounderID)
+    }
+
     private var typeColor: Color {
         switch session.historicalSessionType {
         case .partyCongress: return theme.accentGold
@@ -1027,6 +1035,16 @@ struct HistoricalSessionCard: View {
             // Expanded content
             if isExpanded {
                 VStack(alignment: .leading, spacing: 10) {
+                    if let founder, let portraitId = founder.portraitTemplateId {
+                        HStack(spacing: 10) {
+                            PortraitView(templateId: portraitId, name: founder.term, width: 64, height: 80)
+                            Text(founder.term)
+                                .font(theme.bodyFont)
+                                .fontWeight(.medium)
+                                .foregroundColor(theme.inkBlack)
+                        }
+                    }
+
                     // Summary
                     Text("SUMMARY")
                         .font(.system(size: 10, weight: .bold))
